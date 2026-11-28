@@ -119,7 +119,8 @@ validation:
     内自己报告失败，verify 返回时它的作业残留进程 0，独立启动的作业正常结束；直接给 220 s 预算时
     只跑装得下的第一阶段，剩 66 s 时跳过退出，无残留。自测扩为六部分 48 项，timeout_seconds 相应
     为 1200。另修掉 FSDP2 launcher 作业日志与调用者重定向同名时被截断的问题（改名为 .torchrun.log）。
-  - 第三轮修订后在干净提交上重跑 flag-fixes verify：7 个声明命令，记录于 results/verify-2026-11-28-r2.json。
+  - 第三轮修订后在干净提交 ce3bdfd 上重跑 flag-fixes verify：passed=true、7/7 rc=0、source_dirty=false，
+    记录于 results/verify-2026-11-28-r2.json。
   - hardware_status 保持 unverified：平台 2 卡整模型验收未完成；deployable=false、
     owner=null。
   commands:

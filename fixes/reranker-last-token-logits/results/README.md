@@ -42,8 +42,8 @@ torch 2.9.0+cu129，transformers 4.57.6）实测。没有凭据、机器备份�
 | `e2e-1card-fixed-verifybudget100-2026-11-28.{json,log}`、`e2e-1card-fixed-verifybudget30-2026-11-28.log` | 直接给真实 e2e launcher verify 的预算（不经 verify）。100 s：设备探测在截止时间内启动并返回（日志里有 `[device-probe]` 两行），内层超时 36.75 s，launcher 自行超时、结束 1 个真实 trainer worker 后返回失败（exit 1，`timeout_cleanup` 记录被信号的进程）；30 s：在设备探测之前就退出（exit 2，`SKIP: … deadline has already passed … the device was not probed`），这条路径不写 JSON |
 | `fsdp2-cpu-budget{75,5}-2026-11-28.{json,log,torchrun.log}` | 直接给 FSDP2 launcher verify 的预算（CPU，单 rank，不经 verify）。75 s：内层超时 13.5 s，自行超时、结束 1 个 worker 后返回（exit 2，`blocked=true`，`timeout_cleanup` 记录被信号的进程，残留为空）；5 s：不启动（exit 2，`launched=false`）。`.log` 是 launcher 输出，`.torchrun.log` 是 torchrun 作业日志 |
 | `verify-2026-11-28.json`、`verify-2026-11-28.stderr.log` | 第二轮修订提交 `11d6c2d` 上的 `flag-fixes verify`（修复树，7 个声明命令，passed、`source_dirty=false`；stderr 为空） |
-| `verify-2026-11-28-r2.json`、`verify-2026-11-28-r2.stderr.log` | 第三轮修订提交上的 `flag-fixes verify`（修复树，7 个声明命令，passed、`source_dirty=false`；stderr 为空） |
-| `verify-short-timeout-2026-11-28-r2.json`、`…-r2.stderr.log`、`…-r2.after.txt` | 第三轮修订提交上的 `flag-fixes verify … --timeout 70`（`source_dirty=false`）；`after.txt` 是返回后按作业 id 做的进程检查（为空） |
+| `verify-2026-11-28-r2.json`、`verify-2026-11-28-r2.stderr.log` | 第三轮修订提交 `ce3bdfd` 上的 `flag-fixes verify`（修复树，7 个声明命令，passed、`source_dirty=false`；stderr 为空；其中 launcher 自测 48 项通过） |
+| `verify-short-timeout-2026-11-28-r2.json`、`…-r2.stderr.log`、`…-r2.after.txt` | 第三轮修订提交 `ce3bdfd` 上的 `flag-fixes verify … --timeout 70`（`source_dirty=false`）；`after.txt` 是返回后按作业 id 做的进程检查（为空） |
 | `verify-short-timeout-2026-11-28.json`、`…-2026-11-28.stderr.log`、`…-2026-11-28.after.txt` | 同一提交上的 `flag-fixes verify … --timeout 70`（`source_dirty=false`）：dispatch 通过；FSDP2 CPU 测试的 launcher 把内层超时压到 8 s、自行超时并结束作业后报失败（rc=2，不是外层超时）；verify 返回 `passed=false`；`after.txt` 是返回后立刻按记录里的作业 id 做的进程检查（FSDP2 那条命令的作业：残留为空） |
 | `e2e-1card-fixed-xpuonly-2026-11-27.train.log` | 仅 XPU 列表那次的 trainer 日志：`import torch` 后第一次 CUDA 调用报 `device >= 0 && device < num_gpus INTERNAL ASSERT FAILED … device=2, num_gpus=2`（厂商栈行为） |
 

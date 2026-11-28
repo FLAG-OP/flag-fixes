@@ -185,7 +185,7 @@ git -C "$TARGET" apply --reverse --check "$MANAGER/fixes/reranker-last-token-log
 | 真实 trainer 从仓库根目录传相对的模型、数据、输出路径 | `68b79639`：exit 1、0 步（worker 找不到配置） | exit 0，5 步；配置里全是绝对路径，产物在指定目录 |
 | 真实 trainer 2 卡 FSDP2、batch 32、长文档 | 第 3 步反向 OOM（与平台记录逐项吻合） | 第 4 次尝试越过基线 OOM 点（step 3 峰值 allocated 84.41 GiB），**没有一次干净退出**（XCCL 卡死） |
 | `flag-fixes validate` / `check` / `plan` | — | exit 0 |
-| `flag-fixes verify`（修复树，7 个声明命令） | — | passed，7/7 rc=0（第三轮修订提交，`source_dirty=false`；`verify-2026-11-28-r2.json`） |
+| `flag-fixes verify`（修复树，7 个声明命令） | — | passed，7/7 rc=0（第三轮修订提交 `ce3bdfd`，`source_dirty=false`；`verify-2026-11-28-r2.json`） |
 
 判定与覆盖边界：脚本只有退出码 0 才算通过，缺设备或缺 checkpoint/数据一律退出码 2。
 普通 CI（无设备 runner）只执行 `flag-fixes validate`、`python -m pytest -q` 和本地 fix 脚本的
@@ -233,4 +233,8 @@ git -C "$TARGET" apply --reverse --check "$MANAGER/fixes/reranker-last-token-log
 - **第二轮复审修订（PR #11 评论 7230246671，2026-11-28）**：改了 `run_job`（读 verify 的预算）、两个 launcher、
   E2E 入口的路径处理、launcher 自测（新增两部分，27 项）和管理工具的 `verify`（多传一个环境变量，附一条测试）。
   受影响的都已重跑，记录是 `results/` 里 2026-11-28 的文件；第二轮修订后的 `flag-fixes verify` 记录在
-  `results/verify-2026-11-28.json`。工具原始输出含本机绝对路径，未做脱敏或改写。
+  `results/verify-2026-11-28.json`。
+- **第三轮复审修订（PR #11 评论 7240112206，2026-11-28）**：改了 `run_probe` 与截止时间的计算、两个 launcher 的设备探测、
+  FSDP2 launcher 的作业日志文件名、launcher 自测（六部分）。受影响的都用最终版重跑，记录是 `results/` 里带
+  `-r3-2026-11-28` 的文件；第三轮修订后的 `flag-fixes verify` 记录在 `results/verify-2026-11-28-r2.json`。
+  工具原始输出含本机绝对路径，未做脱敏或改写。
