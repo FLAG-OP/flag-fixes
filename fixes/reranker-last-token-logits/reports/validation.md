@@ -11,11 +11,14 @@
 第二轮复审（PR #11 评论 7230246671，2026-11-28）：修了两处验证入口的问题——verify 与 launcher 的两层超时、
 E2E 入口的相对路径——受影响的脚本、管理工具的 `verify` 及其测试都已重跑，见文末"审阅修订，第二轮"。
 
+第三轮复审（PR #11 评论 7240112206，2026-11-28）：把外层截止时间传到底——两个 launcher 的设备探测，以及 launcher
+自测里的对照作业和线程等待；受影响的都已重跑，见文末"审阅修订，第三轮"。
+
 ## 环境与源码
 
 | 项 | 值 |
 |---|---|
-| 执行日期 | 首轮 2026-11-26 20:22 – 2026-11-27 08:44；第一轮审阅修订后的重跑 2026-11-27 13:50 起；第二轮 2026-11-28 07:40 起（本机时间） |
+| 执行日期 | 首轮 2026-11-26 20:22 – 2026-11-27 08:44；第一轮审阅修订后的重跑 2026-11-27 13:50 起；第二轮 2026-11-28 07:40 起；第三轮 2026-11-28 21:40 起（本机时间） |
 | 执行者 | AI 代理自动执行，没有人工复核；全部命令与原始输出都在 `../results/` |
 | 机器 | KunlunXin P800 OAM ×8 节点，本验证用可见的 2 张卡（每卡 96 GiB）；同节点卡 3、4 上始终有其他进程的负载（非本验证） |
 | 驱动 / 运行时 | XPU-SMI 5.0.21.47 / XPU-RT 5.13.0；分配器后端 `xpu native` |
@@ -56,9 +59,9 @@ omegaconf 不在共享环境里，本机以 `pip install --target` 装到独立�
 | 回归 / 边界 | `PYTHONPATH=<树> python3 tests/test_reranker_scores_equivalence.py` | 两侧各 9 个预期梯度、逐张量有限；分数在参考最大 logit 的 2 个 bf16 ulp 内，梯度相对差 ≤ 3%（bf16 权重）；fp32 权重下 1e-4 / 1e-3；7 个比较器自检用例全部按预期 | exit 0（基线即参考，平凡通过） | exit **0**（14/14：bf16 权重 5 例 max\|diff\| = 0.0；fp32 权重 2 例分数 2.4e-7、梯度相对差 2.0e-4；比较器 7 例） | `equivalence-{base,fixed}-2026-11-27.{json,log}`（审阅修订后重跑；11-26 的 5 例旧版记录保留） |
 | 性能 / 精度 | `PYTHONPATH=<树> python3 tests/bench_reranker_step.py --iters 5` | 记录前后耗时与峰值显存（见 `../benchmarks/README.md`） | exit 0 | exit 0 | `bench-{base,fixed}-2026-11-26.{json,log}` |
 | e2e（真实 trainer） | `RERANKER_MODEL=<checkpoint> RERANKER_DATA=<triplet-15> PYTHONPATH=<树> python3 tests/e2e_reranker_train.py --nproc 1 --parallel ddp --master-dtype bf16 --batch 16 --min-steps 5 --max-grad-norm 0 --no-save` | 两棵树都跑完 5 步；loss 一致 | exit 0 | exit 0；5 步 loss、validation、test loss 在日志记录精度（6 位小数）下一致 | `e2e-1card-{base,fixed}-2026-11-27.{json,log,train.log}` |
-| launcher 自测（CPU） | `python3 tests/test_reranker_launchers.py` | 四部分：①可见设备 7 种输入；②E2E 入口从另一个目录拿到相对的 `--model` / `--data` / `--out`（命令行与环境变量默认值各一例）后，配置里全是绝对路径、在 worker 目录下可读，缺输入仍是前置条件；③两个共用同一 worker 脚本路径的 torchrun 作业（各 2 rank）：超时那组自己的 rank 与子进程在 launcher 返回时全部退出，另一组未被信号、每个 rank 在超时前后都活着并 exit 0；④从真实的 `flag_fixes.cli.main` 入口给一个临时 fix 触发短超时（`--verify-budget`，默认 75 s）：命令报失败且是 launcher 自己超时后返回的，verify 返回时本作业残留进程为 0，并行的对照作业正常退出 | 修订前的两种行为（`--cleanup legacy`：另一组 60.2 s 被杀、返回码 -9，超时那组留下 2 个子进程，3/24 项失败；`--budget ignored`：外层 25 s 终止 launcher，verify 返回时还有 5 个带作业 id 的进程，3/27 项失败），都是 exit **1** | exit **0**（27/27）：第④部分里 launcher 自己的超时 14.99 s，verify 15.4 s 返回 | `launcher-selftest-{scoped,legacy,budget-ignored}-2026-11-28.{json,log}` |
-| E2E 的相对路径（真实 trainer，修复树） | 在仓库根目录：`python3 fixes/reranker-last-token-logits/tests/e2e_reranker_train.py --model <相对的 checkpoint 目录> --data <相对的 parquet 目录> --out <相对的输出目录> --nproc 1 --parallel ddp --master-dtype bf16 --batch 16 --min-steps 5 --max-grad-norm 0 --no-save` | worker 在 `tests/` 下启动后仍能读到配置、模型和数据；产物写回指定的输出目录 | `68b79639` 的 launcher：exit **1**、0 步，worker 报 `FileNotFoundError: [Errno 2] No such file or directory: '…/flags/scratch/…/config.yaml'`（配置里写的是相对路径） | exit **0**，5 步，40.1 s；配置里的 `output_dir`、`model_path` 与三个数据路径都是绝对路径，`config.yaml` / `train.log` / `memory.json.rank0` / `metrics.json` 都在指定目录 | `e2e-relpaths-{before-68b79639,after}-2026-11-28.*` |
-| verify 的超时预算（真实 launcher，不经过 verify，直接给预算） | `FLAG_FIXES_COMMAND_TIMEOUT=100 python3 tests/e2e_reranker_train.py --nproc 1 --parallel ddp --master-dtype bf16 --batch 16 --min-steps 5 --max-grad-norm 0 --no-save`；另三种：e2e 预算 30 s；`FLAG_FIXES_COMMAND_TIMEOUT=75 python3 tests/test_reranker_fsdp2_step.py --device cpu --nproc 1 --steps 2`；FSDP2 预算 5 s | 预算够启动但不够跑完时，launcher 先于预算自行超时、结束自己启动的作业并报失败；预算连一次启动加清理都装不下时不启动 | —（修订前没有预算可读：verify 的外层超时到点直接终止 launcher） | e2e 预算 100 s：内层超时 36.7 s，launcher 37.0 s 返回（结束 1 个真实 trainer worker），返回后带作业 id 的进程 0 个，exit 1；预算 30 s：不启动，exit 2。FSDP2 预算 75 s：13.5 s 截断、exit 2；预算 5 s：不启动，exit 2 | `e2e-1card-fixed-verifybudget{100,30}-2026-11-28.{json,log}`、`fsdp2-cpu-budget{75,5}-2026-11-28.{json,log}` |
+| launcher 自测（CPU） | `python3 tests/test_reranker_launchers.py` | 六部分：①可见设备 7 种输入；②E2E 入口从另一个目录拿到相对的 `--model` / `--data` / `--out`（命令行与环境变量默认值各一例）后，配置里全是绝对路径、在 worker 目录下可读，缺输入仍是前置条件；③两个共用同一 worker 脚本路径的 torchrun 作业（各 2 rank）：超时那组自己的 rank 与子进程在 launcher 返回时全部退出，另一组未被信号、每个 rank 在超时前后都活着并正常退出；④从真实的 `flag_fixes.cli.main` 入口给一个临时 fix 触发短超时（`--verify-budget`，默认 75 s）：命令报失败且是 launcher 自己超时后返回的，verify 返回时本作业残留进程为 0，并行的对照作业正常退出；⑤真实 launcher 的副本在桩 torch（`cuda.is_available()` 永不返回）下经真实 verify 运行：预算 30 s 时不启动探测即退出，预算 70 s 时探测启动后卡住、launcher 在截止时间终止并回收它，verify 返回时探测 PID 已退出；⑥本脚本自己的副本在 100 s 预算下运行、对照作业也卡住：在预算内报告失败，它的作业进程全部退出，独立启动的其他作业正常结束 | 修订前的三种行为：`--cleanup legacy`（另一组 60.2 s 被杀、返回码 -9，超时那组留下 2 个子进程）；`--budget ignored`（外层 25 s 终止 launcher，verify 返回时还有 5 个带作业 id 的进程）；修订前 launcher 的设备探测固定等 600 s，外层先到就把它留下（`06c684e` 的实测，见第三轮一节） | exit **0**（48/48）：④里 launcher 自己的超时 14.99 s、verify 15.4 s 返回；⑤里 30 s 的两次都在 0.1 s 返回且没有探测行，70 s 的两次探测在 10.0 s 被终止、verify 10.1 s 返回；⑥里 verify 40.6 s 返回、命令退出码 1、独立作业 52 s 正常结束 | `launcher-selftest-{scoped,legacy,budget-ignored}-r3-2026-11-28.{json,log}`（`--cleanup legacy` 3/45、`--budget ignored` 3/48 项失败，都是 exit 1，预期）；`launcher-selftest-budget220-2026-11-28.{json,log}` |
+| E2E 的相对路径（真实 trainer，修复树） | 在仓库根目录：`python3 fixes/reranker-last-token-logits/tests/e2e_reranker_train.py --model <相对的 checkpoint 目录> --data <相对的 parquet 目录> --out <相对的输出目录> --nproc 1 --parallel ddp --master-dtype bf16 --batch 16 --min-steps 5 --max-grad-norm 0 --no-save` | worker 在 `tests/` 下启动后仍能读到配置、模型和数据；产物写回指定的输出目录 | `68b79639` 的 launcher：exit **1**、0 步，worker 报 `FileNotFoundError: [Errno 2] No such file or directory: '…/flags/scratch/…/config.yaml'`（配置里写的是相对路径） | exit **0**，5 步，40.6 s；配置里的 `output_dir`、`model_path` 与三个数据路径都是绝对路径，`config.yaml` / `train.log` / `memory.json.rank0` / `metrics.json` 都在指定目录 | `e2e-relpaths-{before-68b79639,after}-2026-11-28.*` |
+| verify 的超时预算（真实 launcher，不经过 verify，直接给预算） | `FLAG_FIXES_COMMAND_TIMEOUT=100 python3 tests/e2e_reranker_train.py --nproc 1 --parallel ddp --master-dtype bf16 --batch 16 --min-steps 5 --max-grad-norm 0 --no-save`；另三种：e2e 预算 30 s；`FLAG_FIXES_COMMAND_TIMEOUT=75 python3 tests/test_reranker_fsdp2_step.py --device cpu --nproc 1 --steps 2`；FSDP2 预算 5 s | 预算够启动但不够跑完时，launcher 先于预算自行超时、结束自己启动的作业并报失败；预算连一次启动加清理都装不下时，在设备探测之前就退出，不创建探测进程 | —（修订前没有预算可读：verify 的外层超时到点直接终止 launcher，固定等 600 s 的探测进程被留下） | e2e 预算 100 s：探测在截止时间内启动并返回，内层超时 36.75 s，launcher 37.1 s 返回（结束 1 个真实 trainer worker），返回后带作业 id 的进程 0 个，exit 1；预算 30 s：在探测之前退出（`SKIP: … deadline has already passed … the device was not probed; exit 2`，这条路径不写 JSON）。FSDP2 预算 75 s：13.5 s 截断、exit 2；预算 5 s：不启动、exit 2 | `e2e-1card-fixed-verifybudget100-2026-11-28.{json,log}`、`e2e-1card-fixed-verifybudget30-2026-11-28.log`、`fsdp2-cpu-budget{75,5}-2026-11-28.{json,log,torchrun.log}` |
 | launcher 启动路径（真实 trainer，修复树） | `env -u CUDA_VISIBLE_DEVICES -u XPU_VISIBLE_DEVICES RERANKER_MODEL=<checkpoint> RERANKER_DATA=<triplet-15> PYTHONPATH=<树> python3 tests/e2e_reranker_train.py --nproc 1 --parallel ddp --master-dtype bf16 --batch 16 --min-steps 5 --max-grad-norm 0 --no-save`；另两种环境：`CUDA_VISIBLE_DEVICES=1,2`；仅 `XPU_VISIBLE_DEVICES=1,2` | launcher 不因可见设备变量崩溃，trainer 被启动 | `c6f73493` 的 launcher：默认可见与仅 XPU 列表都是 `KeyError: 'CUDA_VISIBLE_DEVICES'`，exit 1，trainer 未启动 | 默认可见：exit 0（5 步）；显式选卡：exit 0（5 步）；仅 XPU 列表：launcher 透传并启动，trainer 在厂商栈 import 阶段失败（exit 1，0 步） | `launcher-visible-devices-before-c6f73493-2026-11-27.log`、`e2e-1card-fixed-{defaultvis,explicitvis,xpuonly}-2026-11-27.{json,log}` |
 | 安装 / 回滚 | `python3 -m flag_fixes --root <本仓库> check / plan / apply / status reranker-last-token-logits --target <树>` | 基线 hash 命中、patch 可干净应用、结果与快照一致；未获部署资格时 `apply` 拒绝 | — | `check`/`plan` exit 0；`apply` exit 2（`deployable=false`）；`status` clean | 本页"工具链校验"一节 |
 
@@ -76,8 +79,13 @@ launcher 的责任（不崩溃、不替用户发明 CUDA 列表、如实透传�
 `FLAG_FIXES_COMMAND_TIMEOUT`；`run_job` 把 launcher 的内层超时压在"预算 − launcher 已经花掉的启动时间 −
 60 s 清理预留"之内，余量不为正就不启动作业。`fix.yaml` 里两个 launcher 命令的 `timeout_seconds` 是各自
 `--timeout` 默认值加 120 s，所以正常 verify 下内层超时仍等于默认值；launcher 的记录里有实际生效的
-`timeout_s` 与来源 `timeout_source`。launcher 自测自己也起作业，预算装不下整个自测（默认参数下 200 s）时
-同样直接跳过、不启动任何东西。
+`timeout_s` 与来源 `timeout_source`。
+
+截止时间只有一条，launcher 里的一切都以它为准（第三轮）：设备探测在截止时间已过时不启动，启动后最多等到截止时间，
+到点由 launcher 自己终止并回收（`run_probe`，launcher 打印 `[device-probe] pid=…` 及结局）。launcher 自测同样保留
+预算：每个阶段开工前按实际剩余时间判断装不装得下，装不下就不启动并记为跳过（脚本以退出码 2 结束）；每个作业、
+每个线程等待都不越过截止时间；所有作业最后按作业 id 清扫。外层预算 220 s 时它只跑第一阶段（约 93 s）后跳过退出，
+还剩 66 s（清理预留未动），无残留进程。
 
 ### 证据的采集时间与脚本版本
 
@@ -105,6 +113,11 @@ launcher 的责任（不崩溃、不替用户发明 CUDA 列表、如实透传�
   `e2e-1card-fixed-verifybudget*`，以及修订提交上的 `flag-fixes verify`（`verify-2026-11-28.json`）。
 - `e2e-relpaths-before-68b79639-*` 是把 `68b79639` 检出到一个临时 worktree、从它的根目录用相对路径调用得到的
   原始输出（launcher 输出、worker 日志、写出的配置各一份）。
+- 第三轮修订（PR #11 评论 7240112206，2026-11-28）改了 `run_probe` 与截止时间的计算（`_torchrun_job.py`）、两个
+  launcher 的设备探测、FSDP2 launcher 的作业日志文件名、launcher 自测（六部分）。受影响的都用最终版重跑：
+  `launcher-selftest-*-r3-2026-11-28.*`（48 项，取代第二轮的 27 项记录）、`launcher-selftest-budget220-*`、
+  `e2e-1card-fixed-verifybudget*`、`fsdp2-cpu-budget*`、`e2e-relpaths-after-*`，以及修订提交上的 `flag-fixes verify`
+  （`verify-2026-11-28-r2.json`）。第二轮的记录文件保留原样。
 - 工具与脚本的原始输出含本机绝对路径，未做脱敏或改写。
 
 ## 关键数据
@@ -244,9 +257,9 @@ PyTorch 的 expandable segments 建立在 CUDA 驱动的虚拟内存管理接口
   （基线 hash 命中、`git apply --check` 干净、patch 结果与 `src/` 快照一致）
 - `flag-fixes apply reranker-last-token-logits --target <树>`：exit 2 拒绝（`deployable=false`，符合预期）
 - `flag-fixes status --target <基线树>`：clean；对已打补丁的树 `check` 报 `Baseline checksum differs`（exit 2）
-- `flag-fixes verify reranker-last-token-logits --target <修复树>`：**passed=true，7/7 rc=0**，在第二轮修订提交 `11d6c2d` 上
-  运行（fix 目录无未提交改动，`source_dirty=false`），2026-11-28；原始输出 `../results/verify-2026-11-28.json`
-  （stderr 为空）。7 个声明命令：
+- `flag-fixes verify reranker-last-token-logits --target <修复树>`：**passed=true，7/7 rc=0**，在第三轮修订提交上
+  运行（fix 目录无未提交改动，`source_dirty=false`），2026-11-28；原始输出 `../results/verify-2026-11-28-r2.json`
+  （stderr 为空）。7 个声明命令（launcher 自测现在约 210 s，`timeout_seconds` 相应为 1200）：
   - reranker-lmhead-dispatch（dispatch）：rc=0
   - reranker-fsdp2-step-cpu（dispatch）：rc=0
   - reranker-launcher-selftest（regression）：rc=0
@@ -254,13 +267,14 @@ PyTorch 的 expandable segments 建立在 CUDA 驱动的虚拟内存管理接口
   - reranker-scores-equivalence（regression）：rc=0
   - reranker-step-benchmark（benchmark）：rc=0
   - reranker-trainer-single-card（e2e）：rc=0
-- 真实入口上的短超时（同一天，同一提交 `11d6c2d`，同样 `source_dirty=false`）：`flag-fixes verify … --timeout 70`。每条命令拿到 70 s 的预算；dispatch
+- 真实入口上的短超时（同一天，同一提交，同样 `source_dirty=false`）：`flag-fixes verify … --timeout 70`。每条命令拿到 70 s 的预算；dispatch
   （不起子进程）照常通过，FSDP2 CPU 测试的 launcher 把内层超时压到 8 s、自行超时并结束作业后报失败，verify 随即
   返回（`passed=false`；该命令的记录是 launcher 自己返回的 rc=2，不是外层超时），返回后没有带作业 id 的进程。
-  原始输出 `../results/verify-short-timeout-2026-11-28.json`，返回后按记录里的作业 id 做的进程检查在
-  `../results/verify-short-timeout-2026-11-28.after.txt`（为空）
-- 之前的两份记录对应各自当时的脚本，已被上面的记录取代：`../results/verify-2026-11-27.json`（`c2aef972`，6/6）
-  与 `../results/verify-2026-11-27-r2.json`（`217d46f`，7/7）
+  原始输出 `../results/verify-short-timeout-2026-11-28-r2.json`，返回后按记录里的作业 id 做的进程检查在
+  `../results/verify-short-timeout-2026-11-28-r2.after.txt`（为空）
+- 之前的记录对应各自当时的脚本，已被上面的记录取代：`../results/verify-2026-11-27.json`（`c2aef972`，6/6）、
+  `../results/verify-2026-11-27-r2.json`（`217d46f`，7/7）、`../results/verify-2026-11-28.json` 与
+  `../results/verify-short-timeout-2026-11-28.*`（`11d6c2d`，7/7）
 - 仓库测试 `python -m pytest -q`：26 passed, 3 subtests passed；`python -m compileall -q fixes`：exit 0
 
 verify 只输出 JSON 测试结果，不提升 `hardware_status`；上面的设备结论仍以平台验收为准。
@@ -288,6 +302,20 @@ verify 只输出 JSON 测试结果，不提升 `hardware_status`；上面的设�
 | 2 | 从仓库根目录传相对的 `--out` / `--model` / `--data` 时，launcher 在调用者目录检查并写好配置，却切到 `tests/` 启动 worker，worker 按相对路径找不到 | 三个路径（含环境变量默认值）在入口统一解析成绝对路径，配置只含绝对路径；`--out` 仍是本次运行的目录；默认输出根从写死的本机路径改为系统临时目录 | 自测第②部分：从另一个目录传相对路径（命令行、环境变量默认值各一例），配置里的路径都是绝对路径、在 worker 目录下可读，缺输入仍是前置条件。真实 trainer 从仓库根目录传相对的模型、数据、输出路径：`68b79639` 的 launcher 失败（worker 报 `FileNotFoundError: …/flags/scratch/…/config.yaml`，0 步）；修订后 5 步、exit 0，产物在指定目录 |
 
 修订没有改动补丁本身，也没有改变 `deployable=false` / `hardware_status=unverified`。管理工具只多了 verify 传出的这一个环境变量。
+
+## 审阅修订，第三轮（PR #11 评论 7240112206，2026-11-28）
+
+复审对象是 `06c684e`。两条意见都是"外层截止时间没有传到底"，已修并各有回归；回归结果已并入"命令与结果"表。
+
+| # | 意见 | 修改 | 回归 |
+|---|---|---|---|
+| 1 | E2E 和 FSDP2 在进入 `run_job` 前各自启动一个固定超时 600 s 的探测子进程；外层预算很短时 launcher 被 verify 终止，探测进程留下（审阅用真实 E2E 入口和 `verify --timeout 2`、在 CPU 上模拟 `torch.cuda.is_available()` 卡住复现） | `_torchrun_job.run_probe`：截止时间已过就不启动探测；启动后最多等到截止时间，到点由 launcher 自己终止并回收；launcher 打印 `[device-probe] pid=… wait=…` 与结局。E2E 在导入 torch 之前、FSDP2 在探测之前都先看剩余时间 | 自测第⑤部分：真实 launcher 的副本（桩 torch 让设备查询永不返回）经真实 `flag_fixes.cli.main` 运行。预算 30 s：两个 launcher 都在 0.1 s 内以退出码 2 结束，输出里没有探测行；预算 70 s：探测启动（`pid=… wait=10.0s`）、卡住，10.0 s 后被 launcher 终止（`ended after 10.0s`），verify 10.1 s 返回，此时按 PID、按"带本次预算的探测进程"两种方式检查，残留都是 0。真实 e2e launcher 直接给预算 30 s 时同样在探测之前退出 |
+| 2 | 自测按预估耗时做一次启动检查后删除 `FLAG_FIXES_COMMAND_TIMEOUT`：外层预算 220 s 能通过检查，但第一阶段的对照作业可等到 690 s，第二阶段的线程 `join()` 没有时限；对照作业意外卡住时外层可能先结束自测，留下独立会话里的 worker | 自测保留预算，全脚本一条截止时间：每个阶段开工前按实际剩余时间判断（装不下就不启动，记为跳过，脚本以退出码 2 结束）；每个作业的内层超时、每个线程等待都以截止时间为上限；所有作业最后按作业 id 清扫。`--control hang` 可让对照作业卡住，`--parts` 可选阶段 | 自测第⑥部分：本脚本的副本在 100 s 预算下、只跑第三部分且对照作业卡住——它在 40.6 s 内自己报告失败（退出码 1，不是外层超时），verify 返回时它的两个作业（hang、对照）残留进程都是 0，独立启动的另一个作业 52 s 正常结束。直接给自测 220 s 预算（`launcher-selftest-budget220-*`）：第三部分照常跑完，装不下的三个阶段没有被启动，脚本在还剩 66 s 时以跳过退出，无残留进程 |
+
+顺带修掉一个会截断同名文件的问题：FSDP2 launcher 的 torchrun 作业日志原来写在 `<json 主干名>.log`，调用者把 launcher 的
+标准输出重定向到同名文件时会被它截断；现在写在 `<json 主干名>.torchrun.log`。
+
+修订没有改动补丁本身，也没有改变 `deployable=false` / `hardware_status=unverified`；管理工具这一轮没有改动。
 
 ## not-run（未验证清单，不记为通过）
 

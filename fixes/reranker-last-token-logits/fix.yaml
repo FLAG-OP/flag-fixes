@@ -95,7 +95,7 @@ validation:
     一个临时 fix 触发短超时（替身 launcher 用真实 run_job 起卡住的 torchrun 作业）：预算 75 s 时
     launcher 自己在 14.99 s 超时并清理后返回失败，verify 15.4 s 返回并报告命令失败，残留进程 0，
     并行对照作业正常退出；用 --budget ignored（修订前的行为）时外层 25 s 终止 launcher，verify
-    返回时还有 5 个带作业 id 的进程。真实 e2e launcher 在预算 100 s 下 36.7 s 自行超时并结束真实
+    返回时还有 5 个带作业 id 的进程。真实 e2e launcher 在预算 100 s 下 36.75 s 自行超时并结束真实
     trainer worker，预算 30 s 时不启动；对真实 fix 跑 verify --timeout 70 时第 2 条命令的 launcher
     8 s 自行超时并报失败，verify 返回后无残留进程。
     (2) E2E 入口在调用者目录检查 --model / --data 并写配置，却切到 tests/ 启动 worker，相对路径在
@@ -106,6 +106,20 @@ validation:
   - 修订后在干净提交 11d6c2d 上重跑 flag-fixes verify：passed=true、7/7 rc=0、source_dirty=false，
     记录于 results/verify-2026-11-28.json；同一提交上的 verify --timeout 70 记录于
     results/verify-short-timeout-2026-11-28.json（返回后按作业 id 检查，残留为空）。
+  - 2026-11-28 第三轮复审修订（flag-fixes PR 11 的评论 7240112206），把外层截止时间传到底。
+    (1) 两个 launcher 在进入 run_job 之前各启动一个固定超时 600 s 的设备探测子进程，外层预算先到时
+    launcher 被 verify 终止、探测进程被留下。现在探测也遵守同一条截止时间（run_probe）：截止时间
+    已过就不启动；启动后最多等到截止时间，到点由 launcher 终止并回收，并打印 [device-probe] pid
+    与结局。回归从真实 flag_fixes.cli.main 入口运行真实 launcher 的副本（桩 torch 让设备查询永不
+    返回）：预算 30 s 时两个 launcher 都在 0.1 s 内以退出码 2 结束、没有启动探测；预算 70 s 时探测
+    启动后卡住，10.0 s 被终止回收，verify 10.1 s 返回，残留进程 0。
+    (2) launcher 自测原来按预估耗时做一次启动检查后删除预算变量，对照作业可等到 690 s、线程 join
+    没有时限。现在保留预算、全脚本一条截止时间：装不下的阶段不启动并记为跳过，作业与线程等待都
+    不越过截止时间，所有作业按作业 id 清扫。回归：自测副本在 100 s 预算下、对照作业卡住时 40.6 s
+    内自己报告失败，verify 返回时它的作业残留进程 0，独立启动的作业正常结束；直接给 220 s 预算时
+    只跑装得下的第一阶段，剩 66 s 时跳过退出，无残留。自测扩为六部分 48 项，timeout_seconds 相应
+    为 1200。另修掉 FSDP2 launcher 作业日志与调用者重定向同名时被截断的问题（改名为 .torchrun.log）。
+  - 第三轮修订后在干净提交上重跑 flag-fixes verify：7 个声明命令，记录于 results/verify-2026-11-28-r2.json。
   - hardware_status 保持 unverified：平台 2 卡整模型验收未完成；deployable=false、
     owner=null。
   commands:
@@ -132,7 +146,8 @@ validation:
   - name: reranker-launcher-selftest
     script: tests/test_reranker_launchers.py
     level: regression
-    timeout_seconds: 900
+    # six parts, about 210 s; the script skips what does not fit instead of leaving it behind
+    timeout_seconds: 1200
   - name: reranker-logits-alloc-repro
     script: tests/repro_reranker_logits_alloc.py
     level: repro
@@ -202,6 +217,9 @@ notes:
   传给命令）：launcher 的内层超时不超过"预算减去已花掉的启动时间与 60 s 清理预留"，装不下就不启动；
   声明命令里两个 launcher 的 timeout_seconds 因此是内层默认值加 120 s（1920 / 3720）。不起子进程的脚本
   不读这个变量，预算到点仍会被 verify 直接终止，它们没有需要清理的子进程。
+- 设备探测（run_probe）与 launcher 自测遵守同一条截止时间：探测在截止时间已过时不启动，启动后到点由
+  launcher 终止并回收；自测里装不下的阶段不启动并以退出码 2 结束。FSDP2 launcher 的 torchrun 作业日志
+  写在 <json 主干名>.torchrun.log。
 - e2e 命令的 --model / --data / --out 在入口解析成绝对路径后再写进配置；从任何目录用相对路径调用都一样。
 - 未覆盖（已记录）：厂商 clip_grad_norm_ 对 bf16 梯度的临时张量、AdamW step 的
   15.25 GiB 临时张量、平台 batch/accum 配置的回退评估。

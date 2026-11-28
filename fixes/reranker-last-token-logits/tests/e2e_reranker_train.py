@@ -24,7 +24,6 @@ import argparse
 import json
 import os
 import re
-import subprocess
 import sys
 import tempfile
 import time
@@ -34,7 +33,7 @@ import yaml
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from _torchrun_job import limit_visible_devices, run_job  # noqa: E402
+from _torchrun_job import DEVICE_PROBE, limit_visible_devices, run_job, run_probe, time_left  # noqa: E402
 
 STARTED_AT = time.time()  # the clock for flag-fixes verify's time budget starts here
 
@@ -193,16 +192,22 @@ def main() -> int:
         print(f"SKIP: {prepared}; exit 2")
         return 2
     out, config_path, config = prepared
+    left = time_left(STARTED_AT)
+    if left is not None and left <= 0:  # no time left for a run: do not even start looking for a device
+        print(f"SKIP: flag-fixes verify's deadline has already passed ({left:.0f} s left); the device was not "
+              f"probed; exit 2")
+        return 2
     try:
         import torch  # noqa: F401
     except Exception as error:
         print(f"SKIP: torch not importable ({type(error).__name__}); exit 2")
         return 2
-    probe = subprocess.run(
-        [sys.executable, "-c", "import torch,sys; sys.exit(0 if torch.cuda.is_available() else 3)"],
-        capture_output=True, text=True, timeout=600,
-    )
-    if probe.returncode != 0:
+    # inside the same deadline as the job: not started once it has passed, ended before verify kills this launcher
+    probe, reason = run_probe([sys.executable, "-c", DEVICE_PROBE], STARTED_AT)
+    if reason is not None:
+        print(f"SKIP: {reason}; exit 2")
+        return 2
+    if probe != 0:
         print("SKIP: no CUDA device for the trainer; exit 2")
         return 2
 

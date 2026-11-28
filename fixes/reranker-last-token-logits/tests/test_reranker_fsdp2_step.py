@@ -28,7 +28,6 @@ import argparse
 import json
 import os
 import re
-import subprocess
 import sys
 import tempfile
 import time
@@ -36,7 +35,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from _torchrun_job import limit_visible_devices, run_job  # noqa: E402
+from _torchrun_job import DEVICE_PROBE, limit_visible_devices, run_job, run_probe  # noqa: E402
 
 STARTED_AT = time.time()  # the clock for flag-fixes verify's time budget starts here
 
@@ -73,12 +72,10 @@ def main() -> int:
     layers = args.layers or (2 if args.device == "cpu" else 4)
     hidden = args.hidden or (2048 if args.device == "cpu" else 4096)
     if args.device == "cuda":
-        probe = subprocess.run(
-            [sys.executable, "-c", "import torch,sys; sys.exit(0 if torch.cuda.is_available() else 3)"],
-            capture_output=True, text=True, timeout=600,
-        )
-        if probe.returncode != 0:
-            print("SKIP: no CUDA device; exit 2")
+        # inside the same deadline as the job: not started once it has passed, ended before verify kills this launcher
+        probe, reason = run_probe([sys.executable, "-c", DEVICE_PROBE], STARTED_AT)
+        if reason is not None or probe != 0:
+            print(f"SKIP: {reason or 'no CUDA device'}; exit 2")
             return 2
 
     if args.json:
@@ -96,7 +93,9 @@ def main() -> int:
         return relative if not relative.startswith("..") else str(path)
     for stale in out.parent.glob(out.name + ".rank*"):
         stale.unlink()
-    log_path = out.with_suffix(".log")
+    # not <stem>.log: a caller who redirects the launcher's output to <stem>.log must not have
+    # that file truncated when the job's log is created
+    log_path = out.with_suffix(".torchrun.log")
 
     env = dict(os.environ)
     # an explicit CUDA_VISIBLE_DEVICES is cut to the rank count and mirrored to XPU; with the
