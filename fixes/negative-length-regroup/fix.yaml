@@ -16,11 +16,11 @@ target:
   baseline_commit: 89f342e690053e07dda845f1365089ec00464e09
 patches:
 - path: patches/negative-length-regroup.patch
-  sha256: d62ca27fb367c2f0f4ec89081275e0bfcc3370b63ab805b0c146131b678e4eb6
+  sha256: 3bb556213707ee248891a21f74a57110a13c719623fbb2cd1e97c9ca3a918528
 targets:
 - path: flagscale/train/losses/retrieval.py
   before_sha256: cd84e26f077dd6f5b292423f7a15a459240ad692bcb923da694b375ffe7bc3e1
-  after_sha256: 4dccf81895182a0a47a39dda2e1ba39a85d167fd1f59ec19e9e8c453fb4c5c48
+  after_sha256: 8acee30fcbd7759b17eb8496aed17c226495529c2ff3310645168796dd723982
   after_source: src/flagscale/train/losses/retrieval.py
 backends:
 - thead
@@ -33,26 +33,46 @@ validation:
     记录当前三步有效 token 为 94,012，填充后位置为 185,400（49.3% padding），
     但该比例只是批次填充比例；整步收益必须用重排后的 `Σ B×L`、`Σ B×L²` 和
     实际墙钟验证。
-  - 修复：`FLAGSCALE_NEGATIVE_LENGTH_REGROUP=1` 时把 30 条负例展平，用真实
-    `attention_mask` 长度稳定排序后重新分成 10 条/组；编码完成按原
-    `(query, negative slot)` 索引 scatter 回去。缺省路径、锚点/正例、标签、
-    优化器和梯度累积边界均不变。
+  - 修复：`FLAGSCALE_NEGATIVE_LENGTH_REGROUP=1` 时把全部负例展平，用真实
+    `attention_mask` 长度稳定排序后按原组大小重新分组；每组裁剪到组内最大
+    有效 token 长度，编码完成按原 `(query, negative slot)` 索引 scatter 回去。
+    `FLAGSCALE_NEGATIVE_LENGTH_REGROUP_PADDING=global` 仅用于保留全宽的 B 对照。
+    缺省路径、锚点/正例、标签、优化器和梯度累积边界均不变。
   - 边界：negative 键数量或列表长度不一致、没有 `attention_mask`、批次为空时
     自动回退原路径；回退不视为该模式收益。
-  - 本地回归：`tests/test_negative_length_regroup.py` PASS，缺省 4 次 tokenizer
-    调用，排序 3 次；确定性 mock 编码器下 loss 在 1e-7 内不变。该测试不使用
-    dropout、真实 BGE-M3 权重或设备，因此只证明索引回填语义，不是性能验收。
+  - 本地回归：`tests/test_negative_length_regroup.py` PASS。多维可训练 mock
+    记录位置编码/forward 形状，验证 legacy 69 -> candidate 48 个 padded
+    position、宽度 [12,11] -> [12,4]；逐条 embedding、槽位、logits、loss 和
+    梯度一致；故意交换两个负例的对照会失败。该测试不使用真实 BGE-M3 权重或设备。
   - PPU 最小功能 smoke：`BAAI/bge-m3` + T2Ranking triplet-15，3 行 × 2 个负例，
     legacy loss 1.4054532、regroup loss 1.4048704（绝对差 5.83e-4），调用数
     4 -> 3。这是最小 smoke，不是整步验收。
-  - PPU 微基准趋势：10 行 × 3 负例时 regroup 中位 +3.38 ms；30 行 × 3 负例时
-    中位 -7.74 ms；60 行 × 3 负例时中位 -6.04 ms。这不是原始训练入口的整步
-    结果，只能说明候选在更大 batch 下可能有收益。
-  - PPU 原始入口一步 A/B：`flagscale/train/train_retrieval.py`，legacy 4 次
-    交错运行中位 3.65s，regroup 中位 3.70s，差 +0.05s，在运行间波动内；
-    该结果不含多步训练、检索指标和长程梯度/参数验收。
-  - 阻断：ZW810E 整步 A/B 未运行；没有整步耗时、tokens/s、峰值显存、loss/
-    梯度/更新参数置信区间，不能判断该候选是否值得启用。
+  - PPU 微基准 A/B/C：A legacy / B 排序全宽 / C 排序按组裁剪。rows 10/30/60
+    中位 ms 分别为 A 293.63/770.48/1474.67，B 292.55/771.16/1478.31，
+    C 257.46/667.38/1233.07；B 不减少工作量，C 才减少并降低峰值显存。
+  - PPU 同批工作量：rows 10/30/60 下 C 的 `Σ B×L` 分别为 A 的
+    0.704/0.792/0.754，`Σ B×L²` 分别为 0.555/0.710/0.652。
+  - PPU 原始入口 A/B/C：每臂 1-step 预热后 3 个独立 4-step 进程（max_samples
+    160、16 micro、91,528 valid tokens）。中位 elapsed：A 7.50s、B 7.60s、
+    C 6.80s；C-A 三次配对均为 -0.700s。峰值显存中位 A 17.44GiB、
+    B 16.85GiB、C 14.79GiB。loss 差异来自 dropout 随机数分配变化。
+  - PPU 短程训练质量：seeds 42/43/44、3 epochs、每 run 30 optimizer steps。
+    内部 elapsed A 40.97s，C 35.47s；配对 C-A 均值 -5.50s，95% 区间
+    [-5.748, -5.252]s。train loss 均值 0.800917 -> 0.805366；validation
+    loss 中位均为 3.447917。这是短程质量对照，不是生产基准。
+  - PPU 检索指标：base/legacy/C 三个 checkpoint 在完整 1,486 个 test query、
+    3 个 hard negative 下 Recall@1 分别 0.73755/0.73957/0.73755，MRR 分别
+    0.84343/0.84455/0.84354，nDCG@10 分别 0.88300/0.88383/0.88308；
+    Recall@5/10/20 均为 1。C 相对 base 的 Recall@1 和 MRR 变化不超过
+    1.12e-4；rank 变化 15/1,486，属训练噪声量级。
+  - PPU 长程确定性状态：dropout=0、deterministic、seed 42、30 optimizer steps。
+    train loss 0.740241 -> 0.740066；checkpoint SHA-256 不同；391 个参数
+    张量中 319 个有累积差异，最大绝对差 4.57763671875e-05，无非有限值。
+  - PPU 分段归因：3 timed steps + 2 profiled steps。整步中位 1304.14ms ->
+    1141.34ms（-162.79ms）；backward -123.96ms，forward 纯设备 -29.70ms。
+    aten GEMM -141.79ms，attention -67.74ms；分组/拷贝开销被形状收益覆盖。
+  - 阻断：更大规模/多卡训练质量、更大检索集、更多独立入口与 trace 重复，
+    以及 HBM/矩阵单元计数器仍未完成；不能提升 hardware_status 或 deployable。
   commands:
   - name: negative-length-regroup-regression
     script: tests/test_negative_length_regroup.py
@@ -61,10 +81,13 @@ validation:
     env:
       PYTHONPATH: '{target}'
 notes:
-- 本条目是 PR8 第 58 轮提出的“同一微批负例按长度重分组”候选；尚未取得
-  ZW810E 结果，必须保持 draft、deployable=false、hardware_status=unverified。
+- 本条目是 PR8 第 58 轮提出的候选；第 60/61 轮已修正按组裁剪，并取得 4-step
+  与 30-step 短程正收益及中性质量信号，但未完成整体验收，必须保持 draft、
+  deployable=false、hardware_status=unverified。
 - 环境开关只接受 `1/true/on`；`0/false/off/unset/未知值` 都走原路径。
 - tests/bench_negative_length_regroup_ppu.py 是真实模型 forward/backward
   微基准，不是原始训练入口；结果不能直接当作整步收益。
+- 第 60/61 轮结果见 `results/summary_r60.json` 和 `results/summary_r61.json`；
+  入口内部计时由日志按 0.1s 分辨率报告，且包含入口的最终 validation。
 installation_status: source-checked
 upstream_issue: https://github.com/FLAG-OP/flag-fixes/issues/7

@@ -72,17 +72,25 @@ def _negative_length_regroup_embeddings(
     device: torch.device,
     negative_keys: list[str],
 ) -> list[Tensor] | None:
-    """Encode hard negatives in token-length-similar groups without changing pairs.
+    """Encode length-similar hard negatives with per-group sequence widths.
 
     The flag is opt-in so A/B runs can compare the original negative slots with
     the regrouped candidate. Each flattened candidate keeps a stable original
     index; after encoding it is scattered back to that index, so the loss sees
-    the same anchor/positive/negative association and only the forward grouping
-    changes. The fixed group size preserves the original number of forward calls.
+    the same anchor/positive/negative association. Each group is cropped to its
+    own maximum valid token length rather than retaining the global padded
+    width. `FLAGSCALE_NEGATIVE_LENGTH_REGROUP_PADDING=global` is a diagnostic
+    mode that retains the full width. The fixed group size preserves the
+    original number of forward calls.
     """
 
     mode = os.environ.get("FLAGSCALE_NEGATIVE_LENGTH_REGROUP", "0").strip().lower()
     if mode not in {"1", "true", "on"}:
+        return None
+    padding_mode = os.environ.get(
+        "FLAGSCALE_NEGATIVE_LENGTH_REGROUP_PADDING", "crop"
+    ).strip().lower()
+    if padding_mode not in {"crop", "global"}:
         return None
     if not negative_keys:
         return []
@@ -97,21 +105,33 @@ def _negative_length_regroup_embeddings(
     features = unwrap_model(model).prepare_embedding_inputs(texts)
     if not isinstance(features, Mapping) or "attention_mask" not in features:
         return None
-    tensor_features = {
-        key: value for key, value in features.items() if isinstance(value, Tensor)
-    }
-    if not tensor_features or not isinstance(tensor_features["attention_mask"], Tensor):
+    attention_mask = features.get("attention_mask")
+    if not isinstance(attention_mask, Tensor):
         return None
+    sequence_width = attention_mask.shape[1]
 
-    token_lengths = tensor_features["attention_mask"].sum(dim=-1).tolist()
+    token_lengths = attention_mask.sum(dim=-1).tolist()
     order = sorted(range(len(texts)), key=lambda index: (-token_lengths[index], index))
 
     flat_embeddings: list[Tensor | None] = [None] * len(order)
     for start in range(0, len(order), group_size):
         indices = order[start : start + group_size]
-        grouped_features = {
-            key: value[indices] for key, value in tensor_features.items()
-        }
+        group_mask = attention_mask[indices]
+        group_width = int(group_mask.sum(dim=-1).max().item())
+        grouped_features: dict[str, Any] = {}
+        for key, value in features.items():
+            if isinstance(value, Tensor):
+                grouped_value = value[indices]
+                if (
+                    padding_mode == "crop"
+                    and grouped_value.ndim >= 2
+                    and grouped_value.shape[1] == sequence_width
+                    and group_width < sequence_width
+                ):
+                    grouped_value = grouped_value[:, :group_width]
+                grouped_features[key] = grouped_value
+            else:
+                grouped_features[key] = value
         grouped_embeddings = _embedding_from_prepared(
             model, grouped_features, device
         )

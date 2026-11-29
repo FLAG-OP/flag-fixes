@@ -1,6 +1,19 @@
 # Results
 
-`ppu_bge_m3_*_seed42.json` files are forward/backward microbenchmark results on
-PPU-ZW810E using real `BAAI/bge-m3` weights and the T2Ranking triplet-15 parquet
-shard. They are not full training-entry A/B results and must not be used to mark
-the fix deployable.
+`ppu_bge_m3_legacy_*` and `ppu_bge_m3_regroup_*` files are forward/backward
+microbenchmark results on PPU-ZW810E using real `BAAI/bge-m3` weights and the
+T2Ranking triplet-15 parquet shard. They are not full training-entry A/B results
+and must not be used to mark the fix deployable.
+
+`ppu_bge_m3_abc_work_*` files are tokenizer-derived A/B/C workload estimates.
+`ppu_bge_m3_entry_abc_*` files contain the corrected original-entry four-step
+A/B/C runs and input fingerprints. `summary_r60.json` is the current aggregate;
+`summary_r59.json` and the earlier one-step files are historical evidence for
+the superseded global-padding implementation. None of these results change the
+draft/non-deployable status.
+
+`ppu_bge_m3_short_training_3ep_runs.json`, `ppu_bge_m3_retrieval_*_full.json`,
+`ppu_bge_m3_deterministic_param_diff_30steps.json`, `*_segments_r60.json`, and
+`summary_r61.json` add short-horizon quality, retrieval metrics, long-horizon
+deterministic state, and segment attribution. They still do not mark the fix
+deployable.

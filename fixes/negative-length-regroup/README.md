@@ -20,5 +20,10 @@ to `0`) for the original-order A arm. This change only changes how candidates
 are grouped for forward calls; it does not alter the dataset order, loss labels,
 optimizer, or gradient-accumulation boundary.
 
-The device A/B is not complete. Do not enable this in production and do not
-treat the local regression as a performance validation.
+Round 60 corrected the key implementation error: each sorted group is now
+cropped to its own maximum valid token length. On ZW810E, the corrected C arm
+reduced four-step original-entry runs from 7.5 s to 6.8 s and 30-update
+short-training runs from 41.0 s to 35.5 s. A 256-query retrieval check showed
+identical ranks, while deterministic 30-update parameters accumulated small
+shape-dependent differences. Broader training/evaluation and hardware counters
+remain outstanding; do not enable this in production yet.

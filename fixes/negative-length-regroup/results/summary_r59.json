@@ -1,0 +1,398 @@
+{
+  "schema_version": 1,
+  "round": 59,
+  "generated_at_utc": "2026-11-28T06:47:10.138846+00:00",
+  "scope": "negative-length-regroup candidate validation; not a deployment result",
+  "source": {
+    "pr8_head_commit": "9588f9b25307989fb7076f5b6d3990b56e15945d",
+    "flagscale_train_retrieval_sha256": "5ee57573698129e1a2e3d5f7cdb6b5e8768fe9fc60c59369c95cc52eb51127df",
+    "candidate_loss_source_sha256": "4dccf81895182a0a47a39dda2e1ba39a85d167fd1f59ec19e9e8c453fb4c5c48"
+  },
+  "environment": {
+    "device": "cuda:6",
+    "device_name": "PPU-ZW810E",
+    "torch_version": "2.10.0",
+    "model_path": "/root/flag-fixes/.cache/ppu-test/model",
+    "model_config_sha256": "26159e7ad065073448460117eb24b7a4572f6f4e78eadff65dc0a11c052449fa",
+    "model_weights_sha256": "b5e0ce3470abf5ef3831aa1bd5553b486803e83251590ab7ff35a117cf6aad38",
+    "data_path": "/root/flag-fixes/.cache/ppu-test/data/triplet-15/train-00000-of-00011.parquet",
+    "data_sha256": "4d92878ea8cadbe96051f9cfadd03c163d16fa68044893ae7609e8952eeaa519",
+    "data_bytes": 87796150
+  },
+  "workloads": [
+    {
+      "rows": 10,
+      "negatives": 3,
+      "max_length": 256,
+      "legacy_sum_b_times_l": 7680,
+      "regroup_sum_b_times_l": 5410,
+      "legacy_sum_b_times_l_squared": 1966080,
+      "regroup_sum_b_times_l_squared": 1091130,
+      "delta_regroup_minus_legacy_sum_b_times_l": -2270,
+      "sum_b_times_l_ratio": 0.7044270833333334,
+      "delta_regroup_minus_legacy_sum_b_times_l_squared": -874950,
+      "sum_b_times_l_squared_ratio": 0.5549774169921875,
+      "source": "ppu_bge_m3_negative_work_rows10_seed42.json"
+    },
+    {
+      "rows": 30,
+      "negatives": 3,
+      "max_length": 256,
+      "legacy_sum_b_times_l": 23040,
+      "regroup_sum_b_times_l": 18240,
+      "legacy_sum_b_times_l_squared": 5898240,
+      "regroup_sum_b_times_l_squared": 4189680,
+      "delta_regroup_minus_legacy_sum_b_times_l": -4800,
+      "sum_b_times_l_ratio": 0.7916666666666666,
+      "delta_regroup_minus_legacy_sum_b_times_l_squared": -1708560,
+      "sum_b_times_l_squared_ratio": 0.7103271484375,
+      "source": "ppu_bge_m3_negative_work_rows30_seed42.json"
+    },
+    {
+      "rows": 60,
+      "negatives": 3,
+      "max_length": 256,
+      "legacy_sum_b_times_l": 46080,
+      "regroup_sum_b_times_l": 34740,
+      "legacy_sum_b_times_l_squared": 11796480,
+      "regroup_sum_b_times_l_squared": 7692780,
+      "delta_regroup_minus_legacy_sum_b_times_l": -11340,
+      "sum_b_times_l_ratio": 0.75390625,
+      "delta_regroup_minus_legacy_sum_b_times_l_squared": -4103700,
+      "sum_b_times_l_squared_ratio": 0.6521250406901041,
+      "source": "ppu_bge_m3_negative_work_rows60_seed42.json"
+    }
+  ],
+  "microbenchmark": [
+    {
+      "rows": 10,
+      "negatives": 3,
+      "max_length": 256,
+      "pairs": [
+        {
+          "seed": 42,
+          "legacy": {
+            "total_ms_median": 320.84342394955456,
+            "total_ms_mean": 323.3869106275961,
+            "peak_memory_bytes": 9453267456,
+            "loss": 0.6055221557617188,
+            "grad_norm": 13.5625
+          },
+          "regroup": {
+            "total_ms_median": 324.22573457006365,
+            "total_ms_mean": 325.8278858149424,
+            "peak_memory_bytes": 9453267456,
+            "loss": 0.6055221557617188,
+            "grad_norm": 13.5625
+          },
+          "delta_regroup_minus_legacy_total_ms": 3.382310620509088,
+          "delta_regroup_minus_legacy_peak_memory_bytes": 0,
+          "delta_regroup_minus_legacy_loss": 0.0,
+          "delta_regroup_minus_legacy_grad_norm": 0.0
+        },
+        {
+          "seed": 43,
+          "legacy": {
+            "total_ms_median": 318.69977503083646,
+            "total_ms_mean": 319.75365304388106,
+            "peak_memory_bytes": 9476777472,
+            "loss": 0.9674432873725891,
+            "grad_norm": 16.5
+          },
+          "regroup": {
+            "total_ms_median": 320.97841857466847,
+            "total_ms_mean": 321.4296528371051,
+            "peak_memory_bytes": 9475180032,
+            "loss": 0.9698660969734192,
+            "grad_norm": 16.375
+          },
+          "delta_regroup_minus_legacy_total_ms": 2.278643543832004,
+          "delta_regroup_minus_legacy_peak_memory_bytes": -1597440,
+          "delta_regroup_minus_legacy_loss": 0.002422809600830078,
+          "delta_regroup_minus_legacy_grad_norm": -0.125
+        },
+        {
+          "seed": 44,
+          "legacy": {
+            "total_ms_median": 323.06154863908887,
+            "total_ms_mean": 321.64582712575793,
+            "peak_memory_bytes": 9468913152,
+            "loss": 0.6357175707817078,
+            "grad_norm": 21.875
+          },
+          "regroup": {
+            "total_ms_median": 315.38093253038824,
+            "total_ms_mean": 314.433756377548,
+            "peak_memory_bytes": 9466840576,
+            "loss": 0.6355823278427124,
+            "grad_norm": 22.125
+          },
+          "delta_regroup_minus_legacy_total_ms": -7.680616108700633,
+          "delta_regroup_minus_legacy_peak_memory_bytes": -2072576,
+          "delta_regroup_minus_legacy_loss": -0.00013524293899536133,
+          "delta_regroup_minus_legacy_grad_norm": 0.25
+        },
+        {
+          "seed": 45,
+          "legacy": {
+            "total_ms_median": 293.80614950787276,
+            "total_ms_mean": 294.44314481224865,
+            "peak_memory_bytes": 9302935040,
+            "loss": 0.9702385067939758,
+            "grad_norm": 16.25
+          },
+          "regroup": {
+            "total_ms_median": 323.13092495314777,
+            "total_ms_mean": 322.1411161124706,
+            "peak_memory_bytes": 9430193664,
+            "loss": 0.9702385067939758,
+            "grad_norm": 16.25
+          },
+          "delta_regroup_minus_legacy_total_ms": 29.32477544527501,
+          "delta_regroup_minus_legacy_peak_memory_bytes": 127258624,
+          "delta_regroup_minus_legacy_loss": 0.0,
+          "delta_regroup_minus_legacy_grad_norm": 0.0
+        },
+        {
+          "seed": 46,
+          "legacy": {
+            "total_ms_median": 313.2885484956205,
+            "total_ms_mean": 316.0281297750771,
+            "peak_memory_bytes": 9241439744,
+            "loss": 0.5173673629760742,
+            "grad_norm": 13.75
+          },
+          "regroup": {
+            "total_ms_median": 325.29798499308527,
+            "total_ms_mean": 328.56408425141126,
+            "peak_memory_bytes": 9436489216,
+            "loss": 0.5173673629760742,
+            "grad_norm": 13.75
+          },
+          "delta_regroup_minus_legacy_total_ms": 12.009436497464776,
+          "delta_regroup_minus_legacy_peak_memory_bytes": 195049472,
+          "delta_regroup_minus_legacy_loss": 0.0,
+          "delta_regroup_minus_legacy_grad_norm": 0.0
+        }
+      ],
+      "n": 5,
+      "total_ms_delta_mean": 7.862909999676049,
+      "total_ms_delta_sd": 13.88043908644556,
+      "total_ms_delta_ci95_t": [
+        -9.371931498054426,
+        25.097751497406524
+      ]
+    },
+    {
+      "rows": 30,
+      "negatives": 3,
+      "max_length": 256,
+      "pairs": [
+        {
+          "seed": 42,
+          "legacy": {
+            "total_ms_median": 790.9658715361729,
+            "total_ms_mean": 791.711174021475,
+            "peak_memory_bytes": 26830170624,
+            "loss": 0.49153485894203186,
+            "grad_norm": 7.8125
+          },
+          "regroup": {
+            "total_ms_median": 783.2235534442589,
+            "total_ms_mean": 785.6043233070523,
+            "peak_memory_bytes": 26830170624,
+            "loss": 0.49153485894203186,
+            "grad_norm": 7.8125
+          },
+          "delta_regroup_minus_legacy_total_ms": -7.742318091914058,
+          "delta_regroup_minus_legacy_peak_memory_bytes": 0,
+          "delta_regroup_minus_legacy_loss": 0.0,
+          "delta_regroup_minus_legacy_grad_norm": 0.0
+        }
+      ],
+      "n": 1,
+      "total_ms_delta_mean": -7.742318091914058,
+      "total_ms_delta_ci95_t": null,
+      "limitation": "single seed; interval not estimable"
+    },
+    {
+      "rows": 60,
+      "negatives": 3,
+      "max_length": 256,
+      "pairs": [
+        {
+          "seed": 42,
+          "legacy": {
+            "total_ms_median": 1509.8753520287573,
+            "total_ms_mean": 1511.4524976350367,
+            "peak_memory_bytes": 50822420992,
+            "loss": 0.6530522704124451,
+            "grad_norm": 7.375
+          },
+          "regroup": {
+            "total_ms_median": 1503.8339744787663,
+            "total_ms_mean": 1503.909655380994,
+            "peak_memory_bytes": 50822420992,
+            "loss": 0.6530522704124451,
+            "grad_norm": 7.375
+          },
+          "delta_regroup_minus_legacy_total_ms": -6.041377549991012,
+          "delta_regroup_minus_legacy_peak_memory_bytes": 0,
+          "delta_regroup_minus_legacy_loss": 0.0,
+          "delta_regroup_minus_legacy_grad_norm": 0.0
+        }
+      ],
+      "n": 1,
+      "total_ms_delta_mean": -6.041377549991012,
+      "total_ms_delta_ci95_t": null,
+      "limitation": "single seed; interval not estimable"
+    }
+  ],
+  "entry_ab": {
+    "runs_file": "ppu_bge_m3_entry_ab_r59_runs.json",
+    "input_file": "ppu_bge_m3_entry_inputs_seed42.json",
+    "config": {
+      "batch_size": 10,
+      "gradient_accumulation_steps": 4,
+      "epochs": 1,
+      "optimizer_steps": 1,
+      "seed": 42,
+      "valid_tokens_total": 18454,
+      "dropout": "original model default 0.1",
+      "interleaving": "legacy,regroup repeated for 5 process pairs"
+    },
+    "internal_elapsed_s": {
+      "legacy": {
+        "n": 5,
+        "median_s": 3.6,
+        "mean_s": 3.66,
+        "min_s": 3.6,
+        "max_s": 3.9,
+        "valid_tokens_per_s_median": 5126.111111111111
+      },
+      "regroup": {
+        "n": 5,
+        "median_s": 3.7,
+        "mean_s": 3.72,
+        "min_s": 3.6,
+        "max_s": 3.9,
+        "valid_tokens_per_s_median": 4987.5675675675675
+      },
+      "paired_delta_regroup_minus_legacy": {
+        "mean_s": 0.06000000000000005,
+        "sd_s": 0.18165902124584934,
+        "ci95_t": [
+          -0.16555946669312482,
+          0.28555946669312493
+        ]
+      },
+      "paired_deltas": [
+        -0.19999999999999973,
+        0.2999999999999998,
+        0.0,
+        0.10000000000000009,
+        0.10000000000000009
+      ]
+    },
+    "external_elapsed_s_including_checkpoint": {
+      "legacy": {
+        "n": 5,
+        "median_s": 3.6,
+        "mean_s": 3.66,
+        "min_s": 3.6,
+        "max_s": 3.9,
+        "valid_tokens_per_s_median": null
+      },
+      "regroup": {
+        "n": 5,
+        "median_s": 3.7,
+        "mean_s": 3.72,
+        "min_s": 3.6,
+        "max_s": 3.9,
+        "valid_tokens_per_s_median": null
+      },
+      "paired_delta_regroup_minus_legacy": {
+        "mean_s": -0.035476064682006835,
+        "sd_s": 0.33566378749932474,
+        "ci95_t": [
+          -0.45225770523745495,
+          0.3813055758734413
+        ]
+      },
+      "limitation": "includes model load and 1.1 GiB checkpoint save; internal entry timing is primary"
+    },
+    "losses": {
+      "legacy_train": 1.40277099609375,
+      "legacy_test": 2.24349,
+      "regroup_train": 1.4759948551654816,
+      "regroup_test": 2.221029,
+      "train_delta_regroup_minus_legacy": 0.07322385907173157,
+      "test_delta_regroup_minus_legacy": -0.022460999999999842
+    },
+    "peak_memory_bytes_nvidia_smi": [
+      {
+        "arm": "legacy",
+        "returncode": 0,
+        "wall_elapsed_s": 14.50585425994359,
+        "peak_memory_bytes_nvidia_smi": 12868124672,
+        "train_loss": 1.40277099609375,
+        "validation_loss": 3.4479167461395264,
+        "test_loss": 2.2434895038604736,
+        "stderr_tail": "`torch_dtype` is deprecated! Use `dtype` instead!\n/usr/local/lib/python3.12/site-packages/megatron/core/tensor_parallel/layers.py:219: FutureWarning: `torch.cuda.amp.custom_fwd(args...)` is deprecated. Please use `torch.amp.custom_fwd(args..., device_type='cuda')` instead.\n  @custom_fwd\n/usr/local/lib/python3.12/site-packages/megatron/core/tensor_parallel/layers.py:249: FutureWarning: `torch.cuda.amp.custom_bwd(args...)` is deprecated. Please use `torch.amp.custom_bwd(args..., device_type='cuda')` instead.\n  @custom_bwd\n/usr/local/lib/python3.12/site-packages/deepspeed/runtime/zero/linear.py:47: FutureWarning: `torch.cuda.amp.custom_fwd(args...)` is deprecated. Please use `torch.amp.custom_fwd(args..., device_type='cuda')` instead.\n  @autocast_custom_fwd\n/usr/local/lib/python3.12/site-packages/deepspeed/runtime/zero/linear.py:66: FutureWarning: `torch.cuda.amp.custom_bwd(args...)` is deprecated. Please use `torch.amp.custom_bwd(args..., device_type='cuda')` instead.\n  @autocast_custom_bwd\n"
+      },
+      {
+        "arm": "regroup",
+        "returncode": 0,
+        "wall_elapsed_s": 14.579474944155663,
+        "peak_memory_bytes_nvidia_smi": 14420017152,
+        "train_loss": 1.4759948551654816,
+        "validation_loss": 3.4479167461395264,
+        "test_loss": 2.2210285663604736,
+        "stderr_tail": "`torch_dtype` is deprecated! Use `dtype` instead!\n/usr/local/lib/python3.12/site-packages/megatron/core/tensor_parallel/layers.py:219: FutureWarning: `torch.cuda.amp.custom_fwd(args...)` is deprecated. Please use `torch.amp.custom_fwd(args..., device_type='cuda')` instead.\n  @custom_fwd\n/usr/local/lib/python3.12/site-packages/megatron/core/tensor_parallel/layers.py:249: FutureWarning: `torch.cuda.amp.custom_bwd(args...)` is deprecated. Please use `torch.amp.custom_bwd(args..., device_type='cuda')` instead.\n  @custom_bwd\n/usr/local/lib/python3.12/site-packages/deepspeed/runtime/zero/linear.py:47: FutureWarning: `torch.cuda.amp.custom_fwd(args...)` is deprecated. Please use `torch.amp.custom_fwd(args..., device_type='cuda')` instead.\n  @autocast_custom_fwd\n/usr/local/lib/python3.12/site-packages/deepspeed/runtime/zero/linear.py:66: FutureWarning: `torch.cuda.amp.custom_bwd(args...)` is deprecated. Please use `torch.amp.custom_bwd(args..., device_type='cuda')` instead.\n  @autocast_custom_bwd\n"
+      }
+    ]
+  },
+  "deterministic_dropout_off": {
+    "source": "ppu_bge_m3_entry_deterministic_param_diff.json",
+    "config": {
+      "dropout_prob": 0.0,
+      "attention_dropout_prob": 0.0,
+      "deterministic": true,
+      "seed": 42
+    },
+    "summary": {
+      "legacy": {
+        "arm": "legacy",
+        "train_loss": 1.4640014469623566,
+        "validation_loss": 3.4479167461395264,
+        "test_loss": 2.2210285663604736,
+        "checkpoint_sha256": "4b930de90d29f4ab5a0a7d0cf22ef6613da592d02229f8678af74eeaec7c34e6",
+        "checkpoint_bytes": 1135554736
+      },
+      "regroup": {
+        "arm": "regroup",
+        "train_loss": 1.4640014469623566,
+        "validation_loss": 3.4479167461395264,
+        "test_loss": 2.2418620586395264,
+        "checkpoint_sha256": "f40bb4add7486d4de098138444767d1abcb1f0e82905d7a7e767236f843a7974",
+        "checkpoint_bytes": 1135554736
+      },
+      "train_loss_equal": true,
+      "validation_loss_equal": true,
+      "test_loss_delta_regroup_minus_legacy": 0.020833492279052734,
+      "parameter_tensor_count": 391,
+      "parameter_element_count": 567754752,
+      "different_tensor_count": 134,
+      "different_element_count_max_upper_bound": 291504128,
+      "max_abs_overall": 2.384185791015625e-07,
+      "nonfinite_tensor_count": 0
+    }
+  },
+  "commands": [
+    "PYTHONPATH=fixes/negative-length-regroup/src:src python fixes/negative-length-regroup/tests/test_negative_length_regroup.py",
+    "python fixes/negative-length-regroup/tests/bench_negative_length_regroup_ppu.py --model .cache/ppu-test/model --data .cache/ppu-test/data/triplet-15/train-00000-of-00011.parquet --mode <legacy|regroup> --device 6 --rows <10|30|60> --seed <42..46> --output <results/*.json>",
+    "python fixes/negative-length-regroup/tests/analyze_negative_length_work.py --model .cache/ppu-test/model --data .cache/ppu-test/data/triplet-15/train-00000-of-00011.parquet --benchmark <legacy-result.json> --output <work-result.json>",
+    "CUDA_VISIBLE_DEVICES=6 PYTHONPATH=/root/FlagScale-gh FLAGSCALE_NEGATIVE_LENGTH_REGROUP=<unset|1> python /root/FlagScale-gh/flagscale/train/train_retrieval.py --config-file <config.yaml>"
+  ],
+  "decision": "Do not deploy. Padding work decreases in the microbenchmark, but the one optimizer-step whole-entry wall clock is not a stable improvement and the deterministic candidate changes 134/391 parameter tensors (max_abs 2.384185791015625e-07)."
+}

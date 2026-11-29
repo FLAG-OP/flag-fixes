@@ -44,6 +44,7 @@ class CLSEncoder(torch.nn.Module):
         self.model = model
         self.tokenizer = tokenizer
         self.max_length = int(max_length)
+        self.input_shapes = []
 
     def prepare_embedding_inputs(self, inputs: list[str]):
         return self.tokenizer(
@@ -55,11 +56,21 @@ class CLSEncoder(torch.nn.Module):
         )
 
     def forward(self, features):
+        attention_mask = features["attention_mask"]
+        self.input_shapes.append(
+            {
+                "batch_size": int(attention_mask.shape[0]),
+                "sequence_width": int(attention_mask.shape[1]),
+                "valid_tokens": int(attention_mask.sum().item()),
+                "padded_positions": int(attention_mask.numel()),
+            }
+        )
         output = self.model(**features, return_dict=True)
         return {"sentence_embedding": output.last_hidden_state[:, 0]}
 
 
 def timed_round(loss_module, model, batch, device, temperature: float):
+    model.input_shapes.clear()
     model.zero_grad(set_to_none=True)
     torch.cuda.synchronize(device)
     started = time.perf_counter()
@@ -83,6 +94,7 @@ def timed_round(loss_module, model, batch, device, temperature: float):
         "total_ms": (finished - started) * 1000,
         "forward_ms": (backward_started - started) * 1000,
         "backward_ms": (finished - backward_started) * 1000,
+        "input_shapes": list(model.input_shapes),
     }
 
 
@@ -100,7 +112,11 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--model", required=True)
     parser.add_argument("--data", required=True)
-    parser.add_argument("--mode", choices=["legacy", "regroup"], required=True)
+    parser.add_argument(
+        "--mode",
+        choices=["legacy", "regroup_full", "regroup_crop"],
+        required=True,
+    )
     parser.add_argument("--device", type=int, default=0)
     parser.add_argument("--rows", type=int, default=10)
     parser.add_argument("--negatives", type=int, default=3)
@@ -145,8 +161,13 @@ def main() -> int:
     loss_module = load_loss_module()
 
     os.environ.pop("FLAGSCALE_NEGATIVE_LENGTH_REGROUP", None)
-    if args.mode == "regroup":
+    if args.mode in {"regroup_full", "regroup_crop"}:
         os.environ["FLAGSCALE_NEGATIVE_LENGTH_REGROUP"] = "1"
+        os.environ["FLAGSCALE_NEGATIVE_LENGTH_REGROUP_PADDING"] = (
+            "global" if args.mode == "regroup_full" else "crop"
+        )
+    else:
+        os.environ.pop("FLAGSCALE_NEGATIVE_LENGTH_REGROUP_PADDING", None)
 
     for _ in range(args.warmup):
         timed_round(loss_module, encoder, batch, device, args.temperature)
@@ -179,6 +200,11 @@ def main() -> int:
         "forward_ms": summarize([round_item["forward_ms"] for round_item in rounds]),
         "backward_ms": summarize([round_item["backward_ms"] for round_item in rounds]),
         "raw_rounds": rounds,
+        "negative_padding_mode": (
+            "global"
+            if args.mode == "regroup_full"
+            else "crop" if args.mode == "regroup_crop" else "slot-native"
+        ),
     }
 
     text = json.dumps(result, indent=2)

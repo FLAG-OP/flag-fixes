@@ -37,43 +37,126 @@ def load_loss_module():
     return module
 
 
-class LengthEncoder(nn.Module):
+class RecordedTokenEncoder(nn.Module):
+    """Token-dependent trainable encoder whose output ignores padding width."""
+
     def __init__(self) -> None:
         super().__init__()
         self.prepare_calls = 0
+        self.forward_shapes: list[tuple[int, int, int]] = []
+        self.token_embedding = nn.Embedding(32, 4)
+        self.position_embedding = nn.Embedding(16, 4)
+        self.projection = nn.Linear(4, 4, bias=False)
+        self.tokens = [
+            "a",
+            "p",
+            "n1",
+            "n2",
+            "n3",
+            "n4",
+            "n5",
+            "n6",
+            "n7",
+            "n8",
+            "n9",
+            "n10",
+            "n11",
+            "n12",
+        ]
+        self.token_to_id = {token: index for index, token in enumerate(self.tokens)}
 
     def prepare_embedding_inputs(self, inputs: list[str]) -> dict[str, torch.Tensor]:
         self.prepare_calls += 1
-        lengths = torch.tensor([len(text.split()) for text in inputs], dtype=torch.long)
-        width = int(lengths.max().item())
-        input_ids = torch.arange(1, width + 1).unsqueeze(0).repeat(len(inputs), 1)
-        attention_mask = (
-            torch.arange(width).unsqueeze(0) < lengths.unsqueeze(1)
-        ).long()
+        token_rows = [
+            [self.token_to_id[token] for token in text.split()] for text in inputs
+        ]
+        width = max(len(tokens) for tokens in token_rows)
+        input_ids = torch.full((len(inputs), width), self.token_to_id["p"])
+        attention_mask = torch.zeros(len(inputs), width, dtype=torch.long)
+        for row_index, tokens in enumerate(token_rows):
+            input_ids[row_index, : len(tokens)] = torch.tensor(tokens)
+            attention_mask[row_index, : len(tokens)] = 1
         return {"input_ids": input_ids, "attention_mask": attention_mask}
 
     def forward(self, features: dict[str, torch.Tensor]) -> dict[str, torch.Tensor]:
-        lengths = features["attention_mask"].sum(dim=-1)
-        return {"sentence_embedding": lengths.unsqueeze(-1).float()}
+        input_ids = features["input_ids"]
+        attention_mask = features["attention_mask"]
+        batch_size, width = attention_mask.shape
+        self.forward_shapes.append(
+            (batch_size, width, int(attention_mask.sum().item()))
+        )
+        positions = torch.arange(width).unsqueeze(0).expand(batch_size, -1)
+        hidden = self.token_embedding(input_ids) + self.position_embedding(positions)
+        pooled = (hidden * attention_mask.unsqueeze(-1)).sum(dim=1)
+        pooled = pooled / attention_mask.sum(dim=1, keepdim=True)
+        return {"sentence_embedding": self.projection(pooled)}
+
+
+class SwappedEncoder(RecordedTokenEncoder):
+    """Deliberately return the first two group rows in the wrong order."""
+
+    def forward(self, features: dict[str, torch.Tensor]) -> dict[str, torch.Tensor]:
+        output = super().forward(features)
+        embeddings = output["sentence_embedding"]
+        if embeddings.shape[0] > 1:
+            embeddings = embeddings.clone()
+            embeddings[[0, 1]] = embeddings[[1, 0]]
+            output["sentence_embedding"] = embeddings
+        return output
 
 
 def make_batch() -> dict[str, list[str]]:
     return {
-        "anchor": ["a " * 4, "a " * 9, "a " * 2],
+        "anchor": ["a a a a", "a " * 9, "a a"],
         "positive": ["p " * 5, "p " * 3, "p " * 8],
-        "negative_1": ["n1 " * 12, "n1 " * 1, "n1 " * 7],
-        "negative_2": ["n2 " * 2, "n2 " * 11, "n2 " * 4],
+        "negative_1": ["n1 " * 12, "n1", "n1 " * 7],
+        "negative_2": ["n1 n1", "n2 " * 11, "n2 " * 4],
     }
 
 
-def run_once(loss_module, env_value: str | None) -> tuple[float, int]:
+def set_mode(value: str | None) -> None:
     os.environ.pop("FLAGSCALE_NEGATIVE_LENGTH_REGROUP", None)
-    if env_value is not None:
-        os.environ["FLAGSCALE_NEGATIVE_LENGTH_REGROUP"] = env_value
-    model = LengthEncoder()
-    batch = make_batch()
-    loss = loss_module.embedding_loss(model, batch, torch.device("cpu"), 0.05)
-    return float(loss.detach()), model.prepare_calls
+    if value is not None:
+        os.environ["FLAGSCALE_NEGATIVE_LENGTH_REGROUP"] = value
+
+
+def expected_embeddings(
+    loss_module, model: RecordedTokenEncoder, batch: dict[str, list[str]]
+) -> torch.Tensor:
+    negative_keys = sorted(key for key in batch if key.startswith("negative"))
+    texts = [text for key in negative_keys for text in batch[key]]
+    embeddings = []
+    for text in texts:
+        features = model.prepare_embedding_inputs([text])
+        embeddings.append(
+            loss_module._embedding_from_prepared(
+                model, features, torch.device("cpu")
+            )
+        )
+    return torch.cat(embeddings, dim=0)
+
+
+def logits_for(
+    loss_module, model: RecordedTokenEncoder, batch: dict[str, list[str]]
+) -> torch.Tensor:
+    device = torch.device("cpu")
+    with torch.no_grad():
+        anchors = loss_module.embedding_batch(model, batch["anchor"], device)
+        positives = loss_module.embedding_batch(model, batch["positive"], device)
+        negative_keys = sorted(key for key in batch if key.startswith("negative"))
+        negatives = loss_module._negative_length_regroup_embeddings(
+            model, batch, device, negative_keys
+        )
+        candidates = torch.cat([positives, *negatives], dim=0)
+        return anchors @ candidates.T / 0.05
+
+
+def total_positions(model: RecordedTokenEncoder) -> int:
+    return sum(batch_size * width for batch_size, width, _ in model.forward_shapes)
+
+
+def copy_state(source: nn.Module, target: nn.Module) -> None:
+    target.load_state_dict(source.state_dict())
 
 
 def main() -> int:
@@ -82,27 +165,112 @@ def main() -> int:
         return 1
 
     loss_module = load_loss_module()
-    legacy_loss, legacy_calls = run_once(loss_module, None)
-    regrouped_loss, regrouped_calls = run_once(loss_module, "1")
+    batch = make_batch()
+    device = torch.device("cpu")
 
-    if not torch.isfinite(torch.tensor(legacy_loss)):
-        print("FAIL: legacy loss is not finite")
+    legacy_model = RecordedTokenEncoder().eval()
+    candidate_model = RecordedTokenEncoder().eval()
+    swapped_model = SwappedEncoder().eval()
+    copy_state(legacy_model, candidate_model)
+    copy_state(legacy_model, swapped_model)
+
+    set_mode(None)
+    legacy_loss = loss_module.embedding_loss(legacy_model, batch, device, 0.05)
+    legacy_loss.backward()
+    legacy_grads = [parameter.grad for parameter in legacy_model.parameters()]
+    legacy_model.forward_shapes.clear()
+    legacy_negative_embeddings = torch.cat(
+        [
+            loss_module.embedding_batch(legacy_model, batch[key], device)
+            for key in ("negative_1", "negative_2")
+        ],
+        dim=0,
+    )
+    legacy_positions = total_positions(legacy_model)
+    legacy_widths = [width for _, width, _ in legacy_model.forward_shapes[-2:]]
+
+    set_mode("1")
+    candidate_loss = loss_module.embedding_loss(candidate_model, batch, device, 0.05)
+    candidate_loss.backward()
+    candidate_grads = [parameter.grad for parameter in candidate_model.parameters()]
+    candidate_model.forward_shapes.clear()
+    candidate_model.prepare_calls = 0
+    candidate_negative_embeddings = torch.cat(
+        loss_module._negative_length_regroup_embeddings(
+            candidate_model, batch, device, ["negative_1", "negative_2"]
+        ),
+        dim=0,
+    )
+    direct_prepare_calls = candidate_model.prepare_calls
+    candidate_positions = total_positions(candidate_model)
+    candidate_widths = [width for _, width, _ in candidate_model.forward_shapes[-2:]]
+
+    expected = expected_embeddings(loss_module, candidate_model, batch)
+    legacy_logits = logits_for(loss_module, legacy_model, batch)
+    candidate_logits = logits_for(loss_module, candidate_model, batch)
+    swapped_model.forward_shapes.clear()
+    swapped = torch.cat(
+        loss_module._negative_length_regroup_embeddings(
+            swapped_model, batch, device, ["negative_1", "negative_2"]
+        ),
+        dim=0,
+    )
+
+    if not torch.allclose(legacy_loss, candidate_loss, rtol=0, atol=1e-6):
+        print(f"FAIL: loss changed: {legacy_loss} -> {candidate_loss}")
         return 1
     if not torch.allclose(
-        torch.tensor(legacy_loss), torch.tensor(regrouped_loss), rtol=0, atol=1e-7
+        legacy_negative_embeddings,
+        candidate_negative_embeddings,
+        rtol=0,
+        atol=1e-6,
     ):
-        print(f"FAIL: loss changed: {legacy_loss} -> {regrouped_loss}")
+        print("FAIL: regrouped embeddings are not restored to original slots")
         return 1
-    if regrouped_calls >= legacy_calls:
+    if not torch.allclose(expected, candidate_negative_embeddings, rtol=0, atol=1e-6):
+        print("FAIL: per-candidate embeddings do not match original slots")
+        return 1
+    if not torch.allclose(legacy_logits, candidate_logits, rtol=0, atol=1e-6):
+        print("FAIL: candidate logits changed")
+        return 1
+    if swapped_model.forward_shapes[-2:] != [(3, 12, 30), (3, 4, 7)]:
+        print(
+            "FAIL: per-group padded widths are wrong: "
+            f"{swapped_model.forward_shapes[-2:]}"
+        )
+        return 1
+    if candidate_positions != 48:
+        print(f"FAIL: candidate padded positions {candidate_positions}, expected 48")
+        return 1
+    if candidate_widths != [12, 4]:
+        print(f"FAIL: candidate widths {candidate_widths}, expected [12, 4]")
+        return 1
+    if legacy_positions != 69:
+        print(f"FAIL: legacy padded positions {legacy_positions}, expected 69")
+        return 1
+    if legacy_widths != [12, 11]:
+        print(f"FAIL: legacy widths {legacy_widths}, expected [12, 11]")
+        return 1
+    if torch.allclose(expected, swapped, rtol=0, atol=1e-6):
+        print("FAIL: deliberate backfill swap was not detected")
+        return 1
+    if direct_prepare_calls != 1:
         print(
             "FAIL: regrouping did not flatten negative tokenization: "
-            f"calls {legacy_calls} -> {regrouped_calls}"
+            f"direct calls {direct_prepare_calls}"
         )
         return 1
 
+    for index, (legacy_grad, candidate_grad) in enumerate(
+        zip(legacy_grads, candidate_grads, strict=True)
+    ):
+        if not torch.allclose(legacy_grad, candidate_grad, rtol=1e-5, atol=1e-6):
+            print(f"FAIL: parameter gradient {index} changed after regrouping")
+            return 1
+
     print(
-        "PASS: default path unchanged; opt-in regrouping preserves loss and "
-        f"reduces tokenization calls ({legacy_calls} -> {regrouped_calls})"
+        "PASS: per-group width 72->48; embeddings, slots, logits, loss, and "
+        "gradients match; deliberate swap fails the backfill comparison"
     )
     return 0
 
