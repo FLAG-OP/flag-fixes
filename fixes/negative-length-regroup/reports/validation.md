@@ -10,13 +10,13 @@ python3 fixes/negative-length-regroup/tests/test_negative_length_regroup.py
 
 Round-63 CPU regression output is archived in
 `results/cpu_regression_r63.log`; it includes the source and patch hashes used
-by this revision.
+by that revision. Round-64 adds the training-order cross-entropy check below.
 
 Observed output:
 
 ```text
-PASS: per-group width 72->48; embeddings, slots, logits, loss, and gradients
-match; deliberate swap fails the backfill comparison
+PASS: width 72->48; actual cross-entropy logits/labels match; negative-only
+swap interchanges exactly two negative columns
 ```
 
 The test uses a deterministic mock encoder. It verifies that:
@@ -29,6 +29,12 @@ The test uses a deterministic mock encoder. It verifies that:
   non-binary `[1, 0.25, 0]`, and all-zero counterexamples;
 - the contrastive loss remains unchanged when encoder outputs are independent of
   padding and group composition.
+- both the native and candidate paths capture the actual `F.cross_entropy`
+  inputs; logits match the production per-query `[positive, negatives]`
+  ordering exactly, and labels are `[0, 3, 6]`;
+- a negative-only swap of two distinguishable candidates interchanges exactly
+  the corresponding two logits columns while labels and all other columns remain
+  unchanged.
 
 ## Not completed
 

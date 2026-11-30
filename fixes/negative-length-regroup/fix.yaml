@@ -44,9 +44,11 @@ validation:
   - 本地回归：`tests/test_negative_length_regroup.py` PASS。多维可训练 mock
     记录位置编码/forward 形状，验证 legacy 69 -> candidate 48 个 padded
     position、宽度 [12,11] -> [12,4]；逐条 embedding、槽位、loss 和梯度一致。
-    参考侧 logits 用原生分槽，候选侧用重组回排和生产候选顺序/labels；正常路径
-    logits 一致，故意交换两个候选会失败。左填充、非二值 [1,0.25,0] 和全零
-    mask 均直接拒绝裁剪并回退。该测试不使用真实 BGE-M3 权重或设备。
+    拦截真实 `F.cross_entropy` 输入：native/candidate 两条路径的 logits 按生产
+    per-query `[positive, negatives]` 顺序完全一致，labels 均为 [0,3,6]；
+    只交换两个可区分负样本时，实际 logits 恰好互换对应两列，labels/其余列不变。
+    左填充、非二值 [1,0.25,0] 和全零 mask 均直接拒绝裁剪并回退。该测试不使用
+    真实 BGE-M3 权重或设备。
   - PPU 最小功能 smoke：`BAAI/bge-m3` + T2Ranking triplet-15，3 行 × 2 个负例，
     legacy loss 1.4054532、regroup loss 1.4048704（绝对差 5.83e-4），调用数
     4 -> 3。这是最小 smoke，不是整步验收。

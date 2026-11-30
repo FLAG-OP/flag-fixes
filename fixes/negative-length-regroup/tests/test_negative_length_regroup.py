@@ -93,14 +93,30 @@ class RecordedTokenEncoder(nn.Module):
         return {"sentence_embedding": self.projection(pooled)}
 
 
-class SwappedEncoder(RecordedTokenEncoder):
-    """Deliberately return the first two group rows in the wrong order."""
+class NegativeSwapEncoder(RecordedTokenEncoder):
+    """Swap only the first two embeddings of an all-negative forward call."""
 
     def forward(self, features: dict[str, torch.Tensor]) -> dict[str, torch.Tensor]:
         output = super().forward(features)
-        embeddings = output["sentence_embedding"]
-        if embeddings.shape[0] > 1:
-            embeddings = embeddings.clone()
+        mask = features["attention_mask"]
+        negative_token_ids = {
+            self.token_to_id[token]
+            for token in self.tokens
+            if token.startswith("n")
+        }
+        first_tokens = [
+            int(row[mask_row.bool()][0])
+            for row, mask_row in zip(
+                features["input_ids"], mask, strict=True
+            )
+        ]
+        if (
+            len(first_tokens) == 3
+            and first_tokens[0] == self.token_to_id["n1"]
+            and first_tokens[1] == self.token_to_id["n2"]
+            and first_tokens[2] == self.token_to_id["n1"]
+        ):
+            embeddings = output["sentence_embedding"].clone()
             embeddings[[0, 1]] = embeddings[[1, 0]]
             output["sentence_embedding"] = embeddings
         return output
@@ -199,12 +215,39 @@ def production_logits_for(
                 loss_module.embedding_batch(model, batch[key], device)
                 for key in negative_keys
             ]
-        candidates = torch.cat([positives, *negatives], dim=0)
-        logits = anchors @ candidates.T / 0.05
+        grouped = torch.stack([positives, *negatives], dim=1).reshape(
+            anchors.shape[0] * (1 + len(negatives)), -1
+        )
+        logits = anchors @ grouped.T / 0.05
         labels = torch.arange(
             anchors.shape[0], device=device
         ) * (1 + len(negatives))
         return logits, labels
+
+
+def capture_embedding_loss(loss_module, model, batch, device, temperature):
+    import torch.nn.functional as F
+
+    captured = []
+    original_cross_entropy = F.cross_entropy
+
+    def captured_cross_entropy(input, target, *args, **kwargs):
+        captured.append(
+            {
+                "logits": input.detach().clone(),
+                "labels": target.detach().clone(),
+            }
+        )
+        return original_cross_entropy(input, target, *args, **kwargs)
+
+    loss_module.F.cross_entropy = captured_cross_entropy
+    try:
+        loss = loss_module.embedding_loss(model, batch, device, temperature)
+    finally:
+        loss_module.F.cross_entropy = original_cross_entropy
+    if len(captured) != 1:
+        raise RuntimeError(f"expected one cross_entropy call, got {len(captured)}")
+    return loss, captured[0]
 
 
 def valid_token_ids(features: dict[str, torch.Tensor]) -> list[list[int]]:
@@ -235,16 +278,18 @@ def main() -> int:
 
     legacy_model = RecordedTokenEncoder().eval()
     candidate_model = RecordedTokenEncoder().eval()
-    swapped_model = SwappedEncoder().eval()
+    negative_swap_model = NegativeSwapEncoder().eval()
     left_model = LeftPaddedEncoder().eval()
     left_legacy_model = LeftPaddedEncoder().eval()
     copy_state(legacy_model, candidate_model)
-    copy_state(legacy_model, swapped_model)
+    copy_state(legacy_model, negative_swap_model)
     copy_state(legacy_model, left_model)
     copy_state(legacy_model, left_legacy_model)
 
     set_mode(None)
-    legacy_loss = loss_module.embedding_loss(legacy_model, batch, device, 0.05)
+    legacy_loss, legacy_cross_entropy = capture_embedding_loss(
+        loss_module, legacy_model, batch, device, 0.05
+    )
     legacy_loss.backward()
     legacy_grads = [parameter.grad for parameter in legacy_model.parameters()]
     legacy_model.forward_shapes.clear()
@@ -259,7 +304,9 @@ def main() -> int:
     legacy_widths = [width for _, width, _ in legacy_model.forward_shapes[-2:]]
 
     set_mode("1")
-    candidate_loss = loss_module.embedding_loss(candidate_model, batch, device, 0.05)
+    candidate_loss, candidate_cross_entropy = capture_embedding_loss(
+        loss_module, candidate_model, batch, device, 0.05
+    )
     candidate_loss.backward()
     candidate_grads = [parameter.grad for parameter in candidate_model.parameters()]
     candidate_model.forward_shapes.clear()
@@ -275,18 +322,11 @@ def main() -> int:
     candidate_widths = [width for _, width, _ in candidate_model.forward_shapes[-2:]]
 
     expected = expected_embeddings(loss_module, candidate_model, batch)
-    reference_logits, reference_labels = production_logits_for(
+    expected_native_logits, expected_native_labels = production_logits_for(
         loss_module, legacy_model, batch, use_candidate_path=False
     )
-    candidate_logits, candidate_labels = production_logits_for(
+    expected_candidate_logits, expected_candidate_labels = production_logits_for(
         loss_module, candidate_model, batch, use_candidate_path=True
-    )
-    swapped_model.forward_shapes.clear()
-    swapped = torch.cat(
-        loss_module._negative_length_regroup_embeddings(
-            swapped_model, batch, device, ["negative_1", "negative_2"]
-        ),
-        dim=0,
     )
 
     if not torch.allclose(legacy_loss, candidate_loss, rtol=0, atol=1e-6):
@@ -303,16 +343,34 @@ def main() -> int:
     if not torch.allclose(expected, candidate_negative_embeddings, rtol=0, atol=1e-6):
         print("FAIL: per-candidate embeddings do not match original slots")
         return 1
-    if not torch.allclose(reference_logits, candidate_logits, rtol=0, atol=1e-6):
-        print("FAIL: candidate logits changed")
+    if expected_native_labels.tolist() != [0, 3, 6]:
+        print(f"FAIL: native labels {expected_native_labels.tolist()}")
         return 1
-    if not torch.equal(reference_labels, candidate_labels):
-        print("FAIL: candidate labels changed")
+    if expected_candidate_labels.tolist() != [0, 3, 6]:
+        print(f"FAIL: candidate labels {expected_candidate_labels.tolist()}")
         return 1
-    if swapped_model.forward_shapes[-2:] != [(3, 12, 30), (3, 4, 7)]:
+    if legacy_cross_entropy["labels"].tolist() != [0, 3, 6]:
         print(
-            "FAIL: per-group padded widths are wrong: "
-            f"{swapped_model.forward_shapes[-2:]}"
+            "FAIL: native cross-entropy labels "
+            f"{legacy_cross_entropy['labels'].tolist()}"
+        )
+        return 1
+    if candidate_cross_entropy["labels"].tolist() != [0, 3, 6]:
+        print(
+            "FAIL: candidate cross-entropy labels "
+            f"{candidate_cross_entropy['labels'].tolist()}"
+        )
+        return 1
+    native_logits_max_error = float(
+        (legacy_cross_entropy["logits"] - expected_native_logits).abs().max()
+    )
+    candidate_logits_max_error = float(
+        (candidate_cross_entropy["logits"] - expected_candidate_logits).abs().max()
+    )
+    if native_logits_max_error != 0 or candidate_logits_max_error != 0:
+        print(
+            "FAIL: cross-entropy logits do not match production grouping: "
+            f"native={native_logits_max_error}, candidate={candidate_logits_max_error}"
         )
         return 1
     if candidate_positions != 48:
@@ -326,9 +384,6 @@ def main() -> int:
         return 1
     if legacy_widths != [12, 11]:
         print(f"FAIL: legacy widths {legacy_widths}, expected [12, 11]")
-        return 1
-    if torch.allclose(expected, swapped, rtol=0, atol=1e-6):
-        print("FAIL: deliberate backfill swap was not detected")
         return 1
     if direct_prepare_calls != 1:
         print(
@@ -393,11 +448,22 @@ def main() -> int:
             print(f"FAIL: parameter gradient {index} changed after regrouping")
             return 1
 
-    reference_logits_swapped, _ = production_logits_for(
-        loss_module, swapped_model, batch, use_candidate_path=True
+    swapped_logits, swapped_labels = production_logits_for(
+        loss_module, negative_swap_model, batch, use_candidate_path=True
     )
-    if torch.allclose(reference_logits, reference_logits_swapped, rtol=0, atol=1e-6):
-        print("FAIL: deliberate candidate-path swap did not change logits")
+    if negative_swap_model.forward_shapes[-2:] != [(3, 12, 30), (3, 4, 7)]:
+        print(
+            "FAIL: candidate-path widths are wrong: "
+            f"{negative_swap_model.forward_shapes[-2:]}"
+        )
+        return 1
+    expected_swapped_logits = expected_candidate_logits.clone()
+    expected_swapped_logits[:, [1, 5]] = expected_candidate_logits[:, [5, 1]]
+    if not torch.equal(swapped_logits, expected_swapped_logits):
+        print("FAIL: negative-only swap did not interchange expected logits columns")
+        return 1
+    if not torch.equal(swapped_labels, expected_candidate_labels):
+        print("FAIL: negative-only swap changed labels")
         return 1
 
     set_mode("1")
@@ -422,8 +488,8 @@ def main() -> int:
         return 1
 
     print(
-        "PASS: per-group width 72->48; embeddings, slots, logits, loss, and "
-        "gradients match; deliberate swap fails the backfill comparison"
+        "PASS: width 72->48; actual cross-entropy logits/labels match; "
+        "negative-only swap interchanges exactly two negative columns"
     )
     return 0
 

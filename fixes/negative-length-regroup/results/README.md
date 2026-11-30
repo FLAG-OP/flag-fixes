@@ -26,3 +26,7 @@ evaluation provenance.
 `ppu_bge_m3_retrieval_eval_training_runs.json` is the exact training provenance
 for the retrieval checkpoints; `ppu_bge_m3_retrieval_checkpoint_reconciliation.json`
 compares each evaluated model with its `model.safetensors` state tensor-by-tensor.
+
+`cpu_regression_r63.log` and `cpu_regression_r64.log` are archived CPU regression
+outputs; r64 is the final ordering-aware cross-entropy and negative-only swap
+result.
