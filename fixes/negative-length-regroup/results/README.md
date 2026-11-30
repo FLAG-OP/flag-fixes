@@ -30,3 +30,8 @@ compares each evaluated model with its `model.safetensors` state tensor-by-tenso
 `cpu_regression_r63.log` and `cpu_regression_r64.log` are archived CPU regression
 outputs; r64 is the final ordering-aware cross-entropy and negative-only swap
 result.
+
+`issue13/` and `issue13_summary.json` contain the original 512-token stream
+profiler and no-profiler repeats requested by issue 13. Chrome traces themselves
+are hosted separately as `pr8-issue13-raw-traces.tar.gz` because each trace is
+about 25 MiB.

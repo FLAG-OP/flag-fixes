@@ -1,0 +1,18 @@
+DEBUG WINDOWS: {'s2': (5198153559112.0, 5198155673935.0), 's3': (5198155673935.0, 5198157962096.0), 's4': (5198157962096.0, 5198160457810.0)}
+kernels 131493, attributed 100.0%
+  gemm/backward                  5768.0 calls/step     772.2 ms/step
+  sdpa_attention/backward        1440.0 calls/step     375.3 ms/step
+  gemm/forward                   2908.0 calls/step     330.2 ms/step
+  sdpa_attention/forward          480.0 calls/step     204.7 ms/step
+  elementwise/backward          17514.0 calls/step     125.8 ms/step
+  elementwise/forward            6384.0 calls/step      58.1 ms/step
+  reduction/backward             3384.0 calls/step      51.9 ms/step
+  gelu/backward                   480.0 calls/step      21.2 ms/step
+  other/backward                 1602.0 calls/step      20.6 ms/step
+  other/clip                      256.0 calls/step      17.9 ms/step
+  layernorm/backward              980.0 calls/step      16.1 ms/step
+  layernorm/forward               980.0 calls/step      15.0 ms/step
+  gelu/forward                    480.0 calls/step      13.8 ms/step
+  other/forward                  1072.0 calls/step       9.8 ms/step
+critical path per step: {"s2": {"window_ms": 2114.8, "device_busy_union_ms": 1807.6, "busy_union_scope": "all intersecting kernel/memcpy/memset intervals CLIPPED to host window; busy = >=1 device activity", "exposed_idle_ms": 307.2, "busy_pct": 85.5, "cpu_launches_in_window": 72128, "sync_calls_in_window": 61, "memcpy_events_per_step": {"DtoD": {"count": 20, "ms": 0.064561}, "memset": {"count": 2544, "ms": 0.6199260000000203}, "HtoD": {"count": 40, "ms": 0.086721}, "DtoH": {"count": 20, "ms": 0.011039999999999996}}, "kernels": 46370, "drain_beyond_last_marker_ms": 492.7, "host_gap_after_window_ms": 0.0, "sync_tail_drain_ms": 0.0, "boundary": "host window = [first marker start, last marker end]; busy union clipped to window; inter-step gap and sync-tail drain listed separately (not in denominator)", "drain_into_next_step_ms": 0.0}, "s3": {"window_ms": 2288.2, "device_busy_union_ms": 2035.0, "busy_union_scope": "all intersecting kernel/memcpy/memset intervals CLIPPED to host window; busy = >=1 device activity", "exposed_idle_ms": 253.2, "busy_pct": 88.9, "cpu_launches_in_window": 72392, "sync_calls_in_window": 61, "memcpy_events_per_step": {"DtoD": {"count": 20, "ms": 0.07228000000000001}, "memset": {"count": 2574, "ms": 0.626565000000016}, "HtoD": {"count": 40, "ms": 0.08964}, "DtoH": {"count": 20, "ms": 0.010199999999999999}}, "kernels": 46409, "drain_beyond_last_marker_ms": 516.7, "host_gap_after_window_ms": 0.0, "sync_tail_drain_ms": 0.0, "boundary": "host window = [first marker start, last marker end]; busy union clipped to window; inter-step gap and sync-tail drain listed separately (not in denominator)", "drain_into_next_step_ms": 0.0}, "s4": {"window_ms": 2495.7, "device_busy_union_ms": 2261.6, "busy_union_scope": "all intersecting kernel/memcpy/memset intervals CLIPPED to host window; busy = >=1 device activity", "exposed_idle_ms": 234.1, "busy_pct": 90.6, "cpu_launches_in_window": 72824, "sync_calls_in_window": 61, "memcpy_events_per_step": {"DtoD": {"count": 20, "ms": 0.08564100000000001}, "memset": {"count": 2724, "ms": 0.7254850000000179}, "HtoD": {"count": 40, "ms": 0.09484099999999997}, "DtoH": {"count": 20, "ms": 0.010400000000000001}}, "kernels": 46796, "drain_beyond_last_marker_ms": 393.5, "host_gap_after_window_ms": 0.0, "sync_tail_drain_ms": 0.0, "boundary": "host window = [first marker start, last marker end]; busy union clipped to window; inter-step gap and sync-tail drain listed separately (not in denominator)", "drain_into_next_step_ms": 0.0}}
+GEMM: {"error": "shapes file missing"}

@@ -237,3 +237,35 @@ FlagGems attention candidate was rejected for the real additive mask, training
 dropout 0.1, and reverse-layout limits at S=214/228; no new attention backend
 was available this round. These items therefore remain separate from the
 negative-length candidate and are not evidence for deploying it.
+
+## Issue 13: original 512-token profiler and no-profiler repeat
+
+This is the issue-13 workload, not the fixed-input round-62 benchmark: the
+original loader stream is used, 3 timed steps follow 2 skips, and each profile
+run contains one continuous profiler window. `capture_training_trace.py` and
+`parse_training_trace.py` preserve the problem29 `aten::` aggregation. The same
+seven capture passes have identical sample/token/mask fingerprints. `FL_FLAGGEMS`
+is empty and `FL_ADAMW_FUSED=0`; the profile-only config does not enable
+FlagGems.
+
+The original 2,531ms problem29 source was not available locally. The closest
+pre-candidate reconstruction measured `2,033.67ms` kernel/step and `2,252.7ms`
+profiled wall median, so a cumulative claim against exactly 2,531ms cannot be
+made.
+
+| group | kernel ms/step | no-profiler wall ms by rep | wall mean |
+| --- | ---: | --- | ---: |
+| historical / native | 2,033.67 | 2115.0, 2123.7, 2127.6 | 2122.1 |
+| current / native | 2033.51, 2033.50, 2033.91 | 2112.8, 2119.2, 2113.3 | 2115.1 |
+| current / crop | 1480.07, 1480.48, 1480.33 | 1549.1, 1552.4, 1584.7 | 1562.1 |
+
+Paired wall savings were `-560.03ms` for historical→crop (95% CI
+`[-597.50, -522.57]`) and `-553.03ms` for current-native→crop (95% CI
+`[-605.74, -500.33]`). Paired kernel saving for current-native→crop was
+`-553.35ms` (95% CI `[-554.07, -552.62]`). Raw analysis/meta files are under
+`results/issue13/`; the Chrome traces are in the draft release archive
+`pr8-issue13-raw-traces.tar.gz`.
+
+The answer to issue 13 is **no**: no observed or stable full-step wall saving
+reaches 1,000ms. By rep, current-native→crop saves `528.6-571.3ms`; historical→crop
+saves `542.9-571.3ms`.
