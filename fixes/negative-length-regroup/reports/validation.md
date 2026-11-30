@@ -8,6 +8,10 @@ Command:
 python3 fixes/negative-length-regroup/tests/test_negative_length_regroup.py
 ```
 
+Round-63 CPU regression output is archived in
+`results/cpu_regression_r63.log`; it includes the source and patch hashes used
+by this revision.
+
 Observed output:
 
 ```text
