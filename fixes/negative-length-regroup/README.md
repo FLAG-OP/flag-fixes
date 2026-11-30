@@ -21,9 +21,9 @@ are grouped for forward calls; it does not alter the dataset order, loss labels,
 optimizer, or gradient-accumulation boundary.
 
 Round 60 corrected the key implementation error: each sorted group is now
-cropped to its own maximum valid token length. On ZW810E, the corrected C arm
-reduced four-step original-entry runs from 7.5 s to 6.8 s and 30-update
-short-training runs from 41.0 s to 35.5 s. A 256-query retrieval check showed
-identical ranks, while deterministic 30-update parameters accumulated small
-shape-dependent differences. Broader training/evaluation and hardware counters
-remain outstanding; do not enable this in production yet.
+cropped to its own maximum valid token length, and only right-padded masks use
+the fast path. On ZW810E, corrected C reduced 30-update short-training runs from
+41.0 s to 35.5 s and a 512-token complete update from 1580 ms to 1382 ms. Full
+held-out retrieval metrics were neutral, while deterministic 30-update parameters
+accumulated small shape-dependent differences. Broader training/evaluation and
+hardware counters remain outstanding; do not enable this in production yet.

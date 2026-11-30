@@ -44,6 +44,7 @@ class RecordedTokenEncoder(nn.Module):
         super().__init__()
         self.prepare_calls = 0
         self.forward_shapes: list[tuple[int, int, int]] = []
+        self.forward_features: list[dict[str, torch.Tensor]] = []
         self.token_embedding = nn.Embedding(32, 4)
         self.position_embedding = nn.Embedding(16, 4)
         self.projection = nn.Linear(4, 4, bias=False)
@@ -105,6 +106,30 @@ class SwappedEncoder(RecordedTokenEncoder):
         return output
 
 
+class LeftPaddedEncoder(RecordedTokenEncoder):
+    """Return left-padded layouts that the crop fast path must reject."""
+
+    def prepare_embedding_inputs(self, inputs: list[str]) -> dict[str, torch.Tensor]:
+        self.prepare_calls += 1
+        token_rows = [
+            [self.token_to_id[token] for token in text.split()] for text in inputs
+        ]
+        width = max(len(tokens) for tokens in token_rows)
+        input_ids = torch.full((len(inputs), width), self.token_to_id["p"])
+        attention_mask = torch.zeros(len(inputs), width, dtype=torch.long)
+        for row_index, tokens in enumerate(token_rows):
+            start = width - len(tokens)
+            input_ids[row_index, start:] = torch.tensor(tokens)
+            attention_mask[row_index, start:] = 1
+        return {"input_ids": input_ids, "attention_mask": attention_mask}
+
+    def forward(self, features: dict[str, torch.Tensor]) -> dict[str, torch.Tensor]:
+        self.forward_features.append(
+            {key: value.clone() for key, value in features.items()}
+        )
+        return super().forward(features)
+
+
 def make_batch() -> dict[str, list[str]]:
     return {
         "anchor": ["a a a a", "a " * 9, "a a"],
@@ -136,7 +161,7 @@ def expected_embeddings(
     return torch.cat(embeddings, dim=0)
 
 
-def logits_for(
+def native_logits_for(
     loss_module, model: RecordedTokenEncoder, batch: dict[str, list[str]]
 ) -> torch.Tensor:
     device = torch.device("cpu")
@@ -144,11 +169,21 @@ def logits_for(
         anchors = loss_module.embedding_batch(model, batch["anchor"], device)
         positives = loss_module.embedding_batch(model, batch["positive"], device)
         negative_keys = sorted(key for key in batch if key.startswith("negative"))
-        negatives = loss_module._negative_length_regroup_embeddings(
-            model, batch, device, negative_keys
-        )
+        negatives = [
+            loss_module.embedding_batch(model, batch[key], device)
+            for key in negative_keys
+        ]
         candidates = torch.cat([positives, *negatives], dim=0)
         return anchors @ candidates.T / 0.05
+
+
+def valid_token_ids(features: dict[str, torch.Tensor]) -> list[list[int]]:
+    return [
+        row[mask_row.bool()].tolist()
+        for row, mask_row in zip(
+            features["input_ids"], features["attention_mask"], strict=True
+        )
+    ]
 
 
 def total_positions(model: RecordedTokenEncoder) -> int:
@@ -171,8 +206,12 @@ def main() -> int:
     legacy_model = RecordedTokenEncoder().eval()
     candidate_model = RecordedTokenEncoder().eval()
     swapped_model = SwappedEncoder().eval()
+    left_model = LeftPaddedEncoder().eval()
+    left_legacy_model = LeftPaddedEncoder().eval()
     copy_state(legacy_model, candidate_model)
     copy_state(legacy_model, swapped_model)
+    copy_state(legacy_model, left_model)
+    copy_state(legacy_model, left_legacy_model)
 
     set_mode(None)
     legacy_loss = loss_module.embedding_loss(legacy_model, batch, device, 0.05)
@@ -206,8 +245,8 @@ def main() -> int:
     candidate_widths = [width for _, width, _ in candidate_model.forward_shapes[-2:]]
 
     expected = expected_embeddings(loss_module, candidate_model, batch)
-    legacy_logits = logits_for(loss_module, legacy_model, batch)
-    candidate_logits = logits_for(loss_module, candidate_model, batch)
+    legacy_logits = native_logits_for(loss_module, legacy_model, batch)
+    candidate_logits = native_logits_for(loss_module, candidate_model, batch)
     swapped_model.forward_shapes.clear()
     swapped = torch.cat(
         loss_module._negative_length_regroup_embeddings(
@@ -260,6 +299,55 @@ def main() -> int:
             f"direct calls {direct_prepare_calls}"
         )
         return 1
+
+    set_mode("1")
+    direct_result = loss_module._negative_length_regroup_embeddings(
+        left_model, batch, device, ["negative_1", "negative_2"]
+    )
+    set_mode(None)
+    left_legacy_loss = loss_module.embedding_loss(
+        left_legacy_model, batch, device, 0.05
+    )
+    set_mode("1")
+    if direct_result is not None:
+        print("FAIL: left-padded layout was not rejected")
+        return 1
+    left_model.prepare_calls = 0
+    left_model.forward_shapes.clear()
+    left_model.forward_features.clear()
+    left_loss = loss_module.embedding_loss(left_model, batch, device, 0.05)
+    fallback_prepare_calls = left_model.prepare_calls
+    left_negative_features = left_model.forward_features[-2:]
+    if not torch.allclose(left_loss, left_legacy_loss, rtol=0, atol=1e-6):
+        print(
+            "FAIL: left-padding fallback changed loss: "
+            f"{left_loss} -> {left_legacy_loss}"
+        )
+        return 1
+    if [width for _, width, _ in left_model.forward_shapes[-2:]] != [12, 11]:
+        print(
+            "FAIL: left-padding fallback did not use native slots: "
+            f"{left_model.forward_shapes[-2:]}"
+        )
+        return 1
+    if fallback_prepare_calls != 5:
+        print(
+            "FAIL: left-padding fallback did not tokenize native slots: "
+            f"{fallback_prepare_calls}"
+        )
+        return 1
+    for index, key in enumerate(("negative_1", "negative_2")):
+        fallback_features = left_negative_features[index]
+        native_features = left_model.prepare_embedding_inputs(batch[key])
+        if (
+            fallback_features["attention_mask"].tolist()
+            != native_features["attention_mask"].tolist()
+        ):
+            print(f"FAIL: left-padding fallback mask changed for {key}")
+            return 1
+        if valid_token_ids(fallback_features) != valid_token_ids(native_features):
+            print(f"FAIL: left-padding fallback token order changed for {key}")
+            return 1
 
     for index, (legacy_grad, candidate_grad) in enumerate(
         zip(legacy_grads, candidate_grads, strict=True)

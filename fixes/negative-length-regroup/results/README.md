@@ -17,3 +17,8 @@ draft/non-deployable status.
 `summary_r61.json` add short-horizon quality, retrieval metrics, long-horizon
 deterministic state, and segment attribution. They still do not mark the fix
 deployable.
+
+`ppu_bge_m3_entry_*_512-*.json`, `ppu_bge_m3_entry_abc_512_*.json`, and
+`summary_r62.json` add the original 512-token configuration with separate
+in-process warmup and timed complete updates, plus the right-padding guard and
+evaluation provenance.

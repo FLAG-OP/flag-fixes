@@ -1,0 +1,36 @@
+name: bge-m3
+task: embedding
+seed: 42
+batch_size: 10
+gradient_accumulation_steps: 4
+epochs: 1
+log_every: 10
+temperature: 0.05
+output_dir: /dev/shm/pr8-r62-benchmark
+model:
+  model_type: bge_m3
+  model_path: /root/flag-fixes/.cache/ppu-test/model
+  max_length: 512
+  torch_dtype: bf16
+  freeze_backbone: false
+data:
+  path: /root/flag-fixes/.cache/ppu-test/data/triplet-15
+  validation_path: /root/flag-fixes/.cache/ppu-test/data/triplet-15
+  test_path: /root/flag-fixes/.cache/ppu-test/data/triplet-15
+  train_split: train
+  validation_split: validation
+  test_split: test
+  eval_max_samples: 3
+  split_modulo: 20
+  shuffle_buffer: 20000
+  length_sort_window: 256
+  num_negatives: 3
+  max_samples: 40
+  num_workers: 0
+optimizer:
+  lr: 2.0e-5
+  weight_decay: 0.01
+  lr_decay_style: cosine
+  min_lr: 2.0e-6
+  warmup_steps: 200
+  max_grad_norm: 1.0

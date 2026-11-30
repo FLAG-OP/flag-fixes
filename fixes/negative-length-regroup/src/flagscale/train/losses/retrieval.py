@@ -66,6 +66,16 @@ def _embedding_from_prepared(
     return F.normalize(embeddings.float(), p=2, dim=-1)
 
 
+def _attention_mask_is_right_padded(attention_mask: Tensor) -> bool:
+    """Check that every row is the exact ``1...10...0`` right-padding layout."""
+
+    if attention_mask.ndim != 2:
+        return False
+    lengths = attention_mask.to(dtype=torch.long).sum(dim=-1)
+    positions = torch.arange(attention_mask.shape[1], device=attention_mask.device)
+    return bool(torch.equal(attention_mask.to(dtype=torch.long), (positions < lengths.unsqueeze(-1)).to(dtype=torch.long)))
+
+
 def _negative_length_regroup_embeddings(
     model: nn.Module,
     batch: dict[str, list[str]],
@@ -107,6 +117,10 @@ def _negative_length_regroup_embeddings(
         return None
     attention_mask = features.get("attention_mask")
     if not isinstance(attention_mask, Tensor):
+        return None
+    if padding_mode == "crop" and not _attention_mask_is_right_padded(
+        attention_mask
+    ):
         return None
     sequence_width = attention_mask.shape[1]
 

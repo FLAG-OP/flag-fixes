@@ -1,0 +1,1068 @@
+{
+  "schema_version": 1,
+  "round": 62,
+  "generated_at_utc": "2026-11-30T10:18:03.548671+00:00",
+  "scope": "round-62 correctness guards, evaluation provenance, 512-token original-configuration entry comparison, and trace-denominator correction",
+  "source": {
+    "loss_source_sha256": "0c052f5ac2864e368ddba90da6f7f06be2f8d517889703e4a4f59bda83ff8dc2",
+    "patch_sha256": "3bb556213707ee248891a21f74a57110a13c719623fbb2cd1e97c9ca3a918528"
+  },
+  "correctness": {
+    "regression_command": "PYTHONPATH=fixes/negative-length-regroup/src:src python fixes/negative-length-regroup/tests/test_negative_length_regroup.py",
+    "result": "PASS",
+    "right_padding_guard": "crop is attempted only when every attention-mask row is exactly 1...10...0; other layouts return None and the caller uses native slot encoding",
+    "left_padding_negative_test": "added; direct helper returns None, fallback uses native widths [12,11], valid token IDs/order/masks/positions match",
+    "native_logits_reference": "reference logits now encode each native negative slot independently; candidate logits use production candidate order"
+  },
+  "evaluation_provenance": {
+    "base": {
+      "metrics": {
+        "count": 1486,
+        "recall@1": 0.7375504710632571,
+        "recall@5": 1.0,
+        "recall@10": 1.0,
+        "recall@20": 1.0,
+        "mrr": 0.8434275459847465,
+        "mean_rank": 1.4441453566621802,
+        "ndcg@1": 0.7375504710632571,
+        "ndcg@5": 0.882996585365627,
+        "ndcg@10": 0.882996585365627,
+        "ndcg@20": 0.882996585365627,
+        "hit@1": 0.7375504710632571,
+        "hit@5": 1.0,
+        "hit@10": 1.0,
+        "hit@20": 1.0,
+        "num_negatives": 3
+      },
+      "provenance": {
+        "evaluation_file": "ppu_bge_m3_retrieval_base_full.json",
+        "task": "embedding",
+        "split": "test",
+        "query_count": 1486,
+        "num_negatives": 3,
+        "batch_size": 16,
+        "max_length": 256,
+        "device": "cuda:6 (CUDA_VISIBLE_DEVICES=6)",
+        "seed": "not trained",
+        "training_epochs": 0,
+        "training_optimizer_steps": 0,
+        "checkpoint_path": "/root/flag-fixes/.cache/ppu-test/model",
+        "model_weights_sha256": "b5e0ce3470abf5ef3831aa1bd5553b486803e83251590ab7ff35a117cf6aad38",
+        "evaluation_command": "CUDA_VISIBLE_DEVICES=6 PYTHONPATH=/root/FlagScale-gh python examples/retrieval/evaluate_retrieval.py --model-type bge_m3 --model-path /root/flag-fixes/.cache/ppu-test/model --checkpoint /root/flag-fixes/.cache/ppu-test/model --train-config bge_m3_eval.yaml --task embedding --data-path /root/flag-fixes/.cache/ppu-test/data/triplet-15 --split test --num-negatives 3 --batch-size 16 --max-length 256 --device cuda --output results/ppu_bge_m3_retrieval_base_full.json --save-predictions"
+      }
+    },
+    "legacy": {
+      "metrics": {
+        "count": 1486,
+        "recall@1": 0.7395693135935397,
+        "recall@5": 1.0,
+        "recall@10": 1.0,
+        "recall@20": 1.0,
+        "mrr": 0.8445491251682369,
+        "mean_rank": 1.4414535666218036,
+        "ndcg@1": 0.7395693135935397,
+        "ndcg@5": 0.883829788927442,
+        "ndcg@10": 0.883829788927442,
+        "ndcg@20": 0.883829788927442,
+        "hit@1": 0.7395693135935397,
+        "hit@5": 1.0,
+        "hit@10": 1.0,
+        "hit@20": 1.0,
+        "num_negatives": 3
+      },
+      "provenance": {
+        "evaluation_file": "ppu_bge_m3_retrieval_legacy_full.json",
+        "task": "embedding",
+        "split": "test",
+        "query_count": 1486,
+        "num_negatives": 3,
+        "batch_size": 16,
+        "max_length": 256,
+        "device": "cuda:6 (CUDA_VISIBLE_DEVICES=6)",
+        "seed": 42,
+        "training_epochs": 3,
+        "training_optimizer_steps": 30,
+        "training_max_samples": 400,
+        "training_batch_size": 10,
+        "training_gradient_accumulation_steps": 4,
+        "checkpoint_path": "/dev/shm/pr8-r60-eval/legacy/model.safetensors",
+        "model_weights_sha256": "6995364370666bcece4b47b0faa9019cf111cbf0faacea45b39a08879276fb6c",
+        "training_run_checkpoint_sha256": "d6606cef3d44f264ffe02c704604633165694ab0eef2e9a691ded2b2557349f3",
+        "short_training_runs_file": "ppu_bge_m3_short_training_3ep_runs.json",
+        "training_run_arm": "legacy",
+        "training_run_seed": 42,
+        "evaluation_command": "CUDA_VISIBLE_DEVICES=6 PYTHONPATH=/root/FlagScale-gh python examples/retrieval/evaluate_retrieval.py --model-type bge_m3 --model-path <checkpoint_dir> --checkpoint <checkpoint_dir> --train-config bge_m3_eval.yaml --task embedding --data-path /root/flag-fixes/.cache/ppu-test/data/triplet-15 --split test --num-negatives 3 --batch-size 16 --max-length 256 --device cuda --output results/ppu_bge_m3_retrieval_legacy_full.json --save-predictions",
+        "prediction_archive_sha256": "fcef021518bb5a565f3a482b0d3b2ddbca32a692a51321039aba7e27aae72050"
+      }
+    },
+    "regroup_crop": {
+      "metrics": {
+        "count": 1486,
+        "recall@1": 0.7375504710632571,
+        "recall@5": 1.0,
+        "recall@10": 1.0,
+        "recall@20": 1.0,
+        "mrr": 0.8435397039030955,
+        "mean_rank": 1.443472409152086,
+        "ndcg@1": 0.7375504710632571,
+        "ndcg@5": 0.8830846942172902,
+        "ndcg@10": 0.8830846942172902,
+        "ndcg@20": 0.8830846942172902,
+        "hit@1": 0.7375504710632571,
+        "hit@5": 1.0,
+        "hit@10": 1.0,
+        "hit@20": 1.0,
+        "num_negatives": 3
+      },
+      "provenance": {
+        "evaluation_file": "ppu_bge_m3_retrieval_regroup_crop_full.json",
+        "task": "embedding",
+        "split": "test",
+        "query_count": 1486,
+        "num_negatives": 3,
+        "batch_size": 16,
+        "max_length": 256,
+        "device": "cuda:6 (CUDA_VISIBLE_DEVICES=6)",
+        "seed": 42,
+        "training_epochs": 3,
+        "training_optimizer_steps": 30,
+        "training_max_samples": 400,
+        "training_batch_size": 10,
+        "training_gradient_accumulation_steps": 4,
+        "checkpoint_path": "/dev/shm/pr8-r60-eval/regroup_crop/model.safetensors",
+        "model_weights_sha256": "9e611dea271d284c0476531aad0d49457d3b283d24e50936446def4ce6ead7c0",
+        "training_run_checkpoint_sha256": "8c6a53d5826e8db8fbeecd95bb28955fb875b6dabd330703669daccdadf7e8ec",
+        "short_training_runs_file": "ppu_bge_m3_short_training_3ep_runs.json",
+        "training_run_arm": "regroup_crop",
+        "training_run_seed": 42,
+        "evaluation_command": "CUDA_VISIBLE_DEVICES=6 PYTHONPATH=/root/FlagScale-gh python examples/retrieval/evaluate_retrieval.py --model-type bge_m3 --model-path <checkpoint_dir> --checkpoint <checkpoint_dir> --train-config bge_m3_eval.yaml --task embedding --data-path /root/flag-fixes/.cache/ppu-test/data/triplet-15 --split test --num-negatives 3 --batch-size 16 --max-length 256 --device cuda --output results/ppu_bge_m3_retrieval_regroup_crop_full.json --save-predictions",
+        "prediction_archive_sha256": "31c1030e5a7d822f0a1dd59a0229b0d8f37cd540b3949f865e61cf642398c67c"
+      }
+    }
+  },
+  "entry_512": {
+    "bench_script": "tests/bench_negative_length_regroup_entry.py",
+    "config": "tests/bge_m3_ppu_512.yaml",
+    "timing_scope": "in-process warmup update, then a separate complete update: 4 micro batches through gradient clipping and AdamW; excludes model/data load, evaluation, and checkpoint save",
+    "arms": {
+      "legacy": {
+        "runs": [
+          {
+            "rep": 1,
+            "file": "ppu_bge_m3_entry_legacy_512-1.json",
+            "update_ms": 1581.0514888726175,
+            "forward_ms": 522.0630918629467,
+            "backward_ms": 1038.4148920420557,
+            "clip_optimizer_ms": 20.4331970307976,
+            "pre_clip_grad_norm": 9.3125,
+            "peak_memory_bytes": 19011664384,
+            "effective_tokens_per_s": 13149.476880619803,
+            "valid_tokens": 20790,
+            "input_fingerprints": [
+              {
+                "micro_batch": 0,
+                "rows": 10,
+                "valid_tokens": 4585,
+                "padded_positions": 24550,
+                "attention_mask_sha256": "81d55f6e85ae686de520d5dda7c9658731be77d83c20b1288bbeb0356cdd2d05",
+                "token_ids_sha256": "6fa81af794aefbadfd627dc825056dc7097b61bf12c58f7e77a6fb67f422b3d3",
+                "text_sha256": "7fda3cad1a8c76ed2891e913fbe3c568d20938c4fab9a2929aafa85df9db0cdf"
+              },
+              {
+                "micro_batch": 1,
+                "rows": 10,
+                "valid_tokens": 4502,
+                "padded_positions": 24450,
+                "attention_mask_sha256": "bb90f8078a4772e93618b09bfb3c9629b773eaf7759028fa9b2ca7e7e0bf4e37",
+                "token_ids_sha256": "ffa518494f587c96a884bcdf49fe04ecc1a519c70155ff9750ce4efa4da0d30f",
+                "text_sha256": "a7bfc81b83234340347165ec222444e233ea4de2a66341e9e628c0d82a073a55"
+              },
+              {
+                "micro_batch": 2,
+                "rows": 10,
+                "valid_tokens": 4049,
+                "padded_positions": 12200,
+                "attention_mask_sha256": "002f7b00804d34ee97758b33303fd416aa2e6c2d4b80b618d6f715f29d9d6b9a",
+                "token_ids_sha256": "2c97536d951a70f7de376e397f8be683bc7ca3db41734232f912f1556df3dff5",
+                "text_sha256": "5c9caf9b2413ea267ea03b86817731f0f28413d7c1576c70c177606f2fa3b331"
+              },
+              {
+                "micro_batch": 3,
+                "rows": 10,
+                "valid_tokens": 7654,
+                "padded_positions": 24450,
+                "attention_mask_sha256": "c7f4698eb312aaa6d1c3fc3ae0b431bca4ec70833a6c1e1e497cd3f372e915f0",
+                "token_ids_sha256": "0874566badd453ba27c576d02be7397931e7ed9a8c9340d3e5ffed02d33ce50d",
+                "text_sha256": "6242962d0dc8312245589c4109a7dea80921a27c744eed4c9837bdb4ecbc9752"
+              }
+            ]
+          },
+          {
+            "rep": 2,
+            "file": "ppu_bge_m3_entry_legacy_512-2.json",
+            "update_ms": 1582.881961017847,
+            "forward_ms": 523.9199819043279,
+            "backward_ms": 1038.352811243385,
+            "clip_optimizer_ms": 20.454059122130275,
+            "pre_clip_grad_norm": 10.0,
+            "peak_memory_bytes": 19011664384,
+            "effective_tokens_per_s": 13134.270597556953,
+            "valid_tokens": 20790,
+            "input_fingerprints": [
+              {
+                "micro_batch": 0,
+                "rows": 10,
+                "valid_tokens": 4585,
+                "padded_positions": 24550,
+                "attention_mask_sha256": "81d55f6e85ae686de520d5dda7c9658731be77d83c20b1288bbeb0356cdd2d05",
+                "token_ids_sha256": "6fa81af794aefbadfd627dc825056dc7097b61bf12c58f7e77a6fb67f422b3d3",
+                "text_sha256": "7fda3cad1a8c76ed2891e913fbe3c568d20938c4fab9a2929aafa85df9db0cdf"
+              },
+              {
+                "micro_batch": 1,
+                "rows": 10,
+                "valid_tokens": 4502,
+                "padded_positions": 24450,
+                "attention_mask_sha256": "bb90f8078a4772e93618b09bfb3c9629b773eaf7759028fa9b2ca7e7e0bf4e37",
+                "token_ids_sha256": "ffa518494f587c96a884bcdf49fe04ecc1a519c70155ff9750ce4efa4da0d30f",
+                "text_sha256": "a7bfc81b83234340347165ec222444e233ea4de2a66341e9e628c0d82a073a55"
+              },
+              {
+                "micro_batch": 2,
+                "rows": 10,
+                "valid_tokens": 4049,
+                "padded_positions": 12200,
+                "attention_mask_sha256": "002f7b00804d34ee97758b33303fd416aa2e6c2d4b80b618d6f715f29d9d6b9a",
+                "token_ids_sha256": "2c97536d951a70f7de376e397f8be683bc7ca3db41734232f912f1556df3dff5",
+                "text_sha256": "5c9caf9b2413ea267ea03b86817731f0f28413d7c1576c70c177606f2fa3b331"
+              },
+              {
+                "micro_batch": 3,
+                "rows": 10,
+                "valid_tokens": 7654,
+                "padded_positions": 24450,
+                "attention_mask_sha256": "c7f4698eb312aaa6d1c3fc3ae0b431bca4ec70833a6c1e1e497cd3f372e915f0",
+                "token_ids_sha256": "0874566badd453ba27c576d02be7397931e7ed9a8c9340d3e5ffed02d33ce50d",
+                "text_sha256": "6242962d0dc8312245589c4109a7dea80921a27c744eed4c9837bdb4ecbc9752"
+              }
+            ]
+          },
+          {
+            "rep": 3,
+            "file": "ppu_bge_m3_entry_legacy_512-3.json",
+            "update_ms": 1574.8870458919555,
+            "forward_ms": 516.7257618159056,
+            "backward_ms": 1037.5818053726107,
+            "clip_optimizer_ms": 20.432235905900598,
+            "pre_clip_grad_norm": 9.375,
+            "peak_memory_bytes": 19011664384,
+            "effective_tokens_per_s": 13200.946730897353,
+            "valid_tokens": 20790,
+            "input_fingerprints": [
+              {
+                "micro_batch": 0,
+                "rows": 10,
+                "valid_tokens": 4585,
+                "padded_positions": 24550,
+                "attention_mask_sha256": "81d55f6e85ae686de520d5dda7c9658731be77d83c20b1288bbeb0356cdd2d05",
+                "token_ids_sha256": "6fa81af794aefbadfd627dc825056dc7097b61bf12c58f7e77a6fb67f422b3d3",
+                "text_sha256": "7fda3cad1a8c76ed2891e913fbe3c568d20938c4fab9a2929aafa85df9db0cdf"
+              },
+              {
+                "micro_batch": 1,
+                "rows": 10,
+                "valid_tokens": 4502,
+                "padded_positions": 24450,
+                "attention_mask_sha256": "bb90f8078a4772e93618b09bfb3c9629b773eaf7759028fa9b2ca7e7e0bf4e37",
+                "token_ids_sha256": "ffa518494f587c96a884bcdf49fe04ecc1a519c70155ff9750ce4efa4da0d30f",
+                "text_sha256": "a7bfc81b83234340347165ec222444e233ea4de2a66341e9e628c0d82a073a55"
+              },
+              {
+                "micro_batch": 2,
+                "rows": 10,
+                "valid_tokens": 4049,
+                "padded_positions": 12200,
+                "attention_mask_sha256": "002f7b00804d34ee97758b33303fd416aa2e6c2d4b80b618d6f715f29d9d6b9a",
+                "token_ids_sha256": "2c97536d951a70f7de376e397f8be683bc7ca3db41734232f912f1556df3dff5",
+                "text_sha256": "5c9caf9b2413ea267ea03b86817731f0f28413d7c1576c70c177606f2fa3b331"
+              },
+              {
+                "micro_batch": 3,
+                "rows": 10,
+                "valid_tokens": 7654,
+                "padded_positions": 24450,
+                "attention_mask_sha256": "c7f4698eb312aaa6d1c3fc3ae0b431bca4ec70833a6c1e1e497cd3f372e915f0",
+                "token_ids_sha256": "0874566badd453ba27c576d02be7397931e7ed9a8c9340d3e5ffed02d33ce50d",
+                "text_sha256": "6242962d0dc8312245589c4109a7dea80921a27c744eed4c9837bdb4ecbc9752"
+              }
+            ]
+          }
+        ],
+        "update_ms_mean": 1579.6068319274734,
+        "update_ms_median": 1581.0514888726175,
+        "update_ms_sd": 4.188668312771654,
+        "peak_memory_bytes_median": 19011664384,
+        "effective_tokens_per_s_mean": 13161.564736358036,
+        "valid_tokens": 20790
+      },
+      "regroup_full": {
+        "runs": [
+          {
+            "rep": 1,
+            "file": "ppu_bge_m3_entry_regroup_full_512-1.json",
+            "update_ms": 2173.405173001811,
+            "forward_ms": 712.6260590739548,
+            "backward_ms": 1440.1570137124509,
+            "clip_optimizer_ms": 20.46617795713246,
+            "pre_clip_grad_norm": 9.875,
+            "peak_memory_bytes": 25434103296,
+            "effective_tokens_per_s": 9565.63472759466,
+            "valid_tokens": 20790,
+            "input_fingerprints": [
+              {
+                "micro_batch": 0,
+                "rows": 10,
+                "valid_tokens": 4585,
+                "padded_positions": 24550,
+                "attention_mask_sha256": "81d55f6e85ae686de520d5dda7c9658731be77d83c20b1288bbeb0356cdd2d05",
+                "token_ids_sha256": "6fa81af794aefbadfd627dc825056dc7097b61bf12c58f7e77a6fb67f422b3d3",
+                "text_sha256": "7fda3cad1a8c76ed2891e913fbe3c568d20938c4fab9a2929aafa85df9db0cdf"
+              },
+              {
+                "micro_batch": 1,
+                "rows": 10,
+                "valid_tokens": 4502,
+                "padded_positions": 24450,
+                "attention_mask_sha256": "bb90f8078a4772e93618b09bfb3c9629b773eaf7759028fa9b2ca7e7e0bf4e37",
+                "token_ids_sha256": "ffa518494f587c96a884bcdf49fe04ecc1a519c70155ff9750ce4efa4da0d30f",
+                "text_sha256": "a7bfc81b83234340347165ec222444e233ea4de2a66341e9e628c0d82a073a55"
+              },
+              {
+                "micro_batch": 2,
+                "rows": 10,
+                "valid_tokens": 4049,
+                "padded_positions": 12200,
+                "attention_mask_sha256": "002f7b00804d34ee97758b33303fd416aa2e6c2d4b80b618d6f715f29d9d6b9a",
+                "token_ids_sha256": "2c97536d951a70f7de376e397f8be683bc7ca3db41734232f912f1556df3dff5",
+                "text_sha256": "5c9caf9b2413ea267ea03b86817731f0f28413d7c1576c70c177606f2fa3b331"
+              },
+              {
+                "micro_batch": 3,
+                "rows": 10,
+                "valid_tokens": 7654,
+                "padded_positions": 24450,
+                "attention_mask_sha256": "c7f4698eb312aaa6d1c3fc3ae0b431bca4ec70833a6c1e1e497cd3f372e915f0",
+                "token_ids_sha256": "0874566badd453ba27c576d02be7397931e7ed9a8c9340d3e5ffed02d33ce50d",
+                "text_sha256": "6242962d0dc8312245589c4109a7dea80921a27c744eed4c9837bdb4ecbc9752"
+              }
+            ]
+          },
+          {
+            "rep": 2,
+            "file": "ppu_bge_m3_entry_regroup_full_512-2.json",
+            "update_ms": 2170.1707299798727,
+            "forward_ms": 710.4214229620993,
+            "backward_ms": 1439.132473897189,
+            "clip_optimizer_ms": 20.460393046960235,
+            "pre_clip_grad_norm": 9.375,
+            "peak_memory_bytes": 25434103296,
+            "effective_tokens_per_s": 9579.89144024296,
+            "valid_tokens": 20790,
+            "input_fingerprints": [
+              {
+                "micro_batch": 0,
+                "rows": 10,
+                "valid_tokens": 4585,
+                "padded_positions": 24550,
+                "attention_mask_sha256": "81d55f6e85ae686de520d5dda7c9658731be77d83c20b1288bbeb0356cdd2d05",
+                "token_ids_sha256": "6fa81af794aefbadfd627dc825056dc7097b61bf12c58f7e77a6fb67f422b3d3",
+                "text_sha256": "7fda3cad1a8c76ed2891e913fbe3c568d20938c4fab9a2929aafa85df9db0cdf"
+              },
+              {
+                "micro_batch": 1,
+                "rows": 10,
+                "valid_tokens": 4502,
+                "padded_positions": 24450,
+                "attention_mask_sha256": "bb90f8078a4772e93618b09bfb3c9629b773eaf7759028fa9b2ca7e7e0bf4e37",
+                "token_ids_sha256": "ffa518494f587c96a884bcdf49fe04ecc1a519c70155ff9750ce4efa4da0d30f",
+                "text_sha256": "a7bfc81b83234340347165ec222444e233ea4de2a66341e9e628c0d82a073a55"
+              },
+              {
+                "micro_batch": 2,
+                "rows": 10,
+                "valid_tokens": 4049,
+                "padded_positions": 12200,
+                "attention_mask_sha256": "002f7b00804d34ee97758b33303fd416aa2e6c2d4b80b618d6f715f29d9d6b9a",
+                "token_ids_sha256": "2c97536d951a70f7de376e397f8be683bc7ca3db41734232f912f1556df3dff5",
+                "text_sha256": "5c9caf9b2413ea267ea03b86817731f0f28413d7c1576c70c177606f2fa3b331"
+              },
+              {
+                "micro_batch": 3,
+                "rows": 10,
+                "valid_tokens": 7654,
+                "padded_positions": 24450,
+                "attention_mask_sha256": "c7f4698eb312aaa6d1c3fc3ae0b431bca4ec70833a6c1e1e497cd3f372e915f0",
+                "token_ids_sha256": "0874566badd453ba27c576d02be7397931e7ed9a8c9340d3e5ffed02d33ce50d",
+                "text_sha256": "6242962d0dc8312245589c4109a7dea80921a27c744eed4c9837bdb4ecbc9752"
+              }
+            ]
+          },
+          {
+            "rep": 3,
+            "file": "ppu_bge_m3_entry_regroup_full_512-3.json",
+            "update_ms": 2174.0282049868256,
+            "forward_ms": 713.9556529000401,
+            "backward_ms": 1439.4843080081046,
+            "clip_optimizer_ms": 20.436367020010948,
+            "pre_clip_grad_norm": 10.9375,
+            "peak_memory_bytes": 25434103296,
+            "effective_tokens_per_s": 9562.893412473453,
+            "valid_tokens": 20790,
+            "input_fingerprints": [
+              {
+                "micro_batch": 0,
+                "rows": 10,
+                "valid_tokens": 4585,
+                "padded_positions": 24550,
+                "attention_mask_sha256": "81d55f6e85ae686de520d5dda7c9658731be77d83c20b1288bbeb0356cdd2d05",
+                "token_ids_sha256": "6fa81af794aefbadfd627dc825056dc7097b61bf12c58f7e77a6fb67f422b3d3",
+                "text_sha256": "7fda3cad1a8c76ed2891e913fbe3c568d20938c4fab9a2929aafa85df9db0cdf"
+              },
+              {
+                "micro_batch": 1,
+                "rows": 10,
+                "valid_tokens": 4502,
+                "padded_positions": 24450,
+                "attention_mask_sha256": "bb90f8078a4772e93618b09bfb3c9629b773eaf7759028fa9b2ca7e7e0bf4e37",
+                "token_ids_sha256": "ffa518494f587c96a884bcdf49fe04ecc1a519c70155ff9750ce4efa4da0d30f",
+                "text_sha256": "a7bfc81b83234340347165ec222444e233ea4de2a66341e9e628c0d82a073a55"
+              },
+              {
+                "micro_batch": 2,
+                "rows": 10,
+                "valid_tokens": 4049,
+                "padded_positions": 12200,
+                "attention_mask_sha256": "002f7b00804d34ee97758b33303fd416aa2e6c2d4b80b618d6f715f29d9d6b9a",
+                "token_ids_sha256": "2c97536d951a70f7de376e397f8be683bc7ca3db41734232f912f1556df3dff5",
+                "text_sha256": "5c9caf9b2413ea267ea03b86817731f0f28413d7c1576c70c177606f2fa3b331"
+              },
+              {
+                "micro_batch": 3,
+                "rows": 10,
+                "valid_tokens": 7654,
+                "padded_positions": 24450,
+                "attention_mask_sha256": "c7f4698eb312aaa6d1c3fc3ae0b431bca4ec70833a6c1e1e497cd3f372e915f0",
+                "token_ids_sha256": "0874566badd453ba27c576d02be7397931e7ed9a8c9340d3e5ffed02d33ce50d",
+                "text_sha256": "6242962d0dc8312245589c4109a7dea80921a27c744eed4c9837bdb4ecbc9752"
+              }
+            ]
+          }
+        ],
+        "update_ms_mean": 2172.53470265617,
+        "update_ms_median": 2173.405173001811,
+        "update_ms_sd": 2.07082527613921,
+        "peak_memory_bytes_median": 25434103296,
+        "effective_tokens_per_s_mean": 9569.473193437023,
+        "valid_tokens": 20790,
+        "paired_delta_minus_legacy_ms": {
+          "deltas": [
+            592.3536841291934,
+            587.2887689620256,
+            599.1411590948701
+          ],
+          "mean": 592.9278707286963,
+          "sd": 5.947020737610866,
+          "ci95_t": [
+            578.1546522412804,
+            607.7010892161123
+          ]
+        }
+      },
+      "regroup_crop": {
+        "runs": [
+          {
+            "rep": 1,
+            "file": "ppu_bge_m3_entry_regroup_crop_512-1.json",
+            "update_ms": 1374.6073781512678,
+            "forward_ms": 488.0842319689691,
+            "backward_ms": 865.8789528999478,
+            "clip_optimizer_ms": 20.48372314311564,
+            "pre_clip_grad_norm": 10.25,
+            "peak_memory_bytes": 18002060288,
+            "effective_tokens_per_s": 15124.318645780015,
+            "valid_tokens": 20790,
+            "input_fingerprints": [
+              {
+                "micro_batch": 0,
+                "rows": 10,
+                "valid_tokens": 4585,
+                "padded_positions": 24550,
+                "attention_mask_sha256": "81d55f6e85ae686de520d5dda7c9658731be77d83c20b1288bbeb0356cdd2d05",
+                "token_ids_sha256": "6fa81af794aefbadfd627dc825056dc7097b61bf12c58f7e77a6fb67f422b3d3",
+                "text_sha256": "7fda3cad1a8c76ed2891e913fbe3c568d20938c4fab9a2929aafa85df9db0cdf"
+              },
+              {
+                "micro_batch": 1,
+                "rows": 10,
+                "valid_tokens": 4502,
+                "padded_positions": 24450,
+                "attention_mask_sha256": "bb90f8078a4772e93618b09bfb3c9629b773eaf7759028fa9b2ca7e7e0bf4e37",
+                "token_ids_sha256": "ffa518494f587c96a884bcdf49fe04ecc1a519c70155ff9750ce4efa4da0d30f",
+                "text_sha256": "a7bfc81b83234340347165ec222444e233ea4de2a66341e9e628c0d82a073a55"
+              },
+              {
+                "micro_batch": 2,
+                "rows": 10,
+                "valid_tokens": 4049,
+                "padded_positions": 12200,
+                "attention_mask_sha256": "002f7b00804d34ee97758b33303fd416aa2e6c2d4b80b618d6f715f29d9d6b9a",
+                "token_ids_sha256": "2c97536d951a70f7de376e397f8be683bc7ca3db41734232f912f1556df3dff5",
+                "text_sha256": "5c9caf9b2413ea267ea03b86817731f0f28413d7c1576c70c177606f2fa3b331"
+              },
+              {
+                "micro_batch": 3,
+                "rows": 10,
+                "valid_tokens": 7654,
+                "padded_positions": 24450,
+                "attention_mask_sha256": "c7f4698eb312aaa6d1c3fc3ae0b431bca4ec70833a6c1e1e497cd3f372e915f0",
+                "token_ids_sha256": "0874566badd453ba27c576d02be7397931e7ed9a8c9340d3e5ffed02d33ce50d",
+                "text_sha256": "6242962d0dc8312245589c4109a7dea80921a27c744eed4c9837bdb4ecbc9752"
+              }
+            ]
+          },
+          {
+            "rep": 2,
+            "file": "ppu_bge_m3_entry_regroup_crop_512-2.json",
+            "update_ms": 1374.6906518936157,
+            "forward_ms": 492.09649465046823,
+            "backward_ms": 861.9730910286307,
+            "clip_optimizer_ms": 20.466141868382692,
+            "pre_clip_grad_norm": 53.5,
+            "peak_memory_bytes": 18002060288,
+            "effective_tokens_per_s": 15123.40246975717,
+            "valid_tokens": 20790,
+            "input_fingerprints": [
+              {
+                "micro_batch": 0,
+                "rows": 10,
+                "valid_tokens": 4585,
+                "padded_positions": 24550,
+                "attention_mask_sha256": "81d55f6e85ae686de520d5dda7c9658731be77d83c20b1288bbeb0356cdd2d05",
+                "token_ids_sha256": "6fa81af794aefbadfd627dc825056dc7097b61bf12c58f7e77a6fb67f422b3d3",
+                "text_sha256": "7fda3cad1a8c76ed2891e913fbe3c568d20938c4fab9a2929aafa85df9db0cdf"
+              },
+              {
+                "micro_batch": 1,
+                "rows": 10,
+                "valid_tokens": 4502,
+                "padded_positions": 24450,
+                "attention_mask_sha256": "bb90f8078a4772e93618b09bfb3c9629b773eaf7759028fa9b2ca7e7e0bf4e37",
+                "token_ids_sha256": "ffa518494f587c96a884bcdf49fe04ecc1a519c70155ff9750ce4efa4da0d30f",
+                "text_sha256": "a7bfc81b83234340347165ec222444e233ea4de2a66341e9e628c0d82a073a55"
+              },
+              {
+                "micro_batch": 2,
+                "rows": 10,
+                "valid_tokens": 4049,
+                "padded_positions": 12200,
+                "attention_mask_sha256": "002f7b00804d34ee97758b33303fd416aa2e6c2d4b80b618d6f715f29d9d6b9a",
+                "token_ids_sha256": "2c97536d951a70f7de376e397f8be683bc7ca3db41734232f912f1556df3dff5",
+                "text_sha256": "5c9caf9b2413ea267ea03b86817731f0f28413d7c1576c70c177606f2fa3b331"
+              },
+              {
+                "micro_batch": 3,
+                "rows": 10,
+                "valid_tokens": 7654,
+                "padded_positions": 24450,
+                "attention_mask_sha256": "c7f4698eb312aaa6d1c3fc3ae0b431bca4ec70833a6c1e1e497cd3f372e915f0",
+                "token_ids_sha256": "0874566badd453ba27c576d02be7397931e7ed9a8c9340d3e5ffed02d33ce50d",
+                "text_sha256": "6242962d0dc8312245589c4109a7dea80921a27c744eed4c9837bdb4ecbc9752"
+              }
+            ]
+          },
+          {
+            "rep": 3,
+            "file": "ppu_bge_m3_entry_regroup_crop_512-3.json",
+            "update_ms": 1397.342445096001,
+            "forward_ms": 503.63944796845317,
+            "backward_ms": 873.0439108330756,
+            "clip_optimizer_ms": 20.51618811674416,
+            "pre_clip_grad_norm": 9.25,
+            "peak_memory_bytes": 18002060288,
+            "effective_tokens_per_s": 14878.24267627659,
+            "valid_tokens": 20790,
+            "input_fingerprints": [
+              {
+                "micro_batch": 0,
+                "rows": 10,
+                "valid_tokens": 4585,
+                "padded_positions": 24550,
+                "attention_mask_sha256": "81d55f6e85ae686de520d5dda7c9658731be77d83c20b1288bbeb0356cdd2d05",
+                "token_ids_sha256": "6fa81af794aefbadfd627dc825056dc7097b61bf12c58f7e77a6fb67f422b3d3",
+                "text_sha256": "7fda3cad1a8c76ed2891e913fbe3c568d20938c4fab9a2929aafa85df9db0cdf"
+              },
+              {
+                "micro_batch": 1,
+                "rows": 10,
+                "valid_tokens": 4502,
+                "padded_positions": 24450,
+                "attention_mask_sha256": "bb90f8078a4772e93618b09bfb3c9629b773eaf7759028fa9b2ca7e7e0bf4e37",
+                "token_ids_sha256": "ffa518494f587c96a884bcdf49fe04ecc1a519c70155ff9750ce4efa4da0d30f",
+                "text_sha256": "a7bfc81b83234340347165ec222444e233ea4de2a66341e9e628c0d82a073a55"
+              },
+              {
+                "micro_batch": 2,
+                "rows": 10,
+                "valid_tokens": 4049,
+                "padded_positions": 12200,
+                "attention_mask_sha256": "002f7b00804d34ee97758b33303fd416aa2e6c2d4b80b618d6f715f29d9d6b9a",
+                "token_ids_sha256": "2c97536d951a70f7de376e397f8be683bc7ca3db41734232f912f1556df3dff5",
+                "text_sha256": "5c9caf9b2413ea267ea03b86817731f0f28413d7c1576c70c177606f2fa3b331"
+              },
+              {
+                "micro_batch": 3,
+                "rows": 10,
+                "valid_tokens": 7654,
+                "padded_positions": 24450,
+                "attention_mask_sha256": "c7f4698eb312aaa6d1c3fc3ae0b431bca4ec70833a6c1e1e497cd3f372e915f0",
+                "token_ids_sha256": "0874566badd453ba27c576d02be7397931e7ed9a8c9340d3e5ffed02d33ce50d",
+                "text_sha256": "6242962d0dc8312245589c4109a7dea80921a27c744eed4c9837bdb4ecbc9752"
+              }
+            ]
+          }
+        ],
+        "update_ms_mean": 1382.2134917136282,
+        "update_ms_median": 1374.6906518936157,
+        "update_ms_sd": 13.10212412029246,
+        "peak_memory_bytes_median": 18002060288,
+        "effective_tokens_per_s_mean": 15041.987930604591,
+        "valid_tokens": 20790,
+        "paired_delta_minus_legacy_ms": {
+          "deltas": [
+            -206.44411072134972,
+            -208.19130912423134,
+            -177.54460079595447
+          ],
+          "mean": -197.39334021384516,
+          "sd": 17.211697125044186,
+          "ci95_t": [
+            -240.14956612700013,
+            -154.6371143006902
+          ]
+        }
+      }
+    },
+    "input_shapes": {
+      "schema_version": 1,
+      "round": 62,
+      "conf": "tests/bge_m3_ppu_512.yaml",
+      "max_length": 512,
+      "seed": 42,
+      "batch_size": 10,
+      "gradient_accumulation_steps": 4,
+      "micro_batches": [
+        {
+          "micro_batch": 0,
+          "rows": 10,
+          "valid_tokens": 4585,
+          "token_lengths": {
+            "anchor": [
+              13,
+              15,
+              16,
+              13,
+              11,
+              10,
+              12,
+              12,
+              14,
+              13
+            ],
+            "negative_1": [
+              180,
+              30,
+              10,
+              180,
+              233,
+              55,
+              22,
+              69,
+              183,
+              180
+            ],
+            "negative_2": [
+              77,
+              103,
+              36,
+              77,
+              491,
+              489,
+              110,
+              68,
+              20,
+              77
+            ],
+            "negative_3": [
+              50,
+              50,
+              199,
+              50,
+              274,
+              196,
+              58,
+              72,
+              66,
+              50
+            ],
+            "positive": [
+              42,
+              49,
+              67,
+              65,
+              78,
+              56,
+              78,
+              87,
+              91,
+              88
+            ]
+          },
+          "negative_group_widths": {
+            "legacy": [
+              233,
+              491,
+              274
+            ],
+            "regroup_full": [
+              491,
+              491,
+              491
+            ],
+            "regroup_crop": [
+              491,
+              110,
+              55
+            ]
+          },
+          "negative_padded_positions": {
+            "legacy": 9980,
+            "regroup_full": 14730,
+            "regroup_crop": 6560
+          },
+          "negative_sum_b_times_l_squared": {
+            "legacy": 3704460,
+            "regroup_full": 7232430,
+            "regroup_crop": 2562060
+          }
+        },
+        {
+          "micro_batch": 1,
+          "rows": 10,
+          "valid_tokens": 4502,
+          "token_lengths": {
+            "anchor": [
+              16,
+              13,
+              16,
+              13,
+              13,
+              13,
+              10,
+              12,
+              13,
+              12
+            ],
+            "negative_1": [
+              10,
+              180,
+              10,
+              180,
+              180,
+              180,
+              55,
+              69,
+              180,
+              69
+            ],
+            "negative_2": [
+              36,
+              77,
+              36,
+              77,
+              77,
+              77,
+              489,
+              68,
+              77,
+              68
+            ],
+            "negative_3": [
+              199,
+              50,
+              199,
+              50,
+              50,
+              50,
+              196,
+              72,
+              50,
+              72
+            ],
+            "positive": [
+              93,
+              88,
+              105,
+              102,
+              106,
+              126,
+              132,
+              146,
+              156,
+              134
+            ]
+          },
+          "negative_group_widths": {
+            "legacy": [
+              180,
+              489,
+              199
+            ],
+            "regroup_full": [
+              489,
+              489,
+              489
+            ],
+            "regroup_crop": [
+              489,
+              77,
+              55
+            ]
+          },
+          "negative_padded_positions": {
+            "legacy": 8680,
+            "regroup_full": 14670,
+            "regroup_crop": 6210
+          },
+          "negative_sum_b_times_l_squared": {
+            "legacy": 3111220,
+            "regroup_full": 7173630,
+            "regroup_crop": 2480750
+          }
+        },
+        {
+          "micro_batch": 2,
+          "rows": 10,
+          "valid_tokens": 4049,
+          "token_lengths": {
+            "anchor": [
+              12,
+              12,
+              16,
+              12,
+              11,
+              12,
+              16,
+              12,
+              12,
+              12
+            ],
+            "negative_1": [
+              69,
+              69,
+              10,
+              69,
+              178,
+              27,
+              10,
+              69,
+              27,
+              69
+            ],
+            "negative_2": [
+              68,
+              68,
+              36,
+              68,
+              126,
+              24,
+              36,
+              68,
+              24,
+              68
+            ],
+            "negative_3": [
+              72,
+              72,
+              199,
+              72,
+              75,
+              21,
+              199,
+              72,
+              21,
+              72
+            ],
+            "positive": [
+              159,
+              166,
+              165,
+              182,
+              184,
+              180,
+              200,
+              205,
+              179,
+              244
+            ]
+          },
+          "negative_group_widths": {
+            "legacy": [
+              178,
+              126,
+              199
+            ],
+            "regroup_full": [
+              199,
+              199,
+              199
+            ],
+            "regroup_crop": [
+              199,
+              69,
+              36
+            ]
+          },
+          "negative_padded_positions": {
+            "legacy": 5030,
+            "regroup_full": 5970,
+            "regroup_crop": 3040
+          },
+          "negative_sum_b_times_l_squared": {
+            "legacy": 871610,
+            "regroup_full": 1188030,
+            "regroup_crop": 456580
+          }
+        },
+        {
+          "micro_batch": 3,
+          "rows": 10,
+          "valid_tokens": 7654,
+          "token_lengths": {
+            "anchor": [
+              10,
+              10,
+              16,
+              12,
+              12,
+              11,
+              12,
+              10,
+              11,
+              10
+            ],
+            "negative_1": [
+              55,
+              55,
+              10,
+              27,
+              69,
+              178,
+              27,
+              55,
+              178,
+              55
+            ],
+            "negative_2": [
+              489,
+              489,
+              36,
+              24,
+              68,
+              126,
+              24,
+              489,
+              126,
+              489
+            ],
+            "negative_3": [
+              196,
+              196,
+              199,
+              21,
+              72,
+              75,
+              21,
+              196,
+              75,
+              196
+            ],
+            "positive": [
+              247,
+              255,
+              256,
+              245,
+              303,
+              315,
+              323,
+              436,
+              391,
+              453
+            ]
+          },
+          "negative_group_widths": {
+            "legacy": [
+              178,
+              489,
+              199
+            ],
+            "regroup_full": [
+              489,
+              489,
+              489
+            ],
+            "regroup_crop": [
+              489,
+              178,
+              55
+            ]
+          },
+          "negative_padded_positions": {
+            "legacy": 8660,
+            "regroup_full": 14670,
+            "regroup_crop": 7220
+          },
+          "negative_sum_b_times_l_squared": {
+            "legacy": 3104060,
+            "regroup_full": 7173630,
+            "regroup_crop": 2738300
+          }
+        }
+      ],
+      "aggregate": {
+        "legacy": {
+          "negative_padded_positions": 32350,
+          "negative_sum_b_times_l_squared": 10791350
+        },
+        "regroup_full": {
+          "negative_padded_positions": 50040,
+          "negative_sum_b_times_l_squared": 22767720
+        },
+        "regroup_crop": {
+          "negative_padded_positions": 23030,
+          "negative_sum_b_times_l_squared": 8237690
+        }
+      }
+    },
+    "input_fingerprints_identical_across_arms": true
+  },
+  "trace_denominator_correction": {
+    "profiled_steps": 2,
+    "gemm_ms_total": -141.79104800000778,
+    "gemm_ms_per_step": -70.89552400000389,
+    "attention_ms_total": -67.7364880000012,
+    "attention_ms_per_step": -33.8682440000006,
+    "backward_ms_per_step": -123.9620940759778,
+    "note": "GEMM/attention values are profile totals in round 61; per-step values here divide by two. Backward segment is already per step and is separate from operator totals."
+  },
+  "decision": "C has a stable 512-token one-update saving and neutral quality on the tested workload, but remains draft/deployable=false/hardware_status=unverified pending merge review."
+}

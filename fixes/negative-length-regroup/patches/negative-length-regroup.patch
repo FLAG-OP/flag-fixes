@@ -1,5 +1,5 @@
 diff --git a/flagscale/train/losses/retrieval.py b/flagscale/train/losses/retrieval.py
-index 54ae420..a397e90 100644
+index 54ae420..6183f93 100644
 --- a/flagscale/train/losses/retrieval.py
 +++ b/flagscale/train/losses/retrieval.py
 @@ -17,6 +17,7 @@
@@ -10,7 +10,7 @@ index 54ae420..a397e90 100644
  from typing import Any
  
  import torch
-@@ -52,6 +53,102 @@ def embedding_batch(model: nn.Module, inputs: list[Any], device: torch.device) -
+@@ -52,6 +53,116 @@ def embedding_batch(model: nn.Module, inputs: list[Any], device: torch.device) -
      return F.normalize(embeddings.float(), p=2, dim=-1)
  
  
@@ -25,6 +25,16 @@ index 54ae420..a397e90 100644
 +    if embeddings is None:
 +        raise RuntimeError(f"Retrieval model output has no embedding field: {list(output)}")
 +    return F.normalize(embeddings.float(), p=2, dim=-1)
++
++
++def _attention_mask_is_right_padded(attention_mask: Tensor) -> bool:
++    """Check that every row is the exact ``1...10...0`` right-padding layout."""
++
++    if attention_mask.ndim != 2:
++        return False
++    lengths = attention_mask.to(dtype=torch.long).sum(dim=-1)
++    positions = torch.arange(attention_mask.shape[1], device=attention_mask.device)
++    return bool(torch.equal(attention_mask.to(dtype=torch.long), (positions < lengths.unsqueeze(-1)).to(dtype=torch.long)))
 +
 +
 +def _negative_length_regroup_embeddings(
@@ -68,6 +78,10 @@ index 54ae420..a397e90 100644
 +        return None
 +    attention_mask = features.get("attention_mask")
 +    if not isinstance(attention_mask, Tensor):
++        return None
++    if padding_mode == "crop" and not _attention_mask_is_right_padded(
++        attention_mask
++    ):
 +        return None
 +    sequence_width = attention_mask.shape[1]
 +
@@ -113,7 +127,7 @@ index 54ae420..a397e90 100644
  def embedding_loss(
      model: nn.Module,
      batch: dict[str, list[str]],
-@@ -62,10 +159,14 @@ def embedding_loss(
+@@ -62,10 +173,14 @@ def embedding_loss(
  
      anchors = embedding_batch(model, batch["anchor"], device)
      positives = embedding_batch(model, batch["positive"], device)

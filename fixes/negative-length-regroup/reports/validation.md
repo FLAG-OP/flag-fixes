@@ -20,6 +20,8 @@ The test uses a deterministic mock encoder. It verifies that:
 - the default path does not enter the regrouping branch;
 - the opt-in path flattens the negative slots before tokenization;
 - encoded candidates are restored to their original positions;
+- the crop fast path accepts only right-padded masks and falls back for other
+  layouts, including a left-padded counterexample;
 - the contrastive loss remains unchanged when encoder outputs are independent of
   padding and group composition.
 
@@ -113,9 +115,10 @@ With only three timed processes and 0.1 s internal-time resolution, this is
 consistent evidence rather than a high-power acceptance run. B was
 `+0.167 s` on average with 95% paired-t interval `[-0.120, +0.454] s`.
 Train losses were 1.017787 for A, 1.025214 for B, and 1.011438 for C; all runs
-had finite losses. The loss difference is expected because dropout consumes a
-different number of RNG values under a different forward shape; short-horizon
-quality and retrieval metrics are still pending.
+had finite losses. A possible cause is that dropout consumes a different number
+of RNG values under a different forward shape; the deterministic dropout=0 runs
+below still show small parameter differences, so this is not claimed as an exact
+identity explanation.
 
 ## Short-horizon training quality
 
@@ -138,6 +141,11 @@ forward shapes.
 
 Seed-42 A/C checkpoints and the base model were evaluated on the full held-out
 test split with 1,486 queries, 3 hard negatives, batch 16, and max length 256.
+Each metric record now contains provenance: the exact checkpoint path and
+`model.safetensors` SHA-256, training seed 42, 3 epochs, 30 optimizer steps, the
+short-run source file, evaluation command, and prediction archive SHA-256. The
+A/C checkpoint hashes are `6995364370666bce...7349f3` and
+`9e611dea271d284c...e6ead7c0`.
 Recall@1 was `0.73755/0.73957/0.73755` for base/A/C, MRR was
 `0.84343/0.84455/0.84354`, and nDCG@10 was
 `0.88300/0.88383/0.88308`; Recall@5/10/20 was 1.0 for all arms. Compared with
@@ -171,10 +179,36 @@ Per-step medians were:
 | clip + optimizer | 20.51 | 20.27 | -0.23 |
 
 At the non-double-counted aten level, device kernel time was `981.00 ms` for A
-and `861.31 ms` for C. GEMM (`mm`/`addmm`) fell `141.79 ms`; attention
-forward/backward fell `67.74 ms`; copy, layer norm, GELU, and dropout also fell.
-Thus the saving is dominated by shorter backward GEMM/attention shapes rather
-than grouping overhead.
+and `861.31 ms` for C. The GEMM (`mm`/`addmm`) total difference was `141.79 ms`
+over 2 profiled steps, or `70.90 ms` per step. The attention difference was
+`67.74 ms` total, or `33.87 ms` per step. These operator totals are separate
+from the already per-step backward segment saving of `123.96 ms`. Copy, layer
+norm, GELU, and dropout also fell. Thus the saving is dominated by shorter
+backward GEMM/attention shapes rather than grouping overhead.
+
+## Original 512-token one-update A/B/C
+
+Round 62 adds the problem29 `max_length=512` configuration with the same BGE-M3
+model/data pipeline, batch 10, four micro-batches, bf16, gradient clipping, and
+AdamW. Each independent process ran one in-process warmup update, then timed a
+separate complete update from the first micro through AdamW completion. Model
+load, data load, evaluation, and checkpoint save are excluded. The same four
+micro-batches were used for A/B/C and each run records SHA-256 fingerprints of
+the consumed token IDs, masks, and text; 20,790 valid tokens were consumed.
+
+| arm | update ms reps | mean | tokens/s mean | peak memory |
+| --- | --- | ---: | ---: | ---: |
+| A legacy | 1581.05, 1582.88, 1574.89 | 1579.61 | 13,149 | 17.71 GiB |
+| B regroup_full | 2173.41, 2170.17, 2174.03 | 2172.53 | 9,567 | 23.69 GiB |
+| C regroup_crop | 1374.61, 1374.69, 1397.34 | 1382.21 | 15,053 | 16.77 GiB |
+
+The paired C-A difference was `-206.44/-208.19/-177.54 ms`, mean `-197.39 ms`,
+with paired-t 95% interval `[-240.15, -154.64] ms`. B was slower by a mean
+`+592.93 ms`, confirming that sorting without group cropping increases work.
+Across four micro-batches, negative padded positions were 32,350 for A, 50,040
+for B (+54.68%), and 23,030 for C (-28.81%). Attention-shape `Σ B×L²` was
+10,791,350 for A, 22,767,720 for B (+110.98%), and 8,237,690 for C
+(-23.66%).
 
 ## Previously tested operator routes
 

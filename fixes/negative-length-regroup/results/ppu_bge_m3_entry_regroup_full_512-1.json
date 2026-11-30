@@ -1,0 +1,128 @@
+{
+  "mode": "regroup_full",
+  "device": "cuda:6",
+  "device_name": "PPU-ZW810E",
+  "conf": "/root/flag-fixes/fixes/negative-length-regroup/tests/bge_m3_ppu_512.yaml",
+  "task": "embedding",
+  "model": "/root/flag-fixes/.cache/ppu-test/model",
+  "data": "/root/flag-fixes/.cache/ppu-test/data/triplet-15",
+  "max_length": 512,
+  "batch_size": 10,
+  "gradient_accumulation_steps": 4,
+  "optimizer_steps": 1,
+  "micro_batches": 4,
+  "seed": 42,
+  "dtype": "bf16",
+  "dropout": 0.1,
+  "warmup_updates": 1,
+  "timed_updates": 1,
+  "valid_tokens": 20790,
+  "input_fingerprints": [
+    {
+      "micro_batch": 0,
+      "rows": 10,
+      "valid_tokens": 4585,
+      "padded_positions": 24550,
+      "attention_mask_sha256": "81d55f6e85ae686de520d5dda7c9658731be77d83c20b1288bbeb0356cdd2d05",
+      "token_ids_sha256": "6fa81af794aefbadfd627dc825056dc7097b61bf12c58f7e77a6fb67f422b3d3",
+      "text_sha256": "7fda3cad1a8c76ed2891e913fbe3c568d20938c4fab9a2929aafa85df9db0cdf"
+    },
+    {
+      "micro_batch": 1,
+      "rows": 10,
+      "valid_tokens": 4502,
+      "padded_positions": 24450,
+      "attention_mask_sha256": "bb90f8078a4772e93618b09bfb3c9629b773eaf7759028fa9b2ca7e7e0bf4e37",
+      "token_ids_sha256": "ffa518494f587c96a884bcdf49fe04ecc1a519c70155ff9750ce4efa4da0d30f",
+      "text_sha256": "a7bfc81b83234340347165ec222444e233ea4de2a66341e9e628c0d82a073a55"
+    },
+    {
+      "micro_batch": 2,
+      "rows": 10,
+      "valid_tokens": 4049,
+      "padded_positions": 12200,
+      "attention_mask_sha256": "002f7b00804d34ee97758b33303fd416aa2e6c2d4b80b618d6f715f29d9d6b9a",
+      "token_ids_sha256": "2c97536d951a70f7de376e397f8be683bc7ca3db41734232f912f1556df3dff5",
+      "text_sha256": "5c9caf9b2413ea267ea03b86817731f0f28413d7c1576c70c177606f2fa3b331"
+    },
+    {
+      "micro_batch": 3,
+      "rows": 10,
+      "valid_tokens": 7654,
+      "padded_positions": 24450,
+      "attention_mask_sha256": "c7f4698eb312aaa6d1c3fc3ae0b431bca4ec70833a6c1e1e497cd3f372e915f0",
+      "token_ids_sha256": "0874566badd453ba27c576d02be7397931e7ed9a8c9340d3e5ffed02d33ce50d",
+      "text_sha256": "6242962d0dc8312245589c4109a7dea80921a27c744eed4c9837bdb4ecbc9752"
+    }
+  ],
+  "peak_memory_bytes": 25434103296,
+  "rounds": [
+    {
+      "warmup": false,
+      "update_ms": 2173.405173001811,
+      "forward_ms": 712.6260590739548,
+      "backward_ms": 1440.1570137124509,
+      "clip_optimizer_ms": 20.46617795713246,
+      "pre_clip_grad_norm": 9.875,
+      "micro_batches": [
+        {
+          "micro_batch": 0,
+          "loss": 1.1429443359375,
+          "forward_ms": 194.29228082299232,
+          "backward_ms": 376.9576600752771,
+          "micro_ms": 571.2499408982694
+        },
+        {
+          "micro_batch": 1,
+          "loss": 1.7238280773162842,
+          "forward_ms": 192.94114620424807,
+          "backward_ms": 398.2915647793561,
+          "micro_ms": 591.2327109836042
+        },
+        {
+          "micro_batch": 2,
+          "loss": 1.5001952648162842,
+          "forward_ms": 104.17336295358837,
+          "backward_ms": 204.8681969754398,
+          "micro_ms": 309.04155992902815
+        },
+        {
+          "micro_batch": 3,
+          "loss": 1.006933569908142,
+          "forward_ms": 221.21926909312606,
+          "backward_ms": 460.03959188237786,
+          "micro_ms": 681.2588609755039
+        }
+      ]
+    }
+  ],
+  "update_ms": {
+    "n": 1,
+    "mean": 2173.405173001811,
+    "median": 2173.405173001811,
+    "min": 2173.405173001811,
+    "max": 2173.405173001811
+  },
+  "forward_ms": {
+    "n": 1,
+    "mean": 712.6260590739548,
+    "median": 712.6260590739548,
+    "min": 712.6260590739548,
+    "max": 712.6260590739548
+  },
+  "backward_ms": {
+    "n": 1,
+    "mean": 1440.1570137124509,
+    "median": 1440.1570137124509,
+    "min": 1440.1570137124509,
+    "max": 1440.1570137124509
+  },
+  "clip_optimizer_ms": {
+    "n": 1,
+    "mean": 20.46617795713246,
+    "median": 20.46617795713246,
+    "min": 20.46617795713246,
+    "max": 20.46617795713246
+  },
+  "effective_tokens_per_s": 9565.63472759466
+}

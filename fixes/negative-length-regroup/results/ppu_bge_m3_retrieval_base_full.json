@@ -21,5 +21,21 @@
     "hit@10": 1.0,
     "hit@20": 1.0,
     "num_negatives": 3
+  },
+  "provenance": {
+    "evaluation_file": "ppu_bge_m3_retrieval_base_full.json",
+    "task": "embedding",
+    "split": "test",
+    "query_count": 1486,
+    "num_negatives": 3,
+    "batch_size": 16,
+    "max_length": 256,
+    "device": "cuda:6 (CUDA_VISIBLE_DEVICES=6)",
+    "seed": "not trained",
+    "training_epochs": 0,
+    "training_optimizer_steps": 0,
+    "checkpoint_path": "/root/flag-fixes/.cache/ppu-test/model",
+    "model_weights_sha256": "b5e0ce3470abf5ef3831aa1bd5553b486803e83251590ab7ff35a117cf6aad38",
+    "evaluation_command": "CUDA_VISIBLE_DEVICES=6 PYTHONPATH=/root/FlagScale-gh python examples/retrieval/evaluate_retrieval.py --model-type bge_m3 --model-path /root/flag-fixes/.cache/ppu-test/model --checkpoint /root/flag-fixes/.cache/ppu-test/model --train-config bge_m3_eval.yaml --task embedding --data-path /root/flag-fixes/.cache/ppu-test/data/triplet-15 --split test --num-negatives 3 --batch-size 16 --max-length 256 --device cuda --output results/ppu_bge_m3_retrieval_base_full.json --save-predictions"
   }
 }

@@ -16,11 +16,11 @@ target:
   baseline_commit: 89f342e690053e07dda845f1365089ec00464e09
 patches:
 - path: patches/negative-length-regroup.patch
-  sha256: 3bb556213707ee248891a21f74a57110a13c719623fbb2cd1e97c9ca3a918528
+  sha256: e377917266fc5ada1e1c0bf77f09fec31ae05a0eebe1c8a76a1dad27fc551f51
 targets:
 - path: flagscale/train/losses/retrieval.py
   before_sha256: cd84e26f077dd6f5b292423f7a15a459240ad692bcb923da694b375ffe7bc3e1
-  after_sha256: 8acee30fcbd7759b17eb8496aed17c226495529c2ff3310645168796dd723982
+  after_sha256: 0c052f5ac2864e368ddba90da6f7f06be2f8d517889703e4a4f59bda83ff8dc2
   after_source: src/flagscale/train/losses/retrieval.py
 backends:
 - thead
@@ -38,12 +38,14 @@ validation:
     有效 token 长度，编码完成按原 `(query, negative slot)` 索引 scatter 回去。
     `FLAGSCALE_NEGATIVE_LENGTH_REGROUP_PADDING=global` 仅用于保留全宽的 B 对照。
     缺省路径、锚点/正例、标签、优化器和梯度累积边界均不变。
-  - 边界：negative 键数量或列表长度不一致、没有 `attention_mask`、批次为空时
-    自动回退原路径；回退不视为该模式收益。
+  - 边界：negative 键数量或列表长度不一致、没有 `attention_mask`、批次为空、
+    或者 mask 不是严格的右填充布局（如左填充）时自动回退原路径；回退不视为
+    该模式收益，且保证不裁掉有效 token。
   - 本地回归：`tests/test_negative_length_regroup.py` PASS。多维可训练 mock
     记录位置编码/forward 形状，验证 legacy 69 -> candidate 48 个 padded
     position、宽度 [12,11] -> [12,4]；逐条 embedding、槽位、logits、loss 和
-    梯度一致；故意交换两个负例的对照会失败。该测试不使用真实 BGE-M3 权重或设备。
+    梯度一致；故意交换两个负例的对照会失败。左填充反例会直接拒绝裁剪并回退
+    原生分槽，有效 token ID/顺序/mask/位置一致。该测试不使用真实 BGE-M3 权重或设备。
   - PPU 最小功能 smoke：`BAAI/bge-m3` + T2Ranking triplet-15，3 行 × 2 个负例，
     legacy loss 1.4054532、regroup loss 1.4048704（绝对差 5.83e-4），调用数
     4 -> 3。这是最小 smoke，不是整步验收。
@@ -64,13 +66,23 @@ validation:
     3 个 hard negative 下 Recall@1 分别 0.73755/0.73957/0.73755，MRR 分别
     0.84343/0.84455/0.84354，nDCG@10 分别 0.88300/0.88383/0.88308；
     Recall@5/10/20 均为 1。C 相对 base 的 Recall@1 和 MRR 变化不超过
-    1.12e-4；rank 变化 15/1,486，属训练噪声量级。
+    1.12e-4；rank 变化 15/1,486，属训练噪声量级。评估 JSON 现在记录实际
+    加载的 checkpoint SHA-256、seed/步数和复现命令；A/C 权重哈希分别
+    6995364370666bce... 和 9e611dea271d284c...。
   - PPU 长程确定性状态：dropout=0、deterministic、seed 42、30 optimizer steps。
     train loss 0.740241 -> 0.740066；checkpoint SHA-256 不同；391 个参数
     张量中 319 个有累积差异，最大绝对差 4.57763671875e-05，无非有限值。
   - PPU 分段归因：3 timed steps + 2 profiled steps。整步中位 1304.14ms ->
     1141.34ms（-162.79ms）；backward -123.96ms，forward 纯设备 -29.70ms。
-    aten GEMM -141.79ms，attention -67.74ms；分组/拷贝开销被形状收益覆盖。
+    aten GEMM -141.79ms，attention -67.74ms 是 2 个 profiled steps 的合计；
+    每步约 GEMM -70.90ms、attention -33.87ms。backward 段本来就是每步
+    -123.96ms，两者口径不同、不可直接相加。
+  - PPU 512-token 原配置整步对照：每进程先完整 warmup update，再单独计时
+    4 micro 从首个 micro 到 AdamW 完成（不含 load/eval/save）。同批 20,790
+    valid tokens；A/B/C 平均 ms 1579.61/2172.53/1382.21。C-A 配对
+    -206.44/-208.19/-177.54ms，均值 -197.39ms，95% 区间
+    [-240.15, -154.64]ms；B-A +592.93ms。峰值显存 A/B/C
+    17.71/23.69/16.77GiB。
   - 阻断：更大规模/多卡训练质量、更大检索集、更多独立入口与 trace 重复，
     以及 HBM/矩阵单元计数器仍未完成；不能提升 hardware_status 或 deployable。
   commands:
@@ -81,13 +93,15 @@ validation:
     env:
       PYTHONPATH: '{target}'
 notes:
-- 本条目是 PR8 第 58 轮提出的候选；第 60/61 轮已修正按组裁剪，并取得 4-step
-  与 30-step 短程正收益及中性质量信号，但未完成整体验收，必须保持 draft、
+- 本条目是 PR8 第 58 轮提出的候选；第 60–62 轮已修正按组裁剪、左填充保护
+  和评估绑定，并取得 4-step/30-step/512-token 正收益及中性质量信号，但未
+  完成整体验收，必须保持 draft、
   deployable=false、hardware_status=unverified。
 - 环境开关只接受 `1/true/on`；`0/false/off/unset/未知值` 都走原路径。
 - tests/bench_negative_length_regroup_ppu.py 是真实模型 forward/backward
   微基准，不是原始训练入口；结果不能直接当作整步收益。
-- 第 60/61 轮结果见 `results/summary_r60.json` 和 `results/summary_r61.json`；
-  入口内部计时由日志按 0.1s 分辨率报告，且包含入口的最终 validation。
+- 第 60–62 轮结果见 `results/summary_r60.json`、`summary_r61.json` 和
+  `summary_r62.json`。256 配置入口日志按 0.1s 分辨率且含 validation；
+  512 对照是进程内独立计时，不含 validation。
 installation_status: source-checked
 upstream_issue: https://github.com/FLAG-OP/flag-fixes/issues/7
