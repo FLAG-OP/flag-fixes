@@ -22,3 +22,7 @@ deployable.
 `summary_r62.json` add the original 512-token configuration with separate
 in-process warmup and timed complete updates, plus the right-padding guard and
 evaluation provenance.
+
+`ppu_bge_m3_retrieval_eval_training_runs.json` is the exact training provenance
+for the retrieval checkpoints; `ppu_bge_m3_retrieval_checkpoint_reconciliation.json`
+compares each evaluated model with its `model.safetensors` state tensor-by-tensor.

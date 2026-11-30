@@ -20,8 +20,9 @@ The test uses a deterministic mock encoder. It verifies that:
 - the default path does not enter the regrouping branch;
 - the opt-in path flattens the negative slots before tokenization;
 - encoded candidates are restored to their original positions;
-- the crop fast path accepts only right-padded masks and falls back for other
-  layouts, including a left-padded counterexample;
+- the crop fast path accepts only 0/1, non-empty, right-padded masks in their
+  original dtype and falls back for other layouts, including left-padded,
+  non-binary `[1, 0.25, 0]`, and all-zero counterexamples;
 - the contrastive loss remains unchanged when encoder outputs are independent of
   padding and group composition.
 
@@ -143,9 +144,13 @@ Seed-42 A/C checkpoints and the base model were evaluated on the full held-out
 test split with 1,486 queries, 3 hard negatives, batch 16, and max length 256.
 Each metric record now contains provenance: the exact checkpoint path and
 `model.safetensors` SHA-256, training seed 42, 3 epochs, 30 optimizer steps, the
-short-run source file, evaluation command, and prediction archive SHA-256. The
-A/C checkpoint hashes are `6995364370666bce...7349f3` and
-`9e611dea271d284c...e6ead7c0`.
+exact evaluation-training source file, evaluation command, and prediction
+archive SHA-256. The A/C checkpoint hashes are `6995364370666bce...7349f3` and
+`9e611dea271d284c...e6ead7c0`. For each checkpoint, `AutoModel.from_pretrained`
+was compared tensor-by-tensor to `safetensors.load_file("model.safetensors")`:
+391/391 tensors were equal with max difference 0 and no non-finite values. See
+`ppu_bge_m3_retrieval_checkpoint_reconciliation.json` and
+`ppu_bge_m3_retrieval_eval_training_runs.json`.
 Recall@1 was `0.73755/0.73957/0.73755` for base/A/C, MRR was
 `0.84343/0.84455/0.84354`, and nDCG@10 was
 `0.88300/0.88383/0.88308`; Recall@5/10/20 was 1.0 for all arms. Compared with
@@ -198,9 +203,9 @@ the consumed token IDs, masks, and text; 20,790 valid tokens were consumed.
 
 | arm | update ms reps | mean | tokens/s mean | peak memory |
 | --- | --- | ---: | ---: | ---: |
-| A legacy | 1581.05, 1582.88, 1574.89 | 1579.61 | 13,149 | 17.71 GiB |
-| B regroup_full | 2173.41, 2170.17, 2174.03 | 2172.53 | 9,567 | 23.69 GiB |
-| C regroup_crop | 1374.61, 1374.69, 1397.34 | 1382.21 | 15,053 | 16.77 GiB |
+| A legacy | 1581.05, 1582.88, 1574.89 | 1579.61 | 13,162 | 17.71 GiB |
+| B regroup_full | 2173.41, 2170.17, 2174.03 | 2172.53 | 9,569 | 23.69 GiB |
+| C regroup_crop | 1374.61, 1374.69, 1397.34 | 1382.21 | 15,042 | 16.77 GiB |
 
 The paired C-A difference was `-206.44/-208.19/-177.54 ms`, mean `-197.39 ms`,
 with paired-t 95% interval `[-240.15, -154.64] ms`. B was slower by a mean
@@ -209,6 +214,9 @@ Across four micro-batches, negative padded positions were 32,350 for A, 50,040
 for B (+54.68%), and 23,030 for C (-28.81%). Attention-shape `Σ B×L²` was
 10,791,350 for A, 22,767,720 for B (+110.98%), and 8,237,690 for C
 (-23.66%).
+This timing applies to the tested configuration: fixed inputs are prefetched and
+reused, each process warms up once, then times one complete update. Tokens/s is
+the mean of per-run values.
 
 ## Previously tested operator routes
 

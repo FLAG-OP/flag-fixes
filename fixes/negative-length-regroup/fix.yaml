@@ -16,11 +16,11 @@ target:
   baseline_commit: 89f342e690053e07dda845f1365089ec00464e09
 patches:
 - path: patches/negative-length-regroup.patch
-  sha256: e377917266fc5ada1e1c0bf77f09fec31ae05a0eebe1c8a76a1dad27fc551f51
+  sha256: 8a0f1ebb3045fa6dc44d60132e86d42d1cc8178b36b05f2d23c50dc753b69556
 targets:
 - path: flagscale/train/losses/retrieval.py
   before_sha256: cd84e26f077dd6f5b292423f7a15a459240ad692bcb923da694b375ffe7bc3e1
-  after_sha256: 0c052f5ac2864e368ddba90da6f7f06be2f8d517889703e4a4f59bda83ff8dc2
+  after_sha256: a68d1404810a0c0665637ad3abe17dd7b3ef4b72749c1c8ba094dd444f5f7093
   after_source: src/flagscale/train/losses/retrieval.py
 backends:
 - thead
@@ -39,13 +39,14 @@ validation:
     `FLAGSCALE_NEGATIVE_LENGTH_REGROUP_PADDING=global` 仅用于保留全宽的 B 对照。
     缺省路径、锚点/正例、标签、优化器和梯度累积边界均不变。
   - 边界：negative 键数量或列表长度不一致、没有 `attention_mask`、批次为空、
-    或者 mask 不是严格的右填充布局（如左填充）时自动回退原路径；回退不视为
-    该模式收益，且保证不裁掉有效 token。
+    mask 值不是原始 dtype 下的 0/1、某行全零、或不是严格右填充布局时自动
+    回退原路径；回退不视为该模式收益，且保证不裁掉有效 token。
   - 本地回归：`tests/test_negative_length_regroup.py` PASS。多维可训练 mock
     记录位置编码/forward 形状，验证 legacy 69 -> candidate 48 个 padded
-    position、宽度 [12,11] -> [12,4]；逐条 embedding、槽位、logits、loss 和
-    梯度一致；故意交换两个负例的对照会失败。左填充反例会直接拒绝裁剪并回退
-    原生分槽，有效 token ID/顺序/mask/位置一致。该测试不使用真实 BGE-M3 权重或设备。
+    position、宽度 [12,11] -> [12,4]；逐条 embedding、槽位、loss 和梯度一致。
+    参考侧 logits 用原生分槽，候选侧用重组回排和生产候选顺序/labels；正常路径
+    logits 一致，故意交换两个候选会失败。左填充、非二值 [1,0.25,0] 和全零
+    mask 均直接拒绝裁剪并回退。该测试不使用真实 BGE-M3 权重或设备。
   - PPU 最小功能 smoke：`BAAI/bge-m3` + T2Ranking triplet-15，3 行 × 2 个负例，
     legacy loss 1.4054532、regroup loss 1.4048704（绝对差 5.83e-4），调用数
     4 -> 3。这是最小 smoke，不是整步验收。
@@ -68,7 +69,11 @@ validation:
     Recall@5/10/20 均为 1。C 相对 base 的 Recall@1 和 MRR 变化不超过
     1.12e-4；rank 变化 15/1,486，属训练噪声量级。评估 JSON 现在记录实际
     加载的 checkpoint SHA-256、seed/步数和复现命令；A/C 权重哈希分别
-    6995364370666bce... 和 9e611dea271d284c...。
+    6995364370666bce... 和 9e611dea271d284c...。专用评估训练 provenance 在
+    `ppu_bge_m3_retrieval_eval_training_runs.json`。
+  - 评估权重对账：从评估 checkpoint 目录加载 AutoModel，并与
+    `model.safetensors` 状态逐张量比较；A/C 均 391/391 张量完全相同、
+    最大差 0、无非有限值。
   - PPU 长程确定性状态：dropout=0、deterministic、seed 42、30 optimizer steps。
     train loss 0.740241 -> 0.740066；checkpoint SHA-256 不同；391 个参数
     张量中 319 个有累积差异，最大绝对差 4.57763671875e-05，无非有限值。
@@ -81,8 +86,9 @@ validation:
     4 micro 从首个 micro 到 AdamW 完成（不含 load/eval/save）。同批 20,790
     valid tokens；A/B/C 平均 ms 1579.61/2172.53/1382.21。C-A 配对
     -206.44/-208.19/-177.54ms，均值 -197.39ms，95% 区间
-    [-240.15, -154.64]ms；B-A +592.93ms。峰值显存 A/B/C
-    17.71/23.69/16.77GiB。
+    [-240.15, -154.64]ms；B-A +592.93ms。tokens/s 为逐次结果均值
+    13,162/9,569/15,042。峰值显存 A/B/C 17.71/23.69/16.77GiB。结论限定为
+    预取并复用固定输入、每进程一次 warmup、另计一次完整 update。
   - 阻断：更大规模/多卡训练质量、更大检索集、更多独立入口与 trace 重复，
     以及 HBM/矩阵单元计数器仍未完成；不能提升 hardware_status 或 deployable。
   commands:

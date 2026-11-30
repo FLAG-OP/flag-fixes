@@ -130,6 +130,24 @@ class LeftPaddedEncoder(RecordedTokenEncoder):
         return super().forward(features)
 
 
+class MaskOverrideEncoder(RecordedTokenEncoder):
+    """Replace the tokenizer mask with a layout the fast path must reject."""
+
+    def __init__(self, mask: torch.Tensor) -> None:
+        super().__init__()
+        self.override_mask = mask.clone()
+
+    def prepare_embedding_inputs(self, inputs: list[str]) -> dict[str, torch.Tensor]:
+        features = super().prepare_embedding_inputs(inputs)
+        features["attention_mask"] = features["attention_mask"].to(
+            dtype=self.override_mask.dtype
+        )
+        mask = torch.zeros_like(features["attention_mask"])
+        mask[:, : self.override_mask.shape[1]] = self.override_mask
+        features["attention_mask"] = mask
+        return features
+
+
 def make_batch() -> dict[str, list[str]]:
     return {
         "anchor": ["a a a a", "a " * 9, "a a"],
@@ -161,20 +179,32 @@ def expected_embeddings(
     return torch.cat(embeddings, dim=0)
 
 
-def native_logits_for(
-    loss_module, model: RecordedTokenEncoder, batch: dict[str, list[str]]
-) -> torch.Tensor:
+def production_logits_for(
+    loss_module,
+    model: RecordedTokenEncoder,
+    batch: dict[str, list[str]],
+    use_candidate_path: bool,
+) -> tuple[torch.Tensor, torch.Tensor]:
     device = torch.device("cpu")
     with torch.no_grad():
         anchors = loss_module.embedding_batch(model, batch["anchor"], device)
         positives = loss_module.embedding_batch(model, batch["positive"], device)
         negative_keys = sorted(key for key in batch if key.startswith("negative"))
-        negatives = [
-            loss_module.embedding_batch(model, batch[key], device)
-            for key in negative_keys
-        ]
+        if use_candidate_path:
+            negatives = loss_module._negative_length_regroup_embeddings(
+                model, batch, device, negative_keys
+            )
+        else:
+            negatives = [
+                loss_module.embedding_batch(model, batch[key], device)
+                for key in negative_keys
+            ]
         candidates = torch.cat([positives, *negatives], dim=0)
-        return anchors @ candidates.T / 0.05
+        logits = anchors @ candidates.T / 0.05
+        labels = torch.arange(
+            anchors.shape[0], device=device
+        ) * (1 + len(negatives))
+        return logits, labels
 
 
 def valid_token_ids(features: dict[str, torch.Tensor]) -> list[list[int]]:
@@ -245,8 +275,12 @@ def main() -> int:
     candidate_widths = [width for _, width, _ in candidate_model.forward_shapes[-2:]]
 
     expected = expected_embeddings(loss_module, candidate_model, batch)
-    legacy_logits = native_logits_for(loss_module, legacy_model, batch)
-    candidate_logits = native_logits_for(loss_module, candidate_model, batch)
+    reference_logits, reference_labels = production_logits_for(
+        loss_module, legacy_model, batch, use_candidate_path=False
+    )
+    candidate_logits, candidate_labels = production_logits_for(
+        loss_module, candidate_model, batch, use_candidate_path=True
+    )
     swapped_model.forward_shapes.clear()
     swapped = torch.cat(
         loss_module._negative_length_regroup_embeddings(
@@ -269,8 +303,11 @@ def main() -> int:
     if not torch.allclose(expected, candidate_negative_embeddings, rtol=0, atol=1e-6):
         print("FAIL: per-candidate embeddings do not match original slots")
         return 1
-    if not torch.allclose(legacy_logits, candidate_logits, rtol=0, atol=1e-6):
+    if not torch.allclose(reference_logits, candidate_logits, rtol=0, atol=1e-6):
         print("FAIL: candidate logits changed")
+        return 1
+    if not torch.equal(reference_labels, candidate_labels):
+        print("FAIL: candidate labels changed")
         return 1
     if swapped_model.forward_shapes[-2:] != [(3, 12, 30), (3, 4, 7)]:
         print(
@@ -355,6 +392,34 @@ def main() -> int:
         if not torch.allclose(legacy_grad, candidate_grad, rtol=1e-5, atol=1e-6):
             print(f"FAIL: parameter gradient {index} changed after regrouping")
             return 1
+
+    reference_logits_swapped, _ = production_logits_for(
+        loss_module, swapped_model, batch, use_candidate_path=True
+    )
+    if torch.allclose(reference_logits, reference_logits_swapped, rtol=0, atol=1e-6):
+        print("FAIL: deliberate candidate-path swap did not change logits")
+        return 1
+
+    set_mode("1")
+    for name, mask in (
+        ("non-binary", torch.tensor([[1.0, 0.25, 0.0]])),
+        ("all-zero", torch.tensor([[0.0, 0.0, 0.0]])),
+    ):
+        invalid_model = MaskOverrideEncoder(mask).eval()
+        copy_state(legacy_model, invalid_model)
+        invalid_result = loss_module._negative_length_regroup_embeddings(
+            invalid_model, batch, device, ["negative_1", "negative_2"]
+        )
+        if invalid_result is not None:
+            print(f"FAIL: {name} mask was not rejected")
+            return 1
+    set_mode("1")
+    left_direct_result = loss_module._negative_length_regroup_embeddings(
+        left_model, batch, device, ["negative_1", "negative_2"]
+    )
+    if left_direct_result is not None:
+        print("FAIL: left-padded layout was not rejected")
+        return 1
 
     print(
         "PASS: per-group width 72->48; embeddings, slots, logits, loss, and "

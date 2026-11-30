@@ -4,15 +4,22 @@
   "generated_at_utc": "2026-11-30T10:18:03.548671+00:00",
   "scope": "round-62 correctness guards, evaluation provenance, 512-token original-configuration entry comparison, and trace-denominator correction",
   "source": {
-    "loss_source_sha256": "0c052f5ac2864e368ddba90da6f7f06be2f8d517889703e4a4f59bda83ff8dc2",
-    "patch_sha256": "3bb556213707ee248891a21f74a57110a13c719623fbb2cd1e97c9ca3a918528"
+    "loss_source_sha256": "a68d1404810a0c0665637ad3abe17dd7b3ef4b72749c1c8ba094dd444f5f7093",
+    "patch_sha256": "e377917266fc5ada1e1c0bf77f09fec31ae05a0eebe1c8a76a1dad27fc551f51"
   },
   "correctness": {
     "regression_command": "PYTHONPATH=fixes/negative-length-regroup/src:src python fixes/negative-length-regroup/tests/test_negative_length_regroup.py",
     "result": "PASS",
     "right_padding_guard": "crop is attempted only when every attention-mask row is exactly 1...10...0; other layouts return None and the caller uses native slot encoding",
     "left_padding_negative_test": "added; direct helper returns None, fallback uses native widths [12,11], valid token IDs/order/masks/positions match",
-    "native_logits_reference": "reference logits now encode each native negative slot independently; candidate logits use production candidate order"
+    "native_logits_reference": "reference logits now encode each native negative slot independently; candidate logits use production candidate order",
+    "mask_guard": "original-dtype check requires 0/1 values, at least one valid token per row, and exact right-padded 1...10...0 layout; invalid masks return None and fall back",
+    "invalid_mask_cases": [
+      "left-padded",
+      "non-binary [1,0.25,0]",
+      "all-zero [0,0,0]"
+    ],
+    "candidate_path_logits": "reference uses native slot encoding; candidate uses regroup/backfill and production candidate order/labels; deliberate swap fails logits assertion"
   },
   "evaluation_provenance": {
     "base": {
@@ -1055,7 +1062,8 @@
     },
     "input_fingerprints_identical_across_arms": true,
     "input_fingerprint_set_size": 1,
-    "input_fingerprints_sha256": "e28515b1d24ac141503be84b4b65174044c03822f119decc9c93b72755e20602"
+    "input_fingerprints_sha256": "e28515b1d24ac141503be84b4b65174044c03822f119decc9c93b72755e20602",
+    "tokens_per_s_definition": "mean of per-run effective tokens/s"
   },
   "trace_denominator_correction": {
     "profiled_steps": 2,
@@ -1066,5 +1074,56 @@
     "backward_ms_per_step": -123.9620940759778,
     "note": "GEMM/attention values are profile totals in round 61; per-step values here divide by two. Backward segment is already per step and is separate from operator totals."
   },
-  "decision": "C has a stable 512-token one-update saving and neutral quality on the tested workload, but remains draft/deployable=false/hardware_status=unverified pending merge review."
+  "decision": "C has a stable 512-token one-update saving and neutral quality on the tested workload, but remains draft/deployable=false/hardware_status=unverified pending merge review.",
+  "evaluation_weight_reconciliation": {
+    "legacy": {
+      "arm": "legacy",
+      "training_seed": 42,
+      "training_epochs": 3,
+      "training_optimizer_steps": 30,
+      "training_max_samples": 400,
+      "checkpoint_path": "/dev/shm/pr8-r60-eval/legacy",
+      "model_safetensors": "/dev/shm/pr8-r60-eval/legacy/model.safetensors",
+      "model_safetensors_sha256": "6995364370666bcece4b47b0faa9019cf111cbf0faacea45b39a08879276fb6c",
+      "config_sha256": "9a0646fba1499a384be7a0475cef858670b754b53a252e5d49accdfff093962a",
+      "training_metrics_sha256": "b7f7772dffb2096d0e48dd8ad47c34d2e4cde0f3b3f8dd42700d3d2b1fe140a3",
+      "training_result_sha256": "b990e3e7ca352a6a26a2fe91ab97999c729259c81393f9b0a7bb526320fc0762",
+      "evaluation_metrics_file": "ppu_bge_m3_retrieval_legacy_full.json",
+      "load_command": "AutoModel.from_pretrained(\"/dev/shm/pr8-r60-eval/legacy\", local_files_only=True)",
+      "comparison_command": "safetensors.torch.load_file(model.safetensors) compared tensor-by-tensor to AutoModel.state_dict()",
+      "parameter_tensors_in_loaded_model": 391,
+      "parameter_tensors_checked": 391,
+      "parameter_tensors_equal": 391,
+      "parameter_tensors_different": 0,
+      "max_abs_difference": 0.0,
+      "nonfinite_tensor_count": 0,
+      "missing_keys": [],
+      "shape_mismatch_keys": []
+    },
+    "regroup_crop": {
+      "arm": "regroup_crop",
+      "training_seed": 42,
+      "training_epochs": 3,
+      "training_optimizer_steps": 30,
+      "training_max_samples": 400,
+      "checkpoint_path": "/dev/shm/pr8-r60-eval/regroup_crop",
+      "model_safetensors": "/dev/shm/pr8-r60-eval/regroup_crop/model.safetensors",
+      "model_safetensors_sha256": "9e611dea271d284c0476531aad0d49457d3b283d24e50936446def4ce6ead7c0",
+      "config_sha256": "d1edbe9fd9f710165efe0ad21d4a337dda081cccebfc95d1cd39f05b908f4c00",
+      "training_metrics_sha256": "a08471e3b164b032f4a6ed1aed4f6f697bb334c5edb64fd76db27425da07c2a3",
+      "training_result_sha256": "cad6c6b33c9b887ff93c36d796c84c67ec19fee2e7f853188ced6fb7b7947126",
+      "evaluation_metrics_file": "ppu_bge_m3_retrieval_regroup_crop_full.json",
+      "load_command": "AutoModel.from_pretrained(\"/dev/shm/pr8-r60-eval/regroup_crop\", local_files_only=True)",
+      "comparison_command": "safetensors.torch.load_file(model.safetensors) compared tensor-by-tensor to AutoModel.state_dict()",
+      "parameter_tensors_in_loaded_model": 391,
+      "parameter_tensors_checked": 391,
+      "parameter_tensors_equal": 391,
+      "parameter_tensors_different": 0,
+      "max_abs_difference": 0.0,
+      "nonfinite_tensor_count": 0,
+      "missing_keys": [],
+      "shape_mismatch_keys": []
+    }
+  },
+  "evaluation_training_runs_file": "ppu_bge_m3_retrieval_eval_training_runs.json"
 }

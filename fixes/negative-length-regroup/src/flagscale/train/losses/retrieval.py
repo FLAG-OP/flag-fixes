@@ -71,9 +71,16 @@ def _attention_mask_is_right_padded(attention_mask: Tensor) -> bool:
 
     if attention_mask.ndim != 2:
         return False
-    lengths = attention_mask.to(dtype=torch.long).sum(dim=-1)
+    if attention_mask.dtype != torch.bool and not torch.all(
+        (attention_mask == 0) | (attention_mask == 1)
+    ):
+        return False
+    lengths = attention_mask.sum(dim=-1)
     positions = torch.arange(attention_mask.shape[1], device=attention_mask.device)
-    return bool(torch.equal(attention_mask.to(dtype=torch.long), (positions < lengths.unsqueeze(-1)).to(dtype=torch.long)))
+    expected = (positions < lengths.unsqueeze(-1)).to(dtype=attention_mask.dtype)
+    return bool(torch.all(lengths > 0)) and bool(
+        torch.equal(attention_mask, expected)
+    )
 
 
 def _negative_length_regroup_embeddings(
