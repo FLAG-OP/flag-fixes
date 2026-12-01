@@ -41,6 +41,11 @@ upstream `profile_step_segments.py --steps 6 --skip 4 --prof-steps 4` repeat;
 `upstream_input_fingerprints.json` records text, token-ID, and mask hashes in
 original sample order.
 
-`issue13/negative_length_crop_numeric_replay.json` is the one-step same-snapshot
-numeric replay with native/native-repeat/candidate arms and exact forward-hook
+`issue13/negative_length_crop_numeric_replay_loader_step4_superseded.json` used
+the wrong loader window and is retained only as history.
+`issue13/negative_length_crop_numeric_replay_original_step4.json` is the
+authoritative same-snapshot numeric replay for original optimizer step 4
+(micro-batches 16–19) with native/native-repeat/candidate arms and forward-hook
 input/output signatures.
+`issue13/numeric_replay_provenance.json` records the exact config, script,
+result, command hashes, and original-environment audit.

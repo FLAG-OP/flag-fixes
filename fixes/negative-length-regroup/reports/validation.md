@@ -275,12 +275,17 @@ The answer to issue 13 is **no**: no observed or stable full-step wall saving
 reaches 1,000ms. By rep, current-native→crop saves `528.6-571.3ms`; historical→crop
 saves `542.9-571.3ms`.
 
-## 512-token cropped-step numeric replay
+## Original optimizer step 4 numeric replay
 
-Step 4 of the issue13 loader was replayed from one model/AdamW/RNG snapshot in
-BF16 with dropout set to 0.0. Native, native-repeat, and candidate arms each
-ran four micro-batches, accumulated gradients, clipped to norm 1, and applied
-one AdamW step. Forward hooks recorded the exact model inputs and outputs.
+The first replay used loader micro-batches 4–7 and is superseded. The current
+diagnostic runs four complete optimizer updates (steps 0–3), then snapshots
+model, AdamW, CPU RNG, and device RNG immediately before original optimizer
+step 4. Native, native-repeat, and candidate arms restore that snapshot and run
+loader micro-batches 16–19. Their valid-token counts are 8,200 / 7,578 / 8,270
+/ 11,458 and match the archived upstream window. The diagnostic uses BF16 with
+`model.eval()`; all 73 Dropout modules report `training=false`. Each arm runs
+four micro-batches, accumulates gradients, clips to norm 1, and applies one
+AdamW step. Forward hooks record the exact model inputs and outputs.
 
 - Candidate negative model inputs, restored to `(query, negative slot)` by
   matching each row signature, form the same multiset as the 120 native
@@ -288,17 +293,17 @@ one AdamW step. Forward hooks recorded the exact model inputs and outputs.
 - Labels are identical on every micro-batch. Native and native-repeat losses
   are exactly equal; candidate losses differ because the cropped grouped
   forward produces different embeddings.
-- Candidate-vs-native-repeat gradient calibration shows max absolute
-  difference `1.220703125e-04`; candidate-vs-native gradient max absolute
-  difference is `5.23681640625e-02`, worst in
-  `backbone.encoder.layer.10.attention.self.value.weight`.
-- One AdamW update: candidate-vs-native max absolute difference
-  `4.57763671875e-05`; native-repeat-vs-native calibration max absolute
-  difference `3.0517578125e-05`. Both are below the numerical replay's noise
-  scale by less than 1.5x, but no pass threshold is claimed.
+- Candidate-vs-native and native-repeat-vs-native accumulated gradients are
+  bitwise identical (max absolute difference `0.0`).
+- One AdamW step: candidate-vs-native delta max absolute difference is
+  `3.0517578125e-05`; native-repeat-vs-native calibration is also
+  `3.0517578125e-05`. Post-AdamW relative L2 is `1.244e-05` for candidate and
+  `9.729e-06` for native repeat. No pass threshold is claimed.
 - No NaN/Inf gradients or parameters.
 
-Raw JSON: [`issue13/negative_length_crop_numeric_replay.json`](../results/issue13/negative_length_crop_numeric_replay.json).
+Raw JSON and provenance:
+[`issue13/negative_length_crop_numeric_replay_original_step4.json`](../results/issue13/negative_length_crop_numeric_replay_original_step4.json),
+[`issue13/numeric_replay_provenance.json`](../results/issue13/numeric_replay_provenance.json).
 
 ## Install and rollback expectation
 

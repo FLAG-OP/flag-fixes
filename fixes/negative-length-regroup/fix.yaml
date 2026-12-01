@@ -100,11 +100,13 @@ validation:
     -537.29ms，95% CI [-633.98, -440.59]）。输入 text/token-ID/mask 指纹按
     原样本顺序记录。不能与上游 2,549/2,531ms 建立累计降幅。
   - PPU 512-step 数值回放：同一 model/AdamW/RNG 快照、dropout=0、4 micro、
-    grad clip、一次 AdamW。候选负例 forward 输入按原 query/slot 回填后与
-    native 120 行 multiset 相同，mask 均右填充；labels 完全一致。
-    native-repeat 校准的梯度最大差 1.220703125e-04；candidate/native 最大差
-    5.23681640625e-02。AdamW 后参数最大差 4.57763671875e-05，native-repeat
-    校准为 3.0517578125e-05；无 NaN/Inf。不设 pass threshold。
+    grad clip、一次 AdamW。先完成原始 steps 0–3，再在原始 step 4 前快照；
+    target micro-batches 16–19，valid tokens 8,200/7,578/8,270/11,458。
+    候选负例 forward 输入按原 query/slot 回填后与 native 720 行 multiset
+    相同，mask 均右填充；labels 完全一致。accumulated gradients 与 native
+    repeat 均 bitwise 相同（差 0）。AdamW delta 与 native repeat 校准的
+    最大差均为 3.0517578125e-05；post-AdamW relative L2 分别
+    1.244e-05/9.729e-06；无 NaN/Inf。不设 pass threshold。
   commands:
   - name: negative-length-regroup-regression
     script: tests/test_negative_length_regroup.py
@@ -130,3 +132,6 @@ notes:
 - Issue 13 upstream-equivalent results are in
   results/issue13_upstream_equivalent_summary.json and results/issue13/.
   Raw Chrome traces are in the draft release pr8-issue13-raw-traces.tar.
+- Issue 13 numeric replay provenance is in
+  results/issue13/numeric_replay_provenance.json; authoritative step-4
+  result is negative_length_crop_numeric_replay_original_step4.json.
