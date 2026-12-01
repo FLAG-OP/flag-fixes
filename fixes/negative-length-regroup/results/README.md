@@ -40,3 +40,7 @@ about 25 MiB.
 upstream `profile_step_segments.py --steps 6 --skip 4 --prof-steps 4` repeat;
 `upstream_input_fingerprints.json` records text, token-ID, and mask hashes in
 original sample order.
+
+`issue13/negative_length_crop_numeric_replay.json` is the one-step same-snapshot
+numeric replay with native/native-repeat/candidate arms and exact forward-hook
+input/output signatures.

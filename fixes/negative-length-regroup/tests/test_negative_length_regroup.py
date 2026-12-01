@@ -154,6 +154,11 @@ class MaskOverrideEncoder(RecordedTokenEncoder):
         self.override_mask = mask.clone()
 
     def prepare_embedding_inputs(self, inputs: list[str]) -> dict[str, torch.Tensor]:
+        if self.override_mask.ndim == 2 and self.override_mask.shape[1] == 0:
+            return {
+                "input_ids": torch.empty((len(inputs), 0), dtype=torch.long),
+                "attention_mask": torch.empty((len(inputs), 0), dtype=torch.long),
+            }
         features = super().prepare_embedding_inputs(inputs)
         features["attention_mask"] = features["attention_mask"].to(
             dtype=self.override_mask.dtype

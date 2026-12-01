@@ -275,6 +275,31 @@ The answer to issue 13 is **no**: no observed or stable full-step wall saving
 reaches 1,000ms. By rep, current-native→crop saves `528.6-571.3ms`; historical→crop
 saves `542.9-571.3ms`.
 
+## 512-token cropped-step numeric replay
+
+Step 4 of the issue13 loader was replayed from one model/AdamW/RNG snapshot in
+BF16 with dropout set to 0.0. Native, native-repeat, and candidate arms each
+ran four micro-batches, accumulated gradients, clipped to norm 1, and applied
+one AdamW step. Forward hooks recorded the exact model inputs and outputs.
+
+- Candidate negative model inputs, restored to `(query, negative slot)` by
+  matching each row signature, form the same multiset as the 120 native
+  negative rows; all candidate masks are right-padded.
+- Labels are identical on every micro-batch. Native and native-repeat losses
+  are exactly equal; candidate losses differ because the cropped grouped
+  forward produces different embeddings.
+- Candidate-vs-native-repeat gradient calibration shows max absolute
+  difference `1.220703125e-04`; candidate-vs-native gradient max absolute
+  difference is `5.23681640625e-02`, worst in
+  `backbone.encoder.layer.10.attention.self.value.weight`.
+- One AdamW update: candidate-vs-native max absolute difference
+  `4.57763671875e-05`; native-repeat-vs-native calibration max absolute
+  difference `3.0517578125e-05`. Both are below the numerical replay's noise
+  scale by less than 1.5x, but no pass threshold is claimed.
+- No NaN/Inf gradients or parameters.
+
+Raw JSON: [`issue13/negative_length_crop_numeric_replay.json`](../results/issue13/negative_length_crop_numeric_replay.json).
+
 ## Install and rollback expectation
 
 Because this entry is `deployable=false`, the manager must refuse installation.

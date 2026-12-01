@@ -99,6 +99,12 @@ validation:
     95% CI [-596.65, -502.05]）；aten 设备 1,946.26 -> 1,408.97ms（配对均值
     -537.29ms，95% CI [-633.98, -440.59]）。输入 text/token-ID/mask 指纹按
     原样本顺序记录。不能与上游 2,549/2,531ms 建立累计降幅。
+  - PPU 512-step 数值回放：同一 model/AdamW/RNG 快照、dropout=0、4 micro、
+    grad clip、一次 AdamW。候选负例 forward 输入按原 query/slot 回填后与
+    native 120 行 multiset 相同，mask 均右填充；labels 完全一致。
+    native-repeat 校准的梯度最大差 1.220703125e-04；candidate/native 最大差
+    5.23681640625e-02。AdamW 后参数最大差 4.57763671875e-05，native-repeat
+    校准为 3.0517578125e-05；无 NaN/Inf。不设 pass threshold。
   commands:
   - name: negative-length-regroup-regression
     script: tests/test_negative_length_regroup.py
