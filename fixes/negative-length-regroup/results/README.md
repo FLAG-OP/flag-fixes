@@ -35,3 +35,8 @@ result.
 profiler and no-profiler repeats requested by issue 13. Chrome traces themselves
 are hosted separately as `pr8-issue13-raw-traces.tar.gz` because each trace is
 about 25 MiB.
+
+`issue13_upstream_equivalent_summary.json` and `issue13/upstream_*` contain the
+upstream `profile_step_segments.py --steps 6 --skip 4 --prof-steps 4` repeat;
+`upstream_input_fingerprints.json` records text, token-ID, and mask hashes in
+original sample order.

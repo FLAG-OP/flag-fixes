@@ -1,0 +1,164 @@
+{
+  "schema_version": 1,
+  "issue": 13,
+  "round": "upstream-equivalent",
+  "generated": "2026-12-01",
+  "upstream_command": "python examples/retrieval/profile_step_segments.py --conf examples/retrieval/conf/train/bge_m3.yaml --steps 6 --skip 4 --prof-steps 4 --device flagos --out ppuseg.json",
+  "local_command": "same script/window on the exposed PPU shim; FLAGSCALE_DEVICE=cuda instead of flagos",
+  "config": {
+    "max_length": 512,
+    "batch_size": 10,
+    "gradient_accumulation_steps": 4,
+    "texts_per_step": 200,
+    "seed": 42,
+    "dtype": "bf16"
+  },
+  "switches": {
+    "native": "candidate env unset",
+    "crop": "FLAGSCALE_NEGATIVE_LENGTH_REGROUP=1 FLAGSCALE_NEGATIVE_LENGTH_REGROUP_PADDING=crop"
+  },
+  "runs": {
+    "native": [
+      {
+        "rep": 1,
+        "wall_ms": 2101.2045585084707,
+        "wall_ms_steps": [],
+        "kernel_ms_total_4steps": 7779.696359999999,
+        "kernel_ms_per_step_4steps": 1944.9240899999998,
+        "profiled_steps": 4,
+        "segments_per_step": {
+          "data": 0.7112338207662106,
+          "forward": 709.0747482143342,
+          "backward": 1419.2079920321703,
+          "clip_step": 20.449160365387797,
+          "tokenize_seen_inside_forward": 58.50792210549116,
+          "h2d_seen_inside_forward": 0.8882218971848488,
+          "forward_pure_compute": 649.6786042116582
+        }
+      },
+      {
+        "rep": 2,
+        "wall_ms": 2098.7370050279424,
+        "wall_ms_steps": [],
+        "kernel_ms_total_4steps": 7788.915992000022,
+        "kernel_ms_per_step_4steps": 1947.2289980000055,
+        "profiled_steps": 4,
+        "segments_per_step": {
+          "data": 0.6060977466404438,
+          "forward": 711.8429518304765,
+          "backward": 1419.3012402392924,
+          "clip_step": 20.495151518844068,
+          "tokenize_seen_inside_forward": 58.5759743116796,
+          "h2d_seen_inside_forward": 0.9207963012158871,
+          "forward_pure_compute": 652.346181217581
+        }
+      },
+      {
+        "rep": 3,
+        "wall_ms": 2109.440490603447,
+        "wall_ms_steps": [],
+        "kernel_ms_total_4steps": 7786.4785800000855,
+        "kernel_ms_per_step_4steps": 1946.6196450000214,
+        "profiled_steps": 4,
+        "segments_per_step": {
+          "data": 0.7726899348199368,
+          "forward": 720.4655460081995,
+          "backward": 1425.099235959351,
+          "clip_step": 20.579031435772777,
+          "tokenize_seen_inside_forward": 63.391436357051134,
+          "h2d_seen_inside_forward": 0.9308718144893646,
+          "forward_pure_compute": 656.143237836659
+        }
+      }
+    ],
+    "crop": [
+      {
+        "rep": 1,
+        "wall_ms": 1547.1485070884228,
+        "wall_ms_steps": [],
+        "kernel_ms_total_4steps": 5810.264187000006,
+        "kernel_ms_per_step_4steps": 1452.5660467500015,
+        "profiled_steps": 4,
+        "segments_per_step": {
+          "data": 0.683510210365057,
+          "forward": 545.6995600834489,
+          "backward": 983.9067319408059,
+          "clip_step": 20.442705950699747,
+          "tokenize_seen_inside_forward": 62.140070367604494,
+          "h2d_seen_inside_forward": 0.9582843631505966,
+          "forward_pure_compute": 482.6012053526938
+        }
+      },
+      {
+        "rep": 2,
+        "wall_ms": 1533.1408383790404,
+        "wall_ms_steps": [],
+        "kernel_ms_total_4steps": 5545.850454000002,
+        "kernel_ms_per_step_4steps": 1386.4626135000005,
+        "profiled_steps": 4,
+        "segments_per_step": {
+          "data": 0.6803758442401886,
+          "forward": 529.2914165183902,
+          "backward": 985.8122882433236,
+          "clip_step": 20.560623495839536,
+          "tokenize_seen_inside_forward": 59.476692229509354,
+          "h2d_seen_inside_forward": 1.026773825287819,
+          "forward_pure_compute": 468.787950463593
+        }
+      },
+      {
+        "rep": 3,
+        "wall_ms": 1581.0415940359235,
+        "wall_ms_steps": [],
+        "kernel_ms_total_4steps": 5551.501640000022,
+        "kernel_ms_per_step_4steps": 1387.8754100000056,
+        "profiled_steps": 4,
+        "segments_per_step": {
+          "data": 0.9298003278672695,
+          "forward": 562.7685319632292,
+          "backward": 998.9552679471672,
+          "clip_step": 21.236444590613246,
+          "tokenize_seen_inside_forward": 59.6123393625021,
+          "h2d_seen_inside_forward": 0.9549641981720924,
+          "forward_pure_compute": 502.201228402555
+        }
+      }
+    ]
+  },
+  "wall_means": {
+    "native": 2103.1273513799533,
+    "crop": 1553.7769798344623
+  },
+  "kernel_means": {
+    "native": 1946.2575776666756,
+    "crop": 1408.9680234166692
+  },
+  "paired_native_to_crop_wall": {
+    "deltas": [
+      -554.0560514200479,
+      -565.596166648902,
+      -528.3988965675235
+    ],
+    "mean": -549.3503715454912,
+    "sd": 19.039873757147415,
+    "ci95_t": [
+      -596.6480399743652,
+      -502.05270311661707
+    ]
+  },
+  "paired_native_to_crop_kernel": {
+    "deltas": [
+      -492.3580432499982,
+      -560.766384500005,
+      -558.7442350000158
+    ],
+    "mean": -537.2895542500063,
+    "sd": 38.92496349013013,
+    "ci95_t": [
+      -633.9845239879797,
+      -440.5945845120328
+    ]
+  },
+  "input_fingerprint_file": "upstream_input_fingerprints.json",
+  "input_fingerprint_sha256": "285ad13530500339be8e0ab5f6a4c3fd3daaa71388106a17edff50547fc38cb2"
+}

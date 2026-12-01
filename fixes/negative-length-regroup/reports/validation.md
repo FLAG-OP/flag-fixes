@@ -10,7 +10,8 @@ python3 fixes/negative-length-regroup/tests/test_negative_length_regroup.py
 
 Round-63 CPU regression output is archived in
 `results/cpu_regression_r63.log`; it includes the source and patch hashes used
-by that revision. Round-64 adds the training-order cross-entropy check below.
+by that revision. Round-64 adds the training-order cross-entropy check below and
+includes NaN/Inf, empty-width, and empty-batch mask tests.
 
 Observed output:
 
@@ -27,6 +28,8 @@ The test uses a deterministic mock encoder. It verifies that:
 - the crop fast path accepts only 0/1, non-empty, right-padded masks in their
   original dtype and falls back for other layouts, including left-padded,
   non-binary `[1, 0.25, 0]`, and all-zero counterexamples;
+- NaN/Inf masks, an empty sequence width, and an empty batch all return to the
+  native fallback instead of entering the crop branch;
 - the contrastive loss remains unchanged when encoder outputs are independent of
   padding and group composition.
 - both the native and candidate paths capture the actual `F.cross_entropy`
@@ -35,6 +38,8 @@ The test uses a deterministic mock encoder. It verifies that:
 - a negative-only swap of two distinguishable candidates interchanges exactly
   the corresponding two logits columns while labels and all other columns remain
   unchanged.
+- NaN/Inf masks, an empty sequence width, and an empty batch all return to the
+  native fallback instead of entering the crop branch.
 
 ## Not completed
 
@@ -269,3 +274,46 @@ Paired wall savings were `-560.03ms` for historical→crop (95% CI
 The answer to issue 13 is **no**: no observed or stable full-step wall saving
 reaches 1,000ms. By rep, current-native→crop saves `528.6-571.3ms`; historical→crop
 saves `542.9-571.3ms`.
+
+## Install and rollback expectation
+
+Because this entry is `deployable=false`, the manager must refuse installation.
+The expected boundary command is:
+
+```bash
+flag-fixes --root . apply negative-length-regroup --target <FlagScale-source-root>
+```
+
+The expected result is a non-zero refusal that names the draft/non-deployable
+state. Rollback is therefore also a refusal because no managed installation was
+created:
+
+```bash
+flag-fixes --root . rollback --target <FlagScale-source-root>
+```
+
+Review/installation rehearsal is a source-level baseline check, not device
+acceptance. To evaluate on a matched FlagScale source, apply
+`patches/negative-length-regroup.patch` manually in a clean tree, verify
+`fix.yaml.targets[*].after_sha256`, and remove it with `git checkout --`.
+
+## Issue 13: upstream-equivalent command
+
+The upstream command was rerun on the exposed PPU shim with
+`FLAGSCALE_DEVICE=cuda` because the local training environment has no
+`torch-fl`. Three independent native/crop pairs used
+`profile_step_segments.py --steps 6 --skip 4 --prof-steps 4`; no-profiler wall
+is the median of six steps and `aten::` device time is the four profiled steps
+divided by four. Inputs are the original loader stream and text/token-ID/mask
+signatures are recorded separately in original sample order.
+
+| arm | wall ms reps | wall mean | device ms/step reps | device mean |
+| --- | --- | ---: | --- | ---: |
+| native | 2101.20, 2098.74, 2109.44 | 2103.13 | 1944.92, 1947.23, 1946.62 | 1946.26 |
+| crop | 1547.15, 1533.14, 1581.04 | 1553.78 | 1452.57, 1386.46, 1387.88 | 1408.97 |
+
+Paired wall savings were `-554.06/-565.60/-528.40ms` (mean `-549.35ms`, 95% CI
+`[-596.65, -502.05]`). Paired device savings were
+`-492.36/-560.77/-558.74ms` (mean `-537.29ms`, 95% CI
+`[-633.98, -440.59]`). This still does not reach 1,000ms and is not the missing
+original 2,549/2,531ms container.

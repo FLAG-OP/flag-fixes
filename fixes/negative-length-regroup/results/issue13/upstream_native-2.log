@@ -1,0 +1,27 @@
+`torch_dtype` is deprecated! Use `dtype` instead!
+/usr/local/lib/python3.12/site-packages/megatron/core/tensor_parallel/layers.py:219: FutureWarning: `torch.cuda.amp.custom_fwd(args...)` is deprecated. Please use `torch.amp.custom_fwd(args..., device_type='cuda')` instead.
+  @custom_fwd
+/usr/local/lib/python3.12/site-packages/megatron/core/tensor_parallel/layers.py:249: FutureWarning: `torch.cuda.amp.custom_bwd(args...)` is deprecated. Please use `torch.amp.custom_bwd(args..., device_type='cuda')` instead.
+  @custom_bwd
+device=cuda:0 platform=cuda
+  step 4: 2349 ms
+  step 5: 2542 ms
+  step 6: 2261 ms
+  step 7: 1936 ms
+  step 8: 1897 ms
+  step 9: 1935 ms
+
+=== batch 10 rows x accum 4 = 200 texts/step ===
+wall/step             2098.7 ms
+segment                              per step   % wall
+data (next(stream))                      0.61      0.0
+forward (incl tokenize+h2d)            711.84     33.9
+  . tokenize alone                      58.58      2.8
+  . H2D alone                            0.92      0.0
+  . residual = device compute          652.35     31.1
+backward                              1419.30     67.6
+clip + optimizer.step                   20.50      1.0
+sum                                   2152.25    102.5
+unaccounted                            -53.51     -2.5
+device compute (fwd+bwd)              2071.65     98.7
+kernel (aten)     1947.2     92.8% of wall  [4 steps, 7789 ms total]

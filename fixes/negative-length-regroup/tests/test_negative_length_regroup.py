@@ -470,6 +470,8 @@ def main() -> int:
     for name, mask in (
         ("non-binary", torch.tensor([[1.0, 0.25, 0.0]])),
         ("all-zero", torch.tensor([[0.0, 0.0, 0.0]])),
+        ("nan-inf", torch.tensor([[float("nan"), float("inf"), 0.0]])),
+        ("inf-negative-inf", torch.tensor([[float("inf"), 0.0, float("-inf")]])),
     ):
         invalid_model = MaskOverrideEncoder(mask).eval()
         copy_state(legacy_model, invalid_model)
@@ -485,6 +487,23 @@ def main() -> int:
     )
     if left_direct_result is not None:
         print("FAIL: left-padded layout was not rejected")
+        return 1
+
+    empty_width_model = MaskOverrideEncoder(torch.empty(1, 0)).eval()
+    copy_state(legacy_model, empty_width_model)
+    if loss_module._negative_length_regroup_embeddings(
+        empty_width_model, batch, device, ["negative_1", "negative_2"]
+    ) is not None:
+        print("FAIL: empty sequence width was not rejected")
+        return 1
+
+    empty_batch = {
+        key: [] for key in ("anchor", "positive", "negative_1", "negative_2")
+    }
+    if loss_module._negative_length_regroup_embeddings(
+        legacy_model, empty_batch, device, ["negative_1", "negative_2"]
+    ) is not None:
+        print("FAIL: empty batch was not rejected")
         return 1
 
     print(

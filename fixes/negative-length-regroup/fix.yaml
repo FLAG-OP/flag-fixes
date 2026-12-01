@@ -93,6 +93,12 @@ validation:
     预取并复用固定输入、每进程一次 warmup、另计一次完整 update。
   - 阻断：更大规模/多卡训练质量、更大检索集、更多独立入口与 trace 重复，
     以及 HBM/矩阵单元计数器仍未完成；不能提升 hardware_status 或 deployable。
+  - PPU 上游等价命令：`profile_step_segments.py --steps 6 --skip 4
+    --prof-steps 4`（本机 shim 用 `FLAGSCALE_DEVICE=cuda`，无 torch-fl）。
+    native/crop 三对：wall 2,103.13 -> 1,553.78ms（配对均值 -549.35ms，
+    95% CI [-596.65, -502.05]）；aten 设备 1,946.26 -> 1,408.97ms（配对均值
+    -537.29ms，95% CI [-633.98, -440.59]）。输入 text/token-ID/mask 指纹按
+    原样本顺序记录。不能与上游 2,549/2,531ms 建立累计降幅。
   commands:
   - name: negative-length-regroup-regression
     script: tests/test_negative_length_regroup.py
@@ -101,15 +107,20 @@ validation:
     env:
       PYTHONPATH: '{target}'
 notes:
-- 本条目是 PR8 第 58 轮提出的候选；第 60–62 轮已修正按组裁剪、左填充保护
-  和评估绑定，并取得 4-step/30-step/512-token 正收益及中性质量信号，但未
-  完成整体验收，必须保持 draft、
-  deployable=false、hardware_status=unverified。
-- 环境开关只接受 `1/true/on`；`0/false/off/unset/未知值` 都走原路径。
-- tests/bench_negative_length_regroup_ppu.py 是真实模型 forward/backward
-  微基准，不是原始训练入口；结果不能直接当作整步收益。
-- 第 60–62 轮结果见 `results/summary_r60.json`、`summary_r61.json` 和
-  `summary_r62.json`。256 配置入口日志按 0.1s 分辨率且含 validation；
-  512 对照是进程内独立计时，不含 validation。
-installation_status: source-checked
-upstream_issue: https://github.com/FLAG-OP/flag-fixes/issues/7
+- PR8 round 58 introduced the candidate. Rounds 60-62 corrected per-group
+  cropping, layout guards, and evaluation binding. The candidate has positive
+  4-step, 30-step, and 512-token timings with neutral quality signals, but
+  overall acceptance is incomplete. Keep draft, deployable=false, and
+  hardware_status=unverified.
+- Environment switches accept only 1/true/on; 0/false/off/unset/unknown values
+  use the original path.
+- tests/bench_negative_length_regroup_ppu.py is a real-model forward/backward
+  microbenchmark, not the original training entry, and must not be treated as a
+  whole-step result.
+- Round 60-62 results are in results/summary_r60.json, summary_r61.json, and
+  summary_r62.json. The 256-token entry log has 0.1s resolution and includes
+  validation; the 512 comparison uses separate in-process timing and excludes
+  validation.
+- Issue 13 upstream-equivalent results are in
+  results/issue13_upstream_equivalent_summary.json and results/issue13/.
+  Raw Chrome traces are in the draft release pr8-issue13-raw-traces.tar.
