@@ -105,6 +105,8 @@ transformers 4.57.6。设备命令沿用平台启动脚本的 `XMLIR_BMM_DISPATC
 `apply_fsdp2` 跑 4 步，比较 plain / 单边延迟 / 两 rank 同睡 / barrier 四种主机时序；卡死表现为
 到不了 `CLEAN_EXIT`，需要从外部终止。结果在 `../results/f-p800-1-timing-probe-2026-11-27.json`。
 
+`probe_bkcl_collectives.py`：只做 all-gather 与 reduce-scatter 的最小复现（2026-12-01 复查 F-P800-1 时写的）。没有模型、FSDP 和 FlagScale，正常约 5 秒跑完 50 轮；卡死即超时。单 rank 加 `XPU_EVENT_KL3_ENABLE=0` 能跑完，两 rank 没有找到可用的开关。结果在 `../../../validation/kunlunxin-p800-reranker-fsdp2/results/`。
+
 `build_long_parquet.py`：从 T2Ranking shard 0 里选出正、负样本 prompt 都超过 640 token 预算的行
 （454 行），使每一对都被截断到 `max_length`——平台报错时的 padded 形状。2 卡自然复现
 （`e2e_reranker_train.py --data <该 parquet>`）用它；输出是确定性的。

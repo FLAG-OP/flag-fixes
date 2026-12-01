@@ -214,6 +214,10 @@ rank 1 上为 0——lm_head 沿词表分片，只有这两行有梯度，基线
 正好走过基线 OOM 的第 3 步）后卡住；其余 9 次被 XCCL 集合通信超时或设备异常提前终止。
 两棵树都中招。终止点与 payload 大小无关（SeqNum=3/22/190/379/609，`_ALLGATHER_BASE`），
 与已登记的平台阻断 **F-P800-1**（`validation/kunlunxin-p800-real-bge-m3/README.md` §E.3）同一签名。
+2026-12-01 复查更正：这个 watchdog 超时是等待方的症状——卡住的是另一张卡上一个启动后不结束的 kernel，
+驱动在内核日志里记为 `KL_XID_KERNEL_EXCEPTION`；它单 rank、单卡就能复现，与跨卡通信无关。两卡验收当天再试
+6 次全部 0 步。现场、最小复现与开关扫描见
+`../../../validation/kunlunxin-p800-reranker-fsdp2/README.md` 的"2026-12-01 复查"一节。
 因此**"修复后 batch 32 在 2 卡 FSDP2 上完整跑通"没有拿到干净结果**；已得到的是：同一数据上
 基线第 3 步 OOM，修复版越过了这一步。前两步两边都有 loss 与显存记录（loss 在日志记录精度下一致，显存各自列在
 上面的逐 step 表里），第 3 步只有修复树有记录。
@@ -321,7 +325,7 @@ verify 只输出 JSON 测试结果，不提升 `hardware_status`；上面的设�
 
 | 项 | 原因 |
 |---|---|
-| 平台 2 卡 FSDP2 整模型验收（修复前后 batch 16 / 32 / accum 2 的完整训练与吞吐） | 本机 XCCL 集合通信间歇性卡死（F-P800-1），单次尝试最多走完 3 个 optimizer step + validation |
+| 平台 2 卡 FSDP2 整模型验收（修复前后 batch 16 / 32 / accum 2 的完整训练与吞吐） | 本机设备侧 kernel 卡死（F-P800-1）：11-26/27 单次尝试最多走完 3 个 optimizer step + validation；2026-12-01 再试 6 次全部 0 步，复查为驱动记录的 `KL_XID_KERNEL_EXCEPTION`，连两 rank 的纯集合通信都过不了第一个 all-gather（见平台记录） |
 | P800 配置回到 batch 32 或 accum=2 的余量评估 | 同上；需平台环境实测后再改 `qwen3_reranker_p800.yaml` |
 | A100 / PPU / 昇腾上的显存收益 | 无设备 |
 | 评测入口 `evaluate_retrieval.py` 的推理显存 | 未测 |

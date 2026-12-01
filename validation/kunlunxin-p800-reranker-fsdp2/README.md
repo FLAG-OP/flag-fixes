@@ -1,6 +1,6 @@
 # 昆仑芯 P800 上 Qwen3-Reranker-8B 的 2 卡 FSDP2 记录（problem26，多卡平台行为）
 
-日期：2026-11-26/27 · 平台：昆仑芯 P800 OAM（8 卡节点；本验证用可见的 1、2 两张卡，每卡 96 GiB）·
+日期：2026-11-26/27 · 2026-12-01 复查 F-P800-1（见"复查"一节）· 平台：昆仑芯 P800 OAM（8 卡节点；本验证用可见的 1、2 两张卡，每卡 96 GiB）·
 目标树：FlagScale `wxj630/FlagScale@89f342e6`（`feat/retrieval-flagos`；修复树 = 基线 +
 `reranker-last-token-logits` patch，前后 hash 见该 fix 的 `fix.yaml`）·
 环境：`results/env_record.json`（torch 2.9.0+cu129 / transformers 4.57.6 / XPU-SMI 驱动 5.0.21.47 /
@@ -23,6 +23,10 @@ XPU-RT 5.13.0 / 分配器后端 `xpu native`）· 原始数据：[fix 的 result
   两次 190），说明卡死点和训练循环里的特定位置有关，具体是哪个集合通信没有逐个对上；小模型上的
   时序探针显示，所有 rank 前向前有一段空闲时 3/3 不卡，单边延迟、barrier、以及把这个空闲搬进
   8B trainer 都不行。
+- **2026-12-01 复查更正**：上一条里的"集合通信卡死"是症状。卡死时设备上有 kernel 启动后不结束，驱动在内核
+  日志里记为 `KL_XID_KERNEL_EXCEPTION`；它**单个 rank、一张卡**就能复现，与跨卡通信无关，别的租户的进程
+  在其他卡上也有同类记录。当天再试两卡验收 6 次，全部 0 步；单 rank 的卡死有一个运行时开关能缓解，
+  两 rank 的没有。见"2026-12-01 复查"一节。
 
 ## 与 problem26 对账
 
@@ -86,6 +90,86 @@ segments 建立在 CUDA 驱动的虚拟内存管理接口上；本机构建的 `
 原始数据：`f-p800-1-sync-ab-2026-11-27.json`、`f-p800-1-timing-probe-2026-11-27.json`（均在 fix 的 results）。
 这些试验用的 harness 开关都已移除，仓库里的脚本只跑 plain 运行。
 
+## 2026-12-01 复查：F-P800-1 是设备侧的 kernel 异常
+
+**起因**：再次尝试两卡验收（修复树、batch 32、长文档子集、10 步），6 次全部在第一步之前卡死（卡 0、1 上
+5 次，卡 5、6 上 1 次），每次都由 launcher 按作业 id 清理，无残留进程。于是不再重试，改为抓现场、做最小
+复现、读内核日志。以下全部由 AI 代理自动执行，没有人工复核；原始证据在 `results/`。
+
+### 卡死现场
+
+用 py-spy 在卡死现场抓两个 rank 的调用栈（Python 与本地帧），同时记录 xpu-smi 与进程状态。三种形态
+（`results/stacks-2026-12-01.txt`）：
+
+| 形态 | 主机线程停在哪里 | 卡的状态 |
+|---|---|---|
+| A. 两 rank 训练器，FSDP 初始化阶段（卡 0,1，4 次；换了拷贝开关也一样） | 一个 rank 在 `tensor.to(device)` 里等当前流（`copy_h2d_by_memcpy → do_host2device → xpu_wait`，只搬了约 6 个块）；另一个 rank 初始化已完成，睡在前向的第一个 all-gather 里 | 前者的卡 100%、约 100 W；后者 0% |
+| B. 两 rank，只有集合通信的探针（卡 0,1） | 第一个集合通信的通信器初始化 `bkcl::init_rank`：一方睡在 `net_socket_all_gather → recv` 等对端的消息；另一方在 `kl3::init_device_param → xpu_free` 里等自己的卡，还没走到发消息那一步 | 同上（卡 5,6 上抓到过角色互换的同一处） |
+| C. 单 rank 训练器（一张卡，没有对端；3 次） | 两次停在第一步的反向，一次停在前向里 linear 首次创建上下文时的等待 | 该卡 100%、约 100 W |
+
+共同点：**设备上有 kernel 启动后不结束**，主机线程只是走到下一个需要等设备的地方才停下。开着 kernel
+追踪的那次（`XPUAPI_DEBUG=2`）显示，第一步反向的 `reduce_scatter`（`nranks=1`，约 369 MiB）是最后
+一个被分发的调用，之后没有任何输出。此前登记的 `Watchdog caught collective operation timeout …
+_ALLGATHER_BASE` 是等待的一方在等那个卡住的 rank，不是集合通信本身出了问题。
+
+### 最小复现
+
+`fixes/reranker-last-token-logits/tests/probe_bkcl_collectives.py`：只有 all-gather 和 reduce-scatter，
+按训练器里的尺寸各做 50 轮，没有模型、FSDP 或 FlagScale。正常约 5 秒跑完；卡死即超时。
+
+| 形态 | 不加开关 | 加 `XPU_EVENT_KL3_ENABLE=0` |
+|---|---|---|
+| 1 rank，1 张卡 | 2/39 跑完 | **6/6 跑完** |
+| 2 rank，2 张卡 | 0/3 | 0/6 |
+
+`XPU_EVENT_KL3_ENABLE` 是厂商导入钩子在 `import torch` 时默认设成 1 的变量。真实的单 rank FSDP2 训练器
+（bf16 master，batch 16）与探针一致：不加开关 0/3，加了 2/2（各 5 步 + validation，约 42 秒，两次 loss
+逐项相同）。两 rank 的形态没有任何开关管用：两轮共 30 多个厂商运行时开关（XCCL 层 5 个、BKCL 层 10 个、
+设备运行时层 5 个，各取 0 和 1，见 `results/bkcl-hang-2026-12-01.json` 的 `probe_summary`）里只有两个
+单次通过，各复跑 5 次都没再通过——单次通过只是约 4% 的偶然。
+
+### 内核日志
+
+`dmesg` 里每次卡死都对应一条驱动记录（`results/dmesg-2026-12-01.txt`）：
+
+```
+KLRM: Xid (PCI:0000:16:00): 0, pid=…, name=python3, KL_XID_KERNEL_EXCEPTION, ch=0
+KLRM: [XPUW] kl3_wait_for_noc_idle() timeout, val= 0000001f mask= 00000020 reg0228= 007ff000
+KLRM: [INFO] mark sess error(errno= XPUERR_KEXCEPTION), sess= 1, pid=…, comm= python3 ...
+KLRM: [XPUW] cluster[8]: cl_excp_st= 20000000
+KLRM: [XPUW] cluster[8]: ..reason[29] task timeout
+```
+
+即片上网络（NoC）等待空闲超时，某些 cluster 的任务超时。内核日志缓冲区只覆盖当天 17:14–22:32，这 5 小时
+18 分钟里有 83 条，分布在 **8 张卡**上；驱动点名的 kernel 不固定（最多的是运行时等待时发出的
+`get_cluster_clock`，另有常量填充、一次 `kl3_all_gather_raw`、注意力与矩阵乘 kernel）。其中至少 9 条
+（17:14、18:01、18:25、18:36、18:58、19:37、20:04、20:08、20:28）落在代理没有运行或用的是别的卡的
+时间窗里，进程名是 `python` 和 `VLLM::EngineCore`——别的租户的作业在这台节点的其他卡上也撞到了同类异常。
+通过的单卡 DDP 训练和带开关通过的单 rank FSDP2 训练没有留下这类记录。
+
+把共享设备上下文关掉（`XPU_FORCE_SHARED_DEVICE_CONTEXT=0`）后，同一个卡死不再表现为无限等待，而是在
+15 秒后报 `kl3ChannelCheckErrors failed … status= 702` 和 `cudaErrorLaunchTimeout` 退出——同一个异常换了一种
+上报方式，不是解法。
+
+### 已排除的方向
+
+| 假设 | 做法 | 结果 |
+|---|---|---|
+| 异步 H2D 拷贝在读刚被释放的源内存 | 单进程 600 次 64 MiB 拷贝：立刻释放 / 同步后释放 / 同步拷贝 / mmap 文件做源 | 4/4 完成 |
+| 两个 rank 从同一批页缓存页面并发 DMA | 两进程两卡、同一分片、相同偏移，各 400 次（共享 ×2、私有副本 ×1） | 3/3 完成 |
+| 某一张卡的个别问题 | 同一训练器换到卡 5、6 | 同样卡死 |
+| 跨卡通信是卡死的必要条件 | 单 rank 训练器、单 rank 探针 | 一样卡死 |
+
+### 对 problem26 的影响
+
+- 修复本身和它的验证不受影响：补丁不涉及集合通信；verify 里的单卡端到端命令当天重测通过（卡 6，5 步，
+  loss 与记录逐项相同）。
+- **两卡完整训练的验收当天仍没有拿到结果**，继续记为 not-run，`hardware_status=unverified`。这不是重试
+  次数能解决的：连两 rank 的纯集合通信都过不了第一个 all-gather。
+- 需要这台节点的负责人或厂商运行时团队看内核日志。节点修复或更换后，用下面的原命令重跑即可。
+- 单 rank 的缓解开关（`XPU_EVENT_KL3_ENABLE=0`）对两卡验收没有帮助，也不改变 fix 的任何结论：fix 声明的
+  单卡 DDP 命令本来就不经过这处卡死。
+
 ## 其他平台观察（非本修复范围，供参考）
 
 只设 `XPU_VISIBLE_DEVICES=1,2`、不设 `CUDA_VISIBLE_DEVICES` 时，本机 torch_xmlir 栈的 device 枚举不一致：新进程里
@@ -126,6 +210,16 @@ PYTHONPATH="$TARGET" python3 tests/test_reranker_fsdp2_step.py --device cuda --n
 
 # 分配器探针（一张空闲卡）
 python3 tests/probe_p800_allocator.py
+
+# 集合通信的最小复现（2026-12-01 复查；正常约 5 秒，卡死即超时，用 timeout 的退出码判断）
+for n in 1 2; do
+  timeout 60 python3 -m torch.distributed.run --standalone --nproc_per_node=$n tests/probe_bkcl_collectives.py
+done
+# 单 rank 的缓解开关；对 2 rank 无效
+XPU_EVENT_KL3_ENABLE=0 timeout 60 python3 -m torch.distributed.run --standalone --nproc_per_node=1 \
+    tests/probe_bkcl_collectives.py
+# 内核日志里的设备侧异常记录
+dmesg -T | grep -E "KL_XID|noc_idle|mark sess error"
 
 # 主机时序探针
 for v in plain skew aligned barrier; do

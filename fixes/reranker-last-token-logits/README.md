@@ -157,6 +157,7 @@ git -C "$TARGET" apply --reverse --check "$MANAGER/fixes/reranker-last-token-log
 │   ├── build_long_parquet.py          #   构造长文档子集（2 卡自然复现用）
 │   ├── probe_p800_allocator.py        #   诊断：分配器性质（非验证命令）
 │   ├── probe_xccl_timing.py           #   诊断：集合通信卡死的时序探索（非验证命令）
+│   ├── probe_bkcl_collectives.py      #   诊断：只有集合通信的最小复现，复查 F-P800-1 用（非验证命令）
 │   └── fixtures/qwen3_reranker_8b_config.json   # 发布版 config.json 原文件
 ├── benchmarks/README.md               # 前后耗时、峰值显存与数值精度
 ├── reports/
@@ -200,7 +201,9 @@ git -C "$TARGET" apply --reverse --check "$MANAGER/fixes/reranker-last-token-log
   每对都截断到 640 的长文档子集，基线第 3 步反向在两个 rank 同时报
   `Tried to allocate 11.57 GiB … 20.77 GiB is free … 71.66 GiB is allocated by PyTorch`
   （平台记录 11.57 / 20.90 / 71.68）。
-- **修复树在同一配置下没有一次干净退出**：本机 XCCL 集合通信间歇性卡死（已登记的 F-P800-1）。
+- **修复树在同一配置下没有一次干净退出**：本机设备侧的 kernel 卡死（已登记的 F-P800-1；2026-12-01 复查：
+  驱动记为 `KL_XID_KERNEL_EXCEPTION`，单个 rank、一张卡就能复现，与跨卡通信无关，两卡验收当天再试 6 次仍是
+  0 步，见[平台记录](../../validation/kunlunxin-p800-reranker-fsdp2/README.md)）。
   长文档子集上 4 次尝试：3 次分别停在第 2、3、1 步，第 4 次走完 3 步——越过了基线 OOM 的那一步——
   后停在 validation。**可比的 loss 只有前两步**（日志记录精度下与基线一致），两边的显存逐步分开
   列在验证记录里；基线没有 step 3 的记录，所以第 3 步只能说"修复版越过了基线 OOM 点"。常规数据上
