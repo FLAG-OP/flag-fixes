@@ -1,0 +1,185 @@
+{
+  "run": "current_crop-2",
+  "profiled_wall_ms": [
+    1796.5,
+    1828.3,
+    2016.8
+  ],
+  "profiled_wall_median": 1828.3,
+  "kernel_ms_per_step": 1480.4799999999996,
+  "kernel_inventory": {
+    "gemm/backward": {
+      "count_per_step": 5768.0,
+      "device_ms_per_step": 566.64
+    },
+    "sdpa_attention/backward": {
+      "count_per_step": 1440.0,
+      "device_ms_per_step": 246.42
+    },
+    "gemm/forward": {
+      "count_per_step": 2908.0,
+      "device_ms_per_step": 243.63
+    },
+    "sdpa_attention/forward": {
+      "count_per_step": 480.0,
+      "device_ms_per_step": 129.81
+    },
+    "elementwise/backward": {
+      "count_per_step": 17728.0,
+      "device_ms_per_step": 106.87
+    },
+    "reduction/backward": {
+      "count_per_step": 3424.0,
+      "device_ms_per_step": 48.87
+    },
+    "elementwise/forward": {
+      "count_per_step": 6496.0,
+      "device_ms_per_step": 46.77
+    },
+    "other/clip": {
+      "count_per_step": 256.0,
+      "device_ms_per_step": 17.85
+    },
+    "gelu/backward": {
+      "count_per_step": 480.0,
+      "device_ms_per_step": 15.26
+    },
+    "other/backward": {
+      "count_per_step": 1350.0,
+      "device_ms_per_step": 15.18
+    },
+    "layernorm/backward": {
+      "count_per_step": 980.0,
+      "device_ms_per_step": 12.22
+    },
+    "layernorm/forward": {
+      "count_per_step": 980.0,
+      "device_ms_per_step": 11.38
+    },
+    "gelu/forward": {
+      "count_per_step": 480.0,
+      "device_ms_per_step": 9.99
+    },
+    "other/forward": {
+      "count_per_step": 1084.0,
+      "device_ms_per_step": 8.12
+    },
+    "norm/clip": {
+      "count_per_step": 29.0,
+      "device_ms_per_step": 1.1
+    },
+    "reduction/forward": {
+      "count_per_step": 68.0,
+      "device_ms_per_step": 0.35
+    },
+    "elementwise/clip": {
+      "count_per_step": 5.0,
+      "device_ms_per_step": 0.01
+    },
+    "reduction/clip": {
+      "count_per_step": 1.0,
+      "device_ms_per_step": 0.01
+    }
+  },
+  "critical_path": {
+    "s2": {
+      "window_ms": 1796.5,
+      "device_busy_union_ms": 1361.0,
+      "busy_union_scope": "all intersecting kernel/memcpy/memset intervals CLIPPED to host window; busy = >=1 device activity",
+      "exposed_idle_ms": 435.5,
+      "busy_pct": 75.8,
+      "cpu_launches_in_window": 72050,
+      "sync_calls_in_window": 61,
+      "memcpy_events_per_step": {
+        "HtoD": {
+          "count": 40,
+          "ms": 0.07748
+        },
+        "DtoH": {
+          "count": 20,
+          "ms": 0.013481000000000002
+        },
+        "DtoD": {
+          "count": 140,
+          "ms": 0.17076000000000002
+        },
+        "memset": {
+          "count": 1992,
+          "ms": 0.38863899999999757
+        }
+      },
+      "kernels": 46118,
+      "drain_beyond_last_marker_ms": 503.8,
+      "host_gap_after_window_ms": 0.0,
+      "sync_tail_drain_ms": 0.0,
+      "boundary": "host window = [first marker start, last marker end]; busy union clipped to window; inter-step gap and sync-tail drain listed separately (not in denominator)",
+      "drain_into_next_step_ms": 0.0
+    },
+    "s3": {
+      "window_ms": 1828.3,
+      "device_busy_union_ms": 1437.3,
+      "busy_union_scope": "all intersecting kernel/memcpy/memset intervals CLIPPED to host window; busy = >=1 device activity",
+      "exposed_idle_ms": 391.0,
+      "busy_pct": 78.6,
+      "cpu_launches_in_window": 71884,
+      "sync_calls_in_window": 61,
+      "memcpy_events_per_step": {
+        "HtoD": {
+          "count": 40,
+          "ms": 0.08116
+        },
+        "DtoH": {
+          "count": 20,
+          "ms": 0.01208
+        },
+        "DtoD": {
+          "count": 140,
+          "ms": 0.17360199999999995
+        },
+        "memset": {
+          "count": 1992,
+          "ms": 0.4405639999999903
+        }
+      },
+      "kernels": 46094,
+      "drain_beyond_last_marker_ms": 516.4,
+      "host_gap_after_window_ms": 0.0,
+      "sync_tail_drain_ms": 0.0,
+      "boundary": "host window = [first marker start, last marker end]; busy union clipped to window; inter-step gap and sync-tail drain listed separately (not in denominator)",
+      "drain_into_next_step_ms": 0.0
+    },
+    "s4": {
+      "window_ms": 2014.4,
+      "device_busy_union_ms": 1645.4,
+      "busy_union_scope": "all intersecting kernel/memcpy/memset intervals CLIPPED to host window; busy = >=1 device activity",
+      "exposed_idle_ms": 369.0,
+      "busy_pct": 81.7,
+      "cpu_launches_in_window": 72336,
+      "sync_calls_in_window": 61,
+      "memcpy_events_per_step": {
+        "DtoD": {
+          "count": 140,
+          "ms": 0.18020100000000006
+        },
+        "memset": {
+          "count": 2142,
+          "ms": 0.5196049999999975
+        },
+        "HtoD": {
+          "count": 40,
+          "ms": 0.082481
+        },
+        "DtoH": {
+          "count": 20,
+          "ms": 0.011199999999999996
+        }
+      },
+      "kernels": 46385,
+      "drain_beyond_last_marker_ms": 507.6,
+      "host_gap_after_window_ms": 0.0,
+      "sync_tail_drain_ms": 0.0,
+      "boundary": "host window = [first marker start, last marker end]; busy union clipped to window; inter-step gap and sync-tail drain listed separately (not in denominator)",
+      "drain_into_next_step_ms": 0.0
+    }
+  }
+}

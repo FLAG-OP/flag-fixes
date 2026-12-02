@@ -1,0 +1,161 @@
+schema_version: 1
+template_version: 1
+id: negative-length-regroup
+title: 负例按真实 token 长度重分组（默认关闭的整步候选）
+owner: null
+status: draft
+deployable: false
+source:
+  kind: local
+  path: fixes/negative-length-regroup
+  commit: null
+  repository: null
+target:
+  package: flagscale
+  baseline_version: null
+  baseline_commit: 89f342e690053e07dda845f1365089ec00464e09
+patches:
+- path: patches/negative-length-regroup.patch
+  sha256: 8a0f1ebb3045fa6dc44d60132e86d42d1cc8178b36b05f2d23c50dc753b69556
+targets:
+- path: flagscale/train/losses/retrieval.py
+  before_sha256: cd84e26f077dd6f5b292423f7a15a459240ad692bcb923da694b375ffe7bc3e1
+  after_sha256: a68d1404810a0c0665637ad3abe17dd7b3ef4b72749c1c8ba094dd444f5f7093
+  after_source: src/flagscale/train/losses/retrieval.py
+backends:
+- thead
+requires: []
+conflicts: []
+validation:
+  hardware_status: unverified
+  evidence:
+  - 根因：同一微批内 `negative_1/2/3` 三个槽位各自独立 padding。PR8 第 58 轮
+    记录当前三步有效 token 为 94,012，填充后位置为 185,400（49.3% padding），
+    但该比例只是批次填充比例；整步收益必须用重排后的 `Σ B×L`、`Σ B×L²` 和
+    实际墙钟验证。
+  - 修复：`FLAGSCALE_NEGATIVE_LENGTH_REGROUP=1` 时把全部负例展平，用真实
+    `attention_mask` 长度稳定排序后按原组大小重新分组；每组裁剪到组内最大
+    有效 token 长度，编码完成按原 `(query, negative slot)` 索引 scatter 回去。
+    `FLAGSCALE_NEGATIVE_LENGTH_REGROUP_PADDING=global` 仅用于保留全宽的 B 对照。
+    缺省路径、锚点/正例、标签、优化器和梯度累积边界均不变。
+  - 边界：negative 键数量或列表长度不一致、没有 `attention_mask`、批次为空、
+    mask 值不是原始 dtype 下的 0/1、某行全零、或不是严格右填充布局时自动
+    回退原路径；回退不视为该模式收益，且保证不裁掉有效 token。
+  - 本地回归：`tests/test_negative_length_regroup.py` PASS。多维可训练 mock
+    记录位置编码/forward 形状，验证 legacy 69 -> candidate 48 个 padded
+    position、宽度 [12,11] -> [12,4]；逐条 embedding、槽位、loss 和梯度一致。
+    拦截真实 `F.cross_entropy` 输入：native/candidate 两条路径的 logits 按生产
+    per-query `[positive, negatives]` 顺序完全一致，labels 均为 [0,3,6]；
+    只交换两个可区分负样本时，实际 logits 恰好互换对应两列，labels/其余列不变。
+    左填充、非二值 [1,0.25,0] 和全零 mask 均直接拒绝裁剪并回退。该测试不使用
+    真实 BGE-M3 权重或设备。
+  - PPU 最小功能 smoke：`BAAI/bge-m3` + T2Ranking triplet-15，3 行 × 2 个负例，
+    legacy loss 1.4054532、regroup loss 1.4048704（绝对差 5.83e-4），调用数
+    4 -> 3。这是最小 smoke，不是整步验收。
+  - PPU 微基准 A/B/C：A legacy / B 排序全宽 / C 排序按组裁剪。rows 10/30/60
+    中位 ms 分别为 A 293.63/770.48/1474.67，B 292.55/771.16/1478.31，
+    C 257.46/667.38/1233.07；B 不减少工作量，C 才减少并降低峰值显存。
+  - PPU 同批工作量：rows 10/30/60 下 C 的 `Σ B×L` 分别为 A 的
+    0.704/0.792/0.754，`Σ B×L²` 分别为 0.555/0.710/0.652。
+  - PPU 原始入口 A/B/C：每臂 1-step 预热后 3 个独立 4-step 进程（max_samples
+    160、16 micro、91,528 valid tokens）。中位 elapsed：A 7.50s、B 7.60s、
+    C 6.80s；C-A 三次配对均为 -0.700s。峰值显存中位 A 17.44GiB、
+    B 16.85GiB、C 14.79GiB。loss 差异来自 dropout 随机数分配变化。
+  - PPU 短程训练质量：seeds 42/43/44、3 epochs、每 run 30 optimizer steps。
+    内部 elapsed A 40.97s，C 35.47s；配对 C-A 均值 -5.50s，95% 区间
+    [-5.748, -5.252]s。train loss 均值 0.800917 -> 0.805366；validation
+    loss 中位均为 3.447917。这是短程质量对照，不是生产基准。
+  - PPU 检索指标：base/legacy/C 三个 checkpoint 在完整 1,486 个 test query、
+    3 个 hard negative 下 Recall@1 分别 0.73755/0.73957/0.73755，MRR 分别
+    0.84343/0.84455/0.84354，nDCG@10 分别 0.88300/0.88383/0.88308；
+    Recall@5/10/20 均为 1。C 相对 base 的 Recall@1 和 MRR 变化不超过
+    1.12e-4；rank 变化 15/1,486，属训练噪声量级。评估 JSON 现在记录实际
+    加载的 checkpoint SHA-256、seed/步数和复现命令；A/C 权重哈希分别
+    6995364370666bce... 和 9e611dea271d284c...。专用评估训练 provenance 在
+    `ppu_bge_m3_retrieval_eval_training_runs.json`。
+  - 评估权重对账：从评估 checkpoint 目录加载 AutoModel，并与
+    `model.safetensors` 状态逐张量比较；A/C 均 391/391 张量完全相同、
+    最大差 0、无非有限值。
+  - PPU 长程确定性状态：dropout=0、deterministic、seed 42、30 optimizer steps。
+    train loss 0.740241 -> 0.740066；checkpoint SHA-256 不同；391 个参数
+    张量中 319 个有累积差异，最大绝对差 4.57763671875e-05，无非有限值。
+  - PPU 分段归因：3 timed steps + 2 profiled steps。整步中位 1304.14ms ->
+    1141.34ms（-162.79ms）；backward -123.96ms，forward 纯设备 -29.70ms。
+    aten GEMM -141.79ms，attention -67.74ms 是 2 个 profiled steps 的合计；
+    每步约 GEMM -70.90ms、attention -33.87ms。backward 段本来就是每步
+    -123.96ms，两者口径不同、不可直接相加。
+  - PPU 512-token 原配置整步对照：每进程先完整 warmup update，再单独计时
+    4 micro 从首个 micro 到 AdamW 完成（不含 load/eval/save）。同批 20,790
+    valid tokens；A/B/C 平均 ms 1579.61/2172.53/1382.21。C-A 配对
+    -206.44/-208.19/-177.54ms，均值 -197.39ms，95% 区间
+    [-240.15, -154.64]ms；B-A +592.93ms。tokens/s 为逐次结果均值
+    13,162/9,569/15,042。峰值显存 A/B/C 17.71/23.69/16.77GiB。结论限定为
+    预取并复用固定输入、每进程一次 warmup、另计一次完整 update。
+  - 阻断：更大规模/多卡训练质量、更大检索集、更多独立入口与 trace 重复，
+    以及 HBM/矩阵单元计数器仍未完成；不能提升 hardware_status 或 deployable。
+  - PPU 上游等价命令：`profile_step_segments.py --steps 6 --skip 4
+    --prof-steps 4`（本机 shim 用 `FLAGSCALE_DEVICE=cuda`，无 torch-fl）。
+    native/crop 三对：wall 2,103.13 -> 1,553.78ms（配对均值 -549.35ms，
+    95% CI [-596.65, -502.05]）；aten 设备 1,946.26 -> 1,408.97ms（配对均值
+    -537.29ms，95% CI [-633.98, -440.59]）。输入 text/token-ID/mask 指纹按
+    原样本顺序记录。不能与上游 2,549/2,531ms 建立累计降幅。
+  - PPU 512-step 数值回放（round-70/71 修正版）：r69 版本作废——三臂共享同一
+    环境（候选分支从未生效，逐位相同是构造使然）、四份采集记录是同一字典
+    的别名（负例行虚增到 720、槽位编号到 17）、AdamW 快照被原地修改（三臂
+    分别从 step 4/5/6 开始）。修正后的 harness 逐臂显式设置环境变量并记录、
+    每微批独立采集（4×10×3=120 行、槽位仅 0/1/2）、AdamW 快照每臂独立深拷贝
+    恢复（三臂更新前 step=4.0、动量哈希一致、更新后 5.0）、按重排置换恢复
+    (micro, query, negative_slot) 并与捕获 token 哈希零错位、裁剪逐微批
+    验证命中（负例 padded 10,005/6,376/7,651/7,796 -> 2,255/2,776/2,591/
+    2,356）。真实 BGE-M3 权重、dropout=0、原始 steps 0–3 后快照、微批
+    16–19，valid tokens 与上游归档指纹一致（8,200/7,578/8,270/11,458）。
+    判定（4×native-repeat 校准或 8×2^-8 bf16 地板，见 JSON tolerance_basis；
+    验收模式 --acceptance 下任一必检项失败返回码 3）：120 行 embedding 与
+    4 份 logits/labels 与 native 逐位相同（loss 三臂完全相等）；三臂
+    embedding/logits/loss 有限性与 labels 预期位置为正式必检项（非有限值
+    直接判失败，r72 复审 7334976008 的漏判修复）；累积梯度 pre-clip flat
+    max_abs 3.91e-03、relative L2 0.44%，在 bf16 重舍入地板内；AdamW 更新量
+    after-before：391 张量中 204 个有差异、160 个超单张量地板，拼接
+    relative L2 5.13%，最差 layer-15 attention.self.query.bias 34.4%——
+    严格判定 fail；更新后参数 204 个有差异但 0 个超地板，单张量最大
+    4.9e-05、拼接 1.4e-06。fp64 仿真审计（ulp_audit）：两臂该元素更新量
+    仅差 0.0011 个写回量子、理想 bf16 舍入相同，但候选实际写回多移一个
+    量子。该元素量级处于 2^-8 桶，
+    bf16 量化步长即 2^-15（fp16 为 2^-18）；用归档参数/梯度/步数/动量在
+    CPU 标准 PyTorch bf16 AdamW 上复跑，native -0.005340576171875、
+    crop -0.00537109375 与 PPU 两路写回逐位一致（固化为 CPU 回归
+    bf16_adamw_cpu_replay），标准 bf16 AdamW 因此可复现该元素的差异。跨运行波动：
+    45807da 首次验收（复审所引）209/161、5.23%、最差 layer-6
+    attention.output.dense.bias 26.18%；r71 212/172、5.10%、layer-8
+    71.1%；本轮 204/160、5.13%、layer-15 34.4%——仅 adamw_delta 一项
+    失败，聚合结论稳定（前向逐位一致）。无 NaN/Inf。fix 保持 draft /
+    deployable=false，该严格界判定未主张为已验收。
+  commands:
+  - name: negative-length-regroup-regression
+    script: tests/test_negative_length_regroup.py
+    level: regression
+    timeout_seconds: 900
+    env:
+      PYTHONPATH: '{target}'
+notes:
+- PR8 round 58 introduced the candidate. Rounds 60-62 corrected per-group
+  cropping, layout guards, and evaluation binding. The candidate has positive
+  4-step, 30-step, and 512-token timings with neutral quality signals, but
+  overall acceptance is incomplete. Keep draft, deployable=false, and
+  hardware_status=unverified.
+- Environment switches accept only 1/true/on; 0/false/off/unset/unknown values
+  use the original path.
+- tests/bench_negative_length_regroup_ppu.py is a real-model forward/backward
+  microbenchmark, not the original training entry, and must not be treated as a
+  whole-step result.
+- Round 60-62 results are in results/summary_r60.json, summary_r61.json, and
+  summary_r62.json. The 256-token entry log has 0.1s resolution and includes
+  validation; the 512 comparison uses separate in-process timing and excludes
+  validation.
+- Issue 13 upstream-equivalent results are in
+  results/issue13_upstream_equivalent_summary.json and results/issue13/.
+  Raw Chrome traces are in the draft release pr8-issue13-raw-traces.tar.
+- Issue 13 numeric replay provenance is in
+  results/issue13/numeric_replay_provenance.json; authoritative step-4
+  result is negative_length_crop_numeric_replay_original_step4_r70.json
+  (the unsuffixed file is the superseded r69 revision).

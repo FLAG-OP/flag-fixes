@@ -1,0 +1,48 @@
+# Round-72 acceptance-mode replay runs (2026-12-02T04:46:41Z)
+# adds forward-finiteness and label-expected mandatory checks, non-finite
+# gating inside verdict_for, and the fp64 rounding audit of the worst
+# update tensor. real weights: physical card 6; random-init: card 7.
+
+$ CUDA_VISIBLE_DEVICES=6 ... --acceptance --output .../negative_length_crop_numeric_replay_original_step4_r70.json
+[transformers] `torch_dtype` is deprecated! Use `dtype` instead!
+Loading weights:   0%|          | 0/391 [00:00<?, ?it/s]Loading weights: 100%|██████████| 391/391 [00:00<00:00, 4815.79it/s]
+/usr/local/lib/python3.12/site-packages/megatron/core/tensor_parallel/layers.py:219: FutureWarning: `torch.cuda.amp.custom_fwd(args...)` is deprecated. Please use `torch.amp.custom_fwd(args..., device_type='cuda')` instead.
+  @custom_fwd
+/usr/local/lib/python3.12/site-packages/megatron/core/tensor_parallel/layers.py:249: FutureWarning: `torch.cuda.amp.custom_bwd(args...)` is deprecated. Please use `torch.amp.custom_bwd(args..., device_type='cuda')` instead.
+  @custom_bwd
+ACCEPTANCE FAIL: adamw_delta
+wrote fixes/negative-length-regroup/results/issue13/negative_length_crop_numeric_replay_original_step4_r70.json
+real-weights exit code: 3
+
+$ CUDA_VISIBLE_DEVICES=7 ... --acceptance --output .../negative_length_crop_numeric_replay_original_step4_randominit_r70.json
+[transformers] `torch_dtype` is deprecated! Use `dtype` instead!
+Loading weights:   0%|          | 0/391 [00:00<?, ?it/s]Loading weights:  74%|███████▍  | 290/391 [00:00<00:00, 2899.44it/s]Loading weights: 100%|██████████| 391/391 [00:00<00:00, 3169.57it/s]
+/usr/local/lib/python3.12/site-packages/megatron/core/tensor_parallel/layers.py:219: FutureWarning: `torch.cuda.amp.custom_fwd(args...)` is deprecated. Please use `torch.amp.custom_fwd(args..., device_type='cuda')` instead.
+  @custom_fwd
+/usr/local/lib/python3.12/site-packages/megatron/core/tensor_parallel/layers.py:249: FutureWarning: `torch.cuda.amp.custom_bwd(args...)` is deprecated. Please use `torch.amp.custom_bwd(args..., device_type='cuda')` instead.
+  @custom_bwd
+ACCEPTANCE FAIL: pre_clip_gradients
+ACCEPTANCE FAIL: post_clip_gradients
+ACCEPTANCE FAIL: adamw_delta
+wrote fixes/negative-length-regroup/results/issue13/negative_length_crop_numeric_replay_original_step4_randominit_r70.json
+random-init exit code: 3
+
+$ python3 fixes/negative-length-regroup/tests/test_replay_fixes_cpu.py
+adamw restore: old path mutated steps = True (steps seen [4.0, 5.0, 6.0]); new path steps [[4.0], [4.0], [4.0]], identical updates = True
+structure: independent records -> 0 violations; aliased records -> 5 violations
+worst columns: [{'column': 5, 'query': 1, 'negative_slot': 1, 'max_abs': 1.0}, {'column': 4, 'query': 1, 'negative_slot': 0, 'max_abs': 0.0}, {'column': 8, 'query': 2, 'negative_slot': 1, 'max_abs': 0.0}, {'column': 7, 'query': 2, 'negative_slot': 0, 'max_abs': 0.0}, {'column': 6, 'query': 2, 'negative_slot': None, 'max_abs': 0.0}, {'column': 2, 'query': 0, 'negative_slot': 1, 'max_abs': 0.0}]
+verdict: small-vs-zero-calibration pass=True (floor bound 0.0312); exact-zero pass=True; huge pass=False; at-calibration pass=True
+acceptance exit codes: adamw-only failure -> acceptance=3, diagnostic=0; structural -> 2; all-pass -> 0
+forward nonfinite: summary.nonfinite=True, verdict pass=False, failed=['embedding_rows'], exit=3
+labels misaligned: pass=False, failed=['labels_expected'], exit=3; aligned control pass=True
+bf16 audit: torch fp32 write-back 1.999934e-02 reproduced by fp64 emulation: True; pre-rounding update 6.594952e-07; cross-arm pre-rounding diff 4.518e-14, written diff 0.000e+00
+PASS: adamw_restore
+PASS: capture_structure
+PASS: worst_columns
+PASS: verdict_bounds
+PASS: acceptance_exit_code
+PASS: forward_nonfinite_verdict
+PASS: labels_misaligned_verdict
+PASS: bf16_rounding_audit
+cpu checks exit code: 0
+DONE

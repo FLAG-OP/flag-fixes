@@ -1,0 +1,93 @@
+{
+  "schema_version": 4,
+  "purpose": "provenance for the round-72 acceptance-mode corrected original optimizer step 4 numeric replay",
+  "supersedes": "the r69/r70/r71 revisions of this file; the superseded replay JSON (negative_length_crop_numeric_replay_original_step4.json) is retained as history",
+  "flag_scale_baseline_commit": "89f342e690053e07dda845f1365089ec00464e09",
+  "flag_scale_tree_provenance": {
+    "source": "flagos-ai/FlagScale @ 89f342e690053e07dda845f1365089ec00464e09",
+    "baseline_loss_sha256": "cd84e26f077dd6f5b292423f7a15a459240ad692bcb923da694b375ffe7bc3e1",
+    "verified_on_rebuild": true,
+    "tree_method": "files restored from the git tree of that commit; the loss file hash matches fix.yaml targets[0].before_sha256 exactly"
+  },
+  "candidate_loss_sha256": "a68d1404810a0c0665637ad3abe17dd7b3ef4b72749c1c8ba094dd444f5f7093",
+  "config_path": "tests/bge_m3_issue13_upstream.yaml",
+  "config_sha256": "9cc07533dc30ef87679d01bce691791a2a775f5da2f0a8949a422fbfcce11497",
+  "numeric_replay_script_path": "tests/replay_original_step4_numeric.py",
+  "numeric_replay_script_sha256": "13b2658daa26f0cf2475932498457b9052bdb8222ef4b1887e3a08edfd7075c4",
+  "cpu_check_script_path": "tests/test_replay_fixes_cpu.py",
+  "cpu_check_script_sha256": "9619fa9c986bd6769df542a24769632d1f3e8cfc67901e47e9586025ee9a9e9a",
+  "cpu_check_log_path": "results/cpu_replay_fixes_r70.log",
+  "numeric_replay_result_path": "results/issue13/negative_length_crop_numeric_replay_original_step4_r70.json",
+  "numeric_replay_result_sha256": "a17eff26a2c0511318075073af3d238b3c88d0dce25f5d6c6f05672dab0fccc4",
+  "randominit_replay_result_path": "results/issue13/negative_length_crop_numeric_replay_original_step4_randominit_r70.json",
+  "randominit_replay_result_sha256": "1c655044ae234b324fcf606324df9b6cb807c63b23dded4f3a6fee4040889e40",
+  "commands": {
+    "numeric_replay_real_weights": "CUDA_VISIBLE_DEVICES=6 PYTHONPATH=<FlagScale-89f342e6-tree> FLAGSCALE_DEVICE=cuda python3 fixes/negative-length-regroup/tests/replay_original_step4_numeric.py --conf fixes/negative-length-regroup/tests/bge_m3_issue13_upstream.yaml --device 0 --warmup-steps 4 --target-step 4 --accum 4 --max-grad-norm 1.0 --acceptance --output fixes/negative-length-regroup/results/issue13/negative_length_crop_numeric_replay_original_step4_r70.json",
+    "numeric_replay_randominit": "same command with CUDA_VISIBLE_DEVICES=7 and conf model_path pointing at /root/flag-fixes/.cache/ppu-test/model-random (full-size random-initialized BGE-M3, harness validation only)",
+    "cpu_checks": "python3 fixes/negative-length-regroup/tests/test_replay_fixes_cpu.py",
+    "window_fingerprint_check": "loader-only check: build_split_loaders with seed 42 over the triplet-15 shard reproduces micro-batches 16-19 with valid tokens [8200, 7578, 8270, 11458] before any weights are loaded",
+    "upstream_equivalent": "CUDA_VISIBLE_DEVICES=<ppu> PYTHONPATH=<FlagScale-tree> FLAGSCALE_DEVICE=cuda python examples/retrieval/profile_step_segments.py --conf examples/retrieval/conf/train/bge_m3_issue13_upstream.yaml --steps 6 --skip 4 --prof-steps 4 --device cuda --out <out.json>",
+    "upstream_equivalent_crop_env": "FLAGSCALE_DEVICE=cuda FLAGSCALE_NEGATIVE_LENGTH_REGROUP=1 FLAGSCALE_NEGATIVE_LENGTH_REGROUP_PADDING=crop"
+  },
+  "target_valid_tokens": [
+    8200,
+    7578,
+    8270,
+    11458
+  ],
+  "target_micro_batches": [
+    16,
+    17,
+    18,
+    19
+  ],
+  "device_and_weights": {
+    "device_json_field": "cuda:0 (the shim exposes exactly one device under CUDA_VISIBLE_DEVICES)",
+    "real_weights_run_physical_card": "CUDA_VISIBLE_DEVICES=6 -> physical PPU 6, idle during the run",
+    "randominit_run_physical_card": "CUDA_VISIBLE_DEVICES=7 -> physical PPU 7",
+    "torch": "2.11.0+v0.1.0.ppu2.1.0.oe (PPU build)",
+    "model_weights": "BAAI/bge-m3, config.json + tokenizer files + pytorch_model.bin (2,271,145,830 bytes) from hf-mirror.com/BAAI/bge-m3",
+    "model_dir": "/root/flag-fixes/.cache/ppu-test/model",
+    "data_dir": "/root/flag-fixes/.cache/ppu-test/data/triplet-15 (sentence-transformers/t2ranking triplet-15 parquet shards from hf-mirror.com)",
+    "window_reproduction": "micro-batches 16-19 valid tokens match the archived upstream_input_fingerprints.json exactly; the loader consumes train-00000-of-00011.parquet for this window"
+  },
+  "original_environment_audit": {
+    "checked": [
+      "/root and /tmp on this host for flagos-retrieval-bge, torch-fl runtime, and ppuseg.json (round-69 audit, not found)",
+      "docker CLI and local container list: docker is not available in this environment",
+      "filesystem search for flagos-retrieval-bge, torch-fl, ppuseg artifacts: none",
+      "/hosthome text logs: c2_forensics.log (a 2026-10-28 forensics snapshot of another fleet host) records the container 'flagos-retrieval-bge' Up with image 'flagtree-ppu-py312-torch2.10.0-sdk2.1.0-cu130-ubuntu24.04:202607-3.6-base'",
+      "harbor.baai.ac.cn registry: reachable but requires credentials (HTTP 401); no harbor credentials configured in this environment"
+    ],
+    "found": false,
+    "found_leads": [
+      "original container name flagos-retrieval-bge",
+      "original image tag flagtree-ppu-py312-torch2.10.0-sdk2.1.0-cu130-ubuntu24.04:202607-3.6-base (Torch 2.10.0 matches the round-69 audit)",
+      "the container ran on a different fleet host as of 2026-10-28; it is not reachable from this session"
+    ],
+    "missing": [
+      "access to the fleet host that ran flagos-retrieval-bge",
+      "harbor credentials to pull flagtree-ppu-py312-torch2.10.0-sdk2.1.0-cu130-ubuntu24.04:202607-3.6-base",
+      "original ppuseg.json trace",
+      "original Torch-FL runtime on this host (torch here is the 2.11.0 PPU build, not Torch-FL 2.10.x)"
+    ],
+    "closest_environment": "ZW810E compatibility shim as cuda, Torch 2.11.0 PPU build, FlagScale baseline 89f342e6 tree, real BGE-M3 weights, triplet-15 shard reproducing the archived window",
+    "consequence": "historical 2549/2531ms cumulative reduction remains unverified; the known image tag allows a maintainer with fleet or harbor access to restore the original environment and close issue 13's historical comparison"
+  },
+  "acceptance_log_path": "results/issue13/replay_acceptance_r72.log",
+  "acceptance_exit_codes": {
+    "real_weights": 3,
+    "randominit": 3,
+    "cpu_checks": 0
+  },
+  "acceptance_mandatory_items": [
+    "embedding_rows",
+    "cross_entropy_logits",
+    "pre_clip_gradients",
+    "post_clip_gradients",
+    "adamw_delta",
+    "post_adamw_parameters",
+    "forward_finiteness",
+    "labels_expected"
+  ]
+}

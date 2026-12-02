@@ -1,0 +1,120 @@
+{
+  "schema_version": 1,
+  "purpose": "exact training provenance for retrieval evaluation checkpoints",
+  "arms": {
+    "legacy": {
+      "arm": "legacy",
+      "purpose": "checkpoint used by the full retrieval evaluation",
+      "training_seed": 42,
+      "training_epochs": 3,
+      "training_max_samples": 400,
+      "training_batch_size": 10,
+      "training_gradient_accumulation_steps": 4,
+      "training_optimizer_steps": 30,
+      "training_dropout": 0.1,
+      "training_dtype": "bfloat16",
+      "candidate_env": null,
+      "training_internal_elapsed_s": 40.9,
+      "training_wall_elapsed_s": 52.852519555948675,
+      "training_losses": {
+        "train_loss": 0.7947363283485174,
+        "validation_loss": 3.4479167461395264,
+        "test_loss": 2.22168
+      },
+      "training_metrics": {
+        "task": "embedding",
+        "epochs": 3,
+        "train_loss": 0.7947363283485174,
+        "validation_loss": 3.4479167461395264,
+        "test_loss": 2.2216796875,
+        "world_size": 1,
+        "reproducibility": {
+          "seed": 42,
+          "seed_per_rank": 42,
+          "world_size": 1,
+          "device": "cuda:0",
+          "platform": "cuda",
+          "deterministic": false,
+          "python_hash_seed": "42",
+          "torch_version": "2.10.0",
+          "numpy_version": "1.26.0"
+        },
+        "config": {
+          "batch_size": 10,
+          "gradient_accumulation_steps": 4,
+          "parallel": "ddp",
+          "master_dtype": "bfloat16",
+          "num_workers": 0,
+          "shuffle_buffer": 20000,
+          "split_modulo": 20,
+          "lr": 2e-05
+        }
+      },
+      "checkpoint_dir": "/dev/shm/pr8-r60-eval/legacy",
+      "checkpoint_model_safetensors_sha256": "6995364370666bcece4b47b0faa9019cf111cbf0faacea45b39a08879276fb6c",
+      "training_config_sha256": "9a0646fba1499a384be7a0475cef858670b754b53a252e5d49accdfff093962a",
+      "training_metrics_sha256": "b7f7772dffb2096d0e48dd8ad47c34d2e4cde0f3b3f8dd42700d3d2b1fe140a3",
+      "training_result_sha256": "b990e3e7ca352a6a26a2fe91ab97999c729259c81393f9b0a7bb526320fc0762",
+      "evaluation_metrics_file": "ppu_bge_m3_retrieval_legacy_full.json",
+      "weight_reconciliation_file": "ppu_bge_m3_retrieval_checkpoint_reconciliation.json",
+      "training_command": "CUDA_VISIBLE_DEVICES=6 PYTHONPATH=/root/FlagScale-gh [FLAGSCALE_NEGATIVE_LENGTH_REGROUP=1 if candidate] python /root/FlagScale-gh/flagscale/train/train_retrieval.py --config-file <generated max_samples=400 epochs=3 seed=42 config>"
+    },
+    "regroup_crop": {
+      "arm": "regroup_crop",
+      "purpose": "checkpoint used by the full retrieval evaluation",
+      "training_seed": 42,
+      "training_epochs": 3,
+      "training_max_samples": 400,
+      "training_batch_size": 10,
+      "training_gradient_accumulation_steps": 4,
+      "training_optimizer_steps": 30,
+      "training_dropout": 0.1,
+      "training_dtype": "bfloat16",
+      "candidate_env": "1",
+      "training_internal_elapsed_s": 35.7,
+      "training_wall_elapsed_s": 47.88143933098763,
+      "training_losses": {
+        "train_loss": 0.8129043538123369,
+        "validation_loss": 3.4479167461395264,
+        "test_loss": 2.240885
+      },
+      "training_metrics": {
+        "task": "embedding",
+        "epochs": 3,
+        "train_loss": 0.8129043538123369,
+        "validation_loss": 3.4479167461395264,
+        "test_loss": 2.2408854961395264,
+        "world_size": 1,
+        "reproducibility": {
+          "seed": 42,
+          "seed_per_rank": 42,
+          "world_size": 1,
+          "device": "cuda:0",
+          "platform": "cuda",
+          "deterministic": false,
+          "python_hash_seed": "42",
+          "torch_version": "2.10.0",
+          "numpy_version": "1.26.0"
+        },
+        "config": {
+          "batch_size": 10,
+          "gradient_accumulation_steps": 4,
+          "parallel": "ddp",
+          "master_dtype": "bfloat16",
+          "num_workers": 0,
+          "shuffle_buffer": 20000,
+          "split_modulo": 20,
+          "lr": 2e-05
+        }
+      },
+      "checkpoint_dir": "/dev/shm/pr8-r60-eval/regroup_crop",
+      "checkpoint_model_safetensors_sha256": "9e611dea271d284c0476531aad0d49457d3b283d24e50936446def4ce6ead7c0",
+      "training_config_sha256": "d1edbe9fd9f710165efe0ad21d4a337dda081cccebfc95d1cd39f05b908f4c00",
+      "training_metrics_sha256": "a08471e3b164b032f4a6ed1aed4f6f697bb334c5edb64fd76db27425da07c2a3",
+      "training_result_sha256": "cad6c6b33c9b887ff93c36d796c84c67ec19fee2e7f853188ced6fb7b7947126",
+      "evaluation_metrics_file": "ppu_bge_m3_retrieval_regroup_crop_full.json",
+      "weight_reconciliation_file": "ppu_bge_m3_retrieval_checkpoint_reconciliation.json",
+      "training_command": "CUDA_VISIBLE_DEVICES=6 PYTHONPATH=/root/FlagScale-gh [FLAGSCALE_NEGATIVE_LENGTH_REGROUP=1 if candidate] python /root/FlagScale-gh/flagscale/train/train_retrieval.py --config-file <generated max_samples=400 epochs=3 seed=42 config>"
+    }
+  }
+}

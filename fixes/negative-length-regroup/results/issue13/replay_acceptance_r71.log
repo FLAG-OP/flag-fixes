@@ -1,0 +1,38 @@
+# Round-71 acceptance-mode replay runs (2026-12-02T04:08:29Z)
+# real weights: physical card 6 (CUDA_VISIBLE_DEVICES=6), idle; random-init harness check: card 7
+
+$ CUDA_VISIBLE_DEVICES=6 PYTHONPATH=<FlagScale-89f342e6-tree> FLAGSCALE_DEVICE=cuda python3 fixes/negative-length-regroup/tests/replay_original_step4_numeric.py --conf fixes/negative-length-regroup/tests/bge_m3_issue13_upstream.yaml --device 0 --warmup-steps 4 --target-step 4 --accum 4 --max-grad-norm 1.0 --acceptance --output .../negative_length_crop_numeric_replay_original_step4_r70.json
+[transformers] `torch_dtype` is deprecated! Use `dtype` instead!
+Loading weights:   0%|          | 0/391 [00:00<?, ?it/s]Loading weights: 100%|██████████| 391/391 [00:00<00:00, 4610.93it/s]
+/usr/local/lib/python3.12/site-packages/megatron/core/tensor_parallel/layers.py:219: FutureWarning: `torch.cuda.amp.custom_fwd(args...)` is deprecated. Please use `torch.amp.custom_fwd(args..., device_type='cuda')` instead.
+  @custom_fwd
+/usr/local/lib/python3.12/site-packages/megatron/core/tensor_parallel/layers.py:249: FutureWarning: `torch.cuda.amp.custom_bwd(args...)` is deprecated. Please use `torch.amp.custom_bwd(args..., device_type='cuda')` instead.
+  @custom_bwd
+ACCEPTANCE FAIL: adamw_delta
+wrote fixes/negative-length-regroup/results/issue13/negative_length_crop_numeric_replay_original_step4_r70.json
+real-weights exit code: 3
+
+$ CUDA_VISIBLE_DEVICES=7 ... --conf <random-init conf> --acceptance --output .../negative_length_crop_numeric_replay_original_step4_randominit_r70.json
+[transformers] `torch_dtype` is deprecated! Use `dtype` instead!
+Loading weights:   0%|          | 0/391 [00:00<?, ?it/s]Loading weights:  17%|█▋        | 65/391 [00:00<00:00, 368.89it/s]Loading weights: 100%|██████████| 391/391 [00:00<00:00, 1550.02it/s]
+/usr/local/lib/python3.12/site-packages/megatron/core/tensor_parallel/layers.py:219: FutureWarning: `torch.cuda.amp.custom_fwd(args...)` is deprecated. Please use `torch.amp.custom_fwd(args..., device_type='cuda')` instead.
+  @custom_fwd
+/usr/local/lib/python3.12/site-packages/megatron/core/tensor_parallel/layers.py:249: FutureWarning: `torch.cuda.amp.custom_bwd(args...)` is deprecated. Please use `torch.amp.custom_bwd(args..., device_type='cuda')` instead.
+  @custom_bwd
+ACCEPTANCE FAIL: adamw_delta
+wrote fixes/negative-length-regroup/results/issue13/negative_length_crop_numeric_replay_original_step4_randominit_r70.json
+random-init exit code: 3
+
+$ python3 fixes/negative-length-regroup/tests/test_replay_fixes_cpu.py
+adamw restore: old path mutated steps = True (steps seen [4.0, 5.0, 6.0]); new path steps [[4.0], [4.0], [4.0]], identical updates = True
+structure: independent records -> 0 violations; aliased records -> 5 violations
+worst columns: [{'column': 5, 'query': 1, 'negative_slot': 1, 'max_abs': 1.0}, {'column': 4, 'query': 1, 'negative_slot': 0, 'max_abs': 0.0}, {'column': 8, 'query': 2, 'negative_slot': 1, 'max_abs': 0.0}, {'column': 7, 'query': 2, 'negative_slot': 0, 'max_abs': 0.0}, {'column': 6, 'query': 2, 'negative_slot': None, 'max_abs': 0.0}, {'column': 2, 'query': 0, 'negative_slot': 1, 'max_abs': 0.0}]
+verdict: small-vs-zero-calibration pass=True (floor bound 0.0312); exact-zero pass=True; huge pass=False; at-calibration pass=True
+acceptance exit codes: adamw-only failure -> acceptance=3, diagnostic=0; structural -> 2; all-pass -> 0
+PASS: adamw_restore
+PASS: capture_structure
+PASS: worst_columns
+PASS: verdict_bounds
+PASS: acceptance_exit_code
+cpu checks exit code: 0
+DONE

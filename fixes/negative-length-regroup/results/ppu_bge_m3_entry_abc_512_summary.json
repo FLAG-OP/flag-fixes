@@ -1,0 +1,83 @@
+{
+  "schema_version": 1,
+  "round": 62,
+  "config": "bge_m3_ppu_512.yaml",
+  "max_length": 512,
+  "timing": "in-process warmup then separate complete update: 4 micro batches through AdamW; excludes model load/data load",
+  "runs": {
+    "legacy": {
+      "update_ms_reps": [
+        1581.0514888726175,
+        1582.881961017847,
+        1574.8870458919555
+      ],
+      "update_ms_mean": 1579.6068319274734,
+      "update_ms_median": 1581.0514888726175,
+      "update_ms_sd": 4.188668312771654,
+      "peak_memory_bytes_reps": [
+        19011664384,
+        19011664384,
+        19011664384
+      ],
+      "peak_memory_bytes_median": 19011664384
+    },
+    "regroup_full": {
+      "update_ms_reps": [
+        2173.405173001811,
+        2170.1707299798727,
+        2174.0282049868256
+      ],
+      "update_ms_mean": 2172.53470265617,
+      "update_ms_median": 2173.405173001811,
+      "update_ms_sd": 2.07082527613921,
+      "peak_memory_bytes_reps": [
+        25434103296,
+        25434103296,
+        25434103296
+      ],
+      "peak_memory_bytes_median": 25434103296,
+      "paired_delta_minus_legacy_ms": {
+        "deltas": [
+          592.3536841291934,
+          587.2887689620256,
+          599.1411590948701
+        ],
+        "mean": 592.9278707286963,
+        "sd": 5.947020737610866,
+        "ci95_t": [
+          578.1546522412804,
+          607.7010892161123
+        ]
+      }
+    },
+    "regroup_crop": {
+      "update_ms_reps": [
+        1374.6073781512678,
+        1374.6906518936157,
+        1397.342445096001
+      ],
+      "update_ms_mean": 1382.2134917136282,
+      "update_ms_median": 1374.6906518936157,
+      "update_ms_sd": 13.10212412029246,
+      "peak_memory_bytes_reps": [
+        18002060288,
+        18002060288,
+        18002060288
+      ],
+      "peak_memory_bytes_median": 18002060288,
+      "paired_delta_minus_legacy_ms": {
+        "deltas": [
+          -206.44411072134972,
+          -208.19130912423134,
+          -177.54460079595447
+        ],
+        "mean": -197.39334021384516,
+        "sd": 17.211697125044186,
+        "ci95_t": [
+          -240.14956612700013,
+          -154.6371143006902
+        ]
+      }
+    }
+  }
+}
