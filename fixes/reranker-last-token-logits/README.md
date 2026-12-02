@@ -1,9 +1,9 @@
 # reranker-last-token-logits
 
 - ID：reranker-last-token-logits
-- 状态：draft（deployable=false；单卡复现、回归、dispatch、benchmark 已跑；2 卡平台形态下
-  基线失败已自然复现，修复后 2026-12-02 带运行时开关完整跑通，`hardware_status` 等维护者审核）
-- 负责人：待填写（owner 保持 null，不虚构）
+- 状态：active（deployable=true，hardware_status=passed；2026-12-02 经维护者审核，见 fix.yaml 的 evidence；
+  单卡复现、回归、dispatch、benchmark 已跑，2 卡平台形态下基线失败已自然复现，修复后带运行时开关完整跑通）
+- 负责人：TruNcat3（维护人确认，2026-12-02）
 - 上游 issue/PR：无（FlagScale 本地修复，尚未向上游 `wxj630/FlagScale` 提 PR；问题来源是 problem26）
 - 受影响算子、软件层、后端：`Qwen3RerankerModel.forward`（FlagScale **模型适配层**，不是算子），
   文件 `flagscale/models/retrieval/qwen3_reranker.py`，目标包 flagscale @
@@ -73,36 +73,65 @@
 | --- | --- | --- |
 | `flagscale/models/retrieval/qwen3_reranker.py` | `50147024…` | `dd34c0dd…` |
 
-## 怎么用：单项补丁安装
+## 怎么用：安装、验证与回滚
 
 前置：FlagScale `feat/retrieval-flagos` @ `89f342e690053e07dda845f1365089ec00464e09`，
-目标文件 hash 与上表一致。验证硬件是昆仑芯 P800 OAM（96 GiB）；本机环境与实际执行过的命令见
-[验证记录](reports/validation.md)。
+目标文件 hash 与上表一致（`flag-fixes check` 会核对修复前 hash，不一致就拒绝）。设备证据只来自
+昆仑芯 P800 OAM（96 GiB）；在 P800 上跑多卡 FSDP2 需要 `XPU_EVENT_KL3_ENABLE=0`，单卡命令不需要。
 
-本目录提供独立的 patch 和测试脚本，**不是独立 pip 包**。`draft` 表示验收材料尚未完整，
-`deployable=false` 表示统一工具的 `apply` 暂不开放；这不妨碍在匹配基线的测试工作树中手工
-应用补丁。PR 合并不会自动改变这两个状态。
-
-FlagScale 仓库布局是根下 `flagscale/` 包（没有顶层 `src/`），所以 `PYTHONPATH` 指向仓库根。
-以下均为参数化示例，不是某台机器的实际路径：
+2026-12-02 起本条目 `deployable=true`，统一工具的 `apply` 开放。下面这组命令在一个独立的基线工作树上
+完整走过一遍——安装、验证已安装的内容、回滚、确认恢复——原始输出在
+`results/install-2026-12-02.json`，逐步数字见[验证记录](reports/validation.md)的"一键安装、验证与回滚"一节。
+本目录提供独立的 patch 和测试脚本，**不是独立 pip 包**。以下为参数化示例，不是某台机器的实际路径：
 
 ```bash
-MANAGER=/path/to/flag-fixes   # 本仓库根目录（含 catalog/、fixes/、src/）
-TARGET=/path/to/FlagScale     # FlagScale 源码根（含 flagscale/ 包）
+MANAGER=/path/to/flag-fixes     # 本仓库根目录（含 catalog/、fixes/、src/），工作树干净
+TARGET=/path/to/FlagScale       # FlagScale 源码根（含 flagscale/ 包）的基线工作树
+DEVICE_PYTHON=/path/to/python   # 带设备栈（torch_xmlir）与 omegaconf 的解释器
+FIX=reranker-last-token-logits
+FILE=flagscale/models/retrieval/qwen3_reranker.py
 
 # 0) 核对目标仍是修复前内容
-sha256sum "$TARGET/flagscale/models/retrieval/qwen3_reranker.py"   # 上表 before hash
+sha256sum "$TARGET/$FILE"       # 上表 before hash
 
-# 1) 预演：确认 patch 能干净应用（不落盘）
+# 1) 预演：核对修复前 hash 与 patch，并在临时树里应用一遍（不改目标）
+PYTHONPATH="$MANAGER/src" python3 -m flag_fixes --root "$MANAGER" check $FIX --target "$TARGET"
+PYTHONPATH="$MANAGER/src" python3 -m flag_fixes --root "$MANAGER" plan  $FIX --target "$TARGET"
+
+# 2) 安装：锁定、复核 hash、备份后替换文件，返回事务 ID；状态目录在 $TARGET/.flag-fixes-state/
+#    （可部署的本地 fix 要求 fix 目录已完整提交且没有未提交改动，否则工具拒绝）
+PYTHONPATH="$MANAGER/src" python3 -m flag_fixes --root "$MANAGER" apply $FIX --target "$TARGET"
+sha256sum "$TARGET/$FILE"       # 上表 after hash
+PYTHONPATH="$MANAGER/src" python3 -m flag_fixes --root "$MANAGER" status --target "$TARGET"
+
+# 3) 验证已安装的内容：先核对目标文件是精确的修复后内容，再跑清单声明的 7 条命令
+#    （需设备、真实 checkpoint 与 T2Ranking triplet-15；缺设备或缺数据退出码 2，不算通过）
+#    先选一张健康、空闲的 P800，复现测试要求单卡总显存至少 90 GiB。本次试装使用物理卡 5。
+RERANKER_CARD=5
+CUDA_VISIBLE_DEVICES="$RERANKER_CARD" XPU_VISIBLE_DEVICES="$RERANKER_CARD" \
+RERANKER_MODEL=/path/to/Qwen3-Reranker-8B RERANKER_DATA=/path/to/triplet-15 \
 PYTHONPATH="$MANAGER/src" python3 -m flag_fixes --root "$MANAGER" \
-  check reranker-last-token-logits --target "$TARGET"
+  verify $FIX --target "$TARGET" --python "$DEVICE_PYTHON"
 
-# 2) 手工应用最小 patch（本修复未获部署资格，flag-fixes apply 会按设计拒绝）
+# 4) 回滚：按事务逆序从备份恢复；目标文件被别人改过会拒绝覆盖
+PYTHONPATH="$MANAGER/src" python3 -m flag_fixes --root "$MANAGER" rollback --target "$TARGET"
+sha256sum "$TARGET/$FILE"       # 回到 before hash
+PYTHONPATH="$MANAGER/src" python3 -m flag_fixes --root "$MANAGER" status --target "$TARGET"
+```
+
+不要对同一目标重复执行手工 `git apply` 和 `flag-fixes apply`。
+
+### 手工路径（不生成安装记录，用于匹配基线的测试工作树）
+
+FlagScale 仓库布局是根下 `flagscale/` 包（没有顶层 `src/`），所以 `PYTHONPATH` 指向仓库根。
+
+```bash
+# 手工应用最小 patch
 git -C "$TARGET" apply "$MANAGER/fixes/reranker-last-token-logits/patches/reranker-last-token-logits.patch"
 sha256sum "$TARGET/flagscale/models/retrieval/qwen3_reranker.py"   # 上表 after hash
 
-# 3) 单项验证：退出码 0 才算通过；缺设备时退出码 2，不算通过
-#    P800 上设备脚本需要与平台启动脚本相同的取值（XBLAS 否则会选到一个无法 JIT 的 bmm kernel）
+# 单项验证：退出码 0 才算通过；缺设备时退出码 2，不算通过
+# P800 上设备脚本需要与平台启动脚本相同的取值（XBLAS 否则会选到一个无法 JIT 的 bmm kernel）
 export XMLIR_BMM_DISPATCH_VALUE=0
 cd "$MANAGER/fixes/reranker-last-token-logits"
 PYTHONPATH="$TARGET" python3 tests/test_reranker_lmhead_dispatch.py            # CPU
@@ -122,18 +151,11 @@ RERANKER_MODEL=/path/to/Qwen3-Reranker-8B RERANKER_DATA=/path/to/triplet-15 \
 # （后三部分会搭临时 fix 走真实的 flag-fixes verify；预算装不下的阶段自动跳过、不启动）
 python3 tests/test_reranker_launchers.py
 
-# 或由管理工具一次跑完 7 个声明命令（要求目标已是修复后内容；同样需要上面两个环境变量）
-PYTHONPATH="$MANAGER/src" python3 -m flag_fixes --root "$MANAGER" \
-  verify reranker-last-token-logits --target "$TARGET" --python python3
-
-# 4) 撤销手工补丁：先检查反向应用是否可行。手工安装没有管理工具的备份与安装记录，
-#    不能用 flag-fixes rollback 撤销
+# 撤销手工补丁：先检查反向应用是否可行。手工安装没有管理工具的备份与安装记录，
+# 不能用 flag-fixes rollback 撤销
 git -C "$TARGET" apply --reverse --check "$MANAGER/fixes/reranker-last-token-logits/patches/reranker-last-token-logits.patch" && \
   git -C "$TARGET" apply --reverse "$MANAGER/fixes/reranker-last-token-logits/patches/reranker-last-token-logits.patch"
 ```
-
-不要对同一目标重复执行手工 `git apply` 和 `flag-fixes apply`。
-
 ## 目录结构
 
 ```
@@ -186,8 +208,9 @@ git -C "$TARGET" apply --reverse --check "$MANAGER/fixes/reranker-last-token-log
 | launcher（`test_reranker_launchers.py`，CPU，48 项） | 修订前：超时作业会把另一组的进程一起杀掉（`--cleanup legacy`，exit 1）；verify 的外层超时先到时直接终止 launcher、留下作业进程（`--budget ignored`，exit 1）；外层超时先到时还会留下固定等 600 s 的设备探测进程、以及自测自己的对照作业；默认可见或只设 XPU 列表时 launcher `KeyError`；从别的目录传相对路径时 worker 找不到配置 | exit 0：清理只作用于本作业；三种可见设备情况都能启动 trainer；launcher 读 verify 的预算，先于预算自行超时并清理；相对路径在入口解析成绝对路径；设备探测与自测本身也遵守同一条截止时间——装不下就不启动，启动了的在截止时间前终止并回收 |
 | 真实 trainer 从仓库根目录传相对的模型、数据、输出路径 | `68b79639`：exit 1、0 步（worker 找不到配置） | exit 0，5 步；配置里全是绝对路径，产物在指定目录 |
 | 真实 trainer 2 卡 FSDP2、batch 32、长文档 | 第 3 步反向 OOM（与平台记录逐项吻合；2026-12-02 同日同卡复测相同） | 11-26/27 的 4 次尝试都被 F-P800-1 打断；**2026-12-02 带 `XPU_EVENT_KL3_ENABLE=0`：3 步 + validation + test 干净退出**（前两步 loss 与基线相同、第 3 步与 11-27 记录相同，日志记录精度），整个训练划分 7 步跑完两次，第 2–6 步每步峰值 allocated 84.41 GiB |
-| `flag-fixes validate` / `check` / `plan` | — | exit 0 |
-| `flag-fixes verify`（修复树，7 个声明命令） | — | passed，7/7 rc=0（第三轮修订提交 `ce3bdfd`，`source_dirty=false`；`verify-2026-11-28-r2.json`；2026-12-02 在 `92afb27` 上重跑 7/7，数值一致） |
+| `flag-fixes validate` / `check` / `plan` / `apply` | — | exit 0（`apply` 自 2026-12-02 起开放） |
+| `flag-fixes verify`（修复树，7 个声明命令） | — | passed，7/7 rc=0（第三轮修订提交 `ce3bdfd`，`source_dirty=false`；`verify-2026-11-28-r2.json`；2026-12-02 在 `92afb27` 上重跑 7/7，数值一致；同日经 `apply` 安装后 `verify` 再 7/7，数值一致） |
+| `flag-fixes` 一键安装 → 验证 → 回滚（独立基线工作树，2026-12-02，干净候选提交 `945f5cc`） | — | check / plan / apply / status / verify / rollback / status 全部 exit 0；apply 事务 `760f9ec4…`，目标文件 sha256 before → after → 回滚后回到 before；verify 7/7（512 s）；回滚后 `status` 事务为空 |
 
 判定与覆盖边界：脚本只有退出码 0 才算通过，缺设备或缺 checkpoint/数据一律退出码 2。
 普通 CI（无设备 runner）只执行 `flag-fixes validate`、`python -m pytest -q` 和本地 fix 脚本的
@@ -196,9 +219,10 @@ git -C "$TARGET" apply --reverse --check "$MANAGER/fixes/reranker-last-token-log
 
 ## 已知边界（不装完美）
 
-- **平台验收有了一次干净的对照，但还没有维护者审核**：2026-12-02 在两张健康卡上带
-  `XPU_EVENT_KL3_ENABLE=0` 跑通（下一条）；`hardware_status` 保持 `unverified`、`deployable=false`、
-  `owner=null`，`flag-fixes apply` 会按设计拒绝，是否记为 passed 由维护者判断。
+- **部署资格是维护者按归档数据审核的**：2026-12-02 维护人在 PR #14 审阅（评论 7332590264、7333071556）
+  接受双卡 OOM 对照与 verify 记录为 problem26 的硬件验收，确认 owner 为 TruNcat3；`status=active`、
+  `deployable=true`、`hardware_status=passed`。审阅依据归档数据，没有在 P800 上独立复跑。适用范围写在
+  fix.yaml 的 notes：FlagScale `89f342e6`、昆仑芯 P800；多卡 FSDP2 需要 `XPU_EVENT_KL3_ENABLE=0`，单卡命令不需要。
 - **基线失败已在平台形态下自然复现**：2 卡 FSDP2 + fp32 master + batch 32 + 真实权重，数据换成
   每对都截断到 640 的长文档子集，基线第 3 步反向在两个 rank 同时报
   `Tried to allocate 11.57 GiB … 20.77 GiB is free … 71.66 GiB is allocated by PyTorch`
@@ -253,3 +277,7 @@ git -C "$TARGET" apply --reverse --check "$MANAGER/fixes/reranker-last-token-log
 - **2026-12-02 记录的来源**：两卡验收与单卡复查用的 launcher、测试脚本与提交 `92afb27` 上的相同（PR #11 合入后的
   内容，fix 目录与 `main` 一致）；`tests/tiny_compute.py` 是当天新写的诊断脚本，它的原始输出在平台记录的
   `results/card-health-2026-12-02.json` 里。全部由 AI 代理自动执行，没有人工复核。
+- **一键安装记录的来源**：`results/install-2026-12-02.json` 与 `results/verify-installed-2026-12-02.json`
+  来自干净候选提交 `945f5cc`（清单翻转后的第一个提交）；其后的提交只增加记录与文档。第一次试装在
+  apply 之后被试装脚本自身的错误中断（工具的三步都是 exit 0），回滚并重建目标树后完整重跑，经过记在
+  同一个 JSON 的 `attempt_1` 里。

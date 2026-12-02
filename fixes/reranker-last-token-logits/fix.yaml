@@ -2,9 +2,9 @@ schema_version: 1
 template_version: 1
 id: reranker-last-token-logits
 title: Qwen3-Reranker 只对打分位置做 LM head（去掉 11.57 GiB 整序列 logits，消除 P800 碎片化 OOM）
-owner: null
-status: draft
-deployable: false
+owner: TruNcat3
+status: active
+deployable: true
 source:
   kind: local
   path: fixes/reranker-last-token-logits
@@ -27,7 +27,7 @@ backends:
 requires: []
 conflicts: []
 validation:
-  hardware_status: unverified
+  hardware_status: passed
   evidence:
   - 问题（problem26）：Qwen3-Reranker-8B 在昆仑芯 P800 上以 2 卡 FSDP2、fp32 master、
     batch_size=32 训练，若干步后报 "Tried to allocate 11.57 GiB. 96.00 GiB total,
@@ -151,9 +151,24 @@ validation:
     边界：样本是一次基线、三次修复树；7 步的样本序列与 3 步不同（max_samples = batch × min_steps），两者的 loss
     不可比；reserved 峰值离 96 GiB 只有约 1 GiB；更长训练、batch 16 / accum 2、吞吐都没测；不带开关的两卡运行
     仍然卡死；XPU_EVENT_KL3_ENABLE=0 只是用户态规避，原因与副作用没有查。
-  - hardware_status 保持 unverified：2026-12-02 的两卡验收是在一台有 3 张故障卡的节点上、带运行时开关、
-    由 AI 代理自动执行的；按仓库约定（部署资格与硬件验证由平台验收和维护者审核决定），是否记为 passed
-    留给维护者判断。deployable=false、owner=null 不变。
+  - 2026-12-02 维护者审核（PR 14 评论 7332590264、7333071556）：审阅依据归档的逐 rank 日志与结果 JSON，
+    认定原问题的 P800 双卡 OOM 对照成立；owner 由维护人确认为 TruNcat3。适用范围据此写定：FlagScale
+    `feat/retrieval-flagos` @ `89f342e690053e07dda845f1365089ec00464e09`（目标文件 before sha256 `501470249c…`）、
+    昆仑芯 P800 OAM 96 GiB、torch 2.9.0+cu129 / XPU-RT 5.13.0 / transformers 4.57.6；单卡的 7 条声明命令不带
+    运行时开关；双卡 FSDP2、batch 32 的验收带 XPU_EVENT_KL3_ENABLE=0（不带它，本机两 rank 的集合通信卡死）。
+    据此 owner=TruNcat3、status=active、deployable=true、hardware_status=passed。
+  - hardware_status 记为 passed 的依据与边界：依据是上面 2026-11-28 的 verify 7/7（干净提交）、2026-12-02 五张
+    健康卡上的单卡复现与同日两卡验收（同日同卡的基线第 3 步 OOM，修复树 3 步与整个划分 7 步都干净退出）。
+    边界照旧：两卡验收带运行时开关，样本是一次基线、三次修复树，reserved 峰值 95.02/96 GiB；不带开关的
+    双卡运行和长时间训练的稳定性仍待验证。审阅依据归档数据，没有在 P800 上独立复跑。
+  - 2026-12-02 一键安装、验证与回滚（WORKFLOW 第 7 步；results/install-2026-12-02.json 与
+    results/verify-installed-2026-12-02.json）：从干净候选提交 945f5cc 出发，在一个独立的基线工作树
+    （FlagScale 89f342e6 的本地快照）上依次 check、plan、apply、status、verify、rollback、status，全部 exit 0。
+    apply 返回事务 760f9ec4b82a44f5b95fb7f325be6921，目标文件 sha256 由 before（501470249c…）变为
+    after（dd34c0dd…），status 无 drift；verify 在一张 P800 上跑完 7 条声明命令（512 s，passed=true，
+    source_commit 945f5cc，source_dirty=false），数值与 verify-2026-11-28-r2.json 一致；rollback 后 sha256
+    回到 before，status 的事务列表为空，目标树只剩 .flag-fixes-state/。第一次试装在 apply 之后被试装脚本
+    自身的错误中断（工具的三步都是 exit 0），回滚并重建目标树后完整重跑。原始输出含本机绝对路径。
   commands:
   - name: reranker-lmhead-dispatch
     script: tests/test_reranker_lmhead_dispatch.py
@@ -235,6 +250,11 @@ notes:
   双卡 FSDP2 端到端验收记录（2026-12-02：同日同卡的基线第 3 步 OOM、修复版跑完，见上文 evidence 与
   results/e2e-fsdp2-2card-*-2026-12-02.*；它不是声明命令，也不改变 hardware_status），backends 只登记 kunlunxin。
   A100/PPU/昇腾上的显存收益与行为未实测。
+- 适用条件（维护人 2026-12-02 确认）：目标 FlagScale 的 `flagscale/models/retrieval/qwen3_reranker.py`
+  必须是 before sha256 `501470249c…`（基线 `89f342e6`；`flag-fixes check` 会核对，不一致就拒绝）；设备证据
+  只来自昆仑芯 P800；在 P800 上跑多卡 FSDP2 需要 XPU_EVENT_KL3_ENABLE=0，单卡命令不需要。
+- 可部署的本地 fix 在 check / plan / apply 时要求 fix 目录已完整提交且没有未提交改动（工具检查，
+  否则拒绝）；因此安装记录来自干净候选提交 945f5cc，其后的提交只增加记录与文档。
 - 除 e2e 外的脚本自包含：按发布版 config.json 在设备上随机初始化同架构权重，
   不依赖 16 GB checkpoint；随机权重的 loss 数值本身无意义，两棵树在日志记录精度下一致
   才是检验点（loss 只保留 6 位小数）。

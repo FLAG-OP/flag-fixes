@@ -12,6 +12,8 @@
 
 首版不自动发现 site-packages、不安装厂商软件栈、不提供经过硬件验收的组合包；默认导入清单处于不可部署状态。
 
+第一个走完 check → plan → apply → verify → rollback 并留下记录的本地 fix 是 [reranker-last-token-logits](../fixes/reranker-last-token-logits/README.md)（2026-12-02，记录在该 fix 的 `results/install-2026-12-02.json`）。
+
 ## 草稿、合并和单项安装的区别
 
 `status: draft` 表示修复条目的验收材料尚未完整，`deployable: false` 表示管理工具拒绝自动安装；
