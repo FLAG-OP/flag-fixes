@@ -1,0 +1,43 @@
+=== [fixed native] 15:52:10 card 5 -> /workspace/evidence/results-clean/numerics-2026-12-02/fixed/native/summary.json
+    env: PYTHONPATH=/tmp/opencode/pydeps:/workspace/FlagScale-stock | FLAGSCALE=/workspace/FlagScale-stock |  | include=
+    batch 5: padded 15/512 loss 0.974219 |g|=22.3396 nonfinite_grad_tensors=0 713 ms
+    batch 23: padded 12/512 loss 0.737988 |g|=19.0477 nonfinite_grad_tensors=0 915 ms
+    batch 56: padded 14/339 loss 0.701599 |g|=16.7607 nonfinite_grad_tensors=0 573 ms
+    saved /workspace/evidence/results-clean/numerics-2026-12-02/fixed/native/summary.json; failures=0; exit 0
+    ok: summary.json + sidecar (101 s)
+=== [fixed gemm] 15:53:51 card 5 -> /workspace/evidence/results-clean/numerics-2026-12-02/fixed/gemm/summary.json
+    env: PYTHONPATH=/tmp/opencode/pydeps:/workspace/FlagScale-stock | FLAGSCALE=/workspace/FlagScale-stock | XMLIR_MATMUL_FAST_MODE=1 XMLIR_MATMUL_FAST_TUNE=1 | include=
+    batch 5: padded 15/512 loss 0.967969 |g|=22.4285 nonfinite_grad_tensors=0 2585 ms
+    batch 23: padded 12/512 loss 0.752588 |g|=18.2230 nonfinite_grad_tensors=0 882 ms
+    batch 56: padded 14/339 loss 0.701013 |g|=16.4598 nonfinite_grad_tensors=0 587 ms
+    saved /workspace/evidence/results-clean/numerics-2026-12-02/fixed/gemm/summary.json; failures=0; exit 0
+    ok: summary.json + sidecar (112 s)
+=== [fixed opt] 15:55:43 card 5 -> /workspace/evidence/results-clean/numerics-2026-12-02/fixed/opt/summary.json
+    env: PYTHONPATH=/tmp/opencode/pydeps:/workspace/FlagScale | FLAGSCALE=/workspace/FlagScale | FLAGSCALE_ADAMW_FUSED=auto | include=
+    batch 5: padded 15/512 loss 0.974219 |g|=22.3396 nonfinite_grad_tensors=0 720 ms
+    batch 23: padded 12/512 loss 0.737988 |g|=19.0477 nonfinite_grad_tensors=0 912 ms
+    batch 56: padded 14/339 loss 0.701599 |g|=16.7607 nonfinite_grad_tensors=0 577 ms
+    saved /workspace/evidence/results-clean/numerics-2026-12-02/fixed/opt/summary.json; failures=0; exit 0
+    ok: summary.json + sidecar (99 s)
+=== [fixed gelu] 15:57:22 card 5 -> /workspace/evidence/results-clean/numerics-2026-12-02/fixed/gelu/summary.json
+    env: PYTHONPATH=/tmp/opencode/pydeps:/workspace/FlagScale:/workspace/FlagGems-fixed/src | FLAGSCALE=/workspace/FlagScale | GEMS_VENDOR=kunlunxin FLAGSCALE_ADAMW_FUSED=0 | include=gelu,gelu_backward
+    batch 5: padded 15/512 loss 0.967480 |g|=24.8612 nonfinite_grad_tensors=0 9335 ms
+    batch 23: padded 12/512 loss 0.749414 |g|=17.3118 nonfinite_grad_tensors=0 3692 ms
+    batch 56: padded 14/339 loss 0.710107 |g|=15.4542 nonfinite_grad_tensors=0 10985 ms
+    saved /workspace/evidence/results-clean/numerics-2026-12-02/fixed/gelu/summary.json; failures=0; exit 0
+    ok: summary.json + sidecar (179 s)
+=== [fixed all] 16:00:21 card 5 -> /workspace/evidence/results-clean/numerics-2026-12-02/fixed/all/summary.json
+    env: PYTHONPATH=/tmp/opencode/pydeps:/workspace/FlagScale:/workspace/FlagGems-fixed/src | FLAGSCALE=/workspace/FlagScale | GEMS_VENDOR=kunlunxin FLAGSCALE_ADAMW_FUSED=auto XMLIR_MATMUL_FAST_MODE=1 XMLIR_MATMUL_FAST_TUNE=1 | include=gelu,gelu_backward
+    batch 5: padded 15/512 loss 0.971582 |g|=22.4550 nonfinite_grad_tensors=0 665 ms
+    batch 23: padded 12/512 loss 0.737793 |g|=41.7163 nonfinite_grad_tensors=0 750 ms
+    batch 56: padded 14/339 loss 0.710010 |g|=15.8969 nonfinite_grad_tensors=0 568 ms
+    saved /workspace/evidence/results-clean/numerics-2026-12-02/fixed/all/summary.json; failures=0; exit 0
+    ok: summary.json + sidecar (93 s)
+=== [fixed gelu_gemm] 16:01:55 card 5 -> /workspace/evidence/results-clean/numerics-2026-12-02/fixed/gelu_gemm/summary.json
+    env: PYTHONPATH=/tmp/opencode/pydeps:/workspace/FlagScale:/workspace/FlagGems-fixed/src | FLAGSCALE=/workspace/FlagScale | GEMS_VENDOR=kunlunxin FLAGSCALE_ADAMW_FUSED=0 XMLIR_MATMUL_FAST_MODE=1 XMLIR_MATMUL_FAST_TUNE=1 | include=gelu,gelu_backward
+    batch 5: padded 15/512 loss 0.971582 |g|=22.4550 nonfinite_grad_tensors=0 661 ms
+    batch 23: padded 12/512 loss 0.737793 |g|=41.7163 nonfinite_grad_tensors=0 746 ms
+    batch 56: padded 14/339 loss 0.710010 |g|=15.8969 nonfinite_grad_tensors=0 562 ms
+    saved /workspace/evidence/results-clean/numerics-2026-12-02/fixed/gelu_gemm/summary.json; failures=0; exit 0
+    ok: summary.json + sidecar (92 s)
+=== summary: ok ok ok ok ok ok | failures=0
