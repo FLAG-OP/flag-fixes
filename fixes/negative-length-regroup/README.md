@@ -109,12 +109,13 @@ savings. The table above reports device time from the four profiled steps.
 The [archived paired results](results/issue13_upstream_equivalent_summary.json)
 include all six per-process measurements.
 
-The upstream-equivalent run does not reach the 1-second target and is
-distinct from the historical 2,549 ms wall / 2,531 ms device report: the
-original Torch-FL container is unavailable (tracked in
-[#13](https://github.com/FLAG-OP/flag-fixes/issues/13)), so the reported
-delta is a current-native to candidate delta, not a cumulative claim against
-2,531 ms.
+The paired ZW810E compatibility-environment runs complete the performance
+evaluation for this development round. The measured saving of 549.35 ms per
+step falls below the 1-second target. The historical Torch-FL run reported
+2,549 ms/step wall time and 2,531 ms/step device time. The cumulative change
+for each historical figure is unverified. A paired run in the original runtime
+can establish those figures when the platform environment becomes available.
+[Historical environment record](https://github.com/FLAG-OP/flag-fixes/issues/13#issuecomment-7333740741)
 
 ## Precision verdict on the accelerated path
 

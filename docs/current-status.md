@@ -4,6 +4,12 @@
 
 [返回文档导航](index.md) · [仓库首页](../README.md) · [最新 CI 记录](https://github.com/FLAG-OP/flag-fixes/actions/workflows/ci.yml)
 
+## 平头哥 problem29 本轮交付（2026-12-02）
+
+负例分组裁剪的开发和兼容环境对照已完成，成果随 PR #8 合入。单卡 ZW810E 上三对同条件测量中，整步墙钟从 2103.13 降至 1553.78 ms，平均节省 549.35 ms/步（26.12%）。AdamW 更新量仍未通过严格精度验收，fix 登记为 `draft / deployable=false`。[复现步骤与精度结果](../fixes/negative-length-regroup/README.md)
+
+原始 Torch-FL 环境的配对复测属于历史数据核对。原节点或镜像可用后，可分别核对历史 2549 ms/步墙钟和 2531 ms/步设备时间的累计降幅。目前这两项降幅均未核实，本轮开发已按兼容环境实测结果结项。[平台环境记录](https://github.com/FLAG-OP/flag-fixes/issues/13#issuecomment-7333740741)
+
 ## 验证基线与结果
 
 本页汇总初始化提交 [`2275e66`](https://github.com/FLAG-OP/flag-fixes/commit/2275e66f5457e40c1d2d651af50baf4572ca93a9) 的验证结果。后续最新运行请查看上方 CI 链接；表中的通过状态仅针对该基线。
