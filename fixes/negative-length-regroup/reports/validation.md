@@ -406,40 +406,30 @@ number below):
   floor (`token_type_embeddings` reduction). It is a harness validation, not
   model evidence.
 
-## Why the AdamW update deltas move: standard bf16 arithmetic, confirmed
+## bf16 AdamW replay for one query-bias element
 
-An earlier revision of this report hypothesised an fp16 intermediate in the
-backend optimizer. That hypothesis is **withdrawn**: it rested on comparing
-the observed quanta against the bf16 grid at the wrong parameter magnitude.
-For the audited element (`backbone.encoder.layer.15.attention.self.query.bias`,
-element 28, θ ≈ `-0.00534`, magnitude bucket `2**-8`), the bf16 quantum is
-`2**-15` and the fp16 quantum would be `2**-18` — the observed `3.05e-05`
-differences are exactly bf16 quanta.
+The audit follows element 28 of `backbone.encoder.layer.15.attention.self.query.bias`.
+At its starting value (about `-0.00534`), adjacent bf16 values are `2^-15`
+apart and adjacent fp16 values are `2^-18` apart. The observed difference
+of `3.05e-05` is one bf16 step at this magnitude.
 
-The confirmed mechanism is standard bf16 AdamW arithmetic. The round-72 fp64
-emulation audit (`ulp_audit`) showed that the two arms' gradients at the
-element differ by `2.09e-07`, their ideal fp64 updates differ by `3.44e-08`
-(`0.0011` quanta), and the ideal bf16 rounding of both pre-rounding values
-would be the same `-0.005340576` — while the crop arm writes
-`-0.005371094`, one quantum further. Standard bf16 AdamW does not compute
-that ideal value: it performs the moment and parameter updates in bf16, and
-the intermediate rounding places the crop arm's write-back one quantum
-lower. A CPU cross-check with the archived inputs (parameter, gradient,
-step, momentum from `ulp_audit.per_arm`) under standard PyTorch bf16 AdamW
-reproduces both PPU write-backs exactly — native `-0.005340576171875` and
-crop `-0.00537109375` (review reproduction, re-verified in
-`test_replay_fixes_cpu.py::check_bf16_adamw_cpu_replay`). The mechanism is
-therefore confirmed as standard bf16 rounding, not a lower-precision
-backend intermediate.
+In the fp64 emulation the native and crop gradients differ by `2.09e-07`.
+Their computed updates differ by `3.44e-08`, about `0.0011` bf16 steps.
+Rounding each fp64 result once gives the same bf16 value. Replaying the
+archived starting parameter, gradient, optimizer step and moments with
+standard PyTorch bf16 AdamW on CPU reproduces each PPU write-back exactly,
+`-0.005340576171875` for native and `-0.00537109375` for crop.
+Standard bf16 arithmetic thus reproduces the observed difference for this
+element. The per-tensor results below describe the full update.
+[CPU regression log](../results/cpu_regression_r73.log)
 
-The strict acceptance verdict still fails on the update deltas (`204/391`
-tensors differ, `160` over the per-tensor floor, `5.13%` concatenated
-relative L2, worst tensor `34.4%`; acceptance exit code 3), and that finding
-stays open in the verdicts. The effect on the training objective is bounded
-by the post-update comparison above (`4.9e-05` worst per-tensor relative
-L2, `1.4e-06` concatenated) and by the deterministic 30-update comparison
-above (shape-induced drift accumulating to `4.6e-05` max absolute
-difference, train loss `0.740241` vs `0.740066`).
+The strict update-delta check reports 204 of 391 tensors differing, 160
+above the per-tensor floor, a concatenated relative L2 of 5.13% and a worst
+per-tensor relative L2 of 34.4% (acceptance exit 3). For the post-update
+parameters the worst per-tensor and concatenated relative L2 values are
+`4.9e-05` and `1.4e-06`. In the separate 30-update deterministic comparison,
+the maximum absolute parameter difference was `4.6e-05` and the training
+losses were `0.740241` and `0.740066`.
 
 Status is unchanged by this diagnostic: the fix remains
 `draft / deployable=false` and `hardware_status=unverified`; the strict-bound

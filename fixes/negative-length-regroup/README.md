@@ -50,15 +50,64 @@ environment (torch 2.11.0 PPU build exposed as `cuda`, no torch-fl), real
 accumulation 4, `max_length=512`, seed 42, `FL_FLAGGEMS=""`,
 `FL_ADAMW_FUSED=0`; the crop arm adds
 `FLAGSCALE_NEGATIVE_LENGTH_REGROUP=1 FLAGSCALE_NEGATIVE_LENGTH_REGROUP_PADDING=crop`.
-Reproduction:
+### Reproduce the three paired timings
+
+Use the ZW810E compatibility environment and a FlagScale test checkout at
+`89f342e6` with this fix applied. Both arms import that same checkout.
+Set the four absolute paths below to the manager repository, patched target,
+BGE-M3 checkpoint and T2Ranking triplet-15 parquet directory. Select one idle
+PPU. The example makes a local copy of the archived configuration and writes
+both arms' JSON and console logs into a new results directory.
 
 ```bash
-CUDA_VISIBLE_DEVICES=<ppu> PYTHONPATH=<FlagScale-89f342e6-tree> FLAGSCALE_DEVICE=cuda \
-python examples/retrieval/profile_step_segments.py \
-  --conf examples/retrieval/conf/train/bge_m3_issue13_upstream.yaml \
-  --steps 6 --skip 4 --prof-steps 4 --device cuda \
-  --out /tmp/ppuseg_crop.json   # run twice: without and with the crop env
+(
+set -e
+MANAGER=/path/to/flag-fixes
+TARGET=/path/to/patched/FlagScale
+MODEL=/path/to/bge-m3
+DATA=/path/to/triplet-15
+export CUDA_VISIBLE_DEVICES=0  # replace with the chosen idle card
+export FLAGSCALE_DEVICE=cuda FL_FLAGGEMS="" FL_ADAMW_FUSED=0
+export PYTHONPATH="$TARGET${PYTHONPATH:+:$PYTHONPATH}"
+FIX="$MANAGER/fixes/negative-length-regroup"
+RUN_DIR=$(mktemp -d "$PWD/pr8-profile.XXXXXX")
+echo "Results: $RUN_DIR"
+cd "$TARGET"
+# Verify that this checkout contains the crop implementation before timing.
+echo 'a68d1404810a0c0665637ad3abe17dd7b3ef4b72749c1c8ba094dd444f5f7093  flagscale/train/losses/retrieval.py' | sha256sum -c -
+
+python - "$FIX/tests/bge_m3_issue13_upstream.yaml" "$RUN_DIR" "$MODEL" "$DATA" <<'PY'
+import sys
+from pathlib import Path
+from omegaconf import OmegaConf
+
+source, run_dir, model_dir, data_dir = sys.argv[1:]
+cfg = OmegaConf.load(source)
+cfg.model.model_path = model_dir
+for key in ("path", "validation_path", "test_path"):
+    cfg.data[key] = data_dir
+cfg.output_dir = str(Path(run_dir) / "training")
+OmegaConf.save(cfg, Path(run_dir) / "config.yaml")
+PY
+
+for rep in 1 2 3; do
+    for arm in native crop; do
+        unset FLAGSCALE_NEGATIVE_LENGTH_REGROUP FLAGSCALE_NEGATIVE_LENGTH_REGROUP_PADDING
+        if [[ "$arm" == crop ]]; then
+            export FLAGSCALE_NEGATIVE_LENGTH_REGROUP=1 FLAGSCALE_NEGATIVE_LENGTH_REGROUP_PADDING=crop
+        fi
+        python examples/retrieval/profile_step_segments.py \
+            --conf "$RUN_DIR/config.yaml" --steps 6 --skip 4 --prof-steps 4 --device cuda \
+            --out "$RUN_DIR/${arm}-${rep}.json" > "$RUN_DIR/${arm}-${rep}.log" 2>&1
+    done
+done
+)
 ```
+
+Compare the no-profiler wall time within each pair, then average the three
+savings. The table above reports device time from the four profiled steps.
+The [archived paired results](results/issue13_upstream_equivalent_summary.json)
+include all six per-process measurements.
 
 The upstream-equivalent run does not reach the 1-second target and is
 distinct from the historical 2,549 ms wall / 2,531 ms device report: the
@@ -79,9 +128,8 @@ on the AdamW update deltas fails (`204/391` tensors differ, `160` over the
 per-tensor floor, `5.13%` concatenated relative L2) and acceptance exits 3;
 post-update parameters stay within `4.9e-05` per-tensor relative L2. A CPU
 standard-bf16-AdamW cross-check with the archived inputs reproduces both
-write-backs exactly, confirming standard bf16 rounding as the mechanism
-(see
-[validation](reports/validation.md#why-the-adamw-update-deltas-move-standard-bf16-arithmetic-confirmed)).
+write-backs exactly for element 28 of the layer-15 attention query bias.
+[Single-element replay](reports/validation.md#bf16-adamw-replay-for-one-query-bias-element)
 Broader multi-epoch/multi-card quality and hardware counters remain
 outstanding; do not enable this in production yet.
 
