@@ -274,6 +274,104 @@ def verdict_for(comparison, calibration):
     }
 
 
+MANDATORY_VERDICT_ITEMS = (
+    "embedding_rows",
+    "cross_entropy_logits",
+    "pre_clip_gradients",
+    "post_clip_gradients",
+    "adamw_delta",
+    "post_adamw_parameters",
+)
+
+
+def overall_acceptance(verdicts, nonfinite_clean, mode):
+    """Aggregate the per-item verdicts into one acceptance decision.
+
+    ``verdicts`` maps item name -> {"pass": bool}; ``nonfinite_clean`` is a
+    single bool for "no non-finite gradients, deltas, or parameters in any
+    arm". Every mandatory item must pass; per-item diagnostics stay in the
+    JSON either way. Only the exit-code handling differs between modes (see
+    ``main``): acceptance mode fails the process, diagnostic mode does not.
+    """
+
+    failed_items = [
+        name for name in MANDATORY_VERDICT_ITEMS if not verdicts[name]["pass"]
+    ]
+    return {
+        "mode": mode,
+        "mandatory_items": list(MANDATORY_VERDICT_ITEMS),
+        "failed_items": failed_items,
+        "nonfinite_clean": bool(nonfinite_clean),
+        "pass": bool(not failed_items and nonfinite_clean),
+    }
+
+
+def decide_exit_code(critical_failures, overall, acceptance_mode):
+    """Map run outcome to the process exit code.
+
+    0 ok; 2 structural failure (capture/crop/snapshot assertions); 3
+    acceptance-mode precision failure. Diagnostic mode reports a precision
+    failure in the JSON but still exits 0.
+    """
+
+    if critical_failures:
+        return 2
+    if acceptance_mode and not overall["pass"]:
+        return 3
+    return 0
+
+
+def adamw_update_summary(delta_items, post_items, flat_comparison):
+    """Summarize the per-tensor AdamW update comparison from raw items.
+
+    Reports the update-delta error and the post-update parameter error as
+    separate quantities: how many tensors differ and exceed the per-tensor
+    floor, the concatenated relative L2 of all deltas, the worst per-tensor
+    relative L2 with its key, and the top offenders with the native update
+    magnitude next to the difference so the size of the perturbation can be
+    judged directly.
+    """
+
+    differing = [item for item in delta_items if item["different"]]
+    floor = BF16_RELATIVE_FLOOR
+    over_floor = [item for item in delta_items if item["relative_l2"] > floor]
+    worst = max(delta_items, key=lambda item: item["relative_l2"], default=None)
+    top = sorted(delta_items, key=lambda item: -item["relative_l2"])[:10]
+    return {
+        "delta_tensor_count": len(delta_items),
+        "differing_tensor_count": len(differing),
+        "over_floor_tensor_count": len(over_floor),
+        "per_tensor_floor_relative_l2": floor,
+        "overall_flat_max_abs": flat_comparison["max_abs"],
+        "overall_flat_relative_l2": flat_comparison["relative_l2"],
+        "worst_per_tensor": {
+            "key": worst["key"] if worst else None,
+            "relative_l2": worst["relative_l2"] if worst else 0.0,
+            "max_abs": worst["max_abs"] if worst else 0.0,
+            "native_update_max_abs": worst["reference_max_abs"] if worst else 0.0,
+            "native_update_l2_norm": worst["reference_l2_norm"] if worst else 0.0,
+            "difference_l2_norm": worst["difference_l2_norm"] if worst else 0.0,
+        },
+        "top_offenders": [
+            {
+                "key": item["key"],
+                "relative_l2": item["relative_l2"],
+                "max_abs": item["max_abs"],
+                "native_update_max_abs": item["reference_max_abs"],
+                "native_update_l2_norm": item["reference_l2_norm"],
+                "difference_l2_norm": item["difference_l2_norm"],
+            }
+            for item in top
+        ],
+        "post_adamw_differing_tensor_count": sum(
+            item["different"] for item in post_items
+        ),
+        "post_adamw_over_floor_tensor_count": sum(
+            item["relative_l2"] > floor for item in post_items
+        ),
+    }
+
+
 def summarize_tensor_comparison(items):
     first = items[0] if items else None
     if first is None or isinstance(first, torch.Tensor) or (
@@ -576,6 +674,16 @@ def main() -> int:
     parser.add_argument("--accum", type=int, default=4)
     parser.add_argument("--max-grad-norm", type=float, default=1.0)
     parser.add_argument("--output", required=True)
+    parser.add_argument(
+        "--acceptance",
+        action="store_true",
+        help=(
+            "acceptance mode: exit non-zero when any mandatory precision "
+            "verdict fails or non-finite values appear; without this flag "
+            "the run is diagnostic and only structural failures affect the "
+            "exit code"
+        ),
+    )
     args = parser.parse_args()
     if args.target_step != args.warmup_steps:
         raise SystemExit("target step must immediately follow warmup steps")
@@ -1132,6 +1240,9 @@ def main() -> int:
     post_adamw_calibration_summary = summarize_tensor_comparison(
         post_adamw_calibration_items
     )
+    adamw_comparison_flat = compare_tensors(
+        flat(native_delta), flat(candidate_delta)
+    )
 
     # --- verdicts ------------------------------------------------------------
     verdicts = {
@@ -1346,9 +1457,7 @@ def main() -> int:
             "per_tensor_native_repeat_calibration": adamw_calibration_items,
             "summary": adamw_summary,
             "calibration_summary": adamw_calibration_summary,
-            "flat_candidate_vs_native_delta": compare_tensors(
-                flat(native_delta), flat(candidate_delta)
-            ),
+            "flat_candidate_vs_native_delta": adamw_comparison_flat,
             "flat_native_repeat_vs_native_delta": compare_tensors(
                 flat(native_delta), flat(repeat_delta)
             ),
@@ -1364,17 +1473,42 @@ def main() -> int:
             ),
         },
         "verdicts": verdicts,
+        "adamw_update_summary": adamw_update_summary(
+            adamw_items, post_adamw_items, adamw_comparison_flat
+        ),
         "first_divergence": first_divergence,
         "critical_failures": critical_failures,
     }
+
+    nonfinite_clean = not any(
+        arms[mode][key]
+        for mode in ("native", "native_repeat", "candidate")
+        for key in (
+            "nonfinite_gradients",
+            "nonfinite_pre_clip_gradients",
+            "nonfinite_param_delta",
+            "nonfinite_param_after",
+        )
+    )
+    result["overall_acceptance"] = overall_acceptance(
+        verdicts,
+        nonfinite_clean,
+        "acceptance" if args.acceptance else "diagnostic",
+    )
 
     Path(args.output).write_text(json.dumps(result, indent=2) + "\n")
     print(f"wrote {args.output}")
     if critical_failures:
         for failure in critical_failures:
             print(f"CRITICAL: {failure}", file=sys.stderr)
-        return 2
-    return 0
+    if args.acceptance and not result["overall_acceptance"]["pass"]:
+        for item in result["overall_acceptance"]["failed_items"]:
+            print(f"ACCEPTANCE FAIL: {item}", file=sys.stderr)
+        if not nonfinite_clean:
+            print("ACCEPTANCE FAIL: non-finite values present", file=sys.stderr)
+    return decide_exit_code(
+        critical_failures, result["overall_acceptance"], args.acceptance
+    )
 
 
 if __name__ == "__main__":

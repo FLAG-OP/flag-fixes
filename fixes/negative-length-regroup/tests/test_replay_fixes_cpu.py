@@ -179,12 +179,60 @@ def check_verdict() -> bool:
     return verdict["pass"] and zero["pass"] and not huge["pass"] and calibrated["pass"]
 
 
+def check_acceptance_exit_code() -> bool:
+    """Round-71 check: capture success but AdamW verdict fails -> exit 3.
+
+    The verdict snapshot is the authoritative round-70 real-weights run
+    (results/issue13/negative_length_crop_numeric_replay_original_step4_r70.json):
+    structure and crop assertions clean, forward bitwise identical, gradient
+    items within the bf16 floor, adamw_delta over the strict per-tensor bound,
+    post-update parameters within the floor, no non-finite values.
+    """
+
+    verdicts = {
+        "embedding_rows": {"pass": True},
+        "cross_entropy_logits": {"pass": True},
+        "pre_clip_gradients": {"pass": True},
+        "post_clip_gradients": {"pass": True},
+        "adamw_delta": {
+            "pass": False,
+            "max_abs": 3.0517578125e-05,
+            "max_abs_bound": 9.5367431640625e-07,
+            "relative_l2": 0.2617872138728997,
+            "relative_l2_bound": 0.03125,
+        },
+        "post_adamw_parameters": {"pass": True},
+    }
+    overall = replay.overall_acceptance(verdicts, True, "acceptance")
+    exit_acceptance = replay.decide_exit_code([], overall, True)
+    exit_diagnostic = replay.decide_exit_code([], overall, False)
+    exit_structural = replay.decide_exit_code(["broken"], overall, True)
+    passing = {k: {"pass": True} for k in replay.MANDATORY_VERDICT_ITEMS}
+    overall_pass = replay.overall_acceptance(passing, True, "acceptance")
+    exit_clean = replay.decide_exit_code([], overall_pass, True)
+    ok = (
+        overall["failed_items"] == ["adamw_delta"]
+        and overall["pass"] is False
+        and exit_acceptance == 3
+        and exit_diagnostic == 0
+        and exit_structural == 2
+        and exit_clean == 0
+    )
+    print(
+        f"acceptance exit codes: adamw-only failure -> acceptance={exit_acceptance}, "
+        f"diagnostic={exit_diagnostic}; structural -> {exit_structural}; "
+        f"all-pass -> {exit_clean}"
+    )
+    return ok
+
+
 def main() -> int:
     results = {
         "adamw_restore": check_adamw_restore(),
         "capture_structure": check_structure(),
         "worst_columns": check_worst_columns(),
         "verdict_bounds": check_verdict(),
+        "acceptance_exit_code": check_acceptance_exit_code(),
     }
     for name, ok in results.items():
         print(f"{'PASS' if ok else 'FAIL'}: {name}")

@@ -57,7 +57,8 @@ documented tolerance verdicts).
 is the same harness on a random-initialized full-size model; harness
 validation only.
 `issue13/numeric_replay_provenance.json` records the exact config, script,
-result, command hashes, the window-reproduction check, and the expanded
-original-environment audit (including the image tag recovered for the
-original `flagos-retrieval-bge` container).
+result, command hashes, the window-reproduction check, the acceptance exit
+codes (`replay_acceptance_r71.log`: real weights 3, random-init 3, CPU checks
+0), and the expanded original-environment audit (including the image tag
+recovered for the original `flagos-retrieval-bge` container).
 `cpu_replay_fixes_r70.log` archives the CPU checks for the corrected harness.

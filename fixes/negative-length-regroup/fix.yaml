@@ -99,7 +99,7 @@ validation:
     95% CI [-596.65, -502.05]）；aten 设备 1,946.26 -> 1,408.97ms（配对均值
     -537.29ms，95% CI [-633.98, -440.59]）。输入 text/token-ID/mask 指纹按
     原样本顺序记录。不能与上游 2,549/2,531ms 建立累计降幅。
-  - PPU 512-step 数值回放（round-70 修正版）：r69 版本作废——三臂共享同一
+  - PPU 512-step 数值回放（round-70/71 修正版）：r69 版本作废——三臂共享同一
     环境（候选分支从未生效，逐位相同是构造使然）、四份采集记录是同一字典
     的别名（负例行虚增到 720、槽位编号到 17）、AdamW 快照被原地修改（三臂
     分别从 step 4/5/6 开始）。修正后的 harness 逐臂显式设置环境变量并记录、
@@ -109,13 +109,20 @@ validation:
     验证命中（负例 padded 10,005/6,376/7,651/7,796 -> 2,255/2,776/2,591/
     2,356）。真实 BGE-M3 权重、dropout=0、原始 steps 0–3 后快照、微批
     16–19，valid tokens 与上游归档指纹一致（8,200/7,578/8,270/11,458）。
-    判定（4×native-repeat 校准或 8×2^-8 bf16 地板，见 JSON tolerance_basis）：
-    120 行 embedding 与 4 份 logits/labels 与 native 逐位相同（loss 完全
-    相等）；accumulated gradients pre-clip max_abs 1.95e-03、post-clip
-    2.44e-04，relative L2 1.16%/1.12%，在 bf16 重舍入地板内（native-repeat
-    校准在该卡上为逐位 0）；AdamW delta 在 position_embeddings 上恰差
-    一个 bf16 ulp（3.05e-05=2^-15），严格判定 fail 但更新后参数 relative
-    L2 仅 5.8e-05；无 NaN/Inf。fix 保持 draft / deployable=false。
+    判定（4×native-repeat 校准或 8×2^-8 bf16 地板，见 JSON tolerance_basis；
+    验收模式 --acceptance 下任一必检项失败返回码 3）：120 行 embedding 与
+    4 份 logits/labels 与 native 逐位相同（loss 三臂完全相等）；累积梯度
+    pre-clip flat max_abs 2.93e-03、post-clip 2.44e-04，relative L2
+    0.43%/0.44%，最差单张量 2.99%，在 bf16 重舍入地板内；AdamW 更新量
+    after-before：391 张量中 212 个有差异、172 个超单张量地板，拼接
+    relative L2 5.10%，最差 layer-8 attention.self.key.bias 71.1%，全部
+    差值为精确 bf16 量化步长（2^-16/2^-15），native 更新量本身仅 1–3 个
+    量化步长——严格判定 fail；更新后参数 212 个有差异但 0 个超地板，
+    单张量最大 7.8e-05、拼接 1.4e-06。同卡首次验收运行（45807da，复审
+    所引）为 209/161、5.23%、最差 layer-6 attention.output.dense.bias
+    26.18%：逐张量超限名单随运行波动，聚合结论稳定（前向逐位一致、
+    仅 adamw_delta 严格判定失败）。无 NaN/Inf。fix 保持 draft /
+    deployable=false，该严格界判定未主张为已验收。
   commands:
   - name: negative-length-regroup-regression
     script: tests/test_negative_length_regroup.py
