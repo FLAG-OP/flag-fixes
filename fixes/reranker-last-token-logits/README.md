@@ -106,6 +106,9 @@ PYTHONPATH="$MANAGER/src" python3 -m flag_fixes --root "$MANAGER" status --targe
 
 # 3) 验证已安装的内容：先核对目标文件是精确的修复后内容，再跑清单声明的 7 条命令
 #    （需设备、真实 checkpoint 与 T2Ranking triplet-15；缺设备或缺数据退出码 2，不算通过）
+#    先选一张健康、空闲的 P800，复现测试要求单卡总显存至少 90 GiB。本次试装使用物理卡 5。
+RERANKER_CARD=5
+CUDA_VISIBLE_DEVICES="$RERANKER_CARD" XPU_VISIBLE_DEVICES="$RERANKER_CARD" \
 RERANKER_MODEL=/path/to/Qwen3-Reranker-8B RERANKER_DATA=/path/to/triplet-15 \
 PYTHONPATH="$MANAGER/src" python3 -m flag_fixes --root "$MANAGER" \
   verify $FIX --target "$TARGET" --python "$DEVICE_PYTHON"
