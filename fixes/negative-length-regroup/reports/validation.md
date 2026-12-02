@@ -248,8 +248,11 @@ negative-length candidate and are not evidence for deploying it.
 This is the issue-13 workload, not the fixed-input round-62 benchmark: the
 original loader stream is used, 3 timed steps follow 2 skips, and each profile
 run contains one continuous profiler window. `capture_training_trace.py` and
-`parse_training_trace.py` preserve the problem29 `aten::` aggregation. The same
-seven capture passes have identical sample/token/mask fingerprints. `FL_FLAGGEMS`
+`parse_training_trace.py` accumulate Chrome-trace `cat=="kernel"` events for
+this round; the problem29 original instead read `key_averages()`
+`aten::` `self_device_time_total`, so the two aggregations are not directly
+comparable. The same seven capture passes have identical sample/token/mask
+fingerprints. `FL_FLAGGEMS`
 is empty and `FL_ADAMW_FUSED=0`; the profile-only config does not enable
 FlagGems.
 
@@ -272,38 +275,118 @@ Paired wall savings were `-560.03ms` for historical→crop (95% CI
 `pr8-issue13-raw-traces.tar.gz`.
 
 The answer to issue 13 is **no**: no observed or stable full-step wall saving
-reaches 1,000ms. By rep, current-native→crop saves `528.6-571.3ms`; historical→crop
+reaches 1,000ms. By rep, current-native→crop saves `528.6-566.8ms`; historical→crop
 saves `542.9-571.3ms`.
 
 ## Original optimizer step 4 numeric replay
 
-The first replay used loader micro-batches 4–7 and is superseded. The current
-diagnostic runs four complete optimizer updates (steps 0–3), then snapshots
-model, AdamW, CPU RNG, and device RNG immediately before original optimizer
-step 4. Native, native-repeat, and candidate arms restore that snapshot and run
-loader micro-batches 16–19. Their valid-token counts are 8,200 / 7,578 / 8,270
-/ 11,458 and match the archived upstream window. The diagnostic uses BF16 with
-`model.eval()`; all 73 Dropout modules report `training=false`. Each arm runs
-four micro-batches, accumulates gradients, clips to norm 1, and applies one
-AdamW step. Forward hooks record the exact model inputs and outputs.
+Round 70 rebuilds this diagnostic after the review of `2025475d`. The previous
+JSON (`negative_length_crop_numeric_replay_original_step4.json`) is retained as
+history only and its numbers must not be quoted: its three arms shared one
+environment, so the candidate never engaged the regroup branch and its losses,
+logits, and gradients were bitwise identical to native by construction. Its
+four capture records were aliases of one dictionary, which inflated the
+negative-row count to 720 and produced slot indices up to 17. It also restored
+all three arms from one shared AdamW snapshot whose `step` tensor was mutated
+in place by each update, so the arms started their updates at steps 4, 5, and
+6. The round-70 CPU checks
+(`results/cpu_replay_fixes_r70.log`) reproduce the shared-snapshot mutation on
+CPU and verify the fix.
 
-- Candidate negative model inputs, restored to `(query, negative slot)` by
-  matching each row signature, form the same multiset as the 120 native
-  negative rows; all candidate masks are right-padded.
-- Labels are identical on every micro-batch. Native and native-repeat losses
-  are exactly equal; candidate losses differ because the cropped grouped
-  forward produces different embeddings.
-- Candidate-vs-native and native-repeat-vs-native accumulated gradients are
-  bitwise identical (max absolute difference `0.0`).
-- One AdamW step: candidate-vs-native delta max absolute difference is
-  `3.0517578125e-05`; native-repeat-vs-native calibration is also
-  `3.0517578125e-05`. Post-AdamW relative L2 is `1.244e-05` for candidate and
-  `9.729e-06` for native repeat. No pass threshold is claimed.
-- No NaN/Inf gradients or parameters.
+The corrected harness (`tests/replay_original_step4_numeric.py`,
+schema_version 2, source sha256
+`0a0106057177fdcabe8e1031fc4e358414a678b0c44519d82a3363d0ce9c192b` was the
+superseded revision; the round-70 script hash is recorded in
+[`numeric_replay_provenance.json`](../results/issue13/numeric_replay_provenance.json)):
+
+1. Sets the regroup environment explicitly per arm. Warmup, native, and
+   native-repeat run with `FLAGSCALE_NEGATIVE_LENGTH_REGROUP=0`; only the
+   candidate sets `FLAGSCALE_NEGATIVE_LENGTH_REGROUP=1` and
+   `FLAGSCALE_NEGATIVE_LENGTH_REGROUP_PADDING=crop`. The environment each arm
+   actually ran under is recorded in the JSON.
+2. Gives every micro-batch an independent capture record and asserts the
+   structure: five model calls per micro, exactly one cross-entropy capture,
+   30 negative rows per micro, 120 per arm, negative slots only 0/1/2.
+3. Verifies candidate engagement and crop hit. Each micro-batch records its
+   actual negative forward widths and padded-position counts, and the run
+   fails loudly when the candidate never crops.
+4. Restores each arm from an independent deep copy of the AdamW snapshot and
+   records the optimizer signature (step value, momentum hashes) before and
+   after the update.
+5. Recovers the original `(query, negative_slot)` of every candidate row from
+   the replicated regroup permutation and checks it against the captured
+   token-id hashes — no multiset matching.
+6. Compares candidate-vs-native against the same-snapshot native-repeat
+   calibration with the documented bound of four times that calibration; when
+   the calibration is bitwise zero the bf16 re-rounding floor applies instead
+   (8 x 2**-8 relative L2, and 8 x 2**-8 x the largest reference magnitude on
+   max abs). Per-item verdicts and the first diverging tensor are reported.
+
+The replay ran on one ZW810E PPU (Torch 2.11.0 PPU build, `cuda` shim, idle
+card), real `BAAI/bge-m3` weights, BF16, `model.eval()` with all 73 Dropout
+modules inactive, four warmup updates then optimizer step 4 over loader
+micro-batches 16-19. The window reproduces the archived upstream fingerprints
+exactly: valid tokens `8,200 / 7,578 / 8,270 / 11,458`. The crop path engaged
+on every micro-batch and actually shortened the negative forwards:
+
+| micro | native padded | candidate padded | candidate group widths |
+| ---: | ---: | ---: | --- |
+| 16 | 10,005 | 2,255 | 512 -> 65/184/512 |
+| 17 | 6,376 | 2,776 | 512 -> 69/155/493 |
+| 18 | 7,651 | 2,591 | 512 -> 66/167/512 |
+| 19 | 7,796 | 2,356 | 512 -> 152/328/512 |
+
+Row accounting is exact: 120 native and 120 candidate negative rows, zero
+token-id mismatches, zero permutation mismatches. All three arms restored
+step 4.0 and identical momentum hashes before their update, and step 5.0
+after.
+
+Precision verdicts (authoritative run, idle card; the JSON records the
+numbers):
+
+- **Forward path is bitwise identical**: all 120 candidate negative-row
+  embeddings and all four cross-entropy logits match native with max absolute
+  difference 0.0; the four losses are exactly equal across all three arms
+  (last values `0.679834 / 0.832617 / 0.713672 / 0.767700`). With 0/1
+  right-padded masks, cropping padded columns is numerically exact in the
+  forward pass.
+- **Accumulated gradients**: candidate-vs-native max abs `1.95e-03`
+  (pre-clip) and `2.44e-04` (post-clip), relative L2 `1.16%` and `1.12%`,
+  within the 3.125% bf16 re-rounding floor; the same-snapshot native-repeat
+  calibration is bitwise zero on this card, so the floor bound applies. Worst
+  tensor: `backbone.encoder.layer.10.attention.self.value.weight`.
+- **AdamW parameter update (`after - before`)**: max abs `3.05e-05`, which is
+  exactly one bf16 ulp (`2**-15`) at the magnitude of the affected parameter.
+  The strict bound on the update delta is exceeded (`relative L2` 26.2% on
+  the worst tensor `backbone.embeddings.position_embeddings.weight`), so this
+  verdict is reported as **fail** at the strict bound. The resulting
+  post-update parameter difference is `3.05e-05` max abs and `5.8e-05`
+  relative L2 — the update is equivalent at bf16 storage precision, one
+  element of one embedding table crossed a rounding boundary. No NaN/Inf
+  gradients, deltas, or parameters in any arm.
+- A supplementary run with a random-initialized full-size BGE-M3
+  (`negative_length_crop_numeric_replay_original_step4_randominit_r70.json`)
+  shows the same forward-exactness and records the stricter case where
+  gradient re-rounding also exceeds the zero-calibration floor
+  (`token_type_embeddings` reduction). It is a harness validation, not model
+  evidence.
+
+Status is unchanged by this diagnostic: the fix remains
+`draft / deployable=false` and `hardware_status=unverified`.
 
 Raw JSON and provenance:
-[`issue13/negative_length_crop_numeric_replay_original_step4.json`](../results/issue13/negative_length_crop_numeric_replay_original_step4.json),
+[`issue13/negative_length_crop_numeric_replay_original_step4_r70.json`](../results/issue13/negative_length_crop_numeric_replay_original_step4_r70.json),
+[`issue13/negative_length_crop_numeric_replay_original_step4_randominit_r70.json`](../results/issue13/negative_length_crop_numeric_replay_original_step4_randominit_r70.json),
 [`issue13/numeric_replay_provenance.json`](../results/issue13/numeric_replay_provenance.json).
+Reproduction command:
+
+```bash
+CUDA_VISIBLE_DEVICES=6 PYTHONPATH=<FlagScale-89f342e6-tree> FLAGSCALE_DEVICE=cuda \
+python3 fixes/negative-length-regroup/tests/replay_original_step4_numeric.py \
+  --conf fixes/negative-length-regroup/tests/bge_m3_issue13_upstream.yaml \
+  --device 0 --warmup-steps 4 --target-step 4 --accum 4 --max-grad-norm 1.0 \
+  --output fixes/negative-length-regroup/results/issue13/negative_length_crop_numeric_replay_original_step4_r70.json
+```
 
 ## Install and rollback expectation
 

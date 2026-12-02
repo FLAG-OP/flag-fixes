@@ -1,5 +1,25 @@
 #!/usr/bin/env python3
-"""Replay original optimizer step 4 with native, repeat, and crop arms."""
+"""Replay original optimizer step 4 with native, repeat, and crop arms.
+
+Round-70 revision (review of ``2025475d``):
+
+1. Every arm explicitly sets the regroup environment. Warmup, native, and
+   native-repeat run with ``FLAGSCALE_NEGATIVE_LENGTH_REGROUP=0``; only the
+   candidate arm sets ``FLAGSCALE_NEGATIVE_LENGTH_REGROUP=1`` and
+   ``FLAGSCALE_NEGATIVE_LENGTH_REGROUP_PADDING=crop``. Each micro-batch
+   records its actual forward widths and padded-position counts, and the run
+   fails loudly when the candidate never actually crops a group.
+2. Each micro-batch owns an independent capture record. The four records are
+   no longer aliases of one dictionary, so every record holds exactly one
+   cross-entropy and exactly ``queries * negative_slots`` negative rows
+   (4 x 10 x 3 = 120 rows per arm, negative slots only 0/1/2).
+3. Each arm restores the AdamW snapshot from an independent deep copy, so the
+   ``step`` tensor is no longer mutated in place across arms. The optimizer
+   state signature (step value, momentum hashes) is recorded before and after
+   the update, gradients are captured both before and after clipping, and the
+   parameter update ``after - before`` is compared against the native repeat
+   calibration with documented tolerance bounds.
+"""
 
 from __future__ import annotations
 
@@ -11,6 +31,7 @@ import json
 import math
 import os
 import random
+import sys
 from pathlib import Path
 
 import torch
@@ -20,14 +41,42 @@ from omegaconf import OmegaConf
 FIX_DIR = Path(__file__).resolve().parents[1]
 SOURCE = FIX_DIR / "src" / "flagscale" / "train" / "losses" / "retrieval.py"
 
+# Candidate error is accepted against documented bounds, not against zero.
+# Primary basis: the same-snapshot native-repeat run, which measures the
+# noise of the unchanged path on this device; the bound is
+# TOLERANCE_MULTIPLIER x that noise. When the calibration itself is bitwise
+# zero (fully deterministic path), a bf16 re-rounding floor applies instead:
+# BF16_RELATIVE_FLOOR is 8 x the bf16 machine epsilon (2**-8) on relative L2,
+# and the absolute floor scales that by the largest reference magnitude.
+TOLERANCE_MULTIPLIER = 4.0
+BF16_RELATIVE_FLOOR = 8 * 2.0**-8
+
+ARM_ENVIRONMENT = {
+    "native": {"FLAGSCALE_NEGATIVE_LENGTH_REGROUP": "0"},
+    "native_repeat": {"FLAGSCALE_NEGATIVE_LENGTH_REGROUP": "0"},
+    "candidate": {
+        "FLAGSCALE_NEGATIVE_LENGTH_REGROUP": "1",
+        "FLAGSCALE_NEGATIVE_LENGTH_REGROUP_PADDING": "crop",
+    },
+}
+
+
+def apply_arm_environment(mode: str) -> dict:
+    applied = {}
+    for key in ("FLAGSCALE_NEGATIVE_LENGTH_REGROUP", "FLAGSCALE_NEGATIVE_LENGTH_REGROUP_PADDING"):
+        if key in ARM_ENVIRONMENT[mode]:
+            os.environ[key] = ARM_ENVIRONMENT[mode][key]
+        else:
+            os.environ.pop(key, None)
+        applied[key] = os.environ.get(key)
+    return applied
+
 
 def load_loss_module():
     spec = importlib.util.spec_from_file_location(
         "flagscale.train.losses.retrieval", SOURCE
     )
     module = importlib.util.module_from_spec(spec)
-    import sys
-
     sys.modules[spec.name] = module
     spec.loader.exec_module(module)
     return module
@@ -132,6 +181,9 @@ def row_signatures(features):
                         ).to(attention_mask.dtype),
                     )
                 ),
+                "padded_positions": int(
+                    attention_mask.shape[0] - valid_mask.sum().item()
+                ),
             }
         )
     return rows
@@ -172,6 +224,7 @@ def compare_tensors(reference, candidate):
     difference_norm = float(torch.linalg.vector_norm(difference))
     reference_max = float(reference_float.abs().max())
     max_abs = float(difference.max())
+    worst = int(difference.argmax()) if difference.numel() else 0
     return {
         "max_abs": max_abs,
         "mean_abs": float(difference.mean()) if reference.numel() else 0.0,
@@ -184,6 +237,39 @@ def compare_tensors(reference, candidate):
         "nonfinite_reference": bool(torch.any(~torch.isfinite(reference_float))),
         "nonfinite_candidate": bool(
             torch.any(~torch.isfinite(candidate_float))
+        ),
+        "flat_index_of_max_abs": worst,
+    }
+
+
+def verdict_for(comparison, calibration):
+    """Compare one candidate-vs-native metric against its native-repeat bound."""
+
+    reference_max_abs = float(comparison.get("reference_max_abs", 0.0))
+    comparison_relative_l2 = float(
+        comparison.get("relative_l2", comparison.get("max_relative_l2", 0.0))
+    )
+    calibration_relative_l2 = float(
+        calibration.get("relative_l2", calibration.get("max_relative_l2", 0.0))
+    )
+    floor_abs = BF16_RELATIVE_FLOOR * max(reference_max_abs, 1e-12)
+    bound_abs = max(
+        TOLERANCE_MULTIPLIER * float(calibration["max_abs"]), floor_abs
+    )
+    bound_rel = max(
+        TOLERANCE_MULTIPLIER * calibration_relative_l2,
+        BF16_RELATIVE_FLOOR,
+    )
+    return {
+        "max_abs": comparison["max_abs"],
+        "max_abs_bound": bound_abs,
+        "relative_l2": comparison_relative_l2,
+        "relative_l2_bound": bound_rel,
+        "calibration_max_abs": calibration["max_abs"],
+        "calibration_relative_l2": calibration_relative_l2,
+        "pass": bool(
+            comparison["max_abs"] <= bound_abs
+            and comparison_relative_l2 <= bound_rel
         ),
     }
 
@@ -224,6 +310,9 @@ def summarize_tensor_comparison(items):
         "max_relative_l2": max(
             (item["relative_l2"] for item in items), default=0.0
         ),
+        "reference_max_abs": max(
+            (item["reference_max_abs"] for item in items), default=0.0
+        ),
         "worst_abs_key": worst["key"] if worst else None,
         "worst_abs": worst["max_abs"] if worst else 0.0,
         "worst_relative_l2_key": worst_relative["key"] if worst_relative else None,
@@ -250,6 +339,9 @@ def summarize_row_comparison(items):
         "max_relative_l2": max(
             (item["relative_l2"] for item in items), default=0.0
         ),
+        "reference_max_abs": max(
+            (item["reference_max_abs"] for item in items), default=0.0
+        ),
         "worst_abs_micro": worst["micro"] if worst else None,
         **(
             {
@@ -275,7 +367,6 @@ def summarize_row_comparison(items):
             for item in items
         ),
     }
-    worst = max(items, key=lambda item: item["max_abs"], default=None)
 
 
 def dropout_report(model):
@@ -290,6 +381,190 @@ def dropout_report(model):
                 }
             )
     return modules
+
+
+def optimizer_state_signature(optimizer):
+    """Hash the optimizer state so the restored snapshot can be verified."""
+
+    step_values = set()
+    exp_avg_digest = hashlib.sha256()
+    exp_avg_sq_digest = hashlib.sha256()
+    state_count = 0
+    for group in optimizer.param_groups:
+        for parameter in group["params"]:
+            state = optimizer.state.get(parameter)
+            if not state or "exp_avg" not in state:
+                continue
+            state_count += 1
+            if "step" in state:
+                step = state["step"]
+                if isinstance(step, torch.Tensor):
+                    step_values.add(float(step.detach().cpu().item()))
+                else:
+                    step_values.add(float(step))
+            exp_avg_digest.update(tensor_bytes(state["exp_avg"]))
+            exp_avg_sq_digest.update(tensor_bytes(state["exp_avg_sq"]))
+    return {
+        "state_count": state_count,
+        "step_values": sorted(step_values),
+        "exp_avg_sha256": exp_avg_digest.hexdigest(),
+        "exp_avg_sq_sha256": exp_avg_sq_digest.hexdigest(),
+    }
+
+
+ARM_CONTEXT = {"mode": None}
+
+
+def install_regroup_proxy(loss_module, regroup_log):
+    """Record the regroup branch decision and its exact permutation.
+
+    The proxy replicates the deterministic ordering of
+    ``_negative_length_regroup_embeddings`` (descending valid-token length,
+    ties by original index) and verifies it against the captured forward
+    rows, so every candidate row carries its original
+    ``(query, negative_slot)`` label. It never changes behaviour: the wrapped
+    call runs unchanged.
+    """
+
+    from flagscale.models.retrieval import unwrap_model
+
+    original_regroup = loss_module._negative_length_regroup_embeddings
+
+    def proxy(model, batch, device, negative_keys):
+        env_seen = {
+            "FLAGSCALE_NEGATIVE_LENGTH_REGROUP": os.environ.get(
+                "FLAGSCALE_NEGATIVE_LENGTH_REGROUP"
+            ),
+            "FLAGSCALE_NEGATIVE_LENGTH_REGROUP_PADDING": os.environ.get(
+                "FLAGSCALE_NEGATIVE_LENGTH_REGROUP_PADDING"
+            ),
+        }
+        result = original_regroup(model, batch, device, negative_keys)
+        entry = {
+            "arm": ARM_CONTEXT.get("mode"),
+            "engaged": result is not None,
+            "env_seen": env_seen,
+            "groups": None,
+        }
+        engaged_expected = env_seen[
+            "FLAGSCALE_NEGATIVE_LENGTH_REGROUP"
+        ] in {"1", "true", "on"} and bool(negative_keys)
+        if result is not None and engaged_expected:
+            texts = [
+                text for key in negative_keys for text in batch[key]
+            ]
+            group_size = len(batch[negative_keys[0]])
+            features = unwrap_model(model).prepare_embedding_inputs(texts)
+            mask = features["attention_mask"]
+            lengths = mask.sum(dim=-1).tolist()
+            order = sorted(
+                range(len(texts)), key=lambda index: (-lengths[index], index)
+            )
+            per_text_sha = []
+            for index in range(len(texts)):
+                ids = features["input_ids"][index]
+                valid = mask[index].bool()
+                per_text_sha.append(
+                    hashlib.sha256(tensor_bytes(ids[valid])).hexdigest()
+                )
+            groups = []
+            for start in range(0, len(order), group_size):
+                indices = order[start : start + group_size]
+                groups.append(
+                    {
+                        "row_to_original": [int(o) for o in indices],
+                        "original_to_slot_query": [
+                            [int(o // group_size), int(o % group_size)]
+                            for o in indices
+                        ],
+                        "group_width": int(max(lengths[o] for o in indices)),
+                        "row_valid_token_sha": [per_text_sha[o] for o in indices],
+                    }
+                )
+            entry["groups"] = groups
+            entry["full_width"] = int(mask.shape[1])
+        regroup_log.append(entry)
+        return result
+
+    loss_module._negative_length_regroup_embeddings = proxy
+    return original_regroup
+
+
+def verify_capture_structure(records, micro_count, queries, negative_slots):
+    """Assert every micro-batch owns an independent, well-formed record."""
+
+    violations = []
+    if len(records) != micro_count:
+        violations.append(
+            f"record count {len(records)} != micro count {micro_count}"
+        )
+        return violations
+    negative_total = 0
+    for micro_index, record in enumerate(records):
+        if record is None:
+            violations.append(f"micro {micro_index}: record is None")
+            continue
+        calls = record["model_calls"]
+        if len(calls) != 2 + negative_slots:
+            violations.append(
+                f"micro {micro_index}: {len(calls)} model calls != "
+                f"{2 + negative_slots}"
+            )
+        for call_index, call in enumerate(calls):
+            rows = call["row_signatures"]
+            if len(rows) != queries:
+                violations.append(
+                    f"micro {micro_index} call {call_index}: {len(rows)} rows "
+                    f"!= {queries}"
+                )
+        cross_entropy = record["cross_entropy"]
+        if cross_entropy is None:
+            violations.append(f"micro {micro_index}: no cross-entropy captured")
+        else:
+            labels = cross_entropy["labels"]
+            if list(labels.shape) != [queries]:
+                violations.append(
+                    f"micro {micro_index}: labels shape {list(labels.shape)} "
+                    f"!= [{queries}]"
+                )
+        negative_rows = 0
+        for call in calls[2:]:
+            negative_rows += len(call["row_signatures"])
+        if negative_rows != queries * negative_slots:
+            violations.append(
+                f"micro {micro_index}: {negative_rows} negative rows != "
+                f"{queries * negative_slots}"
+            )
+        negative_total += negative_rows
+    expected_total = micro_count * queries * negative_slots
+    if negative_total != expected_total:
+        violations.append(
+            f"total negative rows {negative_total} != {expected_total}"
+        )
+    return violations
+
+
+def worst_logit_columns(native_logits, candidate_logits, queries, negative_slots):
+    """Per-column worst differences, labelled by (query, slot)."""
+
+    difference = (candidate_logits.float() - native_logits.float()).abs()
+    columns = difference.max(dim=0).values
+    top_count = min(6, columns.numel())
+    top = torch.topk(columns, k=top_count)
+    labelled = []
+    for value, column in zip(
+        top.values.tolist(), top.indices.tolist(), strict=True
+    ):
+        query, remainder = divmod(int(column), 1 + negative_slots)
+        labelled.append(
+            {
+                "column": int(column),
+                "query": query,
+                "negative_slot": None if remainder == 0 else remainder - 1,
+                "max_abs": value,
+            }
+        )
+    return labelled
 
 
 def main() -> int:
@@ -345,17 +620,21 @@ def main() -> int:
     stream = iter(loaders[0])
     needed_batches = (args.target_step + 1) * args.accum
     all_batches = [next(stream) for _ in range(needed_batches)]
-    warmup_batches = all_batches[: needed_batches - args.accum]
     target_batches = all_batches[needed_batches - args.accum :]
 
+    queries = int(config.batch_size)
+    negative_slots = int(config.data.num_negatives)
+    micro_count = args.accum
+    expected_negative_rows = micro_count * queries * negative_slots
+
+    regroup_log = []
+    install_regroup_proxy(loss_module, regroup_log)
+
     def optimizer_step(batches, capture=False):
+        applied_env = apply_arm_environment(ARM_CONTEXT["mode"])
         optimizer.zero_grad(set_to_none=True)
         losses = []
-        current_record = {
-            "model_calls": [],
-            "cross_entropy": None,
-        }
-        records = [current_record for _ in batches]
+        records = []
         original_cross_entropy = loss_module.F.cross_entropy
 
         def cross_entropy_proxy(input, target, *args, **kwargs):
@@ -389,8 +668,15 @@ def main() -> int:
             handle = model.register_forward_hook(forward_hook)
         try:
             for micro_index, batch in enumerate(batches):
-                if capture:
-                    current_record = records[micro_index]
+                # A fresh record per micro-batch; records never alias each
+                # other, so every record keeps exactly its own calls and its
+                # own cross-entropy capture.
+                current_record = {
+                    "micro": micro_index,
+                    "model_calls": [],
+                    "cross_entropy": None,
+                }
+                records.append(current_record)
                 with autocast_context(
                     device, str(config.model.torch_dtype)
                 ):
@@ -406,6 +692,13 @@ def main() -> int:
                     raise FloatingPointError("non-finite loss")
                 losses.append(float(loss.detach()))
                 (loss / args.accum).backward()
+            # Gradients as accumulated by the four micro-batches, before any
+            # clipping, so the crop path can be compared at both stages.
+            pre_clip_grads = {
+                name: parameter.grad.detach().cpu().clone()
+                for name, parameter in model.named_parameters()
+                if parameter.grad is not None
+            }
             pre_clip_norm = torch.nn.utils.clip_grad_norm_(
                 trainable, args.max_grad_norm
             )
@@ -418,6 +711,11 @@ def main() -> int:
                     ]
                 )
             )
+            post_clip_grads = {
+                name: parameter.grad.detach().cpu().clone()
+                for name, parameter in model.named_parameters()
+                if parameter.grad is not None
+            }
             before_named = {
                 name: parameter.detach().clone()
                 for name, parameter in model.named_parameters()
@@ -432,35 +730,39 @@ def main() -> int:
                 name: after_named[name] - before_named[name].cpu()
                 for name in before_named
             }
-            grads = {
-                name: parameter.grad.detach().cpu().clone()
-                for name, parameter in model.named_parameters()
-                if parameter.grad is not None
-            }
         finally:
             loss_module.F.cross_entropy = original_cross_entropy
             if handle is not None:
                 handle.remove()
 
         result = {
+            "environment": applied_env,
             "losses": losses,
             "pre_clip_grad_norm": float(pre_clip_norm.detach()),
             "post_clip_grad_norm": float(post_clip_norm.detach()),
-            "grad_sha256": sha256_state(grads),
+            "pre_clip_grad_sha256": sha256_state(pre_clip_grads),
+            "post_clip_grad_sha256": sha256_state(post_clip_grads),
             "param_delta_sha256": sha256_state(deltas),
             "param_after_sha256": sha256_state(after_named),
-            "nonfinite_gradients": finite_report(grads),
+            "nonfinite_gradients": finite_report(post_clip_grads),
+            "nonfinite_pre_clip_gradients": finite_report(pre_clip_grads),
             "nonfinite_param_delta": finite_report(deltas),
             "nonfinite_param_after": finite_report(after_named),
         }
         hidden = {
-            "grads": grads,
+            "losses": losses,
+            "pre_clip_grads": pre_clip_grads,
+            "post_clip_grads": post_clip_grads,
             "param_delta": deltas,
             "param_after": after_named,
             "records": records,
+            "forward_calls": forward_calls,
         }
         return result, hidden
 
+    # Warmup runs the unchanged path with regroup explicitly disabled.
+    ARM_CONTEXT["mode"] = "native"
+    warmup_env = apply_arm_environment("native")
     warmup_results = []
     for step in range(args.warmup_steps):
         start_index = step * args.accum
@@ -472,20 +774,67 @@ def main() -> int:
     model_snapshot = state_to_cpu(model.state_dict())
     optimizer_snapshot = state_to_cpu(optimizer.state_dict())
     rng_snapshot = capture_rng()
+    snapshot_signature = optimizer_state_signature(optimizer)
 
     arms = {}
     hidden_by_arm = {}
+    arm_signatures = {}
     for mode in ("native", "native_repeat", "candidate"):
+        ARM_CONTEXT["mode"] = mode
         model.load_state_dict(model_snapshot)
-        optimizer.load_state_dict(optimizer_snapshot)
+        # An independent deep copy per arm: torch optimizers keep CPU scalars
+        # such as ``step`` in the loaded dict, and an in-place ``add_`` during
+        # the update would otherwise leak into the next arm.
+        optimizer.load_state_dict(copy.deepcopy(optimizer_snapshot))
         optimizer.zero_grad(set_to_none=True)
         restore_rng(rng_snapshot)
+        signature_before = optimizer_state_signature(optimizer)
         result, hidden = optimizer_step(target_batches, capture=True)
+        signature_after = optimizer_state_signature(optimizer)
+        arm_signatures[mode] = {
+            "before_update": signature_before,
+            "after_update": signature_after,
+        }
         arms[mode] = result
         hidden_by_arm[mode] = hidden
 
-    def rows_for_arm(mode):
-        rows = []
+    critical_failures = []
+
+    # --- capture structure: every micro-batch has its own record -------------
+    for mode in ("native", "native_repeat", "candidate"):
+        violations = verify_capture_structure(
+            hidden_by_arm[mode]["records"],
+            micro_count,
+            queries,
+            negative_slots,
+        )
+        if violations:
+            critical_failures.extend(
+                f"{mode}: {violation}" for violation in violations
+            )
+
+    # --- candidate engagement: regroup actually ran and actually cropped ----
+    candidate_regroup = [
+        entry for entry in regroup_log if entry["arm"] == "candidate"
+    ]
+    if len(candidate_regroup) != micro_count:
+        critical_failures.append(
+            f"candidate: {len(candidate_regroup)} regroup calls != "
+            f"{micro_count} micro-batches"
+        )
+    candidate_engaged = bool(candidate_regroup) and all(
+        entry["engaged"] for entry in candidate_regroup
+    )
+    if not candidate_engaged:
+        critical_failures.append(
+            "candidate: regroup branch did not engage on every micro-batch "
+            f"(env seen: {[entry['env_seen'] for entry in candidate_regroup]})"
+        )
+
+    native_by_position = {}
+    native_repeat_by_position = {}
+    candidate_rows_by_call = {}
+    for mode in ("native", "native_repeat", "candidate"):
         for micro_index, record in enumerate(
             hidden_by_arm[mode]["records"]
         ):
@@ -498,136 +847,374 @@ def main() -> int:
                         "embedding": call["embedding"][row["query"]],
                     }
                     if call_index < 2:
-                        metadata["kind"] = "anchor" if call_index == 0 else "positive"
+                        metadata["kind"] = (
+                            "anchor" if call_index == 0 else "positive"
+                        )
                         metadata["negative_slot"] = None
+                        continue
+                    metadata["kind"] = "negative"
+                    if mode == "candidate":
+                        # group coordinate; the original (slot, query) is
+                        # recovered through the recorded permutation.
+                        candidate_rows_by_call.setdefault(
+                            (micro_index, call_index), {}
+                        )[row["query"]] = metadata
+                        continue
+                    metadata["negative_slot"] = call_index - 2
+                    position = (
+                        micro_index,
+                        metadata["negative_slot"],
+                        row["query"],
+                    )
+                    if mode == "native":
+                        native_by_position[position] = metadata
                     else:
-                        metadata["kind"] = "negative"
-                        metadata["negative_slot"] = call_index - 2
-                    rows.append(metadata)
-        return rows
+                        native_repeat_by_position[position] = metadata
 
-    native_rows = rows_for_arm("native")
-    candidate_rows = rows_for_arm("candidate")
-    native_negative_rows = [
-        row for row in native_rows if row["kind"] == "negative"
-    ]
-    candidate_negative_rows = [
-        row for row in candidate_rows if row["kind"] == "negative"
-    ]
-    native_signature_counts = {}
-    for row in native_negative_rows:
-        signature = (
-            row["micro"],
-            row["row"]["valid_tokens"],
-            row["row"]["valid_token_ids_sha256"],
+    # --- crop verification --------------------------------------------------
+    crop_verification = {"per_micro": [], "crop_hit_micros": []}
+    native_negative_width = max(
+        metadata["row"]["full_width"]
+        for metadata in native_by_position.values()
+    )
+    for micro_index in range(micro_count):
+        native_padded = sum(
+            metadata["row"]["padded_positions"]
+            for (micro, _, _), metadata in native_by_position.items()
+            if micro == micro_index
         )
-        native_signature_counts[signature] = (
-            native_signature_counts.get(signature, 0) + 1
+        candidate_rows = [
+            metadata
+            for (micro, _), metadata in candidate_rows_by_call.items()
+            if micro == micro_index
+            for metadata in metadata.values()
+        ]
+        candidate_padded = sum(
+            row["row"]["padded_positions"] for row in candidate_rows
         )
-    candidate_signature_counts = {}
-    candidate_matches = []
-    unmatched = []
-    for candidate in candidate_negative_rows:
-        signature = (
-            candidate["micro"],
-            candidate["row"]["valid_tokens"],
-            candidate["row"]["valid_token_ids_sha256"],
+        candidate_widths = sorted(
+            set(row["row"]["full_width"] for row in candidate_rows)
         )
-        candidate_signature_counts[signature] = (
-            candidate_signature_counts.get(signature, 0) + 1
+        hit = (
+            candidate_padded < native_padded
+            and min(candidate_widths) < native_negative_width
         )
-        if native_signature_counts.get(signature, 0) > 0:
-            native_signature_counts[signature] -= 1
-            candidate_matches.append((candidate, signature))
-        else:
-            unmatched.append(candidate["row"])
-
-    embedding_comparisons = []
-    for candidate, signature in candidate_matches:
-        native = next(
-            row
-            for row in native_negative_rows
-            if (
-                row["micro"],
-                row["row"]["valid_tokens"],
-                row["row"]["valid_token_ids_sha256"],
-            )
-            == signature
-        )
-        comparison = compare_tensors(
-            native["embedding"], candidate["embedding"]
-        )
-        embedding_comparisons.append(
+        if hit:
+            crop_verification["crop_hit_micros"].append(micro_index)
+        crop_verification["per_micro"].append(
             {
-                "micro": candidate["micro"],
-                "query": candidate["row"]["query"],
-                "negative_slot": candidate["negative_slot"],
-                **comparison,
+                "micro": micro_index,
+                "native_padded_positions": native_padded,
+                "candidate_padded_positions": candidate_padded,
+                "candidate_forward_widths": candidate_widths,
+                "native_forward_width": native_negative_width,
+                "crop_hit": bool(hit),
             }
         )
+    crop_verification["native_forward_width"] = native_negative_width
+    crop_verification["any_crop_hit"] = bool(
+        crop_verification["crop_hit_micros"]
+    )
+    if candidate_engaged and not crop_verification["any_crop_hit"]:
+        critical_failures.append(
+            "candidate: regroup engaged but no group was actually cropped "
+            f"shorter than the native width {native_negative_width}"
+        )
 
-    native_negative_rows = []
-    candidate_negative_rows = []
-    native_negative_rows = [
-        row for row in native_rows if row["kind"] == "negative"
-    ]
-    candidate_negative_rows = [
-        row for row in candidate_rows if row["kind"] == "negative"
-    ]
+    # --- position-level embedding comparison (micro, query, slot) -----------
+    # The candidate row for original (slot, query) comes from the recorded
+    # regroup permutation: group g row r is original index
+    # row_to_original[r] = slot * queries + query.
+    embedding_comparisons = []
+    calibration_rows = []
+    position_id_mismatches = 0
+    permutation_hash_mismatches = 0
+    if candidate_engaged and len(candidate_regroup) == micro_count:
+        for micro_index in range(micro_count):
+            entry = candidate_regroup[micro_index]
+            for group_index, group in enumerate(entry["groups"] or []):
+                call_rows = candidate_rows_by_call.get(
+                    (micro_index, 2 + group_index), {}
+                )
+                if len(call_rows) != queries:
+                    critical_failures.append(
+                        f"candidate micro {micro_index} group {group_index}: "
+                        f"{len(call_rows)} rows != {queries}"
+                    )
+                    continue
+                for row_position, original_index in enumerate(
+                    group["row_to_original"]
+                ):
+                    slot, query = divmod(int(original_index), queries)
+                    candidate_row = call_rows.get(row_position)
+                    native_row = native_by_position.get(
+                        (micro_index, slot, query)
+                    )
+                    repeat_row = (
+                        # native_repeat uses the native path, so its call
+                        # order already is the original slot order
+                        native_repeat_by_position.get(
+                            (micro_index, slot, query)
+                        )
+                    )
+                    if candidate_row is None or native_row is None:
+                        critical_failures.append(
+                            f"missing negative row at micro {micro_index} slot "
+                            f"{slot} query {query}"
+                        )
+                        continue
+                    ids_match = (
+                        native_row["row"]["valid_token_ids_sha256"]
+                        == candidate_row["row"]["valid_token_ids_sha256"]
+                    )
+                    permutation_match = (
+                        candidate_row["row"]["valid_token_ids_sha256"]
+                        == group["row_valid_token_sha"][row_position]
+                    )
+                    if not permutation_match:
+                        permutation_hash_mismatches += 1
+                    if not ids_match:
+                        position_id_mismatches += 1
+                    embedding_comparisons.append(
+                        {
+                            "micro": micro_index,
+                            "query": query,
+                            "negative_slot": slot,
+                            "group": group_index,
+                            "group_row": row_position,
+                            "token_ids_match": ids_match,
+                            "permutation_matches_capture": permutation_match,
+                            **compare_tensors(
+                                native_row["embedding"],
+                                candidate_row["embedding"],
+                            ),
+                        }
+                    )
+                    if repeat_row is not None:
+                        calibration_rows.append(
+                            {
+                                "micro": micro_index,
+                                "query": query,
+                                "negative_slot": slot,
+                                **compare_tensors(
+                                    native_row["embedding"],
+                                    repeat_row["embedding"],
+                                ),
+                            }
+                        )
+    else:
+        critical_failures.append(
+            "candidate permutation unavailable; position-level embedding "
+            "comparison skipped"
+        )
+    if permutation_hash_mismatches:
+        critical_failures.append(
+            f"candidate permutation: {permutation_hash_mismatches} rows do not "
+            "match the captured forward token hashes"
+        )
+    embedding_summary = summarize_row_comparison(embedding_comparisons)
+    embedding_calibration = summarize_row_comparison(calibration_rows)
 
+    # --- logits/labels ------------------------------------------------------
     logits_comparisons = []
+    logits_calibration = []
     labels_equal = True
-    for micro, (native_record, candidate_record) in enumerate(
+    expected_labels = torch.arange(queries) * (1 + negative_slots)
+    labels_match_expected = True
+    for micro, (native_record, candidate_record, repeat_record) in enumerate(
         zip(
             hidden_by_arm["native"]["records"],
             hidden_by_arm["candidate"]["records"],
+            hidden_by_arm["native_repeat"]["records"],
             strict=True,
         )
     ):
         native_ce = native_record["cross_entropy"]
         candidate_ce = candidate_record["cross_entropy"]
-        labels_equal = labels_equal and bool(
-            torch.equal(native_ce["labels"], candidate_ce["labels"])
+        repeat_ce = repeat_record["cross_entropy"]
+        for ce in (native_ce, candidate_ce, repeat_ce):
+            if ce is not None and not torch.equal(ce["labels"], expected_labels):
+                labels_match_expected = False
+        labels_equal = (
+            labels_equal
+            and bool(torch.equal(native_ce["labels"], candidate_ce["labels"]))
+            and bool(torch.equal(native_ce["labels"], repeat_ce["labels"]))
         )
-        comparison = compare_tensors(
-            native_ce["logits"], candidate_ce["logits"]
+        logits_comparisons.append(
+            {
+                "micro": micro,
+                **compare_tensors(native_ce["logits"], candidate_ce["logits"]),
+                "worst_columns": worst_logit_columns(
+                    native_ce["logits"],
+                    candidate_ce["logits"],
+                    queries,
+                    negative_slots,
+                ),
+            }
         )
-        logits_comparisons.append({"micro": micro, **comparison})
+        logits_calibration.append(
+            {
+                "micro": micro,
+                **compare_tensors(native_ce["logits"], repeat_ce["logits"]),
+            }
+        )
+    logits_summary = summarize_tensor_comparison(logits_comparisons)
+    logits_calibration_summary = summarize_tensor_comparison(logits_calibration)
+    native_losses = hidden_by_arm["native"]["losses"]
+    repeat_losses = hidden_by_arm["native_repeat"]["losses"]
+    losses_exact_repeat = native_losses == repeat_losses
 
-    candidate_grads = hidden_by_arm["candidate"]["grads"]
-    native_grads = hidden_by_arm["native"]["grads"]
-    native_repeat_grads = hidden_by_arm["native_repeat"]["grads"]
+    # --- gradient / optimizer-update comparisons ----------------------------
+    def flat(tensors):
+        return torch.cat(
+            [value.reshape(-1) for _, value in sorted(tensors.items())]
+        )
+
+    native_pre = hidden_by_arm["native"]["pre_clip_grads"]
+    candidate_pre = hidden_by_arm["candidate"]["pre_clip_grads"]
+    repeat_pre = hidden_by_arm["native_repeat"]["pre_clip_grads"]
+    native_post = hidden_by_arm["native"]["post_clip_grads"]
+    candidate_post = hidden_by_arm["candidate"]["post_clip_grads"]
+    repeat_post = hidden_by_arm["native_repeat"]["post_clip_grads"]
     candidate_delta = hidden_by_arm["candidate"]["param_delta"]
     native_delta = hidden_by_arm["native"]["param_delta"]
-    native_repeat_delta = hidden_by_arm["native_repeat"]["param_delta"]
+    repeat_delta = hidden_by_arm["native_repeat"]["param_delta"]
     candidate_after = hidden_by_arm["candidate"]["param_after"]
     native_after = hidden_by_arm["native"]["param_after"]
-    native_repeat_after = hidden_by_arm["native_repeat"]["param_after"]
-    gradient_comparison = compare_tensors(
-        torch.cat([value.reshape(-1) for _, value in sorted(native_grads.items())]),
-        torch.cat([value.reshape(-1) for _, value in sorted(candidate_grads.items())]),
-    )
-    gradient_calibration = compare_tensors(
-        torch.cat([value.reshape(-1) for _, value in sorted(native_grads.items())]),
-        torch.cat([value.reshape(-1) for _, value in sorted(native_repeat_grads.items())]),
-    )
+    repeat_after = hidden_by_arm["native_repeat"]["param_after"]
+
+    pre_grad_items = [
+        {"key": key, **compare_tensors(native_pre[key], candidate_pre[key])}
+        for key in sorted(native_pre)
+    ]
+    pre_grad_calibration_items = [
+        {"key": key, **compare_tensors(native_pre[key], repeat_pre[key])}
+        for key in sorted(native_pre)
+    ]
     grad_items = [
-        {"key": key, **compare_tensors(native_grads[key], candidate_grads[key])}
-        for key in sorted(native_grads)
+        {"key": key, **compare_tensors(native_post[key], candidate_post[key])}
+        for key in sorted(native_post)
     ]
     grad_calibration_items = [
-        {"key": key, **compare_tensors(native_grads[key], native_repeat_grads[key])}
-        for key in sorted(native_grads)
+        {"key": key, **compare_tensors(native_post[key], repeat_post[key])}
+        for key in sorted(native_post)
     ]
     adamw_items = [
         {"key": key, **compare_tensors(native_delta[key], candidate_delta[key])}
         for key in sorted(native_delta)
     ]
     adamw_calibration_items = [
-        {"key": key, **compare_tensors(native_delta[key], native_repeat_delta[key])}
+        {"key": key, **compare_tensors(native_delta[key], repeat_delta[key])}
         for key in sorted(native_delta)
     ]
+    post_adamw_items = [
+        {"key": key, **compare_tensors(native_after[key], candidate_after[key])}
+        for key in sorted(native_after)
+    ]
+    post_adamw_calibration_items = [
+        {"key": key, **compare_tensors(native_after[key], repeat_after[key])}
+        for key in sorted(native_after)
+    ]
 
+    pre_grad_summary = summarize_tensor_comparison(pre_grad_items)
+    pre_grad_calibration_summary = summarize_tensor_comparison(
+        pre_grad_calibration_items
+    )
+    grad_summary = summarize_tensor_comparison(grad_items)
+    grad_calibration_summary = summarize_tensor_comparison(
+        grad_calibration_items
+    )
+    adamw_summary = summarize_tensor_comparison(adamw_items)
+    adamw_calibration_summary = summarize_tensor_comparison(
+        adamw_calibration_items
+    )
+    post_adamw_summary = summarize_tensor_comparison(post_adamw_items)
+    post_adamw_calibration_summary = summarize_tensor_comparison(
+        post_adamw_calibration_items
+    )
+
+    # --- verdicts ------------------------------------------------------------
+    verdicts = {
+        "embedding_rows": verdict_for(
+            embedding_summary, embedding_calibration
+        ),
+        "cross_entropy_logits": verdict_for(
+            logits_summary, logits_calibration_summary
+        ),
+        "pre_clip_gradients": verdict_for(
+            pre_grad_summary, pre_grad_calibration_summary
+        ),
+        "post_clip_gradients": verdict_for(
+            grad_summary, grad_calibration_summary
+        ),
+        "adamw_delta": verdict_for(adamw_summary, adamw_calibration_summary),
+        "post_adamw_parameters": verdict_for(
+            post_adamw_summary, post_adamw_calibration_summary
+        ),
+    }
+    worst_logits_micro = logits_summary.get("worst_abs_micro")
+    worst_logits_columns = None
+    for item in logits_comparisons:
+        if item["micro"] == worst_logits_micro and item["worst_columns"]:
+            worst_logits_columns = item["worst_columns"][0]
+            break
+    first_divergence = {
+        "embedding_rows": {
+            "micro": embedding_summary.get("worst_abs_micro"),
+            "query": embedding_summary.get("worst_abs_query"),
+            "negative_slot": embedding_summary.get("worst_abs_negative_slot"),
+            "max_abs": embedding_summary.get("max_abs"),
+        },
+        "cross_entropy_logits": {
+            "micro": worst_logits_micro,
+            "column": worst_logits_columns,
+            "max_abs": logits_summary.get("max_abs"),
+        },
+        "pre_clip_gradients": {
+            "key": pre_grad_summary.get("worst_abs_key"),
+            "max_abs": pre_grad_summary.get("worst_abs"),
+        },
+        "post_clip_gradients": {
+            "key": grad_summary.get("worst_abs_key"),
+            "max_abs": grad_summary.get("worst_abs"),
+        },
+        "adamw_delta": {
+            "key": adamw_summary.get("worst_abs_key"),
+            "max_abs": adamw_summary.get("worst_abs"),
+        },
+        "post_adamw_parameters": {
+            "key": post_adamw_summary.get("worst_abs_key"),
+            "max_abs": post_adamw_summary.get("worst_abs"),
+        },
+    }
+
+    # --- optimizer snapshot isolation ---------------------------------------
+    expected_step = [float(args.warmup_steps)]
+    steps_ok = True
+    signatures_equal = True
+    native_before = arm_signatures["native"]["before_update"]
+    for mode in ("native", "native_repeat", "candidate"):
+        signature = arm_signatures[mode]["before_update"]
+        if signature["step_values"] != expected_step:
+            steps_ok = False
+        if (
+            signature["exp_avg_sha256"] != native_before["exp_avg_sha256"]
+            or signature["exp_avg_sq_sha256"]
+            != native_before["exp_avg_sq_sha256"]
+        ):
+            signatures_equal = False
+    if not steps_ok:
+        critical_failures.append(
+            "adamw snapshot: an arm did not start from step "
+            f"{expected_step[0]} before its update (per-arm steps: "
+            f"{[arm_signatures[m]['before_update']['step_values'] for m in arm_signatures]})"
+        )
+    if not signatures_equal:
+        critical_failures.append(
+            "adamw snapshot: momentum hashes differ across arms before the update"
+        )
+
+    # --- target window -------------------------------------------------------
     target_valid_tokens = []
     for batch in target_batches:
         total = 0
@@ -638,18 +1225,20 @@ def main() -> int:
         target_valid_tokens.append(total)
 
     result = {
-        "schema_version": 1,
-        "purpose": "original optimizer step 4 numeric replay",
+        "schema_version": 2,
+        "purpose": "original optimizer step 4 numeric replay (round-70 revision)",
         "environment": {
             "device": str(device),
             "device_name": torch.cuda.get_device_name(device),
             "torch": torch.__version__,
             "source_sha256": hashlib.sha256(SOURCE.read_bytes()).hexdigest(),
             "model_path": str(config.model.model_path),
+            "arm_environment": ARM_ENVIRONMENT,
         },
         "config": {
             "max_length": int(config.model.max_length),
-            "batch_size": int(config.batch_size),
+            "batch_size": queries,
+            "negative_slots": negative_slots,
             "gradient_accumulation_steps": args.accum,
             "warmup_optimizer_steps": args.warmup_steps,
             "target_optimizer_step": args.target_step,
@@ -660,11 +1249,26 @@ def main() -> int:
             "dtype": str(config.model.torch_dtype),
             "max_grad_norm": args.max_grad_norm,
         },
+        "tolerance_basis": {
+            "statement": (
+                "candidate-vs-native max_abs and relative_l2 must stay within "
+                f"{TOLERANCE_MULTIPLIER}x the same-snapshot native-repeat "
+                "calibration (the measured noise of the unchanged path on this "
+                "device). When that calibration is bitwise zero, a bf16 "
+                "re-rounding floor applies instead: 8 x 2**-8 relative L2, and "
+                "8 x 2**-8 x the largest reference magnitude on max_abs. The "
+                "floor bounds only cover shape-induced bf16 re-rounding; "
+                "larger deviations are reported as failures."
+            ),
+            "multiplier": TOLERANCE_MULTIPLIER,
+            "bf16_relative_floor": BF16_RELATIVE_FLOOR,
+        },
         "snapshots": {
             "model_state_sha256_before_target": sha256_state(model_snapshot),
             "optimizer_state_sha256_before_target": sha256_state(
                 optimizer_snapshot
             ),
+            "optimizer_signature_before_target": snapshot_signature,
             "cpu_rng_sha256": hashlib.sha256(
                 repr(rng_snapshot["python"]).encode()
             ).hexdigest(),
@@ -672,102 +1276,104 @@ def main() -> int:
                 tensor_bytes(rng_snapshot["torch_cpu"])
             ).hexdigest(),
         },
+        "arm_optimizer_signatures": arm_signatures,
         "warmup": warmup_results,
+        "warmup_environment": warmup_env,
         "arms": arms,
-        "input_alignment": {
-            "native_negative_row_count": len(native_negative_rows),
-            "candidate_negative_row_count": len(candidate_negative_rows),
-            "matched_row_count": len(candidate_matches),
-            "unmatched_row_count": len(unmatched),
-            "signature_multiset_equal": len(unmatched) == 0
-            and all(count == 0 for count in native_signature_counts.values()),
-            "all_candidate_negative_masks_right_padded": all(
-                row["row"]["mask_is_right_padded"]
-                for row in candidate_negative_rows
+        "regroup_calls": candidate_regroup,
+        "crop_verification": crop_verification,
+        "negative_position_alignment": {
+            "native_negative_row_count": len(native_by_position),
+            "candidate_negative_row_count": sum(
+                len(rows) for rows in candidate_rows_by_call.values()
             ),
-            "duplicate_native_signature_count": sum(
-                count - 1
-                for count in native_signature_counts.values()
-                if count > 1
+            "expected_negative_row_count": expected_negative_rows,
+            "position_id_mismatches": position_id_mismatches,
+            "permutation_hash_mismatches": permutation_hash_mismatches,
+            "alignment_method": (
+                "candidate rows carry their original (query, negative_slot) "
+                "from the replicated regroup permutation, verified against "
+                "captured token-id hashes; no multiset matching"
             ),
-            "matched_rows": [
-                {
-                    "micro": candidate["micro"],
-                    "candidate_group_row": candidate["row"]["query"],
-                    "query": candidate["row"]["query"],
-                    "negative_slot": candidate["negative_slot"],
-                    "valid_tokens": candidate["row"]["valid_tokens"],
-                    "valid_token_ids_sha256": candidate["row"][
-                        "valid_token_ids_sha256"
-                    ],
-                    "embedding_max_abs": comparison["max_abs"],
-                    "embedding_relative_l2": comparison["relative_l2"],
-                }
-                for candidate, comparison in zip(
-                    [match[0] for match in candidate_matches],
-                    embedding_comparisons,
-                    strict=True,
-                )
-            ],
         },
         "embedding_comparison": {
             "per_row": embedding_comparisons,
-            "summary": summarize_tensor_comparison(embedding_comparisons),
+            "summary": embedding_summary,
+            "calibration_summary": embedding_calibration,
+            "all_token_ids_match": position_id_mismatches == 0,
         },
         "logits_comparison": {
-            "labels_equal": labels_equal,
+            "labels_equal_across_arms": labels_equal,
+            "labels_match_expected_arange": labels_match_expected,
             "per_micro": logits_comparisons,
-            "summary": summarize_tensor_comparison(logits_comparisons),
+            "summary": logits_summary,
+            "calibration_summary": logits_calibration_summary,
+        },
+        "losses": {
+            "native": native_losses,
+            "native_repeat": repeat_losses,
+            "candidate": hidden_by_arm["candidate"]["losses"],
+            "native_repeat_exactly_equal": losses_exact_repeat,
         },
         "gradient_comparison": {
-            "candidate_vs_native": gradient_comparison,
-            "native_repeat_vs_native": gradient_calibration,
-            "per_tensor_candidate_vs_native": grad_items,
-            "per_tensor_native_repeat_calibration": grad_calibration_items,
-            "summary": summarize_tensor_comparison(grad_items),
-            "calibration_summary": summarize_tensor_comparison(
-                grad_calibration_items
-            ),
+            "pre_clip": {
+                "per_tensor_candidate_vs_native": pre_grad_items,
+                "per_tensor_native_repeat_calibration": pre_grad_calibration_items,
+                "summary": pre_grad_summary,
+                "calibration_summary": pre_grad_calibration_summary,
+                "flat_candidate_vs_native": compare_tensors(
+                    flat(native_pre), flat(candidate_pre)
+                ),
+                "flat_native_repeat_vs_native": compare_tensors(
+                    flat(native_pre), flat(repeat_pre)
+                ),
+            },
+            "post_clip": {
+                "per_tensor_candidate_vs_native": grad_items,
+                "per_tensor_native_repeat_calibration": grad_calibration_items,
+                "summary": grad_summary,
+                "calibration_summary": grad_calibration_summary,
+                "flat_candidate_vs_native": compare_tensors(
+                    flat(native_post), flat(candidate_post)
+                ),
+                "flat_native_repeat_vs_native": compare_tensors(
+                    flat(native_post), flat(repeat_post)
+                ),
+            },
         },
         "adamw_comparison": {
-            "candidate_vs_native_delta": compare_tensors(
-                torch.cat([value.reshape(-1) for _, value in sorted(native_delta.items())]),
-                torch.cat([value.reshape(-1) for _, value in sorted(candidate_delta.items())]),
-            ),
-            "native_repeat_vs_native_delta": compare_tensors(
-                torch.cat([value.reshape(-1) for _, value in sorted(native_delta.items())]),
-                torch.cat([value.reshape(-1) for _, value in sorted(native_repeat_delta.items())]),
-            ),
             "per_tensor_candidate_vs_native_delta": adamw_items,
             "per_tensor_native_repeat_calibration": adamw_calibration_items,
-            "summary": summarize_tensor_comparison(adamw_items),
-            "calibration_summary": summarize_tensor_comparison(
-                adamw_calibration_items
+            "summary": adamw_summary,
+            "calibration_summary": adamw_calibration_summary,
+            "flat_candidate_vs_native_delta": compare_tensors(
+                flat(native_delta), flat(candidate_delta)
             ),
+            "flat_native_repeat_vs_native_delta": compare_tensors(
+                flat(native_delta), flat(repeat_delta)
+            ),
+            "post_adamw_per_tensor_candidate_vs_native": post_adamw_items,
+            "post_adamw_per_tensor_native_repeat_calibration": post_adamw_calibration_items,
+            "post_adamw_summary": post_adamw_summary,
+            "post_adamw_calibration_summary": post_adamw_calibration_summary,
             "post_adamw_candidate_vs_native": compare_tensors(
-                torch.cat([value.reshape(-1) for _, value in sorted(native_after.items())]),
-                torch.cat([value.reshape(-1) for _, value in sorted(candidate_after.items())]),
+                flat(native_after), flat(candidate_after)
             ),
             "post_adamw_native_repeat_vs_native": compare_tensors(
-                torch.cat([value.reshape(-1) for _, value in sorted(native_after.items())]),
-                torch.cat([value.reshape(-1) for _, value in sorted(native_repeat_after.items())]),
+                flat(native_after), flat(repeat_after)
             ),
         },
+        "verdicts": verdicts,
+        "first_divergence": first_divergence,
+        "critical_failures": critical_failures,
     }
-    for name in (
-        "post_adamw_candidate_vs_native",
-        "post_adamw_native_repeat_vs_native",
-    ):
-        value = result["adamw_comparison"][name]
-        if isinstance(value, list):
-            result["adamw_comparison"][name + "_summary"] = (
-                summarize_tensor_comparison(value)
-            )
-    result["tolerance_basis"] = (
-        "same-snapshot native-repeat calibration is reported; no pass/fail "
-        "threshold is asserted"
-    )
+
     Path(args.output).write_text(json.dumps(result, indent=2) + "\n")
+    print(f"wrote {args.output}")
+    if critical_failures:
+        for failure in critical_failures:
+            print(f"CRITICAL: {failure}", file=sys.stderr)
+        return 2
     return 0
 
 

@@ -99,14 +99,23 @@ validation:
     95% CI [-596.65, -502.05]）；aten 设备 1,946.26 -> 1,408.97ms（配对均值
     -537.29ms，95% CI [-633.98, -440.59]）。输入 text/token-ID/mask 指纹按
     原样本顺序记录。不能与上游 2,549/2,531ms 建立累计降幅。
-  - PPU 512-step 数值回放：同一 model/AdamW/RNG 快照、dropout=0、4 micro、
-    grad clip、一次 AdamW。先完成原始 steps 0–3，再在原始 step 4 前快照；
-    target micro-batches 16–19，valid tokens 8,200/7,578/8,270/11,458。
-    候选负例 forward 输入按原 query/slot 回填后与 native 720 行 multiset
-    相同，mask 均右填充；labels 完全一致。accumulated gradients 与 native
-    repeat 均 bitwise 相同（差 0）。AdamW delta 与 native repeat 校准的
-    最大差均为 3.0517578125e-05；post-AdamW relative L2 分别
-    1.244e-05/9.729e-06；无 NaN/Inf。不设 pass threshold。
+  - PPU 512-step 数值回放（round-70 修正版）：r69 版本作废——三臂共享同一
+    环境（候选分支从未生效，逐位相同是构造使然）、四份采集记录是同一字典
+    的别名（负例行虚增到 720、槽位编号到 17）、AdamW 快照被原地修改（三臂
+    分别从 step 4/5/6 开始）。修正后的 harness 逐臂显式设置环境变量并记录、
+    每微批独立采集（4×10×3=120 行、槽位仅 0/1/2）、AdamW 快照每臂独立深拷贝
+    恢复（三臂更新前 step=4.0、动量哈希一致、更新后 5.0）、按重排置换恢复
+    (micro, query, negative_slot) 并与捕获 token 哈希零错位、裁剪逐微批
+    验证命中（负例 padded 10,005/6,376/7,651/7,796 -> 2,255/2,776/2,591/
+    2,356）。真实 BGE-M3 权重、dropout=0、原始 steps 0–3 后快照、微批
+    16–19，valid tokens 与上游归档指纹一致（8,200/7,578/8,270/11,458）。
+    判定（4×native-repeat 校准或 8×2^-8 bf16 地板，见 JSON tolerance_basis）：
+    120 行 embedding 与 4 份 logits/labels 与 native 逐位相同（loss 完全
+    相等）；accumulated gradients pre-clip max_abs 1.95e-03、post-clip
+    2.44e-04，relative L2 1.16%/1.12%，在 bf16 重舍入地板内（native-repeat
+    校准在该卡上为逐位 0）；AdamW delta 在 position_embeddings 上恰差
+    一个 bf16 ulp（3.05e-05=2^-15），严格判定 fail 但更新后参数 relative
+    L2 仅 5.8e-05；无 NaN/Inf。fix 保持 draft / deployable=false。
   commands:
   - name: negative-length-regroup-regression
     script: tests/test_negative_length_regroup.py
@@ -134,4 +143,5 @@ notes:
   Raw Chrome traces are in the draft release pr8-issue13-raw-traces.tar.
 - Issue 13 numeric replay provenance is in
   results/issue13/numeric_replay_provenance.json; authoritative step-4
-  result is negative_length_crop_numeric_replay_original_step4.json.
+  result is negative_length_crop_numeric_replay_original_step4_r70.json
+  (the unsuffixed file is the superseded r69 revision).

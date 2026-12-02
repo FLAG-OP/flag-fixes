@@ -773,10 +773,12 @@
     "closest_kernel_ms_per_step": 2033.6699999999998,
     "closest_profiled_wall_ms_median": 2252.7,
     "kernel_delta_from_2531": -497.33000000000015,
-    "wall_delta_from_2531": -278.3000000000002,
+    "upstream_wall_reference_ms": 2549,
+    "wall_delta_from_2549": -296.3,
+    "aggregation_note": "The 2531ms figure is the problem29 single-layer profiler device time; wall comparisons must use the upstream 2549ms no-profiler wall, not 2531ms. This round's closest-reconstruction kernel numbers accumulate Chrome trace cat=='kernel' events, while the problem29 original used profiler key_averages() aten:: self_device_time_total; the two aggregations differ and are not directly comparable.",
     "statement": "The 2531ms source was not available locally; the closest reconstruction measured 2033.67ms kernel/step and 2252.7ms profiled wall median, so historical-to-current cumulative reduction cannot be claimed against 2531ms."
   },
-  "one_second_verdict": "No. Current-native to C wall saving is 528.6-571.3ms by rep (mean 553.0ms); historical to C is 542.9-571.3ms (mean 560.0ms). Neither stable nor observed saving reaches 1,000ms.",
+  "one_second_verdict": "No. Current-native to C wall saving is 528.6-566.8ms by rep (mean 553.0ms); historical to C is 542.9-571.3ms (mean 560.0ms). Neither stable nor observed saving reaches 1,000ms.",
   "provenance": {
     "flag_fixes_commit": "4aa105149f0fbb1eb681e9c0ffce05727ab396db",
     "flag_scale_baseline_commit": "89f342e690053e07dda845f1365089ec00464e09",
@@ -784,5 +786,6 @@
     "current_candidate_loss_sha256": "a68d1404810a0c0665637ad3abe17dd7b3ef4b72749c1c8ba094dd444f5f7093",
     "config_sha256": "3827475793323438f6ce53007c336a237aa3ba1ba1b61252aa63fab416bae069",
     "device_index": 6
-  }
+  },
+  "fingerprint_scope": "text sha256, valid-token counts, and padded-position counts per group, collected in original sample order from a separately rebuilt loader/tokenizer; this is not tensor-level verification of the actual model inputs consumed by the timed steps"
 }

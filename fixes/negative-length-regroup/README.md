@@ -28,6 +28,15 @@ held-out retrieval metrics were neutral, while deterministic 30-update parameter
 accumulated small shape-dependent differences. Broader training/evaluation and
 hardware counters remain outstanding; do not enable this in production yet.
 
+The round-70 numeric replay closes the precision review of this crop path on
+the original optimizer step 4: forward embeddings and cross-entropy logits are
+bitwise identical to native on the archived window, accumulated gradients stay
+within the bf16 re-rounding floor, and the one AdamW update differs from
+native by at most one bf16 ulp on one embedding table (post-update parameters
+`5.8e-05` relative L2). See
+[validation](reports/validation.md#original-optimizer-step-4-numeric-replay)
+for the corrected harness and the per-item verdicts.
+
 ## Performance answer
 
 | workload | timing method | baseline | corrected crop | delta | evidence |

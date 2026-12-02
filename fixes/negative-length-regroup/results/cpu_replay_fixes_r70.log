@@ -1,0 +1,12 @@
+# r70 CPU checks for the corrected replay harness (test_replay_fixes_cpu.py)
+# host: PPU dev box, torch 2.11.0
+# generated: 2026-12-02T02:57:29Z
+
+adamw restore: old path mutated steps = True (steps seen [4.0, 5.0, 6.0]); new path steps [[4.0], [4.0], [4.0]], identical updates = True
+structure: independent records -> 0 violations; aliased records -> 5 violations
+worst columns: [{'column': 5, 'query': 1, 'negative_slot': 1, 'max_abs': 1.0}, {'column': 4, 'query': 1, 'negative_slot': 0, 'max_abs': 0.0}, {'column': 8, 'query': 2, 'negative_slot': 1, 'max_abs': 0.0}, {'column': 7, 'query': 2, 'negative_slot': 0, 'max_abs': 0.0}, {'column': 6, 'query': 2, 'negative_slot': None, 'max_abs': 0.0}, {'column': 2, 'query': 0, 'negative_slot': 1, 'max_abs': 0.0}]
+verdict: small-vs-zero-calibration pass=True (floor bound 0.0312); exact-zero pass=True; huge pass=False; at-calibration pass=True
+PASS: adamw_restore
+PASS: capture_structure
+PASS: worst_columns
+PASS: verdict_bounds

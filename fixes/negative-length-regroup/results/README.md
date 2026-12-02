@@ -44,8 +44,20 @@ original sample order.
 `issue13/negative_length_crop_numeric_replay_loader_step4_superseded.json` used
 the wrong loader window and is retained only as history.
 `issue13/negative_length_crop_numeric_replay_original_step4.json` is the
-authoritative same-snapshot numeric replay for original optimizer step 4
-(micro-batches 16–19) with native/native-repeat/candidate arms and forward-hook
-input/output signatures.
+superseded round-69 replay: its three arms shared one environment (the
+candidate never engaged the regroup branch), its capture records aliased one
+dictionary (720 duplicated rows, slot indices up to 17), and its AdamW
+snapshot was mutated in place across arms. Do not quote it.
+`issue13/negative_length_crop_numeric_replay_original_step4_r70.json` is the
+authoritative round-70 replay for original optimizer step 4 (micro-batches
+16-19, real BGE-M3 weights, explicit per-arm environments, independent
+per-micro records, isolated AdamW snapshots, position-level comparisons with
+documented tolerance verdicts).
+`issue13/negative_length_crop_numeric_replay_original_step4_randominit_r70.json`
+is the same harness on a random-initialized full-size model; harness
+validation only.
 `issue13/numeric_replay_provenance.json` records the exact config, script,
-result, command hashes, and original-environment audit.
+result, command hashes, the window-reproduction check, and the expanded
+original-environment audit (including the image tag recovered for the
+original `flagos-retrieval-bge` container).
+`cpu_replay_fixes_r70.log` archives the CPU checks for the corrected harness.
