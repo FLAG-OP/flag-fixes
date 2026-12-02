@@ -26,7 +26,7 @@ XPU-RT 5.13.0 / 分配器后端 `xpu native`）· 原始数据：[fix 的 result
   8B trainer 都不行。
 - **2026-12-01 复查更正**：上一条里的"集合通信卡死"是症状。卡死时设备上有 kernel 启动后不结束，驱动在内核
   日志里记为 `KL_XID_KERNEL_EXCEPTION`；它**单个 rank、一张卡**就能复现，别的租户的进程在其他卡上也有
-  同类记录——跨卡通信不是必要条件。11-26/27 那 14 次双卡超时没有现场和驱动记录，具体原因仍待确认。
+  同类记录——跨卡通信不是必要条件。11-26/27 的 14 次双卡运行中，部分出现超时或设备异常。由于缺少当时的现场和驱动记录，具体原因仍待确认。
   当天再试两卡验收 6 次，全部 0 步；当天单 rank 的卡死有一个运行时开关能缓解，两 rank 的没有。
   见"2026-12-01 复查"一节。
 - **2026-12-02 两卡验收跑通（带开关）**：机器没有重启，卡 0、1、7 仍处于故障状态（连约 50 MiB 的矩阵乘都
@@ -282,7 +282,10 @@ python3 tests/build_long_parquet.py --tokenizer-model "$RERANKER_MODEL" \
 
 # 2 卡平台形态：基线在第 3 步反向 OOM；修复树不带开关会在集合通信上卡死（F-P800-1），
 # 带 XPU_EVENT_KL3_ENABLE=0 在两张健康卡上跑完（2026-12-02）。--min-steps 7 跑完该子集的整个训练划分
-RERANKER_DATA=/path/to/long PYTHONPATH="$TARGET" XPU_EVENT_KL3_ENABLE=0 python3 tests/e2e_reranker_train.py \
+# 选两张已确认健康且空闲的卡。当天的基线和修复版均使用物理卡 5、6。
+RERANKER_CARDS=5,6
+CUDA_VISIBLE_DEVICES="$RERANKER_CARDS" XPU_VISIBLE_DEVICES="$RERANKER_CARDS" \
+    RERANKER_DATA=/path/to/long PYTHONPATH="$TARGET" XPU_EVENT_KL3_ENABLE=0 python3 tests/e2e_reranker_train.py \
     --nproc 2 --parallel fsdp2 --master-dtype fp32 --batch 32 --min-steps 3 --no-save --timeout 900
 
 # 最小的单卡计算检查（2026-12-02；区分故障卡：正常约 0.1 秒，故障卡 60 秒内出不来）
