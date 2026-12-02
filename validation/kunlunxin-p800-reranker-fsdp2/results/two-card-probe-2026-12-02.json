@@ -1,0 +1,113 @@
+{
+ "date": "2026-12-02",
+ "window": "09:28-09:31",
+ "executor": "AI agent, automated, no human review",
+ "script": "fixes/reranker-last-token-logits/tests/probe_bkcl_collectives.py --iters 50 (400 collective pairs per rank)",
+ "launcher": "torch.distributed.run --standalone --nproc_per_node=2 under a 60 s limit, cleanup by job id",
+ "probe_runs": [
+  {
+   "name": "probe2_plain",
+   "cards": "5,6",
+   "world_size": 2,
+   "XPU_EVENT_KL3_ENABLE": null,
+   "returncode": -9,
+   "timed_out": true,
+   "elapsed_s": 60.3,
+   "completed": false,
+   "done_line": null
+  },
+  {
+   "name": "probe2_switch",
+   "cards": "5,6",
+   "world_size": 2,
+   "XPU_EVENT_KL3_ENABLE": "0",
+   "returncode": 0,
+   "timed_out": false,
+   "elapsed_s": 9.1,
+   "completed": true,
+   "done_line": "DONE 50 iterations (400 collective pairs per rank, world size 2) in 4.5 s; every collective completed; exit 0"
+  },
+  {
+   "name": "sw_35_a",
+   "cards": "3,5",
+   "world_size": 2,
+   "XPU_EVENT_KL3_ENABLE": "0",
+   "returncode": 0,
+   "timed_out": false,
+   "elapsed_s": 7.9,
+   "completed": true,
+   "done_line": "DONE 50 iterations (400 collective pairs per rank, world size 2) in 3.3 s; every collective completed; exit 0"
+  },
+  {
+   "name": "sw_35_b",
+   "cards": "3,5",
+   "world_size": 2,
+   "XPU_EVENT_KL3_ENABLE": "0",
+   "returncode": 0,
+   "timed_out": false,
+   "elapsed_s": 8.1,
+   "completed": true,
+   "done_line": "DONE 50 iterations (400 collective pairs per rank, world size 2) in 3.4 s; every collective completed; exit 0"
+  },
+  {
+   "name": "sw_56_b",
+   "cards": "5,6",
+   "world_size": 2,
+   "XPU_EVENT_KL3_ENABLE": "0",
+   "returncode": 0,
+   "timed_out": false,
+   "elapsed_s": 9.1,
+   "completed": true,
+   "done_line": "DONE 50 iterations (400 collective pairs per rank, world size 2) in 4.5 s; every collective completed; exit 0"
+  },
+  {
+   "name": "plain_36",
+   "cards": "3,6",
+   "world_size": 2,
+   "XPU_EVENT_KL3_ENABLE": null,
+   "returncode": -9,
+   "timed_out": true,
+   "elapsed_s": 60.3,
+   "completed": false,
+   "done_line": null
+  }
+ ],
+ "probe_summary": [
+  {
+   "cards": "5,6",
+   "switch": false,
+   "runs": 1,
+   "completed": 0
+  },
+  {
+   "cards": "5,6",
+   "switch": true,
+   "runs": 1,
+   "completed": 1
+  },
+  {
+   "cards": "3,5",
+   "switch": true,
+   "runs": 1,
+   "completed": 1
+  },
+  {
+   "cards": "3,5",
+   "switch": true,
+   "runs": 1,
+   "completed": 1
+  },
+  {
+   "cards": "5,6",
+   "switch": true,
+   "runs": 1,
+   "completed": 1
+  },
+  {
+   "cards": "3,6",
+   "switch": false,
+   "runs": 1,
+   "completed": 0
+  }
+ ]
+}

@@ -1,0 +1,176 @@
+# Stacks captured while the device was stuck (2026-12-01, py-spy dump on the live processes)
+#
+# Host: KunlunXin P800 OAM node, torch 2.9.0+cu129 (torch_xmlir), XCCL "101c420", XPU-RT 5.13.0.
+# Three forms of the same stall.  In every one of them the card that is not idle shows
+# 100 % utilisation at about 100 W and its host thread waits for the device; the frames without
+# symbols (libxpucuda.so.515.58.kunlun) are the busy loop inside xpu_wait.
+
+================================================================================
+A. Two-rank trainer, fixed tree, batch 32, long-document subset, cards 0,1 -- stall during
+   FSDP init ("H3", 120 s after the last progress marker; identical in "H2" and "H4")
+--------------------------------------------------------------------------------
+xpu-smi at the time:   card 0  19038 MiB  util   0 %   95 W   (rank 0: init finished)
+                       card 1   1274 MiB  util 100 %   99 W   (rank 1: about six blocks in)
+process state:         rank 0  main thread S (inet_csk_accept),   0 % CPU
+                       rank 1  main thread R (running),         99.9 % CPU
+
+
+--- rank 0: python, main thread
+Thread 779658 (idle): "MainThread"
+    all_gather_into_tensor (torch/distributed/distributed_c10d.py:4049)
+    wrapper (torch/distributed/c10d_logger.py:81)
+    __call__ (torch/distributed/fsdp/_fully_shard/_fsdp_collectives.py:89)
+    foreach_all_gather (torch/distributed/fsdp/_fully_shard/_fsdp_collectives.py:275)
+    decorate_context (torch/utils/_contextlib.py:120)
+    unshard (torch/distributed/fsdp/_fully_shard/_fsdp_param_group.py:331)
+    pre_forward (torch/distributed/fsdp/_fully_shard/_fsdp_param_group.py:438)
+    _pre_forward (torch/distributed/fsdp/_fully_shard/_fsdp_state.py:248)
+    _fn (torch/_dynamo/eval_frame.py:1044)
+    fsdp_hook_wrapper (torch/distributed/fsdp/_fully_shard/_fsdp_state.py:62)
+    inner (torch/nn/modules/module.py:1808)
+    _call_impl (torch/nn/modules/module.py:1881)
+    _wrapped_call_impl (torch/nn/modules/module.py:1775)
+    reranker_batch (losses/retrieval.py:105)
+    reranker_loss (losses/retrieval.py:124)
+    loss_for_batch (losses/retrieval.py:167)
+    train_epoch (train_retrieval.py:622)
+    train (train_retrieval.py:1205)
+    main (train_retrieval.py:1321)
+    main (_e2e_trainer_entry.py:91)
+    <module> (_e2e_trainer_entry.py:116)
+
+--- rank 1: python, main thread
+Thread 779659 (active): "MainThread"
+    _move_states_to_device (torch/distributed/fsdp/_fully_shard/_fsdp_init.py:242)
+    fully_shard (torch/distributed/fsdp/_fully_shard/_fully_shard.py:223)
+    wrapper (torch/distributed/_composable/contract.py:150)
+    apply_fsdp2 (parallel.py:400)
+    train (train_retrieval.py:1134)
+    main (train_retrieval.py:1321)
+    main (_e2e_trainer_entry.py:91)
+    <module> (_e2e_trainer_entry.py:116)
+
+--- rank 1: native, main thread, innermost 16 frames
+    Thread 779659 (active): "MainThread"
+    pthread_mutex_unlock (libc.so.6)
+    0x77bc280a4e11 (libxpucuda.so.515.58.kunlun)
+    0x77bc280a4e45 (libxpucuda.so.515.58.kunlun)
+    0x77bc280a509f (libxpucuda.so.515.58.kunlun)
+    0x77bc2806fc23 (libxpucuda.so.515.58.kunlun)
+    0x77bc2807099a (libxpucuda.so.515.58.kunlun)
+    0x77bc28070b8f (libxpucuda.so.515.58.kunlun)
+    0x77bc2805262b (libxpucuda.so.515.58.kunlun)
+    0x77bc280379ff (libxpucuda.so.515.58.kunlun)
+    0x77bc2810bd30 (libxpucuda.so.515.58.kunlun)
+    xpu_wait (libxpurt.so.12.9.1.kunlun)
+    xpytorch::xpu::api::do_host2device (torch_xmlir/libxdnn_pytorch.so)
+    torch_xmlir::XREHelper::copy_h2d_by_memcpy (torch_xmlir/libxpytorch.so)
+    torch_xmlir::copy_h2d_dtype_contiguous (torch_xmlir/_XMLIRC.cpython-310-x86_64-linux-gnu.so)
+    torch_xmlir::copy_h2d (torch_xmlir/_XMLIRC.cpython-310-x86_64-linux-gnu.so)
+
+   Reading: copy_h2d_by_memcpy -> do_host2device waits for the current stream before it issues
+   the copy (xpu_wait on the stream handle, then xpu_memcpy).  The wait never returns because
+   something rank 1 launched earlier on that card has not completed.  Rank 0 has nothing left
+   to wait for except rank 1: it sleeps in the first all-gather of the forward.
+
+================================================================================
+B. Two-rank BKCL probe (probe_bkcl_collectives.py, no model), cards 0,1 -- stall in the
+   communicator initialisation of the very first collective (25 s after start)
+--------------------------------------------------------------------------------
+xpu-smi at the time:   card 0   912 MiB  util   0 %   95 W
+                       card 1   902 MiB  util 100 %   99 W
+last probe output:     "all_gather_into_tensor 192946432 bf16 elements" (issued, never returned)
+
+
+--- rank on card 0 (idle): native, main thread, innermost 16 frames
+    Thread 806456 (idle): "MainThread"
+    recv (libc.so.6)
+    0x7e9051e9f197 (torch_xmlir/libbkcl.so)
+    baidu::xpu::bkcl::net_socket_all_gather (torch_xmlir/libbkcl.so)
+    0x7e9051e69d5a (torch_xmlir/libbkcl.so)
+    baidu::xpu::bkcl::init_rank (torch_xmlir/libbkcl.so)
+    torch_xmlir::kccl::XCCLComm::create (torch_xmlir/libxpytorch.so)
+    torch_xmlir::kccl::ProcessGroupXCCL::initXCCLComm (torch_xmlir/libxpytorch.so)
+    torch_xmlir::kccl::ProcessGroupXCCL::collective<torch_xmlir::kccl::ProcessGroupXCCL::_allgather_base(at::Tensor&, at::Tensor&, c10d::AllgatherOptions const&)::$_45, torch_xmlir::kccl::ProcessGroupXCCL::collective<torch_xmlir::kccl::ProcessGroupXCCL::_allgather_base(at::Tensor&, at::Tensor&, c10d::AllgatherOptions const&)::$_45>(at::Tensor&, at::Tensor&, torch_xmlir::kccl::ProcessGroupXCCL::_allgather_base(at::Tensor&, at::Tensor&, c10d::AllgatherOptions const&)::$_45, c10d::OpType, bool, char const*, bool)::{lambda(c10::cuda::CUDAStream&, c10::intrusive_ptr<torch_xmlir::kccl::ProcessGroupXCCL::WorkXCCL, c10::detail::intrusive_target_default_null_type<torch_xmlir::kccl::ProcessGroupXCCL::WorkXCCL> >&)#1}, torch_xmlir::kccl::ProcessGroupXCCL::collective<torch_xmlir::kccl::ProcessGroupXCCL::_allgather_base(at::Tensor&, at::Tensor&, c10d::AllgatherOptions const&)::$_45>(at::Tensor&, at::Tensor&, torch_xmlir::kccl::ProcessGroupXCCL::_allgather_base(at::Tensor&, at::Tensor&, c10d::AllgatherOptions const&)::$_45, c10d::OpType, bool, char const*, bool)::{lambda(c10::cuda::CUDAStream&, c10::intrusive_ptr<torch_xmlir::kccl::ProcessGroupXCCL::WorkXCCL, c10::detail::intrusive_target_default_null_type<torch_xmlir::kccl::ProcessGroupXCCL::WorkXCCL> >&)#2}> (torch_xmlir/libxpytorch.so)
+    torch_xmlir::kccl::ProcessGroupXCCL::_allgather_base (torch_xmlir/libxpytorch.so)
+    c10d::ops::(anonymous namespace)::_allgather_base_CUDA (libtorch_cpu.so)
+    c10::impl::make_boxed_from_unboxed_functor<c10::impl::detail::WrapFunctionIntoRuntimeFunctor_<std::tuple<at::Tensor, c10::intrusive_ptr<c10d::Work, c10::detail::intrusive_target_default_null_type<c10d::Work> > > (*)(at::Tensor&, at::Tensor&, c10::intrusive_ptr<c10d::ProcessGroup, c10::detail::intrusive_target_default_null_type<c10d::ProcessGroup> > const&, bool, long), std::tuple<at::Tensor, c10::intrusive_ptr<c10d::Work, c10::detail::intrusive_target_default_null_type<c10d::Work> > >, c10::guts::typelist::typelist<at::Tensor&, at::Tensor&, c10::intrusive_ptr<c10d::ProcessGroup, c10::detail::intrusive_target_default_null_type<c10d::ProcessGroup> > const&, bool, long> >, false>::call (libtorch_cpu.so)
+    torch::autograd::basicAutogradNotImplementedFallbackImpl (libtorch_cpu.so)
+    c10d::ProcessGroup::_allgather_base (libtorch_cpu.so)
+    pybind11::cpp_function::initialize<pybind11::cpp_function::cpp_function<c10::intrusive_ptr<c10d::Work, c10::detail::intrusive_target_default_null_type<c10d::Work> >, c10d::ProcessGroup, at::Tensor&, at::Tensor&, c10d::AllgatherOptions const&, pybind11::name, pybind11::is_method, pybind11::sibling, pybind11::arg, pybind11::arg, pybind11::arg_v, pybind11::call_guard<pybind11::gil_scoped_release> >(pybind11::name const, pybind11::is_method&, pybind11::sibling, pybind11::arg, pybind11::arg, pybind11::arg_v, pybind11::call_guard<pybind11::gil_scoped_release>)::{lambda(c10d::ProcessGroup*, at::Tensor&, at::Tensor&, c10d::AllgatherOptions const&)#1}, c10::intrusive_ptr<c10d::Work, c10::detail::intrusive_target_default_null_type<c10d::Work> >, c10d::ProcessGroup*, at::Tensor&, at::Tensor&, c10d::AllgatherOptions const&, pybind11::name, pybind11::is_method, pybind11::sibling, pybind11::arg, pybind11::arg, pybind11::arg_v, pybind11::call_guard<pybind11::gil_scoped_release> >(pybind11::cpp_function::cpp_function<c10::intrusive_ptr<c10d::Work, c10::detail::intrusive_target_default_null_type<c10d::Work> >, c10d::ProcessGroup, at::Tensor&, at::Tensor&, c10d::AllgatherOptions const&, pybind11::name, pybind11::is_method, pybind11::sibling, pybind11::arg, pybind11::arg, pybind11::arg_v, pybind11::call_guard<pybind11::gil_scoped_release> >(pybind11::name const, pybind11::is_method&, pybind11::sibling, pybind11::arg, pybind11::arg, pybind11::arg_v, pybind11::call_guard<pybind11::gil_scoped_release>)::{lambda(c10d::ProcessGroup*, at::Tensor&, at::Tensor&, c10d::AllgatherOptions const&)#1}, c10::intrusive_ptr<c10d::Work, c10::detail::intrusive_target_default_null_type<c10d::Work> > (*)(c10d::ProcessGroup*, at::Tensor&, at::Tensor&, c10d::AllgatherOptions const&), pybind11::name const, pybind11::is_method&, pybind11::sibling, pybind11::arg, pybind11::arg, pybind11::arg_v, pybind11::call_guard<pybind11::gil_scoped_release>)::{lambda(pybind11::detail::function_call&)#1}::_FUN (libtorch_python.so)
+    pybind11::cpp_function::dispatcher (libtorch_python.so)
+
+--- rank on card 1 (active): native, main thread, innermost 16 frames
+    Thread 806457 (active): "MainThread"
+    0x78cdcf870b76 (libxpucuda.so.515.58.kunlun)
+    0x78cdcf842203 (libxpucuda.so.515.58.kunlun)
+    0x78cdcf82b180 (libxpucuda.so.515.58.kunlun)
+    0x78cdcf8eeb30 (libxpucuda.so.515.58.kunlun)
+    0x78cdcf00d165 (libxpurt.so.12.9.1.kunlun)
+    xpu_free (libxpurt.so.12.9.1.kunlun)
+    baidu::xpu::bkcl::kl3::init_device_param (torch_xmlir/libbkcl.so)
+    0x78cc9b476834 (torch_xmlir/libbkcl.so)
+    0x78cc9b468bac (torch_xmlir/libbkcl.so)
+    baidu::xpu::bkcl::init_rank (torch_xmlir/libbkcl.so)
+    torch_xmlir::kccl::XCCLComm::create (torch_xmlir/libxpytorch.so)
+    torch_xmlir::kccl::ProcessGroupXCCL::initXCCLComm (torch_xmlir/libxpytorch.so)
+    torch_xmlir::kccl::ProcessGroupXCCL::collective<torch_xmlir::kccl::ProcessGroupXCCL::_allgather_base(at::Tensor&, at::Tensor&, c10d::AllgatherOptions const&)::$_45, torch_xmlir::kccl::ProcessGroupXCCL::collective<torch_xmlir::kccl::ProcessGroupXCCL::_allgather_base(at::Tensor&, at::Tensor&, c10d::AllgatherOptions const&)::$_45>(at::Tensor&, at::Tensor&, torch_xmlir::kccl::ProcessGroupXCCL::_allgather_base(at::Tensor&, at::Tensor&, c10d::AllgatherOptions const&)::$_45, c10d::OpType, bool, char const*, bool)::{lambda(c10::cuda::CUDAStream&, c10::intrusive_ptr<torch_xmlir::kccl::ProcessGroupXCCL::WorkXCCL, c10::detail::intrusive_target_default_null_type<torch_xmlir::kccl::ProcessGroupXCCL::WorkXCCL> >&)#1}, torch_xmlir::kccl::ProcessGroupXCCL::collective<torch_xmlir::kccl::ProcessGroupXCCL::_allgather_base(at::Tensor&, at::Tensor&, c10d::AllgatherOptions const&)::$_45>(at::Tensor&, at::Tensor&, torch_xmlir::kccl::ProcessGroupXCCL::_allgather_base(at::Tensor&, at::Tensor&, c10d::AllgatherOptions const&)::$_45, c10d::OpType, bool, char const*, bool)::{lambda(c10::cuda::CUDAStream&, c10::intrusive_ptr<torch_xmlir::kccl::ProcessGroupXCCL::WorkXCCL, c10::detail::intrusive_target_default_null_type<torch_xmlir::kccl::ProcessGroupXCCL::WorkXCCL> >&)#2}> (torch_xmlir/libxpytorch.so)
+    torch_xmlir::kccl::ProcessGroupXCCL::_allgather_base (torch_xmlir/libxpytorch.so)
+    c10d::ops::(anonymous namespace)::_allgather_base_CUDA (libtorch_cpu.so)
+
+   Reading: both are inside bkcl::init_rank.  One rank is already in the bootstrap
+   (net_socket_all_gather -> recv) waiting for the peer's message; the peer never gets there:
+   its kl3::init_device_param is blocked in xpu_free, waiting for its own card.  The same
+   site was captured in the two-rank trainer "H5" (cards 5,6) with the roles swapped.
+
+================================================================================
+C. Single-rank trainer (FSDP2, bf16 master, one card, no peer) -- two stall sites
+--------------------------------------------------------------------------------
+C1. "S2": first forward, before the first linear layer of the first block
+    (python: qwen3_reranker.py:118 -> checkpoint -> modeling_qwen3.py:200 -> linear -> apply)
+
+    Thread 786107 (active+gil): "MainThread"
+    pthread_mutex_lock (libc.so.6)
+    0x768899ea4dd2 (libxpucuda.so.515.58.kunlun)
+    0x768899ea4e45 (libxpucuda.so.515.58.kunlun)
+    0x768899ea509f (libxpucuda.so.515.58.kunlun)
+    0x768899e7017a (libxpucuda.so.515.58.kunlun)
+    0x768899e70917 (libxpucuda.so.515.58.kunlun)
+    0x768899e70b8f (libxpucuda.so.515.58.kunlun)
+    0x768899e5262b (libxpucuda.so.515.58.kunlun)
+    0x768899e379ff (libxpucuda.so.515.58.kunlun)
+    0x768899f0bd30 (libxpucuda.so.515.58.kunlun)
+    xpu_wait (libxpurt.so.12.9.1.kunlun)
+    baidu::xpu::api::Context::update_env (torch_xmlir/libxpu_blas.so)
+    baidu::xpu::api::Context::Context (torch_xmlir/libxpu_blas.so)
+    baidu::xpu::api::create_context (torch_xmlir/libxpu_blas.so)
+    hydra::HydraContext::get_xpu_context (libHydraCore.so)
+    hydra_xpu_ops::cast_bf16_to_fp16_template (libHydraOps.so)
+    hydra_xpu_ops::cast_bf16_to_fp16 (libHydraOps.so)
+    hydra_xpu_ops::SpecialState::initialize (libHydraOps.so)
+    hydra_xpu_ops::stateful::TensorState::value (libHydraOps.so)
+    pybind11::cpp_function::initialize<hydra_xpu_ops::register_state_module(pybind11::module_&)::{lambda(hydra_xpu_ops::stateful::TensorState&)#1} const&, std::optional<at::Tensor>, hydra_xpu_ops::stateful::TensorState&, >(hydra_xpu_ops::register_state_module(pybind11::module_&)::{lambda(hydra_xpu_ops::stateful::TensorState&)#1} const&, std::optional<at::Tensor> (*)(hydra_xpu_ops::stateful::TensorState&), const&)::{lambda(pybind11::detail::function_call&)#1}::__invoke (libHydraOps.so)
+    pybind11::cpp_function::dispatcher (libHydraOps.so)
+
+    Reading: the vendor linear creates an XPU context on first use; Context::update_env
+    calls xpu_wait and never comes back.  Again the wait is where the stall shows, not
+    where it starts.
+
+C2. "S4": first backward, kernel trace on (XPUAPI_DEBUG=2).  Python stack:
+     _engine_run_backward (torch/autograd/graph.py:841)
+     backward (torch/autograd/__init__.py:354)
+     train_epoch (train_retrieval.py:631)
+   Last dispatched calls in the trainer log (nothing follows the reduce-scatter):
+
+     [XDNN_TRACE_BEGIN] cast
+     [XDNN_TRACE_END] cast
+     xdnn_pytorch_add_tensor(api::kXPU3, {{32, 316, 4096}, {1294336, 4096, 1}, kbfloat16, "GM_0", Default, 0}, {{32, 316, 4096}, {1294336, 4096, 1}, kbfloa
+     [XDNN_TRACE_BEGIN] add_tensor
+     [XDNN_TRACE_END] add_tensor
+     xdnn_pytorch_chunk_cat(api::kXPU3, {{{4096, 4096}, {4096, 1}, kbfloat16, "GM", Default, 0}, {{1024, 4096}, {4096, 1}, kbfloat16, "GM", Default, 0}, {{
+     gtest_bkcl_reduce_scatter<bf16>(api::kXPU3, /*ctx*/0x7d6620159280, /*seqid*/2, /*src*/GM, /*dst*/GM, /*op*/sum, /*cnt*/192946432, /*rank*/0, /*nranks*
+
+   Reading: the gradient reduce-scatter of the first step -- one rank, a local copy -- is the
+   last kernel dispatched and it never completes.  With XPU_EVENT_KL3_ENABLE=0 the same
+   single-rank trainer finished 5 steps plus validation twice in about 42 s.
+

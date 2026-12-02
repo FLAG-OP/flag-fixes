@@ -121,8 +121,39 @@ validation:
     为 1200。另修掉 FSDP2 launcher 作业日志与调用者重定向同名时被截断的问题（改名为 .torchrun.log）。
   - 第三轮修订后在干净提交 ce3bdfd 上重跑 flag-fixes verify：passed=true、7/7 rc=0、source_dirty=false，
     记录于 results/verify-2026-11-28-r2.json。
-  - hardware_status 保持 unverified：平台 2 卡整模型验收未完成；deployable=false、
-    owner=null。
+  - 2026-12-01 复查平台阻断 F-P800-1：两卡验收当天再试 6 次全部 0 步。抓卡死现场的调用栈并做最小复现后
+    确认，它是设备侧的 kernel 异常（驱动在内核日志里记 KL_XID_KERNEL_EXCEPTION、noc idle 超时），单个
+    rank、一张卡就能复现——单卡已复现同类设备异常，跨卡通信不是必要条件；11-26/27 的 14 次双卡运行中，
+    部分出现超时或设备异常。当时的驱动记录已无法回查，具体原因仍待确认；别的租户的进程在这台节点的其他卡上也有同类记录。单 rank 的
+    卡死可用 XPU_EVENT_KL3_ENABLE=0 缓解（探针 6/6、单 rank 训练器 2/2），两 rank 的当天没有找到可用开关。
+    对本 fix 的影响：补丁与单卡验证不受影响（单卡端到端当天重测通过），两卡整模型验收继续 not-run。
+    证据与经过见 validation/kunlunxin-p800-reranker-fsdp2。
+  - 2026-12-02 单卡复查（8 张卡逐张，原始数据 validation/kunlunxin-p800-reranker-fsdp2/results/card-health-2026-12-02.json）：
+    声明的单卡端到端命令与等价性脚本在卡 2、3、4、5、6 上全部通过，loss、每步显存峰值和逐例误差数字与 11 月的
+    记录一致，各卡之间也一致；卡 0、1、7 上连不建进程组的等价性脚本都卡死（每张卡 4–5 次，每次对应一条内核日志
+    异常）。09:23 用 tests/tiny_compute.py（两张 2048×2048 张量、300 次矩阵乘、一次同步，约 50 MiB）复测，结果相同：
+    健康卡 0.07–0.10 s 跑完，卡 0、1 没到第一次同步，卡 7 没出矩阵乘循环。单 rank 的集合通信（单 rank FSDP2 训练器、
+    纯集合通信探针）不带 XPU_EVENT_KL3_ENABLE=0 时在 5 张健康卡上全部卡死，带开关全部通过，5 张卡的 loss 一致。
+    同日 02:40 在卡 2 上、干净提交 92afb27 上重跑 verify：passed=true、7/7 rc=0，数值与 verify-2026-11-28-r2.json
+    一致（bench 耗时只有末位不同）。
+  - 2026-12-02 两卡验收（平台形态：2 卡 FSDP2、fp32 master、batch 32、max_grad_norm 1.0、真实权重、长文档子集；
+    卡 5、6；带 XPU_EVENT_KL3_ENABLE=0。当天两 rank 的纯集合通信探针带开关 4/4 通过、不带 0/2；12-01 带开关是 0/7）。
+    同一天、同两张卡、同样带开关：(a) 基线第 3 步反向 OOM——"Tried to allocate 11.57 GiB … 20.77 GiB is free …
+    71.66 GiB is allocated by PyTorch"，exit 1，与平台记录逐项吻合，前两步 loss 与显存和 11-26 的记录一致；
+    (b) 修复树 3 步 + validation + test，exit 0（85 s），passed=true：前两步 loss 与基线相同、第 3 步与 11-27 的记录
+    相同（日志记录精度，6 位小数），train/val/test 0.462416/0.488784/0.514720；两个 rank 的每步峰值 allocated 相同
+    （76.26、84.41、84.41 GiB），reserved 峰值 rank 0 为 92.21、95.02、94.32 GiB（与 11-27 记录相差不超过 0.01 GiB）、
+    rank 1 为 92.18、94.99、93.28 GiB；(c) 修复树跑完该子集的整个训练划分（7 步，最后一步是不完整 batch）+
+    validation + test，exit 0，两次运行的逐步 loss 与显存相同，第 2–6 步每步峰值 allocated 84.41 GiB，
+    reserved 峰值最高 95.02 GiB。记录：results/e2e-fsdp2-2card-{base,fixed}-b32-longdoc-2026-12-02.*、
+    e2e-fsdp2-2card-fixed-b32-longdoc-7steps{,-run1}-2026-12-02.*（run1 请求了 12 步、划分只有 7 步，
+    launcher 因此判 passed=false，训练器本身 exit 0）。带开关的运行期间内核日志没有新记录。
+    边界：样本是一次基线、三次修复树；7 步的样本序列与 3 步不同（max_samples = batch × min_steps），两者的 loss
+    不可比；reserved 峰值离 96 GiB 只有约 1 GiB；更长训练、batch 16 / accum 2、吞吐都没测；不带开关的两卡运行
+    仍然卡死；XPU_EVENT_KL3_ENABLE=0 只是用户态规避，原因与副作用没有查。
+  - hardware_status 保持 unverified：2026-12-02 的两卡验收是在一台有 3 张故障卡的节点上、带运行时开关、
+    由 AI 代理自动执行的；按仓库约定（部署资格与硬件验证由平台验收和维护者审核决定），是否记为 passed
+    留给维护者判断。deployable=false、owner=null 不变。
   commands:
   - name: reranker-lmhead-dispatch
     script: tests/test_reranker_lmhead_dispatch.py
@@ -200,7 +231,9 @@ notes:
   PYTHONPATH=<target>/src 不存在但无害，命令 env 里用 PYTHONPATH={target}。
 - 修复不改打分语义：同一位置、同一权重，bf16 下分数与梯度逐位相同，fp32 权重下在
   1e-4 / 1e-3 以内，因此没有配置开关，也没有保留整序列 logits 的路径。
-- 代码路径与厂商无关；设备证据只覆盖 KunlunXin P800 单卡，backends 只登记 kunlunxin。
+- 代码路径与厂商无关；常规 `verify` 命令覆盖 KunlunXin P800 单卡，另有卡 5、6 在 XPU_EVENT_KL3_ENABLE=0 下的
+  双卡 FSDP2 端到端验收记录（2026-12-02：同日同卡的基线第 3 步 OOM、修复版跑完，见上文 evidence 与
+  results/e2e-fsdp2-2card-*-2026-12-02.*；它不是声明命令，也不改变 hardware_status），backends 只登记 kunlunxin。
   A100/PPU/昇腾上的显存收益与行为未实测。
 - 除 e2e 外的脚本自包含：按发布版 config.json 在设备上随机初始化同架构权重，
   不依赖 16 GB checkpoint；随机权重的 loss 数值本身无意义，两棵树在日志记录精度下一致
@@ -208,8 +241,9 @@ notes:
   repro 的碎片堆是构造的，用于在同一张卡上稳定复现"大请求 + 碎片"。
 - e2e 需要环境提供 RERANKER_MODEL（checkpoint 目录）与 RERANKER_DATA（T2Ranking
   triplet-15 parquet），缺失时 exit 2。声明的是单卡 bf16 DDP 形态并以 max_grad_norm=0
-  绕开厂商 clip_grad_norm_ 的约 35 GiB 临时张量；2 卡 FSDP2 形态在本机被 F-P800-1
-  阻断，未列为命令，尝试记录见 results/e2e-fsdp2-2card-*。
+  绕开厂商 clip_grad_norm_ 的约 35 GiB 临时张量；2 卡 FSDP2 形态需要两张空闲卡、长文档子集和
+  XPU_EVENT_KL3_ENABLE=0（不带它，本机两 rank 的集合通信卡死），未列为命令；2026-12-02 的验收记录见
+  results/e2e-fsdp2-2card-*-2026-12-02.*，此前的尝试见 results/e2e-fsdp2-2card-*。
 - 复现与等价性脚本需要一张 >= 90 GiB 的空闲卡；设备缺失时退出码 2，跳过不算通过。
 - launcher（_torchrun_job.py）：超时清理只对环境里带本作业 id 的进程发 SIGKILL，launcher 自身被
   外部终止时不做清理；可见设备只在有显式 CUDA_VISIBLE_DEVICES 时截断并镜像到 XPU_VISIBLE_DEVICES，
