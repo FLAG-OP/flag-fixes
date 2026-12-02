@@ -4,7 +4,7 @@
 平台形态（2 卡 FSDP2）的**基线失败已自然复现**；11-26/27 修复树在同一配置下被设备侧的 kernel
 卡死（F-P800-1）反复打断，没有一次干净退出；**2026-12-02 带 `XPU_EVENT_KL3_ENABLE=0` 在两张健康卡上
 完整跑通**（同日同卡的基线仍在第 3 步 OOM），详见"2 卡 FSDP2"一节。
-`hardware_status` 保持 `unverified`：两卡记录带运行时开关、由 AI 代理执行，是否记为 passed 由维护者判断。
+`hardware_status` 自 2026-12-02 记为 `passed`：维护者按归档数据审核（PR #14 评论 7332590264、7333071556）并确认 owner；两卡记录带运行时开关、由 AI 代理执行，这些边界照旧写明。同日完成一键安装、验证与回滚（见该节）。
 
 审阅修订（PR #11 评论 7210838015，2026-11-27）：两个 launcher、等价性脚本有改动并新增 launcher 自测，受影响的
 脚本都已重跑；改动、理由与证据见文末"审阅修订"一节。
@@ -19,9 +19,9 @@ E2E 入口的相对路径——受影响的脚本、管理工具的 `verify` 及
 
 | 项 | 值 |
 |---|---|
-| 执行日期 | 首轮 2026-11-26 20:22 – 2026-11-27 08:44；第一轮审阅修订后的重跑 2026-11-27 13:50 起；第二轮 2026-11-28 07:40 起；第三轮 2026-11-28 21:40 起；2026-12-02 02:02 起（8 张卡逐张的单卡复查）、09:23 起（两卡验收）（本机时间） |
+| 执行日期 | 首轮 2026-11-26 20:22 – 2026-11-27 08:44；第一轮审阅修订后的重跑 2026-11-27 13:50 起；第二轮 2026-11-28 07:40 起；第三轮 2026-11-28 21:40 起；2026-12-02 02:02 起（8 张卡逐张的单卡复查）、09:23 起（两卡验收）、10:55–11:03（一键安装、验证与回滚，卡 5）（本机时间） |
 | 执行者 | AI 代理自动执行，没有人工复核；全部命令与原始输出都在 `../results/` |
-| 机器 | KunlunXin P800 OAM ×8 节点（每卡 96 GiB），首轮用可见的 2 张卡，2026-12-02 的两卡验收用卡 5、6；同节点别的卡上有其他租户的负载（非本验证）；2026-12-02 复查时卡 0、1、7 处于故障状态（见平台记录） |
+| 机器 | KunlunXin P800 OAM ×8 节点（每卡 96 GiB），首轮用可见的 2 张卡，2026-12-02 的两卡验收用卡 5、6、一键安装后的 verify 用卡 5；同节点别的卡上有其他租户的负载（非本验证）；2026-12-02 复查时卡 0、1、7 处于故障状态（见平台记录） |
 | 驱动 / 运行时 | XPU-SMI 5.0.21.47 / XPU-RT 5.13.0；分配器后端 `xpu native` |
 | torch | 2.9.0+cu129（torch_xmlir shim：XMLIR dev+2026060515、XCCL 3.1.0.2；`torch.cuda.get_device_name` = "GPU"） |
 | transformers | 4.57.6 |
@@ -262,6 +262,36 @@ allocated / reserved，单位 GiB）：
 - 样本是一次基线、三次修复树，只在这一台节点的卡 5、6 上；不带开关的两卡运行仍然卡死；开关是用户态规避，
   原因与副作用没有查。
 
+### 一键安装、验证与回滚（2026-12-02，WORKFLOW 第 7 步）
+
+维护者审核后（PR #14 评论 7332590264、7333071556）清单翻转为 `owner: TruNcat3`、`status: active`、
+`deployable: true`、`hardware_status: passed`，提交为干净候选 `945f5cc`；工具要求可部署的本地 fix 目录已完整
+提交且没有未提交改动，所以试装从这个提交出发，输出全部写在仓库外。目标是一个独立的基线工作树（FlagScale
+`89f342e6` 的本地快照，0 个改动，无状态目录）；设备是一张 P800（卡 5）。原始输出在
+`../results/install-2026-12-02.json`（含逐条命令、退出码、stdout 原文、目标文件 sha256、状态目录与完整 transcript）
+与 `../results/verify-installed-2026-12-02.json`（verify 的 JSON 原文）。
+
+| 顺序 | 命令（`python3 -m flag_fixes --root <manager> …`） | exit | 关键输出 |
+|---|---|---|---|
+| 1 | `check reranker-last-token-logits --target <TARGET>` | 0 | fixes [reranker-last-token-logits]，目标 before `501470249c…` / after `dd34c0dd…`，deployable true，hardware_status [passed] |
+| 2 | `plan …`（同上） | 0 | 同上 |
+| 3 | `apply …` | 0 | `state: installed`，事务 `760f9ec4b82a44f5b95fb7f325be6921`，verification not-run |
+| — | 目标文件 sha256 | — | `dd34c0dd…`（= after）；状态目录：`760f9ec4…/`（备份）、`installed.json`、`lock` |
+| 4 | `status --target <TARGET>` | 0 | 1 个事务，files 的 before / after / backup 与清单一致，drift []，recovery_required false |
+| 5 | `verify … --target <TARGET> --python <device python>`（`CUDA_VISIBLE_DEVICES=5`） | 0（512 s） | passed，7/7 rc=0，source_commit `945f5cc`，source_dirty false；数值与 verify-2026-11-28-r2.json 一致（单卡 e2e 的 loss 与每步显存、等价性逐例、repro 行、bench 显存峰值） |
+| — | 目标文件 sha256 | — | 仍为 `dd34c0dd…`；管理仓库 0 个改动 |
+| 6 | `rollback --target <TARGET>` | 0 | `state: rolled-back`，事务 `760f9ec4…` |
+| — | 目标文件 sha256 | — | `501470249c…`（= before） |
+| 7 | `status --target <TARGET>` | 0 | transactions []，drift []，recovery_required false；目标树 `git status` 只剩 `?? .flag-fixes-state/` |
+
+说明：
+- 第一次试装（10:54）在 apply 之后中断——试装脚本的日志函数在 `set -u` 下少传了一个参数，工具的 check / plan /
+  apply 都是 exit 0（事务 `b94ad7a4…`）。回滚（state rolled-back，sha256 回到 before，status 为空）、重建目标树后
+  完整重跑；上表是重跑的记录，第一次的输出摘要放在 JSON 的 `attempt_1` 里。
+- 回滚后状态目录保留事务的备份子目录、`installed.json`（空列表）和 `lock`，这是工具的设计（文档要求不要手工删除）。
+- `verify` 里的 launcher 自测 48 项通过；单卡 e2e 仍是 DDP、bf16、batch 16、`max_grad_norm=0`（声明命令），不带运行时开关。
+- 全部由 AI 代理自动执行，没有人工复核；原始输出含本机绝对路径，未脱敏。
+
 ### 对阻断本身的探索（非本修复范围，供运行时层参考）
 
 | 探针 | 做法 | 结果 | 文件 |
@@ -367,6 +397,7 @@ verify 只输出 JSON 测试结果，不提升 `hardware_status`；上面的设�
 |---|---|
 | 平台 2 卡 FSDP2 整模型验收的其余部分（不带开关的运行；batch 16 / accum 2；更长训练；吞吐） | 2026-12-02 带开关的 batch 32 验收已跑通（3 步，以及整个划分 7 步，见"2026-12-02 两卡验收"）；不带开关的两 rank 集合通信仍卡死（当天探针 0/2），其余形态没有测 |
 | P800 配置回到 batch 32 或 accum=2 的余量评估 | 同上；需平台环境实测后再改 `qwen3_reranker_p800.yaml` |
+| 审阅者在 P800 上独立复跑安装与验证 | 审阅依据归档数据（PR #14 评论 7333071556），未复跑；命令见 README 的"怎么用"一节 |
 | A100 / PPU / 昇腾上的显存收益 | 无设备 |
 | 评测入口 `evaluate_retrieval.py` 的推理显存 | 未测 |
 | 只设 `XPU_VISIBLE_DEVICES`（不设 CUDA 列表）时 trainer 的启动 | 本机 torch_xmlir 栈在 import 阶段失败（Python 侧 `device_count()` = 8、运行时侧 2 张卡），是厂商栈的行为；launcher 只保证不崩溃、如实透传。未在本修复处理 |
