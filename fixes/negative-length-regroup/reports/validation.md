@@ -323,7 +323,9 @@ superseded revision; the round-70 script hash is recorded in
    max abs). Per-item verdicts, the first diverging tensor, and a per-tensor
    AdamW update summary are reported.
 7. Supports `--acceptance`: the JSON carries an `overall_acceptance` verdict
-   over the six mandatory items plus a non-finite check, and the process
+   over the eight mandatory items (six precision verdicts plus
+   forward-finiteness and label-expected checks, with non-finite values
+   failing their items outright), and the process
    exits non-zero (3) when any mandatory item fails. Without the flag the run
    is diagnostic and precision failures stay in the JSON while the exit code
    only reflects structural failures (2).
@@ -354,61 +356,84 @@ number below):
 - **Forward path is bitwise identical**: all 120 candidate negative-row
   embeddings and all four cross-entropy logits match native with max absolute
   difference 0.0; the four losses are exactly equal across all three arms
-  (`0.680566 / 0.835303 / 0.713574 / 0.764441`). With 0/1 right-padded masks,
+  (`0.680176 / 0.825000 / 0.722754 / 0.759949`). With 0/1 right-padded masks,
   cropping padded columns is numerically exact in the forward pass.
-- **Accumulated gradients**: candidate-vs-native flat max abs `2.93e-03`
-  (pre-clip) and `2.44e-04` (post-clip), relative L2 `0.43%` and `0.44%`,
-  within the 3.125% bf16 re-rounding floor; the same-snapshot native-repeat
-  calibration is bitwise zero on this card, so the floor bound applies. The
-  worst per-tensor gradient relative L2 is `2.99%`
-  (`backbone.encoder.layer.10.attention.self.key.bias`), also inside the
-  floor.
+- **Accumulated gradients**: candidate-vs-native flat max abs `3.91e-03`
+  (pre-clip) and relative L2 `0.44%`, within the 3.125% bf16 re-rounding
+  floor; the same-snapshot native-repeat calibration is bitwise zero on this
+  card, so the floor bound applies.
 - **AdamW parameter update (`after - before`)** — reported separately from
-  the post-update parameters. Of 391 parameter tensors, 212 have update
-  deltas that differ from native and 172 exceed the per-tensor 3.125% floor;
-  concatenated, the update deltas differ by `5.10%` relative L2 with max abs
+  the post-update parameters. Of 391 parameter tensors, 204 have update
+  deltas that differ from native and 160 exceed the per-tensor 3.125% floor;
+  concatenated, the update deltas differ by `5.13%` relative L2 with max abs
   `3.05e-05`. The worst single tensor is
-  `backbone.encoder.layer.8.attention.self.key.bias` at `71.1%` relative L2.
-  This verdict is reported as **fail** at the strict bound.
-  The top offenders show why the strict per-tensor bound is exceeded while
-  the perturbation is tiny: on every one of the ten worst tensors the native
-  update itself is only one to three bf16 quanta in total (for example
-  layer-8 `attention.self.key.bias`: native update max abs `3.05e-05`,
-  native update L2 norm `4.29e-05`), and every observed difference is an
-  exact bf16 quantum (`1.53e-05 = 2**-16` or `3.05e-05 = 2**-15`), i.e. the
-  pre-rounding update values straddled a bf16 storage-rounding boundary. The
-  full per-tensor table with native update norms and difference norms is in
-  `adamw_update_summary.top_offenders` in the JSON.
-- **Post-update parameters**: 212 of 391 tensors differ by at most one
-  quantum; the maximum per-tensor relative L2 is `7.8e-05`
-  (layer-3 `attention.self.value.bias`) and the concatenated relative L2 is
-  `1.4e-06`, far inside the floor. For training-objective scale, the
-  deterministic 30-update comparison above already shows this class of
-  shape-induced drift accumulating to `4.6e-05` max absolute difference with
-  train loss `0.740241` vs `0.740066`. No NaN/Inf gradients, deltas, or
-  parameters in any arm.
+  `backbone.encoder.layer.15.attention.self.query.bias` at `34.4%` relative
+  L2. This verdict is reported as **fail** at the strict bound.
+- **Post-update parameters**: 204 of 391 tensors differ; none exceeds the
+  per-tensor floor — maximum `4.9e-05` relative L2
+  (layer-22 `attention.self.value.bias`), concatenated `1.4e-06`. For
+  training-objective scale, the deterministic 30-update comparison above
+  already shows this class of shape-induced drift accumulating to `4.6e-05`
+  max absolute difference with train loss `0.740241` vs `0.740066`. No
+  NaN/Inf gradients, deltas, or parameters in any arm.
+- **Forward finiteness and labels are formal acceptance items**: every
+  captured embedding of all three arms, every cross-entropy logits tensor,
+  and every loss must be finite, and the CE labels must be equal across arms
+  and match the expected positive positions (`query * (1 + negative_slots)`).
+  Both items pass on this run. The summaries propagate non-finite rows into
+  every verdict, so a NaN in any compared group fails that item outright
+  instead of slipping through the numeric bound.
 - **Acceptance decision**: `overall_acceptance` is `false` with failed item
-  `adamw_delta` only; the acceptance-mode process exit code was 3. A
-  first acceptance run on the same card (the state reviewed at `45807da`)
-  failed the same single item with `209/161` tensors, `5.23%` flat relative
-  L2, and the worst tensor at layer 6 `attention.output.dense.bias`
-  (`26.18%`). Per-tensor exceed lists therefore move between runs while the
-  aggregate picture is stable — the underlying per-element differences are
-  one to two bf16 quanta whose rounding boundaries land on different
-  elements as device scheduling varies. Within one run, the unchanged native
-  path is bitwise self-consistent across arms (calibration zero); across
-  processes even native losses shift in the last digits, which is why the
-  report treats the within-run native-repeat calibration as the meaningful
-  noise measure. The CPU regression
-  `test_replay_fixes_cpu.py::check_acceptance_exit_code` pins the exit-code
-  behaviour for this exact outcome (capture success, `adamw_delta` failure:
-  acceptance exit 3, diagnostic exit 0, structural exit 2, all-pass exit 0).
+  `adamw_delta` only; the acceptance-mode process exit code was 3. Earlier
+  acceptance runs failed the same single item with different per-tensor
+  exceed lists (209/161 at `45807da`, 212/172 in the first round-71 rerun,
+  204/160 now; flat relative L2 `5.2%`/`5.1%`/`5.1%`; worst tensor
+  layer-6/layer-8/layer-15). Per-tensor exceed lists therefore move between
+  runs while the aggregate picture is stable. Within one run the unchanged
+  native path is bitwise self-consistent across arms (calibration zero);
+  across processes even native losses shift in the last digits, which is why
+  the report treats the within-run native-repeat calibration as the
+  meaningful noise measure. The CPU regression `test_replay_fixes_cpu.py`
+  pins the exit-code behaviour for the "capture success, `adamw_delta`
+  failure" outcome (acceptance exit 3, diagnostic exit 0, structural exit 2,
+  all-pass exit 0), the "NaN in a later comparison group" case (forward
+  verdict fails, exit 3), and the "finite values, misaligned labels" case
+  (`labels_expected` fails, exit 3).
 - A supplementary run with a random-initialized full-size BGE-M3
   (`negative_length_crop_numeric_replay_original_step4_randominit_r70.json`,
   acceptance exit code 3) shows the same forward-exactness and records the
   stricter case where gradient re-rounding also exceeds the zero-calibration
   floor (`token_type_embeddings` reduction). It is a harness validation, not
   model evidence.
+
+## Why the AdamW update deltas move: audit evidence, mechanism a hypothesis
+
+The earlier statement that the update differences are "bf16 storage rounding"
+is a **hypothesis**, not a verified mechanism. The round-72 run adds a fp64
+emulation audit (`ulp_audit` in the JSON) for one representative element of
+the worst update tensor of the run
+(`backbone.encoder.layer.15.attention.self.query.bias`, element 28):
+
+- the two arms' gradients at this element differ by `2.09e-07`; the fp64
+  emulated updates differ by `3.44e-08` — `0.0011` of one write-back quantum;
+- the ideal bf16 rounding of both pre-rounding results is the same value
+  `-0.005340576`;
+- the native arm actually writes exactly that ideal value, but the candidate
+  arm writes `-0.005371094` — one further quantum down, although the ideal
+  update would have kept the parameter at the same bf16 value.
+
+So the input-level differences are confirmed tiny (update magnitudes
+`1.5e-05`, cross-arm update difference `0.1%` of one quantum), but they are
+**not** explained by ideal bf16 rounding of the fp64 update: the candidate
+write-back moves a full quantum that the ideal path would not. The working
+hypothesis is that the backend optimizer applies the update through a
+lower-precision intermediate — the observed quanta `2**-16`/`2**-15` match an
+fp16 grid at these parameter magnitudes, not bf16's `2**-13` — and confirming
+that requires the backend update-path implementation; it stays open here.
+Whatever the mechanism, the effect on the training objective is bounded by
+the post-update comparison above (`4.9e-05` worst per-tensor relative L2,
+`1.4e-06` concatenated) and the 30-update deterministic drift already on
+record.
 
 Status is unchanged by this diagnostic: the fix remains
 `draft / deployable=false` and `hardware_status=unverified`; the strict-bound
@@ -431,7 +456,7 @@ python3 fixes/negative-length-regroup/tests/replay_original_step4_numeric.py \
 ```
 
 The acceptance-mode run and the CPU checks log their actual exit codes in
-[`results/issue13/replay_acceptance_r71.log`](../results/issue13/replay_acceptance_r71.log)
+[`results/issue13/replay_acceptance_r72.log`](../results/issue13/replay_acceptance_r72.log)
 (real weights 3, random-init 3, CPU checks 0).
 
 ## Install and rollback expectation

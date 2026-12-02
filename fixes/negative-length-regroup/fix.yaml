@@ -111,17 +111,22 @@ validation:
     16–19，valid tokens 与上游归档指纹一致（8,200/7,578/8,270/11,458）。
     判定（4×native-repeat 校准或 8×2^-8 bf16 地板，见 JSON tolerance_basis；
     验收模式 --acceptance 下任一必检项失败返回码 3）：120 行 embedding 与
-    4 份 logits/labels 与 native 逐位相同（loss 三臂完全相等）；累积梯度
-    pre-clip flat max_abs 2.93e-03、post-clip 2.44e-04，relative L2
-    0.43%/0.44%，最差单张量 2.99%，在 bf16 重舍入地板内；AdamW 更新量
-    after-before：391 张量中 212 个有差异、172 个超单张量地板，拼接
-    relative L2 5.10%，最差 layer-8 attention.self.key.bias 71.1%，全部
-    差值为精确 bf16 量化步长（2^-16/2^-15），native 更新量本身仅 1–3 个
-    量化步长——严格判定 fail；更新后参数 212 个有差异但 0 个超地板，
-    单张量最大 7.8e-05、拼接 1.4e-06。同卡首次验收运行（45807da，复审
-    所引）为 209/161、5.23%、最差 layer-6 attention.output.dense.bias
-    26.18%：逐张量超限名单随运行波动，聚合结论稳定（前向逐位一致、
-    仅 adamw_delta 严格判定失败）。无 NaN/Inf。fix 保持 draft /
+    4 份 logits/labels 与 native 逐位相同（loss 三臂完全相等）；三臂
+    embedding/logits/loss 有限性与 labels 预期位置为正式必检项（非有限值
+    直接判失败，r72 复审 7334976008 的漏判修复）；累积梯度 pre-clip flat
+    max_abs 3.91e-03、relative L2 0.44%，在 bf16 重舍入地板内；AdamW 更新量
+    after-before：391 张量中 204 个有差异、160 个超单张量地板，拼接
+    relative L2 5.13%，最差 layer-15 attention.self.query.bias 34.4%——
+    严格判定 fail；更新后参数 204 个有差异但 0 个超地板，单张量最大
+    4.9e-05、拼接 1.4e-06。fp64 仿真审计（ulp_audit）：两臂该元素更新量
+    仅差 0.0011 个写回量子、理想 bf16 舍入相同，但候选实际写回多移一个
+    量子（native 写回与理想舍入一致、candidate 不一致）——"bf16 存储
+    舍入"仅为假设，观察到的量化步长 2^-16/2^-15 与 fp16 网格吻合而非
+    bf16 的 2^-13，机制需后端实现确认，保持 open。跨运行波动：45807da
+    首次验收（复审所引）209/161、5.23%、最差 layer-6
+    attention.output.dense.bias 26.18%；r71 212/172、5.10%、layer-8
+    71.1%；本轮 204/160、5.13%、layer-15 34.4%——仅 adamw_delta 一项
+    失败，聚合结论稳定（前向逐位一致）。无 NaN/Inf。fix 保持 draft /
     deployable=false，该严格界判定未主张为已验收。
   commands:
   - name: negative-length-regroup-regression

@@ -30,8 +30,9 @@ hardware counters remain outstanding; do not enable this in production yet.
 
 The round-70 numeric replay rebuilt the precision diagnostic for this crop
 path on the original optimizer step 4: forward embeddings and cross-entropy
-logits are bitwise identical to native on the archived window, and the round-71
-revision adds the per-tensor AdamW update summary plus an acceptance mode.
+logits are bitwise identical to native on the archived window, and the round-71/72
+revisions add the per-tensor AdamW update summary, an acceptance mode,
+and formal forward-finiteness and label checks.
 See
 [validation](reports/validation.md#original-optimizer-step-4-numeric-replay)
 for the corrected harness, the per-item verdicts, and the open strict-bound

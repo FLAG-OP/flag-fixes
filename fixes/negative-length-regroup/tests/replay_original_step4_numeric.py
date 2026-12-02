@@ -243,7 +243,12 @@ def compare_tensors(reference, candidate):
 
 
 def verdict_for(comparison, calibration):
-    """Compare one candidate-vs-native metric against its native-repeat bound."""
+    """Compare one candidate-vs-native metric against its native-repeat bound.
+
+    A comparison that involves non-finite values fails outright, regardless
+    of the numeric bounds: NaN would otherwise slip through the max-abs
+    comparison because every ordering against NaN is false.
+    """
 
     reference_max_abs = float(comparison.get("reference_max_abs", 0.0))
     comparison_relative_l2 = float(
@@ -251,6 +256,10 @@ def verdict_for(comparison, calibration):
     )
     calibration_relative_l2 = float(
         calibration.get("relative_l2", calibration.get("max_relative_l2", 0.0))
+    )
+    has_nonfinite = bool(comparison.get("nonfinite")) or any(
+        isinstance(value, float) and (math.isnan(value) or math.isinf(value))
+        for value in (comparison["max_abs"], comparison_relative_l2)
     )
     floor_abs = BF16_RELATIVE_FLOOR * max(reference_max_abs, 1e-12)
     bound_abs = max(
@@ -267,8 +276,10 @@ def verdict_for(comparison, calibration):
         "relative_l2_bound": bound_rel,
         "calibration_max_abs": calibration["max_abs"],
         "calibration_relative_l2": calibration_relative_l2,
+        "nonfinite": has_nonfinite,
         "pass": bool(
-            comparison["max_abs"] <= bound_abs
+            not has_nonfinite
+            and comparison["max_abs"] <= bound_abs
             and comparison_relative_l2 <= bound_rel
         ),
     }
@@ -281,6 +292,8 @@ MANDATORY_VERDICT_ITEMS = (
     "post_clip_gradients",
     "adamw_delta",
     "post_adamw_parameters",
+    "forward_finiteness",
+    "labels_expected",
 )
 
 
@@ -303,6 +316,132 @@ def overall_acceptance(verdicts, nonfinite_clean, mode):
         "failed_items": failed_items,
         "nonfinite_clean": bool(nonfinite_clean),
         "pass": bool(not failed_items and nonfinite_clean),
+    }
+
+
+def labels_acceptance(captured, queries, negative_slots):
+    """Verify cross-entropy labels across arms against the expected layout.
+
+    ``captured`` is a per-micro list of ``{arm: labels}`` dictionaries.
+    Labels must be identical across arms and must place the positive at
+    column ``query * (1 + negative_slots)`` for every query.
+    """
+
+    expected = torch.arange(queries) * (1 + negative_slots)
+    equal = True
+    match = True
+    for entry in captured:
+        labels = [
+            entry[mode]
+            for mode in ("native", "native_repeat", "candidate")
+        ]
+        for value in labels:
+            if value is None or not torch.equal(value, expected):
+                match = False
+        if not all(
+            bool(torch.equal(value, labels[0])) for value in labels
+        ):
+            equal = False
+    return {
+        "labels_equal_across_arms": bool(equal),
+        "labels_match_expected_arange": bool(match),
+        "pass": bool(equal and match),
+    }
+
+
+def bf16_rounding_audit(per_arm_inputs, hyperparameters):
+    """fp64 emulation of one AdamW element update, native vs candidate.
+
+    ``per_arm_inputs`` maps arm -> {theta0, grad, exp_avg, exp_avg_sq, step,
+    written} for a single representative element (all tensors, one value
+    each, except ``step``). The emulation reproduces the decoupled-weight-
+    decay AdamW update in float64 and reports the pre-rounding result next
+    to the value actually written back, rounded to the write-back dtype, so
+    a one-quantum write-back difference can be attributed to storage
+    rounding or not. The write-back dtype's grid step at the parameter
+    magnitude is reported alongside, because an observed quantum that does
+    not match that grid points at a different storage format downstream.
+    """
+
+    lr = float(hyperparameters["lr"])
+    weight_decay = float(hyperparameters["weight_decay"])
+    beta1 = float(hyperparameters["beta1"])
+    beta2 = float(hyperparameters["beta2"])
+    eps = float(hyperparameters["eps"])
+    per_arm = {}
+    for mode, inputs in per_arm_inputs.items():
+        theta0 = inputs["theta0"].double()
+        grad = inputs["grad"].double()
+        m_stored = inputs["exp_avg"].double()
+        v_stored = inputs["exp_avg_sq"].double()
+        stored_step = int(inputs["step"])
+        written = inputs["written"].double()
+        round_dtype = inputs["written"].dtype
+        finfo = torch.finfo(round_dtype)
+        # AdamW semantics: the stored state is the pre-update value; the
+        # optimizer increments the step, folds the current gradient into the
+        # moments, and then applies the bias-corrected update.
+        step_used = stored_step + 1
+        m_used = beta1 * m_stored + (1 - beta1) * grad
+        v_used = beta2 * v_stored + (1 - beta2) * grad * grad
+        m_hat = m_used / (1 - beta1**step_used)
+        v_hat = v_used / (1 - beta2**step_used)
+        delta_fp64 = lr * weight_decay * theta0 + lr * m_hat / (
+            v_hat.sqrt() + eps
+        )
+        theta_pre = theta0 - delta_fp64
+        rounded = theta_pre.to(round_dtype).double()
+        scale = float(theta0.abs())
+        per_arm[mode] = {
+            "stored_step": stored_step,
+            "step_used": step_used,
+            "theta_before": float(theta0),
+            "grad": float(grad),
+            "exp_avg": float(m_stored),
+            "exp_avg_sq": float(v_stored),
+            "update_pre_rounding_fp64": float(delta_fp64),
+            "theta_pre_rounding_fp64": float(theta_pre),
+            "rounding_of_pre": float(rounded),
+            "round_dtype": str(round_dtype),
+            "written_param": float(written),
+            "writeback_matches_rounded_pre": bool(
+                float(rounded) == float(written)
+            ),
+            "param_update_written": float(written - theta0),
+            "ulp_at_theta_before": (
+                math.ldexp(finfo.eps, math.floor(math.log2(scale)))
+                if scale > 0
+                else None
+            ),
+        }
+    native = per_arm.get("native", {})
+    candidate = per_arm.get("candidate", {})
+    cross_arm = None
+    if native and candidate:
+        pre_diff = abs(
+            candidate["theta_pre_rounding_fp64"]
+            - native["theta_pre_rounding_fp64"]
+        )
+        cross_arm = {
+            "grad_abs_diff": abs(candidate["grad"] - native["grad"]),
+            "update_pre_rounding_abs_diff": abs(
+                candidate["update_pre_rounding_fp64"]
+                - native["update_pre_rounding_fp64"]
+            ),
+            "theta_pre_rounding_abs_diff": pre_diff,
+            "written_abs_diff": abs(
+                candidate["written_param"] - native["written_param"]
+            ),
+            "pre_rounding_diff_in_quanta": (
+                pre_diff / native["ulp_at_theta_before"]
+                if native["ulp_at_theta_before"]
+                else None
+            ),
+        }
+    return {
+        "hyperparameters": hyperparameters,
+        "per_arm": per_arm,
+        "cross_arm": cross_arm,
     }
 
 
@@ -411,6 +550,10 @@ def summarize_tensor_comparison(items):
         "reference_max_abs": max(
             (item["reference_max_abs"] for item in items), default=0.0
         ),
+        "nonfinite": any(
+            item["nonfinite_reference"] or item["nonfinite_candidate"]
+            for item in items
+        ),
         "worst_abs_key": worst["key"] if worst else None,
         "worst_abs": worst["max_abs"] if worst else 0.0,
         "worst_relative_l2_key": worst_relative["key"] if worst_relative else None,
@@ -439,6 +582,10 @@ def summarize_row_comparison(items):
         ),
         "reference_max_abs": max(
             (item["reference_max_abs"] for item in items), default=0.0
+        ),
+        "nonfinite": any(
+            item["nonfinite_reference"] or item["nonfinite_candidate"]
+            for item in items
         ),
         "worst_abs_micro": worst["micro"] if worst else None,
         **(
@@ -828,6 +975,26 @@ def main() -> int:
                 name: parameter.detach().clone()
                 for name, parameter in model.named_parameters()
             }
+            param_before_cpu = {
+                name: parameter.detach().cpu().clone()
+                for name, parameter in model.named_parameters()
+            }
+            # AdamW inputs for the fp64 rounding audit: exp_avg/exp_avg_sq as
+            # they enter the step, per parameter.
+            state_before = {}
+            for name, parameter in model.named_parameters():
+                state = optimizer.state.get(parameter)
+                if state and "exp_avg" in state:
+                    step_value = state.get("step")
+                    state_before[name] = {
+                        "exp_avg": state["exp_avg"].detach().cpu().clone(),
+                        "exp_avg_sq": state["exp_avg_sq"].detach().cpu().clone(),
+                        "step": (
+                            float(step_value.item())
+                            if isinstance(step_value, torch.Tensor)
+                            else float(step_value)
+                        ),
+                    }
             optimizer.step()
             torch.cuda.synchronize(device)
             after_named = {
@@ -863,6 +1030,8 @@ def main() -> int:
             "post_clip_grads": post_clip_grads,
             "param_delta": deltas,
             "param_after": after_named,
+            "param_before": param_before_cpu,
+            "state_before": state_before,
             "records": records,
             "forward_calls": forward_calls,
         }
@@ -1126,9 +1295,28 @@ def main() -> int:
     # --- logits/labels ------------------------------------------------------
     logits_comparisons = []
     logits_calibration = []
-    labels_equal = True
+    labels_captured = []
+    for native_record, candidate_record, repeat_record in zip(
+        hidden_by_arm["native"]["records"],
+        hidden_by_arm["candidate"]["records"],
+        hidden_by_arm["native_repeat"]["records"],
+        strict=True,
+    ):
+        labels_captured.append(
+            {
+                "native": native_record["cross_entropy"]["labels"],
+                "native_repeat": repeat_record["cross_entropy"]["labels"],
+                "candidate": candidate_record["cross_entropy"]["labels"],
+            }
+        )
+    labels_verdict = labels_acceptance(
+        labels_captured, queries, negative_slots
+    )
+    labels_equal_across_arms = labels_verdict["labels_equal_across_arms"]
+    labels_match_expected_arange = labels_verdict[
+        "labels_match_expected_arange"
+    ]
     expected_labels = torch.arange(queries) * (1 + negative_slots)
-    labels_match_expected = True
     for micro, (native_record, candidate_record, repeat_record) in enumerate(
         zip(
             hidden_by_arm["native"]["records"],
@@ -1140,14 +1328,6 @@ def main() -> int:
         native_ce = native_record["cross_entropy"]
         candidate_ce = candidate_record["cross_entropy"]
         repeat_ce = repeat_record["cross_entropy"]
-        for ce in (native_ce, candidate_ce, repeat_ce):
-            if ce is not None and not torch.equal(ce["labels"], expected_labels):
-                labels_match_expected = False
-        labels_equal = (
-            labels_equal
-            and bool(torch.equal(native_ce["labels"], candidate_ce["labels"]))
-            and bool(torch.equal(native_ce["labels"], repeat_ce["labels"]))
-        )
         logits_comparisons.append(
             {
                 "micro": micro,
@@ -1244,6 +1424,67 @@ def main() -> int:
         flat(native_delta), flat(candidate_delta)
     )
 
+    # --- bf16 rounding audit on the worst update tensor ---------------------
+    ulp_audit = None
+    if adamw_items:
+        worst_delta = max(adamw_items, key=lambda item: item["relative_l2"])
+        audit_key = worst_delta["key"]
+        audit_element = int(worst_delta["flat_index_of_max_abs"])
+        group = optimizer.param_groups[0]
+        hyperparameters = {
+            "lr": group["lr"],
+            "weight_decay": group["weight_decay"],
+            "beta1": group["betas"][0],
+            "beta2": group["betas"][1],
+            "eps": group["eps"],
+        }
+        per_arm_inputs = {}
+        for mode in ("native", "native_repeat", "candidate"):
+            hidden = hidden_by_arm[mode]
+            state = hidden["state_before"].get(audit_key)
+            if state is None:
+                continue
+            per_arm_inputs[mode] = {
+                "theta0": hidden["param_before"][audit_key].reshape(-1)[audit_element],
+                "grad": hidden["post_clip_grads"][audit_key].reshape(-1)[audit_element],
+                "exp_avg": state["exp_avg"].reshape(-1)[audit_element],
+                "exp_avg_sq": state["exp_avg_sq"].reshape(-1)[audit_element],
+                "step": state["step"],
+                "written": hidden["param_after"][audit_key].reshape(-1)[audit_element],
+            }
+        ulp_audit = bf16_rounding_audit(per_arm_inputs, hyperparameters)
+        ulp_audit["tensor"] = audit_key
+        ulp_audit["element_flat"] = audit_element
+        ulp_audit["worst_per_tensor_relative_l2"] = worst_delta["relative_l2"]
+
+    # --- forward finiteness and labels: mandatory acceptance items ----------
+    def arm_forward_finite(mode):
+        checks = {
+            "model_call_embeddings": True,
+            "cross_entropy_logits": True,
+            "losses": True,
+        }
+        for record in hidden_by_arm[mode]["records"]:
+            for call in record["model_calls"]:
+                if not bool(torch.isfinite(call["embedding"]).all()):
+                    checks["model_call_embeddings"] = False
+            ce = record["cross_entropy"]
+            if ce is not None and not bool(torch.isfinite(ce["logits"]).all()):
+                checks["cross_entropy_logits"] = False
+        if not all(
+            math.isfinite(value) for value in hidden_by_arm[mode]["losses"]
+        ):
+            checks["losses"] = False
+        return checks
+
+    forward_finiteness = {
+        mode: arm_forward_finite(mode)
+        for mode in ("native", "native_repeat", "candidate")
+    }
+    forward_finite_ok = all(
+        all(checks.values()) for checks in forward_finiteness.values()
+    )
+
     # --- verdicts ------------------------------------------------------------
     verdicts = {
         "embedding_rows": verdict_for(
@@ -1262,6 +1503,20 @@ def main() -> int:
         "post_adamw_parameters": verdict_for(
             post_adamw_summary, post_adamw_calibration_summary
         ),
+        "forward_finiteness": {
+            "pass": bool(forward_finite_ok),
+            "per_arm": forward_finiteness,
+        },
+        "labels_expected": {
+            "pass": bool(labels_verdict["pass"]),
+            "labels_equal_across_arms": labels_verdict[
+                "labels_equal_across_arms"
+            ],
+            "labels_match_expected_arange": labels_verdict[
+                "labels_match_expected_arange"
+            ],
+            "expected_labels": expected_labels.tolist(),
+        },
     }
     worst_logits_micro = logits_summary.get("worst_abs_micro")
     worst_logits_columns = None
@@ -1414,8 +1669,8 @@ def main() -> int:
             "all_token_ids_match": position_id_mismatches == 0,
         },
         "logits_comparison": {
-            "labels_equal_across_arms": labels_equal,
-            "labels_match_expected_arange": labels_match_expected,
+            "labels_equal_across_arms": labels_equal_across_arms,
+            "labels_match_expected_arange": labels_match_expected_arange,
             "per_micro": logits_comparisons,
             "summary": logits_summary,
             "calibration_summary": logits_calibration_summary,
@@ -1476,6 +1731,7 @@ def main() -> int:
         "adamw_update_summary": adamw_update_summary(
             adamw_items, post_adamw_items, adamw_comparison_flat
         ),
+        "ulp_audit": ulp_audit,
         "first_divergence": first_divergence,
         "critical_failures": critical_failures,
     }

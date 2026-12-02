@@ -1,7 +1,7 @@
 {
-  "schema_version": 3,
-  "purpose": "provenance for the round-71 acceptance-mode corrected original optimizer step 4 numeric replay",
-  "supersedes": "the r69/r70 revisions of this file; the superseded replay JSON (negative_length_crop_numeric_replay_original_step4.json) is retained as history",
+  "schema_version": 4,
+  "purpose": "provenance for the round-72 acceptance-mode corrected original optimizer step 4 numeric replay",
+  "supersedes": "the r69/r70/r71 revisions of this file; the superseded replay JSON (negative_length_crop_numeric_replay_original_step4.json) is retained as history",
   "flag_scale_baseline_commit": "89f342e690053e07dda845f1365089ec00464e09",
   "flag_scale_tree_provenance": {
     "source": "flagos-ai/FlagScale @ 89f342e690053e07dda845f1365089ec00464e09",
@@ -13,14 +13,14 @@
   "config_path": "tests/bge_m3_issue13_upstream.yaml",
   "config_sha256": "9cc07533dc30ef87679d01bce691791a2a775f5da2f0a8949a422fbfcce11497",
   "numeric_replay_script_path": "tests/replay_original_step4_numeric.py",
-  "numeric_replay_script_sha256": "4001b4503c85e700df4f6b58d4e69c5b4333e6227bb6e64bc5ae48b910305571",
+  "numeric_replay_script_sha256": "13b2658daa26f0cf2475932498457b9052bdb8222ef4b1887e3a08edfd7075c4",
   "cpu_check_script_path": "tests/test_replay_fixes_cpu.py",
-  "cpu_check_script_sha256": "6f6df4d3b9230b07a1963b6afc28285267e858c2d3d009f08fc4723ffd2e0d13",
+  "cpu_check_script_sha256": "9619fa9c986bd6769df542a24769632d1f3e8cfc67901e47e9586025ee9a9e9a",
   "cpu_check_log_path": "results/cpu_replay_fixes_r70.log",
   "numeric_replay_result_path": "results/issue13/negative_length_crop_numeric_replay_original_step4_r70.json",
-  "numeric_replay_result_sha256": "76f2c6e13a6e6f90b8ec560c248fe1fa93029a741d6938ab03ac25ddebabe4ec",
+  "numeric_replay_result_sha256": "a17eff26a2c0511318075073af3d238b3c88d0dce25f5d6c6f05672dab0fccc4",
   "randominit_replay_result_path": "results/issue13/negative_length_crop_numeric_replay_original_step4_randominit_r70.json",
-  "randominit_replay_result_sha256": "c3046e5e45d868ab260981f4fcaf5a2fb0c6cd9aacbe8b05d2260c711533ab96",
+  "randominit_replay_result_sha256": "1c655044ae234b324fcf606324df9b6cb807c63b23dded4f3a6fee4040889e40",
   "commands": {
     "numeric_replay_real_weights": "CUDA_VISIBLE_DEVICES=6 PYTHONPATH=<FlagScale-89f342e6-tree> FLAGSCALE_DEVICE=cuda python3 fixes/negative-length-regroup/tests/replay_original_step4_numeric.py --conf fixes/negative-length-regroup/tests/bge_m3_issue13_upstream.yaml --device 0 --warmup-steps 4 --target-step 4 --accum 4 --max-grad-norm 1.0 --acceptance --output fixes/negative-length-regroup/results/issue13/negative_length_crop_numeric_replay_original_step4_r70.json",
     "numeric_replay_randominit": "same command with CUDA_VISIBLE_DEVICES=7 and conf model_path pointing at /root/flag-fixes/.cache/ppu-test/model-random (full-size random-initialized BGE-M3, harness validation only)",
@@ -74,10 +74,20 @@
     "closest_environment": "ZW810E compatibility shim as cuda, Torch 2.11.0 PPU build, FlagScale baseline 89f342e6 tree, real BGE-M3 weights, triplet-15 shard reproducing the archived window",
     "consequence": "historical 2549/2531ms cumulative reduction remains unverified; the known image tag allows a maintainer with fleet or harbor access to restore the original environment and close issue 13's historical comparison"
   },
-  "acceptance_log_path": "results/issue13/replay_acceptance_r71.log",
+  "acceptance_log_path": "results/issue13/replay_acceptance_r72.log",
   "acceptance_exit_codes": {
     "real_weights": 3,
     "randominit": 3,
     "cpu_checks": 0
-  }
+  },
+  "acceptance_mandatory_items": [
+    "embedding_rows",
+    "cross_entropy_logits",
+    "pre_clip_gradients",
+    "post_clip_gradients",
+    "adamw_delta",
+    "post_adamw_parameters",
+    "forward_finiteness",
+    "labels_expected"
+  ]
 }

@@ -202,6 +202,8 @@ def check_acceptance_exit_code() -> bool:
             "relative_l2_bound": 0.03125,
         },
         "post_adamw_parameters": {"pass": True},
+        "forward_finiteness": {"pass": True},
+        "labels_expected": {"pass": True},
     }
     overall = replay.overall_acceptance(verdicts, True, "acceptance")
     exit_acceptance = replay.decide_exit_code([], overall, True)
@@ -226,6 +228,169 @@ def check_acceptance_exit_code() -> bool:
     return ok
 
 
+def check_forward_nonfinite_verdict() -> bool:
+    """Round-72 check: NaN in a later group must fail the forward verdict.
+
+    Review repro (7334976008): the reference is finite; the first comparison
+    group is identical; a later group's candidate holds NaN. The old summary
+    counted the non-finite row but `verdict_for` could still return pass.
+    Now the summary propagates `nonfinite`, the verdict fails, and the
+    acceptance decision fails with exit code 3.
+    """
+
+    ref = torch.randn(4, 8)
+    first = ref.clone()
+    later = ref.clone()
+    later[0, 0] = float("nan")
+    calib = replay.summarize_row_comparison(
+        [
+            {"micro": 0, **replay.compare_tensors(ref, ref.clone())},
+        ]
+    )
+    summary = replay.summarize_row_comparison(
+        [
+            {"micro": 0, **replay.compare_tensors(ref, first)},
+            {"micro": 1, **replay.compare_tensors(ref, later)},
+        ]
+    )
+    verdict = replay.verdict_for(summary, calib)
+    verdicts = {k: {"pass": True} for k in replay.MANDATORY_VERDICT_ITEMS}
+    verdicts["embedding_rows"] = verdict
+    overall = replay.overall_acceptance(verdicts, True, "acceptance")
+    exit_code = replay.decide_exit_code([], overall, True)
+    ok = (
+        summary["nonfinite"] is True
+        and verdict["nonfinite"] is True
+        and verdict["pass"] is False
+        and overall["failed_items"] == ["embedding_rows"]
+        and overall["pass"] is False
+        and exit_code == 3
+    )
+    print(
+        f"forward nonfinite: summary.nonfinite={summary['nonfinite']}, "
+        f"verdict pass={verdict['pass']}, failed={overall['failed_items']}, "
+        f"exit={exit_code}"
+    )
+    return ok
+
+
+def check_labels_misaligned_verdict() -> bool:
+    """Round-72 check: finite values with misaligned labels must fail.
+
+    queries=3 with 3 negative slots expects positives at columns 0/4/8.
+    Native and native-repeat carry those; the candidate's labels are shifted.
+    `labels_acceptance` must fail, the overall decision must name
+    `labels_expected`, and acceptance must exit 3. An aligned control passes.
+    """
+
+    expected = torch.tensor([0, 4, 8])
+    shifted = torch.tensor([1, 5, 9])
+    captured = [
+        {
+            "native": expected,
+            "native_repeat": expected,
+            "candidate": shifted,
+        },
+        {
+            "native": expected,
+            "native_repeat": expected,
+            "candidate": expected,
+        },
+    ]
+    verdict = replay.labels_acceptance(captured, 3, 3)
+    verdicts = {k: {"pass": True} for k in replay.MANDATORY_VERDICT_ITEMS}
+    verdicts["labels_expected"] = verdict
+    overall = replay.overall_acceptance(verdicts, True, "acceptance")
+    exit_code = replay.decide_exit_code([], overall, True)
+    ok = (
+        verdict["labels_match_expected_arange"] is False
+        and verdict["labels_equal_across_arms"] is False
+        and verdict["pass"] is False
+        and overall["failed_items"] == ["labels_expected"]
+        and exit_code == 3
+    )
+    aligned = replay.labels_acceptance(
+        [
+            {
+                "native": expected,
+                "native_repeat": expected,
+                "candidate": expected,
+            }
+        ],
+        3,
+        3,
+    )
+    ok = ok and aligned["pass"] is True
+    print(
+        f"labels misaligned: pass={verdict['pass']}, "
+        f"failed={overall['failed_items']}, exit={exit_code}; "
+        f"aligned control pass={aligned['pass']}"
+    )
+    return ok
+
+
+def check_bf16_rounding_audit() -> bool:
+    """Round-72 check: the fp64 audit reproduces a real AdamW write-back.
+
+    A real single-element torch AdamW (fp32) update is compared against the
+    audit's fp64 emulation: the emulated pre-rounding result must round to
+    exactly the value torch wrote back. A second arm with a slightly
+    different exp_avg then shows the pre-rounding difference and how the two
+    write-backs relate.
+    """
+
+    p = torch.nn.Parameter(torch.tensor([0.02], dtype=torch.float32))
+    optimizer = torch.optim.AdamW([p], lr=2e-5, weight_decay=0.01)
+    optimizer.state[p]["exp_avg"] = torch.tensor([1e-4])
+    optimizer.state[p]["exp_avg_sq"] = torch.tensor([1e-6])
+    optimizer.state[p]["step"] = torch.tensor(4.0)
+    grad = torch.tensor([1e-3])
+    p.grad = grad.clone()
+    before = p.detach().clone()
+    optimizer.step()
+    after = p.detach().clone()
+
+    inputs = {
+        "native": {
+            "theta0": before,
+            "grad": grad,
+            "exp_avg": torch.tensor([1e-4]),
+            "exp_avg_sq": torch.tensor([1e-6]),
+            "step": 4.0,
+            "written": after,
+        },
+        "candidate": {
+            "theta0": before,
+            "grad": grad,
+            "exp_avg": torch.tensor([1.0000001e-4]),
+            "exp_avg_sq": torch.tensor([1e-6]),
+            "step": 4.0,
+            "written": after,
+        },
+    }
+    hyper = {
+        "lr": 2e-5,
+        "weight_decay": 0.01,
+        "beta1": 0.9,
+        "beta2": 0.999,
+        "eps": 1e-8,
+    }
+    audit = replay.bf16_rounding_audit(inputs, hyper)
+    native_arm = audit["per_arm"]["native"]
+    ok = native_arm["writeback_matches_rounded_pre"] is True and (
+        native_arm["param_update_written"] == float(after - before)
+    )
+    print(
+        f"bf16 audit: torch fp32 write-back {native_arm['written_param']:.6e} "
+        f"reproduced by fp64 emulation: "
+        f"{native_arm['writeback_matches_rounded_pre']}; pre-rounding update "
+        f"{native_arm['update_pre_rounding_fp64']:.6e}; cross-arm "
+        f"pre-rounding diff {audit['cross_arm']['update_pre_rounding_abs_diff']:.3e}, "
+        f"written diff {audit['cross_arm']['written_abs_diff']:.3e}"
+    )
+    return ok
+
+
 def main() -> int:
     results = {
         "adamw_restore": check_adamw_restore(),
@@ -233,6 +398,9 @@ def main() -> int:
         "worst_columns": check_worst_columns(),
         "verdict_bounds": check_verdict(),
         "acceptance_exit_code": check_acceptance_exit_code(),
+        "forward_nonfinite_verdict": check_forward_nonfinite_verdict(),
+        "labels_misaligned_verdict": check_labels_misaligned_verdict(),
+        "bf16_rounding_audit": check_bf16_rounding_audit(),
     }
     for name, ok in results.items():
         print(f"{'PASS' if ok else 'FAIL'}: {name}")
