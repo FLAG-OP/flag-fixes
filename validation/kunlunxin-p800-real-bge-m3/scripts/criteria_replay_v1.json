@@ -1,0 +1,13 @@
+{
+ "version": "replay-v1 (declared 2026-12-02, before the first replay; proposed by the AI agent, pending owner sign-off)",
+ "scope": "optimizer_replay.py: the native run's real post-clip gradients fed to stock and fused AdamW on the device, against an fp64 reference with bf16 storage (R2) written from the same bf16-rounded inputs.",
+ "dtype": "parameters and AdamW moments are bf16, as the trainer keeps them. The per-step update is at most lr (2e-5 at full rate, 1e-7..2e-5 during warmup), below the bf16 ULP of most parameters, so two implementations that round to bf16 identically agree element for element except where an update crosses a rounding boundary.",
+ "signoff": "PENDING: owner sign-off required; until then the verdicts are reported against these proposed rules and are not a formal acceptance.",
+ "rules": {
+  "stock_replay_equals_capture": {"desc": "the stock device replay must reproduce the captured native trajectory bit for bit on every step (faithfulness of the replay)", "type": "exact"},
+  "step_counters_equal": {"desc": "step counters of stock, fused and the reference agree on every parameter and step", "type": "exact"},
+  "nonfinite": {"max": 0, "desc": "non-finite parameters or moments in any implementation"},
+  "param_l2_rel_vs_reference_max": {"max": 0.01, "desc": "per step, max over parameter tensors with a non-zero reference norm of ||p_impl - p_R2||_2 / ||p_R2||_2, for stock and for fused"},
+  "no_grad_param_untouched": {"desc": "a parameter without a gradient is not modified and gets no state until its first gradient", "type": "exact"}
+ }
+}

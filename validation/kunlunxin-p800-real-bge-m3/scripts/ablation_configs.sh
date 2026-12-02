@@ -12,9 +12,13 @@ FG=/workspace/FlagGems-fixed/src
 CONF=/workspace/FlagScale/examples/retrieval/conf/train/bge_m3.yaml
 GELU_INCLUDE="gelu,gelu_backward"
 
-config_native() { echo "$FS_STOCK | $FS_STOCK | "; }
-config_gemm()   { echo "$FS_STOCK | $FS_STOCK | XMLIR_MATMUL_FAST_MODE=1 XMLIR_MATMUL_FAST_TUNE=1"; }
-config_gelu()   { echo "$FS:$FG | $FS | GEMS_VENDOR=kunlunxin FLAGSCALE_ADAMW_FUSED=0"; }
-config_glue()   { echo "$FS_STOCK | $FS_STOCK | XMLIR_ENABLE_LINEAR_FC_FUSION=0"; }
-config_all()    { echo "$FS:$FG | $FS | GEMS_VENDOR=kunlunxin FLAGSCALE_ADAMW_FUSED=auto XMLIR_MATMUL_FAST_MODE=1 XMLIR_MATMUL_FAST_TUNE=1"; }
-config_uses_gems() { case $1 in gelu|all) return 0;; *) return 1;; esac; }
+config_native() { echo "${PYDEPS:+$PYDEPS:}$FS_STOCK | $FS_STOCK | "; }
+config_gemm()   { echo "${PYDEPS:+$PYDEPS:}$FS_STOCK | $FS_STOCK | XMLIR_MATMUL_FAST_MODE=1 XMLIR_MATMUL_FAST_TUNE=1"; }
+config_gelu()   { echo "${PYDEPS:+$PYDEPS:}$FS:$FG | $FS | GEMS_VENDOR=kunlunxin FLAGSCALE_ADAMW_FUSED=0"; }
+config_glue()   { echo "${PYDEPS:+$PYDEPS:}$FS_STOCK | $FS_STOCK | XMLIR_ENABLE_LINEAR_FC_FUSION=0"; }
+config_all()    { echo "${PYDEPS:+$PYDEPS:}$FS:$FG | $FS | GEMS_VENDOR=kunlunxin FLAGSCALE_ADAMW_FUSED=auto XMLIR_MATMUL_FAST_MODE=1 XMLIR_MATMUL_FAST_TUNE=1"; }
+# v2 (2026-12-02, issue #9 section 3): the O (optimizer-only) and G+M groups of the numerics
+# matrix, and a PYDEPS prefix so omegaconf/hydra on a separate path are importable.
+config_opt()    { echo "${PYDEPS:+$PYDEPS:}$FS | $FS | FLAGSCALE_ADAMW_FUSED=auto"; }            # patched trainer, no FlagGems, no FAST
+config_gelu_gemm() { echo "${PYDEPS:+$PYDEPS:}$FS:$FG | $FS | GEMS_VENDOR=kunlunxin FLAGSCALE_ADAMW_FUSED=0 XMLIR_MATMUL_FAST_MODE=1 XMLIR_MATMUL_FAST_TUNE=1"; }
+config_uses_gems() { case $1 in gelu|all|gelu_gemm) return 0;; *) return 1;; esac; }
