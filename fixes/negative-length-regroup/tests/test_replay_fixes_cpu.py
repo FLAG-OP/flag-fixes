@@ -13,6 +13,7 @@ Covers, without real weights or a device:
 from __future__ import annotations
 
 import copy
+import json
 import sys
 from pathlib import Path
 
@@ -391,6 +392,50 @@ def check_bf16_rounding_audit() -> bool:
     return ok
 
 
+def check_bf16_adamw_cpu_replay() -> bool:
+    """Round-73 check: CPU bf16 AdamW reproduces both archived write-backs.
+
+    Confirms the mechanism behind the strict `adamw_delta` finding is
+    standard bf16 rounding (the review's reproduction, made permanent): the
+    archived parameter, gradient, step, and momentum of the audited element
+    are replayed through a standard single-element torch bf16 AdamW for all
+    three arms, and the write-backs must match the PPU values exactly.
+    """
+
+    json_path = (
+        Path(__file__).resolve().parents[1] / "results" / "issue13"
+        / "negative_length_crop_numeric_replay_original_step4_r70.json"
+    )
+    audit = json.load(open(json_path))["ulp_audit"]
+    hyper = audit["hyperparameters"]
+    ok = True
+    details = []
+    for mode, arm in audit["per_arm"].items():
+        p = torch.nn.Parameter(
+            torch.tensor([arm["theta_before"]], dtype=torch.bfloat16)
+        )
+        optimizer = torch.optim.AdamW(
+            [p],
+            lr=float(hyper["lr"]),
+            weight_decay=float(hyper["weight_decay"]),
+        )
+        optimizer.state[p]["exp_avg"] = torch.tensor(
+            [arm["exp_avg"]], dtype=torch.bfloat16
+        )
+        optimizer.state[p]["exp_avg_sq"] = torch.tensor(
+            [arm["exp_avg_sq"]], dtype=torch.bfloat16
+        )
+        optimizer.state[p]["step"] = torch.tensor(float(arm["stored_step"]))
+        p.grad = torch.tensor([arm["grad"]], dtype=torch.bfloat16)
+        optimizer.step()
+        written = float(p.detach().item())
+        match = written == arm["written_param"]
+        ok = ok and match
+        details.append(f"{mode}: cpu={written!r} ppu={arm['written_param']!r} match={match}")
+    print("bf16 adamw cpu replay: " + "; ".join(details))
+    return ok
+
+
 def main() -> int:
     results = {
         "adamw_restore": check_adamw_restore(),
@@ -401,6 +446,7 @@ def main() -> int:
         "forward_nonfinite_verdict": check_forward_nonfinite_verdict(),
         "labels_misaligned_verdict": check_labels_misaligned_verdict(),
         "bf16_rounding_audit": check_bf16_rounding_audit(),
+        "bf16_adamw_cpu_replay": check_bf16_adamw_cpu_replay(),
     }
     for name, ok in results.items():
         print(f"{'PASS' if ok else 'FAIL'}: {name}")

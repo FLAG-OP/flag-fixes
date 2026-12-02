@@ -406,34 +406,40 @@ number below):
   floor (`token_type_embeddings` reduction). It is a harness validation, not
   model evidence.
 
-## Why the AdamW update deltas move: audit evidence, mechanism a hypothesis
+## Why the AdamW update deltas move: standard bf16 arithmetic, confirmed
 
-The earlier statement that the update differences are "bf16 storage rounding"
-is a **hypothesis**, not a verified mechanism. The round-72 run adds a fp64
-emulation audit (`ulp_audit` in the JSON) for one representative element of
-the worst update tensor of the run
-(`backbone.encoder.layer.15.attention.self.query.bias`, element 28):
+An earlier revision of this report hypothesised an fp16 intermediate in the
+backend optimizer. That hypothesis is **withdrawn**: it rested on comparing
+the observed quanta against the bf16 grid at the wrong parameter magnitude.
+For the audited element (`backbone.encoder.layer.15.attention.self.query.bias`,
+element 28, θ ≈ `-0.00534`, magnitude bucket `2**-8`), the bf16 quantum is
+`2**-15` and the fp16 quantum would be `2**-18` — the observed `3.05e-05`
+differences are exactly bf16 quanta.
 
-- the two arms' gradients at this element differ by `2.09e-07`; the fp64
-  emulated updates differ by `3.44e-08` — `0.0011` of one write-back quantum;
-- the ideal bf16 rounding of both pre-rounding results is the same value
-  `-0.005340576`;
-- the native arm actually writes exactly that ideal value, but the candidate
-  arm writes `-0.005371094` — one further quantum down, although the ideal
-  update would have kept the parameter at the same bf16 value.
+The confirmed mechanism is standard bf16 AdamW arithmetic. The round-72 fp64
+emulation audit (`ulp_audit`) showed that the two arms' gradients at the
+element differ by `2.09e-07`, their ideal fp64 updates differ by `3.44e-08`
+(`0.0011` quanta), and the ideal bf16 rounding of both pre-rounding values
+would be the same `-0.005340576` — while the crop arm writes
+`-0.005371094`, one quantum further. Standard bf16 AdamW does not compute
+that ideal value: it performs the moment and parameter updates in bf16, and
+the intermediate rounding places the crop arm's write-back one quantum
+lower. A CPU cross-check with the archived inputs (parameter, gradient,
+step, momentum from `ulp_audit.per_arm`) under standard PyTorch bf16 AdamW
+reproduces both PPU write-backs exactly — native `-0.005340576171875` and
+crop `-0.00537109375` (review reproduction, re-verified in
+`test_replay_fixes_cpu.py::check_bf16_adamw_cpu_replay`). The mechanism is
+therefore confirmed as standard bf16 rounding, not a lower-precision
+backend intermediate.
 
-So the input-level differences are confirmed tiny (update magnitudes
-`1.5e-05`, cross-arm update difference `0.1%` of one quantum), but they are
-**not** explained by ideal bf16 rounding of the fp64 update: the candidate
-write-back moves a full quantum that the ideal path would not. The working
-hypothesis is that the backend optimizer applies the update through a
-lower-precision intermediate — the observed quanta `2**-16`/`2**-15` match an
-fp16 grid at these parameter magnitudes, not bf16's `2**-13` — and confirming
-that requires the backend update-path implementation; it stays open here.
-Whatever the mechanism, the effect on the training objective is bounded by
-the post-update comparison above (`4.9e-05` worst per-tensor relative L2,
-`1.4e-06` concatenated) and the 30-update deterministic drift already on
-record.
+The strict acceptance verdict still fails on the update deltas (`204/391`
+tensors differ, `160` over the per-tensor floor, `5.13%` concatenated
+relative L2, worst tensor `34.4%`; acceptance exit code 3), and that finding
+stays open in the verdicts. The effect on the training objective is bounded
+by the post-update comparison above (`4.9e-05` worst per-tensor relative
+L2, `1.4e-06` concatenated) and by the deterministic 30-update comparison
+above (shape-induced drift accumulating to `4.6e-05` max absolute
+difference, train loss `0.740241` vs `0.740066`).
 
 Status is unchanged by this diagnostic: the fix remains
 `draft / deployable=false` and `hardware_status=unverified`; the strict-bound

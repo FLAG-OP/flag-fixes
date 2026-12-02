@@ -1,0 +1,21 @@
+# r73 CPU checks: test_replay_fixes_cpu.py (9 checks incl. bf16 AdamW CPU replay)
+# generated: 2026-12-02T05:35:36.691758Z
+
+adamw restore: old path mutated steps = True (steps seen [4.0, 5.0, 6.0]); new path steps [[4.0], [4.0], [4.0]], identical updates = True
+structure: independent records -> 0 violations; aliased records -> 5 violations
+worst columns: [{'column': 5, 'query': 1, 'negative_slot': 1, 'max_abs': 1.0}, {'column': 4, 'query': 1, 'negative_slot': 0, 'max_abs': 0.0}, {'column': 8, 'query': 2, 'negative_slot': 1, 'max_abs': 0.0}, {'column': 7, 'query': 2, 'negative_slot': 0, 'max_abs': 0.0}, {'column': 6, 'query': 2, 'negative_slot': None, 'max_abs': 0.0}, {'column': 2, 'query': 0, 'negative_slot': 1, 'max_abs': 0.0}]
+verdict: small-vs-zero-calibration pass=True (floor bound 0.0312); exact-zero pass=True; huge pass=False; at-calibration pass=True
+acceptance exit codes: adamw-only failure -> acceptance=3, diagnostic=0; structural -> 2; all-pass -> 0
+forward nonfinite: summary.nonfinite=True, verdict pass=False, failed=['embedding_rows'], exit=3
+labels misaligned: pass=False, failed=['labels_expected'], exit=3; aligned control pass=True
+bf16 audit: torch fp32 write-back 1.999934e-02 reproduced by fp64 emulation: True; pre-rounding update 6.594952e-07; cross-arm pre-rounding diff 4.518e-14, written diff 0.000e+00
+bf16 adamw cpu replay: native: cpu=-0.005340576171875 ppu=-0.005340576171875 match=True; native_repeat: cpu=-0.005340576171875 ppu=-0.005340576171875 match=True; candidate: cpu=-0.00537109375 ppu=-0.00537109375 match=True
+PASS: adamw_restore
+PASS: capture_structure
+PASS: worst_columns
+PASS: verdict_bounds
+PASS: acceptance_exit_code
+PASS: forward_nonfinite_verdict
+PASS: labels_misaligned_verdict
+PASS: bf16_rounding_audit
+PASS: bf16_adamw_cpu_replay

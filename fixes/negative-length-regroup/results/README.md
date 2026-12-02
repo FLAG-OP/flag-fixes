@@ -29,7 +29,10 @@ compares each evaluated model with its `model.safetensors` state tensor-by-tenso
 
 `cpu_regression_r63.log` and `cpu_regression_r64.log` are archived CPU regression
 outputs; r64 is the final ordering-aware cross-entropy and negative-only swap
-result.
+result. `cpu_replay_fixes_r70.log` archives the round-70 harness checks;
+`cpu_regression_r73.log` is the current nine-check regression (harness fixes,
+acceptance exit codes, forward-finiteness and label cases, and the bf16
+AdamW CPU replay of the audited element).
 
 `issue13/` and `issue13_summary.json` contain the original 512-token stream
 profiler and no-profiler repeats requested by issue 13. Chrome traces themselves
