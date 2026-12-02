@@ -204,7 +204,8 @@ git -C "$TARGET" apply --reverse --check "$MANAGER/fixes/reranker-last-token-log
   `Tried to allocate 11.57 GiB … 20.77 GiB is free … 71.66 GiB is allocated by PyTorch`
   （平台记录 11.57 / 20.90 / 71.68）。
 - **11-26/27 修复树在同一配置下没有一次干净退出**：本机设备侧的 kernel 卡死（已登记的 F-P800-1；2026-12-01 复查：
-  驱动记为 `KL_XID_KERNEL_EXCEPTION`，单个 rank、一张卡就能复现，与跨卡通信无关）。长文档子集上 4 次尝试：
+  驱动记为 `KL_XID_KERNEL_EXCEPTION`，单个 rank、一张卡就能复现——单卡已复现同类设备异常，跨卡通信不是
+  必要条件；这些 11-26/27 的双卡超时没有驱动记录可查，具体原因仍待确认）。长文档子集上 4 次尝试：
   3 次分别停在第 2、3、1 步，第 4 次走完 3 步后停在 validation；**可比的 loss 只有前两步**（日志记录精度下与基线一致），
   基线没有 step 3 的记录。常规数据上走完 3 步 + validation 后卡在收尾的集合通信。
 - **2026-12-02 两卡验收（带开关）**：卡 5、6，`XPU_EVENT_KL3_ENABLE=0`，原始记录
