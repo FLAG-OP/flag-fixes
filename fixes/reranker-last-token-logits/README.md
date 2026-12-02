@@ -1,9 +1,9 @@
 # reranker-last-token-logits
 
 - ID：reranker-last-token-logits
-- 状态：draft（deployable=false；单卡复现、回归、dispatch、benchmark 已跑；2 卡平台形态下
-  基线失败已自然复现，修复后 2026-12-02 带运行时开关完整跑通，`hardware_status` 等维护者审核）
-- 负责人：待填写（owner 保持 null，不虚构）
+- 状态：active（deployable=true，hardware_status=passed；2026-12-02 经维护者审核，见 fix.yaml 的 evidence；
+  单卡复现、回归、dispatch、benchmark 已跑，2 卡平台形态下基线失败已自然复现，修复后带运行时开关完整跑通）
+- 负责人：TruNcat3（维护人确认，2026-12-02）
 - 上游 issue/PR：无（FlagScale 本地修复，尚未向上游 `wxj630/FlagScale` 提 PR；问题来源是 problem26）
 - 受影响算子、软件层、后端：`Qwen3RerankerModel.forward`（FlagScale **模型适配层**，不是算子），
   文件 `flagscale/models/retrieval/qwen3_reranker.py`，目标包 flagscale @
