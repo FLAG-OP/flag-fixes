@@ -1,0 +1,169 @@
+{
+  "passed": false,
+  "returncode": 0,
+  "timed_out": false,
+  "elapsed_s": 138.8,
+  "launched": true,
+  "batch": 32,
+  "parallel": "fsdp2",
+  "master_dtype": "fp32",
+  "nproc": 2,
+  "min_steps": 12,
+  "steps_done": 7,
+  "training_steps_complete": false,
+  "loss_log": [
+    "epoch=1 optimizer_step=1 running_loss=0.313514 window_loss=0.313514 lr=1.000e-07",
+    "epoch=1 optimizer_step=2 running_loss=0.373576 window_loss=0.433637 lr=1.500e-07",
+    "epoch=1 optimizer_step=3 running_loss=0.419182 window_loss=0.510395 lr=2.000e-07",
+    "epoch=1 optimizer_step=4 running_loss=0.401178 window_loss=0.347167 lr=2.500e-07",
+    "epoch=1 optimizer_step=5 running_loss=0.432451 window_loss=0.557542 lr=3.000e-07",
+    "epoch=1 optimizer_step=6 running_loss=0.436069 window_loss=0.454157 lr=3.500e-07",
+    "epoch=1 optimizer_step=7 running_loss=0.432563 window_loss=0.411526 lr=4.000e-07",
+    "epoch=1/1 train_loss=0.441445 validation_loss=0.482294 device=cuda:0",
+    "test_loss=0.515743 epochs=1 elapsed=99.6s"
+  ],
+  "oom": false,
+  "oom_allocate_requests_gib": [],
+  "first_oom_line": null,
+  "max_memory_allocated_gib": 61.01,
+  "per_rank": [
+    {
+      "rank": 0,
+      "error": null,
+      "oom": false,
+      "steps": [
+        {
+          "step": 1,
+          "allocated_gib": 61.01,
+          "reserved_gib": 92.205,
+          "step_peak_allocated_gib": 76.262,
+          "step_peak_reserved_gib": 92.205
+        },
+        {
+          "step": 2,
+          "allocated_gib": 61.01,
+          "reserved_gib": 90.34,
+          "step_peak_allocated_gib": 84.413,
+          "step_peak_reserved_gib": 95.02
+        },
+        {
+          "step": 3,
+          "allocated_gib": 61.01,
+          "reserved_gib": 90.34,
+          "step_peak_allocated_gib": 84.413,
+          "step_peak_reserved_gib": 94.32
+        },
+        {
+          "step": 4,
+          "allocated_gib": 61.01,
+          "reserved_gib": 90.377,
+          "step_peak_allocated_gib": 84.413,
+          "step_peak_reserved_gib": 93.959
+        },
+        {
+          "step": 5,
+          "allocated_gib": 61.01,
+          "reserved_gib": 90.336,
+          "step_peak_allocated_gib": 84.413,
+          "step_peak_reserved_gib": 94.273
+        },
+        {
+          "step": 6,
+          "allocated_gib": 61.01,
+          "reserved_gib": 90.34,
+          "step_peak_allocated_gib": 84.413,
+          "step_peak_reserved_gib": 93.727
+        },
+        {
+          "step": 7,
+          "allocated_gib": 61.01,
+          "reserved_gib": 92.088,
+          "step_peak_allocated_gib": 78.388,
+          "step_peak_reserved_gib": 93.1
+        }
+      ],
+      "peak_allocated_gib": 79.725,
+      "peak_reserved_gib": 94.365,
+      "max_memory_allocated_gib": 61.01,
+      "max_memory_reserved_gib": 92.09
+    },
+    {
+      "rank": 1,
+      "error": null,
+      "oom": false,
+      "steps": [
+        {
+          "step": 1,
+          "allocated_gib": 61.01,
+          "reserved_gib": 92.176,
+          "step_peak_allocated_gib": 76.262,
+          "step_peak_reserved_gib": 92.176
+        },
+        {
+          "step": 2,
+          "allocated_gib": 61.01,
+          "reserved_gib": 90.318,
+          "step_peak_allocated_gib": 84.412,
+          "step_peak_reserved_gib": 94.99
+        },
+        {
+          "step": 3,
+          "allocated_gib": 61.01,
+          "reserved_gib": 90.311,
+          "step_peak_allocated_gib": 84.412,
+          "step_peak_reserved_gib": 93.277
+        },
+        {
+          "step": 4,
+          "allocated_gib": 61.01,
+          "reserved_gib": 90.311,
+          "step_peak_allocated_gib": 84.412,
+          "step_peak_reserved_gib": 93.127
+        },
+        {
+          "step": 5,
+          "allocated_gib": 61.01,
+          "reserved_gib": 90.318,
+          "step_peak_allocated_gib": 84.412,
+          "step_peak_reserved_gib": 94.064
+        },
+        {
+          "step": 6,
+          "allocated_gib": 61.01,
+          "reserved_gib": 90.311,
+          "step_peak_allocated_gib": 84.412,
+          "step_peak_reserved_gib": 93.639
+        },
+        {
+          "step": 7,
+          "allocated_gib": 61.01,
+          "reserved_gib": 92.217,
+          "step_peak_allocated_gib": 78.388,
+          "step_peak_reserved_gib": 92.217
+        }
+      ],
+      "peak_allocated_gib": 0.0,
+      "peak_reserved_gib": 0.0,
+      "max_memory_allocated_gib": 61.01,
+      "max_memory_reserved_gib": 92.217
+    }
+  ],
+  "log": "/tmp/opencode/scratch/health2/runs/fsdp2-fp32-b32-n2-20261202-093519/train.log",
+  "command": "/root/miniconda/envs/python310_torch29_cuda/bin/python3 -m torch.distributed.run --standalone --nproc_per_node=2 /tmp/opencode/flag-fixes-shallow/fixes/reranker-last-token-logits/tests/_e2e_trainer_entry.py --config-file /tmp/opencode/scratch/health2/runs/fsdp2-fp32-b32-n2-20261202-093519/config.yaml --mem-out /tmp/opencode/scratch/health2/runs/fsdp2-fp32-b32-n2-20261202-093519/memory.json",
+  "job_id": "918932-1796175322-8e849c8dacb6",
+  "timeout_cleanup": null,
+  "visible_devices": {
+    "nproc": 2,
+    "before": {
+      "CUDA_VISIBLE_DEVICES": "5,6",
+      "XPU_VISIBLE_DEVICES": null
+    },
+    "action": "kept; mirrored to XPU_VISIBLE_DEVICES",
+    "after": {
+      "CUDA_VISIBLE_DEVICES": "5,6",
+      "XPU_VISIBLE_DEVICES": "5,6"
+    }
+  },
+  "timeout_s": 1200,
+  "timeout_source": "--timeout"
+}

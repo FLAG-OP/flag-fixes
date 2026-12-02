@@ -107,6 +107,11 @@ transformers 4.57.6。设备命令沿用平台启动脚本的 `XMLIR_BMM_DISPATC
 
 `probe_bkcl_collectives.py`：只做 all-gather 与 reduce-scatter 的最小复现（2026-12-01 复查 F-P800-1 时写的）。没有模型、FSDP 和 FlagScale，正常约 5 秒跑完 50 轮；卡死即超时。单 rank 加 `XPU_EVENT_KL3_ENABLE=0` 能跑完，两 rank 没有找到可用的开关。结果在 `../../../validation/kunlunxin-p800-reranker-fsdp2/results/`。
 
+`tiny_compute.py`：最小的单卡计算检查（2026-12-02 复查卡的状态时写的）：两张 2048×2048 张量、300 次矩阵乘、
+一次同步，约 50 MiB，正常 0.1 秒跑完。用来区分故障卡——故障卡没到第一次同步或出不了循环，由 `timeout`
+结束，内核日志随后记 `KL_XID_KERNEL_EXCEPTION`。校验和按设计是 0，只查活不活、不查数值。结果在
+`../../../validation/kunlunxin-p800-reranker-fsdp2/results/card-health-2026-12-02.json`。
+
 `build_long_parquet.py`：从 T2Ranking shard 0 里选出正、负样本 prompt 都超过 640 token 预算的行
 （454 行），使每一对都被截断到 `max_length`——平台报错时的 padded 形状。2 卡自然复现
 （`e2e_reranker_train.py --data <该 parquet>`）用它；输出是确定性的。

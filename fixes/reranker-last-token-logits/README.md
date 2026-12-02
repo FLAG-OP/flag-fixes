@@ -1,8 +1,8 @@
 # reranker-last-token-logits
 
 - ID：reranker-last-token-logits
-- 状态：draft（deployable=false；单卡复现、回归、dispatch、benchmark 已跑，2 卡平台形态下
-  基线失败已自然复现，修复后完整跑通未验证）
+- 状态：draft（deployable=false；单卡复现、回归、dispatch、benchmark 已跑；2 卡平台形态下
+  基线失败已自然复现，修复后 2026-12-02 带运行时开关完整跑通，`hardware_status` 等维护者审核）
 - 负责人：待填写（owner 保持 null，不虚构）
 - 上游 issue/PR：无（FlagScale 本地修复，尚未向上游 `wxj630/FlagScale` 提 PR；问题来源是 problem26）
 - 受影响算子、软件层、后端：`Qwen3RerankerModel.forward`（FlagScale **模型适配层**，不是算子），
@@ -158,6 +158,7 @@ git -C "$TARGET" apply --reverse --check "$MANAGER/fixes/reranker-last-token-log
 │   ├── probe_p800_allocator.py        #   诊断：分配器性质（非验证命令）
 │   ├── probe_xccl_timing.py           #   诊断：集合通信卡死的时序探索（非验证命令）
 │   ├── probe_bkcl_collectives.py      #   诊断：只有集合通信的最小复现，复查 F-P800-1 用（非验证命令）
+│   ├── tiny_compute.py                 #   诊断：最小的单卡计算检查，区分故障卡（非验证命令，2026-12-02）
 │   └── fixtures/qwen3_reranker_8b_config.json   # 发布版 config.json 原文件
 ├── benchmarks/README.md               # 前后耗时、峰值显存与数值精度
 ├── reports/
@@ -169,7 +170,7 @@ git -C "$TARGET" apply --reverse --check "$MANAGER/fixes/reranker-last-token-log
 ## 验证结果摘要
 
 设备数据采于本机 P800 OAM（torch 2.9.0+cu129，transformers 4.57.6）：11-26/27 首轮；11-27 审阅修订后
-重跑了受影响的脚本（等价性、两个 launcher、launcher 自测），逐项见 [验证记录](reports/validation.md)
+重跑了受影响的脚本（等价性、两个 launcher、launcher 自测）；2026-12-02 单卡复查与两卡验收。逐项见 [验证记录](reports/validation.md)
 的"审阅修订"一节。逐命令的精确命令行与证据文件也都在验证记录里。
 
 | 项目 | 修复前 | 修复后 |
@@ -184,9 +185,9 @@ git -C "$TARGET" apply --reverse --check "$MANAGER/fixes/reranker-last-token-log
 | 同上，5 步 loss / validation / test loss | 0.539403 / 0.461096 / 0.329392 | 日志记录精度（6 位小数）下一致 |
 | launcher（`test_reranker_launchers.py`，CPU，48 项） | 修订前：超时作业会把另一组的进程一起杀掉（`--cleanup legacy`，exit 1）；verify 的外层超时先到时直接终止 launcher、留下作业进程（`--budget ignored`，exit 1）；外层超时先到时还会留下固定等 600 s 的设备探测进程、以及自测自己的对照作业；默认可见或只设 XPU 列表时 launcher `KeyError`；从别的目录传相对路径时 worker 找不到配置 | exit 0：清理只作用于本作业；三种可见设备情况都能启动 trainer；launcher 读 verify 的预算，先于预算自行超时并清理；相对路径在入口解析成绝对路径；设备探测与自测本身也遵守同一条截止时间——装不下就不启动，启动了的在截止时间前终止并回收 |
 | 真实 trainer 从仓库根目录传相对的模型、数据、输出路径 | `68b79639`：exit 1、0 步（worker 找不到配置） | exit 0，5 步；配置里全是绝对路径，产物在指定目录 |
-| 真实 trainer 2 卡 FSDP2、batch 32、长文档 | 第 3 步反向 OOM（与平台记录逐项吻合） | 第 4 次尝试越过基线 OOM 点（step 3 峰值 allocated 84.41 GiB），**没有一次干净退出**（XCCL 卡死） |
+| 真实 trainer 2 卡 FSDP2、batch 32、长文档 | 第 3 步反向 OOM（与平台记录逐项吻合；2026-12-02 同日同卡复测相同） | 11-26/27 的 4 次尝试都被 F-P800-1 打断；**2026-12-02 带 `XPU_EVENT_KL3_ENABLE=0`：3 步 + validation + test 干净退出**（前两步 loss 与基线相同、第 3 步与 11-27 记录相同，日志记录精度），整个训练划分 7 步跑完两次，第 2–6 步每步峰值 allocated 84.41 GiB |
 | `flag-fixes validate` / `check` / `plan` | — | exit 0 |
-| `flag-fixes verify`（修复树，7 个声明命令） | — | passed，7/7 rc=0（第三轮修订提交 `ce3bdfd`，`source_dirty=false`；`verify-2026-11-28-r2.json`） |
+| `flag-fixes verify`（修复树，7 个声明命令） | — | passed，7/7 rc=0（第三轮修订提交 `ce3bdfd`，`source_dirty=false`；`verify-2026-11-28-r2.json`；2026-12-02 在 `92afb27` 上重跑 7/7，数值一致） |
 
 判定与覆盖边界：脚本只有退出码 0 才算通过，缺设备或缺 checkpoint/数据一律退出码 2。
 普通 CI（无设备 runner）只执行 `flag-fixes validate`、`python -m pytest -q` 和本地 fix 脚本的
@@ -195,20 +196,27 @@ git -C "$TARGET" apply --reverse --check "$MANAGER/fixes/reranker-last-token-log
 
 ## 已知边界（不装完美）
 
-- **平台验收未做**：`hardware_status` 保持 `unverified`，`deployable=false`、`owner=null`，
-  `flag-fixes apply` 会按设计拒绝。
+- **平台验收有了一次干净的对照，但还没有维护者审核**：2026-12-02 在两张健康卡上带
+  `XPU_EVENT_KL3_ENABLE=0` 跑通（下一条）；`hardware_status` 保持 `unverified`、`deployable=false`、
+  `owner=null`，`flag-fixes apply` 会按设计拒绝，是否记为 passed 由维护者判断。
 - **基线失败已在平台形态下自然复现**：2 卡 FSDP2 + fp32 master + batch 32 + 真实权重，数据换成
   每对都截断到 640 的长文档子集，基线第 3 步反向在两个 rank 同时报
   `Tried to allocate 11.57 GiB … 20.77 GiB is free … 71.66 GiB is allocated by PyTorch`
   （平台记录 11.57 / 20.90 / 71.68）。
-- **修复树在同一配置下没有一次干净退出**：本机设备侧的 kernel 卡死（已登记的 F-P800-1；2026-12-01 复查：
-  驱动记为 `KL_XID_KERNEL_EXCEPTION`，单个 rank、一张卡就能复现，与跨卡通信无关，两卡验收当天再试 6 次仍是
-  0 步，见[平台记录](../../validation/kunlunxin-p800-reranker-fsdp2/README.md)）。
-  长文档子集上 4 次尝试：3 次分别停在第 2、3、1 步，第 4 次走完 3 步——越过了基线 OOM 的那一步——
-  后停在 validation。**可比的 loss 只有前两步**（日志记录精度下与基线一致），两边的显存逐步分开
-  列在验证记录里；基线没有 step 3 的记录，所以第 3 步只能说"修复版越过了基线 OOM 点"。常规数据上
-  走完 3 步 + validation 后卡在收尾的集合通信。修复对照的干净结果来自单卡构造堆（repro：基线 OOM →
-  修复跑通）与真实 `apply_fsdp2` 的 2 卡单元测试（修复树通过两次：11-26 一次，审阅修订后一次）。
+- **11-26/27 修复树在同一配置下没有一次干净退出**：本机设备侧的 kernel 卡死（已登记的 F-P800-1；2026-12-01 复查：
+  驱动记为 `KL_XID_KERNEL_EXCEPTION`，单个 rank、一张卡就能复现，与跨卡通信无关）。长文档子集上 4 次尝试：
+  3 次分别停在第 2、3、1 步，第 4 次走完 3 步后停在 validation；**可比的 loss 只有前两步**（日志记录精度下与基线一致），
+  基线没有 step 3 的记录。常规数据上走完 3 步 + validation 后卡在收尾的集合通信。
+- **2026-12-02 两卡验收（带开关）**：卡 5、6，`XPU_EVENT_KL3_ENABLE=0`，原始记录
+  `results/e2e-fsdp2-2card-*-2026-12-02.*`。同一天、同两张卡、同样带开关：基线第 3 步反向 OOM（与平台记录逐项吻合，
+  前两步 loss 与显存和 11-26 记录一致）；修复树 3 步 + validation + test，exit 0（85 s），前两步 loss 与基线相同、
+  第 3 步与 11-27 的记录相同（日志记录精度，6 位小数），train/val/test 0.462416/0.488784/0.514720；修复树跑完
+  该子集的整个训练划分（7 步）+ validation + test 两次，逐步 loss 与显存相同，第 2–6 步每步峰值 allocated 84.41 GiB、
+  reserved 峰值最高 95.02 GiB；带开关的运行期间内核日志没有新记录。
+  边界：样本是一次基线、三次修复树，只在这一台节点、这一对卡上；reserved 峰值离 96 GiB 约 1 GiB；7 步的样本序列
+  与 3 步不同，两者的 loss 不可比；不带开关的两卡运行仍然卡死（当天探针 0/2），开关只是用户态规避，原因与副作用
+  没有查；更长训练、batch 16 / accum 2、吞吐都没测。同日的单卡复查：5 张健康卡上声明命令的数值与记录一致，
+  卡 0、1、7 连 `tests/tiny_compute.py`（约 50 MiB 的矩阵乘）都跑不完，见[平台记录](../../validation/kunlunxin-p800-reranker-fsdp2/README.md)。
 - **fp32 下不是逐位相同**：fp32 权重、无 autocast 时分数 max\|Δ\| = 2.4e-7、梯度相对差 2.0e-4，
   在声明的阈值（1e-4 / 1e-3）以内；差异来自 lm_head 在 `[8, 4096]` 与 `[8, seq, 4096]` 两种输入
   形状下的 fp32 舍入，具体 kernel 选择没有追踪。训练形态（bf16 权重 + bf16 autocast）是逐位相同。
@@ -241,3 +249,6 @@ git -C "$TARGET" apply --reverse --check "$MANAGER/fixes/reranker-last-token-log
   FSDP2 launcher 的作业日志文件名、launcher 自测（六部分）。受影响的都用最终版重跑，记录是 `results/` 里带
   `-r3-2026-11-28` 的文件；第三轮修订后的 `flag-fixes verify` 记录在 `results/verify-2026-11-28-r2.json`。
   工具原始输出含本机绝对路径，未做脱敏或改写。
+- **2026-12-02 记录的来源**：两卡验收与单卡复查用的 launcher、测试脚本与提交 `92afb27` 上的相同（PR #11 合入后的
+  内容，fix 目录与 `main` 一致）；`tests/tiny_compute.py` 是当天新写的诊断脚本，它的原始输出在平台记录的
+  `results/card-health-2026-12-02.json` 里。全部由 AI 代理自动执行，没有人工复核。

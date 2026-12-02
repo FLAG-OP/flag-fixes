@@ -1,0 +1,114 @@
+XCCL /root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch_xmlir/libbkcl.so loaded
+[35mSYMBOL_REWRITE [0m[32mtorch success[0m
+[device-probe] pid=917936 wait=600.0s
+[device-probe] pid=917936 returncode=0
+{
+  "passed": true,
+  "returncode": 0,
+  "timed_out": false,
+  "elapsed_s": 85.1,
+  "launched": true,
+  "batch": 32,
+  "parallel": "fsdp2",
+  "master_dtype": "fp32",
+  "nproc": 2,
+  "min_steps": 3,
+  "steps_done": 3,
+  "training_steps_complete": true,
+  "loss_log": [
+    "epoch=1 optimizer_step=1 running_loss=0.392380 window_loss=0.392380 lr=1.000e-07",
+    "epoch=1 optimizer_step=2 running_loss=0.377111 window_loss=0.361841 lr=1.500e-07",
+    "epoch=1 optimizer_step=3 running_loss=0.454597 window_loss=0.609568 lr=2.000e-07",
+    "epoch=1/1 train_loss=0.462416 validation_loss=0.488784 device=cuda:0",
+    "test_loss=0.514720 epochs=1 elapsed=48.9s"
+  ],
+  "oom": false,
+  "oom_allocate_requests_gib": [],
+  "first_oom_line": null,
+  "max_memory_allocated_gib": 61.01,
+  "per_rank": [
+    {
+      "rank": 0,
+      "error": null,
+      "oom": false,
+      "steps": [
+        {
+          "step": 1,
+          "allocated_gib": 61.01,
+          "reserved_gib": 92.205,
+          "step_peak_allocated_gib": 76.262,
+          "step_peak_reserved_gib": 92.205
+        },
+        {
+          "step": 2,
+          "allocated_gib": 61.01,
+          "reserved_gib": 90.34,
+          "step_peak_allocated_gib": 84.413,
+          "step_peak_reserved_gib": 95.02
+        },
+        {
+          "step": 3,
+          "allocated_gib": 61.01,
+          "reserved_gib": 90.34,
+          "step_peak_allocated_gib": 84.413,
+          "step_peak_reserved_gib": 94.32
+        }
+      ],
+      "peak_allocated_gib": 80.999,
+      "peak_reserved_gib": 94.365,
+      "max_memory_allocated_gib": 61.01,
+      "max_memory_reserved_gib": 90.344
+    },
+    {
+      "rank": 1,
+      "error": null,
+      "oom": false,
+      "steps": [
+        {
+          "step": 1,
+          "allocated_gib": 61.01,
+          "reserved_gib": 92.176,
+          "step_peak_allocated_gib": 76.262,
+          "step_peak_reserved_gib": 92.176
+        },
+        {
+          "step": 2,
+          "allocated_gib": 61.01,
+          "reserved_gib": 90.318,
+          "step_peak_allocated_gib": 84.412,
+          "step_peak_reserved_gib": 94.99
+        },
+        {
+          "step": 3,
+          "allocated_gib": 61.01,
+          "reserved_gib": 90.311,
+          "step_peak_allocated_gib": 84.412,
+          "step_peak_reserved_gib": 93.277
+        }
+      ],
+      "peak_allocated_gib": 0.0,
+      "peak_reserved_gib": 0.0,
+      "max_memory_allocated_gib": 61.01,
+      "max_memory_reserved_gib": 90.314
+    }
+  ],
+  "log": "/tmp/opencode/scratch/health2/runs/fsdp2-fp32-b32-n2-20261202-093122/train.log",
+  "command": "/root/miniconda/envs/python310_torch29_cuda/bin/python3 -m torch.distributed.run --standalone --nproc_per_node=2 /tmp/opencode/flag-fixes-shallow/fixes/reranker-last-token-logits/tests/_e2e_trainer_entry.py --config-file /tmp/opencode/scratch/health2/runs/fsdp2-fp32-b32-n2-20261202-093122/config.yaml --mem-out /tmp/opencode/scratch/health2/runs/fsdp2-fp32-b32-n2-20261202-093122/memory.json",
+  "job_id": "917869-1796175085-0214c66930cc",
+  "timeout_cleanup": null,
+  "visible_devices": {
+    "nproc": 2,
+    "before": {
+      "CUDA_VISIBLE_DEVICES": "5,6",
+      "XPU_VISIBLE_DEVICES": null
+    },
+    "action": "kept; mirrored to XPU_VISIBLE_DEVICES",
+    "after": {
+      "CUDA_VISIBLE_DEVICES": "5,6",
+      "XPU_VISIBLE_DEVICES": "5,6"
+    }
+  },
+  "timeout_s": 1200,
+  "timeout_source": "--timeout"
+}
+E2E OK: 3 optimizer steps at batch 32 (fsdp2, fp32); peak allocated 61.01 GiB
