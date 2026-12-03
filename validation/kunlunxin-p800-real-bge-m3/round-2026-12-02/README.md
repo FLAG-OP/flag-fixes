@@ -708,3 +708,34 @@ native/GEMM 进程中用同一组张量重放 `F.linear`：
   `numerics_linear_repeat_probe.py` + 固定权重 7 batch + 300 步 seed42 三步复验。
 - 证据：`results/numerics-2026-12-04-fast0/`、`results/numerics-2026-12-03-300step-s42/trajectory/gemm_fast0/`、
   `results/numerics-2026-12-03-quality-300step/s42_300_gemm_fast0.json`。
+
+## 23. 关闭 FlagGems GELU：固定权重与 300 步验证（2026-12-04）
+
+新增 `config_gelu_native`（patched FlagScale、无 FlagGems include、stock AdamW），重跑：
+
+### 固定权重 7 batch
+
+`results/numerics-2026-12-04-gelunative/fixed_compare.compact.json`：
+
+- `comparison_complete=true`、`errors=[]`、`overall=PASS`，7 个 batch；
+- loss / logits / 所有梯度 `l2_rel=0`，无失败规则；batch 23 loss 0.737988 与 native 相同。
+
+### 300 步 seed 42
+
+在同一 `300step-s42` 批次补 `gelu_native`（4218 s，exit 0）：
+
+- 300 步 loss / param / grad / optimizer-state 摘要与 native **逐项相同**；
+- `final.pt` 391 个参数逐张量 `torch.equal` 全 True；
+- 质量与 native 完全相同：MRR 0.495789、nDCG@10 0.579025。
+
+### 决策
+
+- 关闭 FlagGems GELU（使用 native GELU）能完全消除 G 的 layer-0 数值失败，但这是
+  **性能优化被关闭的 workaround**，不是 FlagGems GELU kernel 修复。
+- GELU 是问题 29 的主要性能收益来源（旧批 5.8–16.5x kernel 级收益），因此不能像 FAST
+  那样简单长期关闭；应将 FlagGems GELU 的数值对齐交给 kernel owner，验收配置暂时保留
+  native GELU 作为数值基线。
+- 若后续提供对齐后的 GELU kernel，用固定权重 7 batch + 300 步 seed42 + 质量三步复验。
+- 证据：`results/numerics-2026-12-04-gelunative/`、
+  `results/numerics-2026-12-03-300step-s42/trajectory/gelu_native/`、
+  `results/numerics-2026-12-03-quality-300step/s42_300_gelu_native.json`。
