@@ -1,0 +1,82 @@
+schema_version: 1
+template_version: 1
+id: mul-mixed-device
+title: mul 混合 CPU/加速器操作数统一按加速器设备求值（problem17 设备不匹配）
+owner: null
+status: draft
+deployable: false
+source:
+  kind: local
+  path: fixes/mul-mixed-device
+  commit: null
+  repository: null
+target:
+  package: flag_gems
+  baseline_version: v5.4.0-2-g0d95c2092
+  baseline_commit: 0d95c20928ae2002d7d51f6d2df3307eb11bd8a3
+patches:
+- path: patches/mul-mixed-device.patch
+  sha256: e526f39d26beef17e18de8634a0d1789c9fd8bf21ac83ff3bee0d6dd62330a58
+targets:
+- path: src/flag_gems/ops/mul.py
+  before_sha256: df1d9068fbe35596b74bad406446b39901deb6777e2439cc09bb2b6d1de0f348
+  after_sha256: 71cab28603bae738cd38820b3b211426522168ca86ddb674c4e2d52d61edbd3f
+  after_source: src/flag_gems/ops/mul.py
+backends:
+- thead
+requires: []
+conflicts: []
+validation:
+  hardware_status: unverified
+  evidence:
+  - '根因：`src/flag_gems/ops/mul.py::_select_device(a, b)` 返回第一个张量操作数的
+    device。当 CPU 张量在前（benchmark harness 的 attention mask / pooling 输入）、
+    加速器张量在后时，`device.type != _DEVICE_NAME` 进入 aten redispatch 回退分支
+    （基线 mul.py:590），而 CompositeExplicitAutograd 回退无法处理多维 CPU×CUDA
+    混合输入，抛出 `Expected all tensors to be on the same device, cuda:0 and
+    cpu`。反序（cuda 在前）本来就经 Triton 路径把 CPU 操作数搬到设备上，处理
+    不对称。'
+  - '修复：`_select_device` 改为在两个操作数中优先选择位于 `_DEVICE_NAME`
+    （flag_gems 后端设备）上的张量的 device；双方都不在加速器上时保持返回第一个
+    张量操作数的 device（纯 CPU 路径不变）。混入 `_DEVICE_NAME` 后，既有
+    `_as_tensor` 提升逻辑会把 CPU 操作数搬到加速器上求值，与反序行为对称；
+    `mul.out`/`mul_` 的 out= 设备校验（_real_output）不变。'
+  - '复现：tests/repro_mul_mixed_device.py 在基线 0d95c2092 上 exit 1（direct 与
+    operator 两条路径都复现原错误，与 problem17 实测 traceback 一致），修复后
+    exit 0（results/repro-before-r1.log / repro-after-r1.log）。'
+  - '边界：2026-12-03 PPU-ZW810E（PPU-SMI 1.28，driver 1.5.1-1d747a，HGGC 13.0，
+    torch 2.11.0+v0.1.0.ppu2.1.0.oe，triton 3.6.0）validate 16 项全过、连续 3 轮
+    exit 0（results/validate-run{1,2,3}.log）：双向混合 fp32/fp16/bf16/int/bool/
+    complex 数值对齐 CPU 参考；0-dim CPU 标量张量、number×tensor、纯 CPU、
+    cpu→cuda 提升后 out=/mul_ 原地路径不变；mul.out 混合设备仍拒绝（无 flag_gems
+    时 stock torch 同样拒绝，属上游行为）；cpu self 的 mul_ 仍报错不落盘。'
+  - '回归：上游 tests/test_mul.py 314 passed、tests/test_multiply.py +
+    test_multiply_.py 180 passed，修复前后一致（results/pytest-*.log）。'
+  - '范围限制：只改 `src/flag_gems/ops/mul.py` 的 `_select_device`；厂商后端覆写
+    文件（runtime/backend/_hygon/ops/mul.py、_enflame/gcu400/ops/mul.py）存在同源
+    `_select_device`，按"不同后端分条"约定不在本 patch 内，已在 README/diagnosis
+    记录。add/sub 等其它 pointwise 算子无此 `_select_device` 模式，不受影响。'
+  - '发现但不属于本修复：本机 torch 栈（含 stock torch，不经 flag_gems）对
+    `cuda_tensor.mul_(cpu 0-dim tensor)` 返回错误数值；flag_gems 与 stock 行为
+    一致，属 torch/PPU 栈层问题，待另行定位。'
+  - '阻断：problem17 的 xbench-ppu 容器内 `run_model.py --models
+    jinaai/jina-embeddings-v2-base-en` 整模型回归未在本机复跑（harness 不在本机），
+    hardware_status 保持 unverified；fix 保持 draft / deployable=false，apply 按
+    设计拒绝。'
+  commands:
+  - name: mul-mixed-device-repro
+    script: tests/repro_mul_mixed_device.py
+    level: repro
+    timeout_seconds: 600
+    env:
+      PYTHONPATH: '{target}'
+notes:
+- 修复语义是"恢复 FlagGems mul 自身的对称性"：基线对 (cuda, cpu) 已经把 CPU
+  操作数提升到设备上计算，(cpu, cuda) 却落入回退并报错；本 patch 让两种顺序走
+  同一路径。纯 CPU 输入、out= 设备校验、复杂 mul、dtype 提升规则均不变。
+- 混合输入会把 CPU 操作数复制到加速器（与基线反序行为一致的开销）；结果落在
+  加速器上，与 aten 对 (cuda, cpu-0-dim) 的语义一致。
+- 安装器按精确 hash 校验 src/flag_gems/ops/mul.py 基线后应用 patch；不新增、
+  删除或重命名文件。
+installation_status: source-checked
+upstream_issue: null
