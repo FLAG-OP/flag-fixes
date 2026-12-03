@@ -20,6 +20,7 @@ def main():
     ap.add_argument("--steps", type=int, default=3)
     ap.add_argument("--flagscale-root", default="/workspace/FlagScale-stock")
     ap.add_argument("--no-profile", action="store_true", help="measure steady-state wall time without CUPTI")
+    ap.add_argument("--profile-rank", type=int, default=-1, help="enable CUPTI only on this rank (-1 = all)")
     args = ap.parse_args()
 
     sys.path.insert(0, args.flagscale_root)
@@ -74,7 +75,8 @@ def main():
 
     walls = []
     prof = None
-    if args.no_profile:
+    do_profile = (not args.no_profile) and (args.profile_rank < 0 or args.profile_rank == rank)
+    if not do_profile:
         from contextlib import nullcontext
         ctx = nullcontext()
     else:

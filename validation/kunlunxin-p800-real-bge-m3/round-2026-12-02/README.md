@@ -624,3 +624,55 @@ native/GEMM 进程中用同一组张量重放 `F.linear`：
 恰好是“第一次调用”而精确，key/value 是后续调用而偏离。此前所有单算子探针都只调用一次，
 因此误判为“单算子全 0”。这是本轮 QKV 的精确根因，也解释了为什么固定权重 M 的差异
 出现在所有后续 linear/MLP 上。
+
+## 19. 完整 FSDP2 epoch（3 rank，无 CUPTI，2026-12-04）
+
+`run_fsdp2_epoch3.sh` 在卡 3/4/5 上跑真实 trainer 一个完整 epoch（native，
+`XPU_EVENT_KL3_ENABLE=0`，`MAX_SAMPLES=600`，`world_size=3`）：
+
+- exit 0，15 个 optimizer step，elapsed 97.7 s；
+- train_loss 0.755804，validation_loss 1.272060，test_loss 1.276933；
+- checkpoint 保存到 `results-clean/fsdp2-epoch3/native`（1.1 GiB，不在仓库）；
+- 证据：`results/fsdp2-epoch3/metrics.json`、`config.yaml`、
+  `logs/fsdp2-epoch3/native.log`、`wrapper.log`。
+
+## 20. 逐 rank CUPTI：kernel / 通信分解（2026-12-04）
+
+3 rank 不能同时开 CUPTI（`cuptiActivityEnable` 失败）；按 rank 单开
+`XPU_CUPTI_ENABLE_DEVICE=r`，每次 3 rank 一起跑，2 个 profiled step：
+
+| rank | wall median (ms) | all-gather (ms/step) | reduce-scatter (ms/step) | comm-like 合计 (ms/step) | comm 占 wall |
+|---|---:|---:|---:|---:|---:|
+| 0 | 11817 | 8709 | 1032 | 9756 | 82.5% |
+| 1 | 7553 | 4734 | 510 | 5256 | 69.6% |
+| 2 | 9546 | 6626 | 778 | 7416 | 77.7% |
+
+- 通信项以 `kl3_all_gather_raw` 为绝对主导，`kl3_reduce_scatter_raw` 次之；profiler 下
+  step 变慢（7.5–11.8 s vs no-CUPTI 4.68 s），所以这里是**比例/来源分解**，不是正式
+  稳态 wall。
+- 日志有 `WARNING! Fallback to PCIE, because no XPULINK ring found`，说明 3 rank 的
+  XCCL 回退 PCIe，通信占比高与拓扑一致；要改善需要恢复 XPULINK/驱动或换卡组合。
+- 证据：`results/fsdp2-3proc-cupti/r{0,1,2}/rank*.json`、`logs/fsdp2-3proc-cupti/`。
+
+## 21. FAST kernel 的数值修复边界（2026-12-04）
+
+`numerics_linear_repeat_probe.py` 对同一个 query 权重连续调用，测试可用环境开关：
+
+| 配置 | call 0 | call 1+ |
+|---|---:|---:|
+| native | 0 | 0 |
+| FAST_MODE=1, TUNE=1 | 0 | 2.564e-05 |
+| FAST_MODE=1, TUNE=0 | 2.564e-05 | 2.564e-05 |
+| + FC_AUTOTUNE_BOOL=0 / 1 | 0 | 2.564e-05 |
+| + ENABLE_LINEAR_FC_FUSION=0 | 0 | 2.564e-05 |
+| + BMM_DISPATCH_VALUE=0 | 0 | 2.564e-05 |
+| + ENABLE_XBLAS_ADDMM=0 | 1.2106 | 1.1047 |
+| + ENABLE_XBLAS_ADDMM=1 | 0 | 2.564e-05 |
+| FAST_MODE=0 | 0 | 0 |
+
+- 没有运行时子开关能在保留 FAST 的情况下恢复逐位一致；`XBLAS_ADDMM=0` 反而严重破坏。
+- 唯一已验证的数值修复是 `XMLIR_MATMUL_FAST_MODE=0`（回到 native GEMM）；代价是
+  之前微基准的 warm step 918 ms vs FAST 894 ms，约 2.6% 的性能收益，远小于 300 步
+  9%–17% 的数值失败。
+- 因此建议：在 FAST kernel 完成数值对齐前，验收配置显式关闭 FAST；
+  不要把 `FAST_TUNE=1` 的“第一次调用精确”当作正确性证据。
