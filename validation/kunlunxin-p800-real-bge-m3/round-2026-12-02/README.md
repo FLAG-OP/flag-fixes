@@ -291,6 +291,27 @@ negative_1..3 五个字段；再与 native 的同一字段逐层比较。原始 
 - 这解释了为什么只看 anchor 或只看 loss 会低估问题：GEMM 的 anchor 前向完全一致，但
   长字段前向和 backward 梯度都已经偏离。
 
+**确定性**：`native_full` vs `native_full_r2`、`gemm_full` vs `gemm_full_r2` 两次独立进程
+的五字段逐层差异全部为 0，说明上面的差异不是 FAST autotune 的 run-to-run 噪声。
+
+**梯度逐层**：`numerics_grad_layer_compare.py` 从 `fixed/*/batch_023.pt` 按层汇总
+`grads_pre`。M/G/A 的首个非零参数梯度层都是 `-1`（embeddings），layer 0–23 全部非零；
+最差张量分别为 layer 1 LayerNorm（M，1.951131）、layer 3 key bias（G，1.986979）、
+layer 2 key bias（A，7.575467）。也就是说梯度偏差已经传播到全模型，不能把某一层当作
+“唯一首个坏层”；逐层数据在 `layer-trace/native_vs_*_grad_layers.json`。
+
+**单算子 backward 探针**：`numerics_backward_probe.py` 用固定输入/grad_output 隔离算子：
+
+- GELU backward（`aten::gelu_backward`）：`grad_x` 的 `l2_rel=8.625881e-06`、
+  `max_abs=0.0078125`；同输入的 GELU forward 只有 `1.549150e-07`。GELU backward 本身
+  有可测差异，但远小于整模型传播后的梯度差。
+- GEMM FAST：1024→1024、1024→4096、4096→1024 三种 linear，以及
+  `bmm[120,512,64]×[120,64,512]`、`scaled_dot_product_attention[10,12,512,64]`，
+  forward 和 grad_x/grad_w/grad_q/k/v **全部逐位一致**。
+- 因此 M 的长字段整模型差异不是这些独立算子能复现的；它出现在编译/融合后的整模型路径，
+  具体是哪一个 fusion 仍需继续缩小。这个结果也避免了把 GEMM 差异错误归因到普通
+  `F.linear`/`bmm` 数值实现。
+
 复现：
 
 ```bash
