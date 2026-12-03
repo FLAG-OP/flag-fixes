@@ -260,8 +260,74 @@ bash run_clean_pass.sh --selftest  # 6 cases through run_stage: real-log XCCL ->
   cosine 0.190956–0.794582）；这是本批最重要的未通过项，不能用六步 loss 的 0.7% 掩盖。
 - 六步轨迹输入完全对齐、无非有限项、loss 最大差 0.6983%；同 seed native 复跑摘要逐项相同
   （噪声底 0），但 6 步不是收敛/质量验收。
-- GELU 在本批出现 31–35 s/步的 shape 相关回归，旧批的 GELU 收益不能沿用；正式性能
-  benchmark 与最终配置选择仍 PENDING。
+- GELU 在本批出现 31–35 s/步，但 §10 的同 shape microbench 显示 warm GELU 反而比 native
+  快（804 ms vs 918 ms），冷启动/按 shape 编译才是主要异常（新 microbatch 14–15 s）；
+  旧批的 GELU 收益仍不能直接沿用，正式性能 benchmark 与最终配置选择仍 PENDING。
 - FSDP2 仍被 F-P800-1 阻断；collective 在固定开关下 120/120 通过，但真实 FSDP2 未完成。
 - **Issue #9 保持 open。** 下一步：30 步筛选 → 100–300 步 × 3 seed + 固定验证集质量；
   3 进程同批性能；卡恢复后的 FSDP2 最小复现到真实 BGE-M3。
+
+## 9. 逐层前向定位（2026-12-03）
+
+`numerics_layer_trace.py` 在卡 5 上重放同一个 micro-batch（batch 23，seed 42），对
+`backbone.embeddings` 和 24 个 encoder layer 注册 forward hook，分别跑 anchor、positive、
+negative_1..3 五个字段；再与 native 的同一字段逐层比较。原始 `layers.pt` 每配置约 1.9 GiB，
+只留在运行目录；归档的是逐层比较 JSON 和 summary。
+
+| 配置 | anchor 首个非零层 | positive/negative 首个非零层 | 长序列 layer 0 `l2_rel` | 最终 anchor `l2_rel` / max_abs |
+|---|---|---|---|---|
+| G（GELU） | layer 0（4.917e-05） | layer 0（5.4e-05–6.2e-05） | 6.165e-05 | 6.940e-03 / 9.508e-04 |
+| M（GEMM FAST） | 无（全 0） | layer 0（3.7e-04–4.6e-04） | 4.464e-04 | 0 / 0 |
+| A（GELU+GEMM） | layer 0（4.917e-05） | layer 0（4.489e-04–4.586e-04） | 4.489e-04 | 6.940e-03 / 9.508e-04 |
+
+- G：GELU 位于 layer 0 的 intermediate，layer 0 输出已经不同；误差随层累积，最终 anchor
+  差 6.94e-03。batch 5 的 anchor 也得到 7.53e-03，说明不是单 batch 偶然。
+- M：anchor（12 token，短查询）**每一层都是 0**；positive/negative（125–512 token）从
+  layer 0 起出现 3.7e-04–4.6e-04 的差异，最终 anchor 仍为 0。即 FAST GEMM 的差异是
+  **shape 相关**的，短 anchor 不能代表长 passage；固定权重 loss/logits 的差异主要来自
+  positive/negative。
+- A 的短 anchor 由 GELU 主导，长字段由 GEMM 主导；这与固定权重矩阵中 A 与 G+M 逐位相同
+  的观察一致。
+- 这解释了为什么只看 anchor 或只看 loss 会低估问题：GEMM 的 anchor 前向完全一致，但
+  长字段前向和 backward 梯度都已经偏离。
+
+复现：
+
+```bash
+cd /workspace/evidence
+# 每个配置独立进程；layers.pt 约 1.9 GiB/配置，不归档
+bash -c 'CUDA_VISIBLE_DEVICES=5 PYTHONPATH=/tmp/opencode/pydeps:/workspace/FlagScale-stock \
+  python3 numerics_layer_trace.py trace --label native_full --batch-index 23 \
+  --flagscale-root /workspace/FlagScale-stock --out results-clean/numerics-2026-12-02/layer-trace'
+python3 numerics_layer_trace.py compare \
+  --ref results-clean/numerics-2026-12-02/layer-trace/native_full/layers.pt \
+  --tgt results-clean/numerics-2026-12-02/layer-trace/gemm_full/layers.pt \
+  --out results-clean/numerics-2026-12-02/layer-trace/native_full_vs_gemm.json
+```
+
+## 10. 单卡性能 trace（2026-12-03）
+
+`numerics_perf_trace.py` 在卡 5、batch 23、同一输入 shape 下，为每个配置使用**独立的空
+cache 目录**（`TRITON_CACHE_DIR` / `FLAGGEMS_CACHE_DIR` / `TORCH_EXTENSIONS_DIR`）跑 1 个
+cold step + 3 个 warm step，并对一个 warm step 采 kernel trace（`XPU_ENABLE_PROFILER_TRACING=1`、
+`XPU_CUPTI_ENABLE_DEVICE=0`）。trace JSON 38–44 MiB，只留运行目录；归档的是汇总 JSON。
+
+| 配置 | cold step (ms) | warm 中位 (ms) | warm 设备 kernel 合计 (ms) | GELU fwd+bwd kernel (ms) |
+|---|---:|---:|---:|---:|
+| N native | 1090.1 | 918.1 | 847.9 | 311.4（`gelu_highprecision`） |
+| M GEMM FAST | 1070.1 | 894.0 | 813.1 | 311.4（native GELU） |
+| G GELU | 9214.4 | 804.3 | 700.8 | 164.1（FlagGems `gelu_none_kernel`） |
+| A GELU+GEMM | 10274.8 | 761.7 | 665.2 | 164.1 |
+
+- **warm 状态下 GELU 不慢反快**：FlagGems GELU fwd+bwd 164.1 ms，native 的
+  highprecision GELU 311.4 ms；warm step 804 ms vs native 918 ms。31–35 s/步不能解释为
+  GELU kernel 的稳态执行时间。
+- **cold 代价是主要异常**：同一 batch 的 GELU 冷启动 9.2 s、A 10.3 s；按轨迹 step 1–4
+  的新 micro-batch 索引 4、5、6、7 逐个冷启动，GELU 分别为 14.0、10.2、12.5、15.3 s，
+  而同一进程 warm 后为 0.55–0.67 s。轨迹 step 0 的 batch 0–3 已在固定权重运行中编译过，
+  所以 3.9 s；step 1–4 引入新 shape，出现 31–35 s；step 5 回落到 8.4 s。这个时间顺序与
+  **按 shape 的 JIT 编译/autotune** 一致，而不是稳态 kernel 慢。
+- M 的 warm step 894 ms vs native 918 ms（约 2.6%），cold 1.07 s vs 1.09 s；FAST GEMM 没有
+  明显的编译惩罚，但固定权重梯度/长字段前向差异仍需修。
+- 以上是单卡、单 batch/shape、带 profiler 的微基准；正式 3 进程整步性能和 shape bucket
+  后的稳态数据仍 PENDING。
