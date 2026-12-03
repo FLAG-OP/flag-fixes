@@ -13,6 +13,7 @@ EV=/workspace/evidence
 STAGE=${1:?stage}; CARD=${2:?card}; shift 2
 CONFIGS=("$@"); [ ${#CONFIGS[@]} -eq 0 ] && CONFIGS=(native gemm gelu opt all gelu_gemm)
 BATCH=${BATCH:-$EV/results-clean/numerics-2026-12-02}
+SEED=${SEED:-42}
 OUT=$BATCH/$STAGE; LOG=$EV/logs-clean/$(basename "$BATCH")
 mkdir -p "$OUT" "$LOG" "$OUT/history" "$EV/.triton" "$EV/.flaggems" "$EV/.torch_ext"
 export PYDEPS=${PYDEPS:-/tmp/opencode/pydeps}
@@ -31,7 +32,7 @@ for cfg in "${CONFIGS[@]}"; do
   case $STAGE in
     fixed)      cmd=(python3 $EV/numerics_fixed_step.py --label "$cfg" --flagscale-root "$fs" --flaggems-root "$fgr" --out "$OUT" --scan 64)
                 [ -n "$include" ] && cmd+=(--flaggems-include "$include"); artefact="$OUT/$cfg/summary.json" ;;
-    trajectory) cmd=(python3 $EV/numerics_trajectory.py --label "$cfg" --flagscale-root "$fs" --flaggems-root "$fgr" --out "$OUT" --steps "${STEPS:-6}" --save-final "$OUT/$cfg/final.pt")
+    trajectory) cmd=(python3 $EV/numerics_trajectory.py --label "$cfg" --flagscale-root "$fs" --flaggems-root "$fgr" --out "$OUT" --steps "${STEPS:-6}" --seed "$SEED" --save-final "$OUT/$cfg/final.pt")
                 [ -n "$include" ] && cmd+=(--flaggems-include "$include"); artefact="$OUT/$cfg/summary.json" ;;
     replay-capture) cmd=(python3 $EV/optimizer_replay.py capture --label "$cfg" --flagscale-root "$fs" --out "$OUT" --steps "${STEPS:-6}")
                 artefact="$OUT/$cfg/capture.json" ;;
@@ -48,9 +49,9 @@ for cfg in "${CONFIGS[@]}"; do
   if [ $rc -ne 0 ] || [ ! -s "$artefact" ]; then
     echo "    FAILED: rc=$rc artefact=$([ -s "$artefact" ] && echo present || echo MISSING)"; FAILS=$((FAILS+1)); DONE[$cfg]="rc=$rc"
   else
-    python3 - "$artefact" "$STAGE" "$cfg" "$rc" "$elapsed" "$pp" "$fs" "$env" "$include" "$CARD" "$BATCH" <<'PY'
+    python3 - "$artefact" "$STAGE" "$cfg" "$rc" "$elapsed" "$pp" "$fs" "$env" "$include" "$CARD" "$BATCH" "$SEED" <<'PY'
 import datetime, hashlib, json, os, subprocess, sys
-artefact, stage, cfg, rc, elapsed, pp, fs, env, include, card, batch = sys.argv[1:12]
+artefact, stage, cfg, rc, elapsed, pp, fs, env, include, card, batch, seed = sys.argv[1:13]
 def sha(p):
     h = hashlib.sha256()
     with open(p, 'rb') as f:
@@ -64,7 +65,7 @@ files = {"flagscale/train/train_retrieval.py": fs + "/flagscale/train/train_retr
 gelu = [p for p in pp.split(':') if 'FlagGems' in p]
 if gelu: files["flaggems_gelu.py"] = gelu[0] + "/flag_gems/runtime/backend/_kunlunxin/ops/gelu.py"
 side = {"stage": stage, "config": cfg, "run": datetime.datetime.now().isoformat(timespec='seconds'), "card": card,
-        "batch_dir": batch, "command_rc": int(rc), "elapsed_s": int(elapsed),
+        "batch_dir": batch, "seed": int(seed), "command_rc": int(rc), "elapsed_s": int(elapsed),
         "pythonpath": pp, "flagscale_tree": fs, "env": dict(kv.split('=', 1) for kv in env.split() if '=' in kv),
         "flaggems_include": include, "source_sha256": {k: sha(v) for k, v in files.items()},
         "artefact": os.path.basename(artefact), "artefact_sha256": sha(artefact),
