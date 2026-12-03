@@ -69,13 +69,45 @@ def trace(a) -> int:
     fp = batch_fingerprint(model, {k: list(v) for k, v in batch.items()})
 
     selected = []
-    for name, module in model.named_modules():
-        if name == "backbone.embeddings" or re.fullmatch(r"backbone\.encoder\.layer\.\d+", name):
-            selected.append((name, module))
-    if len(selected) != 25:
-        print(f"FAILED: found {len(selected)} layer modules, expected embeddings + 24 encoder layers", file=sys.stderr)
-        return 2
-    selected.sort(key=lambda x: (x[0] != "backbone.embeddings", int(x[0].rsplit(".", 1)[-1]) if x[0] != "backbone.embeddings" else -1))
+    if a.modules == "attn":
+        wanted = ["backbone.embeddings", "backbone.encoder.layer.0",
+                  "backbone.encoder.layer.0.attention.self",
+                  "backbone.encoder.layer.0.attention.self.query",
+                  "backbone.encoder.layer.0.attention.self.key",
+                  "backbone.encoder.layer.0.attention.self.value",
+                  "backbone.encoder.layer.0.attention.output",
+                  "backbone.encoder.layer.0.attention.output.dense",
+                  "backbone.encoder.layer.0.attention.output.LayerNorm",
+                  "backbone.encoder.layer.0.intermediate",
+                  "backbone.encoder.layer.0.intermediate.dense",
+                  "backbone.encoder.layer.0.intermediate.intermediate_act_fn",
+                  "backbone.encoder.layer.0.output",
+                  "backbone.encoder.layer.0.output.dense",
+                  "backbone.encoder.layer.0.output.LayerNorm"]
+        by_name = dict(model.named_modules())
+        selected = [(name, by_name[name]) for name in wanted if name in by_name]
+        if len(selected) != len(wanted):
+            print(f"FAILED: found {len(selected)}/{len(wanted)} attention modules", file=sys.stderr)
+            return 2
+    elif a.modules == "layer0":
+        wanted = ["backbone.embeddings", "backbone.encoder.layer.0",
+                  "backbone.encoder.layer.0.attention", "backbone.encoder.layer.0.attention.output",
+                  "backbone.encoder.layer.0.intermediate", "backbone.encoder.layer.0.intermediate.dense",
+                  "backbone.encoder.layer.0.intermediate.intermediate_act_fn",
+                  "backbone.encoder.layer.0.output"]
+        by_name = dict(model.named_modules())
+        selected = [(name, by_name[name]) for name in wanted if name in by_name]
+        if len(selected) != len(wanted):
+            print(f"FAILED: found {len(selected)}/{len(wanted)} layer-0 modules", file=sys.stderr)
+            return 2
+    else:
+        for name, module in model.named_modules():
+            if name == "backbone.embeddings" or re.fullmatch(r"backbone\.encoder\.layer\.\d+", name):
+                selected.append((name, module))
+        if len(selected) != 25:
+            print(f"FAILED: found {len(selected)} layer modules, expected embeddings + 24 encoder layers", file=sys.stderr)
+            return 2
+        selected.sort(key=lambda x: (x[0] != "backbone.embeddings", int(x[0].rsplit(".", 1)[-1]) if x[0] != "backbone.embeddings" else -1))
     captured: dict[str, list] = {name: [] for name, _ in selected}
 
     def hook(name):
@@ -105,10 +137,8 @@ def trace(a) -> int:
     names = [name for name, _ in selected]
     layers_by_call = [[captured[name][call] for name in names] for call in range(n_calls)]
     fields = ["anchor", "positive", *cap["negative_keys"]]
-    for call in layers_by_call:
-        if any(tuple(x.shape) != tuple(call[0].shape) for x in call):
-            print("FAILED: layer output shapes differ within one field; cannot compare positionally", file=sys.stderr)
-            return 2
+    # Submodule shapes legitimately differ (hidden 1024 vs intermediate 4096); comparison is by
+    # module name, not by position, so no within-call shape equality is required.
     os.makedirs(os.path.join(a.out, a.label), exist_ok=True)
     path = os.path.join(a.out, a.label, "layers.pt")
     torch.save({"label": a.label, "batch_index": a.batch_index, "fingerprint": fp,
@@ -198,6 +228,8 @@ def main() -> int:
     t = sub.add_parser("trace")
     t.add_argument("--label", required=True); t.add_argument("--out", required=True)
     t.add_argument("--batch-index", type=int, default=23)
+    t.add_argument("--modules", choices=["layers", "layer0", "attn"], default="layers",
+                   help="layers = embeddings + 24 layer outputs; layer0 = layer-0 submodules")
     t.add_argument("--conf", default="/workspace/FlagScale/examples/retrieval/conf/train/bge_m3.yaml")
     t.add_argument("--flagscale-root", default="/workspace/FlagScale-stock")
     t.add_argument("--flaggems-root", default=None)

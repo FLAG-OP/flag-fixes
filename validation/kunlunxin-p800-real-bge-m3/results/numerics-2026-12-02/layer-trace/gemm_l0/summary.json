@@ -1,0 +1,598 @@
+{
+ "label": "gemm_l0",
+ "batch_index": 23,
+ "fingerprint": {
+  "anchor": {
+   "tokens_sha16": "fb0651c96b3b263a",
+   "padded_length": 12,
+   "rows": 10,
+   "non_pad_tokens": 87
+  },
+  "positive": {
+   "tokens_sha16": "66915c9a8845aeb3",
+   "padded_length": 512,
+   "rows": 10,
+   "non_pad_tokens": 5068
+  },
+  "negative_1": {
+   "tokens_sha16": "834eda364a1b7e97",
+   "padded_length": 512,
+   "rows": 10,
+   "non_pad_tokens": 1128
+  },
+  "negative_2": {
+   "tokens_sha16": "853595c0fe8f1978",
+   "padded_length": 433,
+   "rows": 10,
+   "non_pad_tokens": 2251
+  },
+  "negative_3": {
+   "tokens_sha16": "6090278953447415",
+   "padded_length": 512,
+   "rows": 10,
+   "non_pad_tokens": 1958
+  },
+  "texts_sha16": "c61c269ef076ab86"
+ },
+ "gems_enabled": false,
+ "wall_ms": 774.8,
+ "fields": [
+  "anchor",
+  "positive",
+  "negative_1",
+  "negative_2",
+  "negative_3"
+ ],
+ "calls": [
+  {
+   "call": 0,
+   "field": "anchor",
+   "layers": [
+    {
+     "name": "backbone.embeddings",
+     "shape": [
+      10,
+      12,
+      1024
+     ],
+     "dtype": "torch.float32",
+     "sha16": "00c5a6479b05162a",
+     "norm": 295.5963134765625,
+     "max_abs": 7.779483795166016,
+     "nonfinite": 0
+    },
+    {
+     "name": "backbone.encoder.layer.0",
+     "shape": [
+      10,
+      12,
+      1024
+     ],
+     "dtype": "torch.float32",
+     "sha16": "953f54d84f9b73c5",
+     "norm": 282.64947509765625,
+     "max_abs": 22.566184997558594,
+     "nonfinite": 0
+    },
+    {
+     "name": "backbone.encoder.layer.0.attention",
+     "shape": [
+      10,
+      12,
+      1024
+     ],
+     "dtype": "torch.float32",
+     "sha16": "c5e57a83c23e0a88",
+     "norm": 348.5975036621094,
+     "max_abs": 30.446319580078125,
+     "nonfinite": 0
+    },
+    {
+     "name": "backbone.encoder.layer.0.attention.output",
+     "shape": [
+      10,
+      12,
+      1024
+     ],
+     "dtype": "torch.float32",
+     "sha16": "c5e57a83c23e0a88",
+     "norm": 348.5975036621094,
+     "max_abs": 30.446319580078125,
+     "nonfinite": 0
+    },
+    {
+     "name": "backbone.encoder.layer.0.intermediate",
+     "shape": [
+      10,
+      12,
+      4096
+     ],
+     "dtype": "torch.bfloat16",
+     "sha16": "25bcd33629630181",
+     "norm": 104.50311279296875,
+     "max_abs": 16.625,
+     "nonfinite": 0
+    },
+    {
+     "name": "backbone.encoder.layer.0.intermediate.dense",
+     "shape": [
+      10,
+      12,
+      4096
+     ],
+     "dtype": "torch.bfloat16",
+     "sha16": "feb705e385bc6cb5",
+     "norm": 3386.9375,
+     "max_abs": 24.25,
+     "nonfinite": 0
+    },
+    {
+     "name": "backbone.encoder.layer.0.intermediate.intermediate_act_fn",
+     "shape": [
+      10,
+      12,
+      4096
+     ],
+     "dtype": "torch.bfloat16",
+     "sha16": "25bcd33629630181",
+     "norm": 104.50311279296875,
+     "max_abs": 16.625,
+     "nonfinite": 0
+    },
+    {
+     "name": "backbone.encoder.layer.0.output",
+     "shape": [
+      10,
+      12,
+      1024
+     ],
+     "dtype": "torch.float32",
+     "sha16": "953f54d84f9b73c5",
+     "norm": 282.64947509765625,
+     "max_abs": 22.566184997558594,
+     "nonfinite": 0
+    }
+   ]
+  },
+  {
+   "call": 1,
+   "field": "positive",
+   "layers": [
+    {
+     "name": "backbone.embeddings",
+     "shape": [
+      10,
+      512,
+      1024
+     ],
+     "dtype": "torch.float32",
+     "sha16": "6c8fada3bb5ca60d",
+     "norm": 1956.4246826171875,
+     "max_abs": 7.779483795166016,
+     "nonfinite": 0
+    },
+    {
+     "name": "backbone.encoder.layer.0",
+     "shape": [
+      10,
+      512,
+      1024
+     ],
+     "dtype": "torch.float32",
+     "sha16": "7ab2b72ffc3fe3e8",
+     "norm": 1918.6993408203125,
+     "max_abs": 22.64049530029297,
+     "nonfinite": 0
+    },
+    {
+     "name": "backbone.encoder.layer.0.attention",
+     "shape": [
+      10,
+      512,
+      1024
+     ],
+     "dtype": "torch.float32",
+     "sha16": "69de4741de146390",
+     "norm": 2222.333251953125,
+     "max_abs": 27.897367477416992,
+     "nonfinite": 0
+    },
+    {
+     "name": "backbone.encoder.layer.0.attention.output",
+     "shape": [
+      10,
+      512,
+      1024
+     ],
+     "dtype": "torch.float32",
+     "sha16": "69de4741de146390",
+     "norm": 2222.333251953125,
+     "max_abs": 27.897367477416992,
+     "nonfinite": 0
+    },
+    {
+     "name": "backbone.encoder.layer.0.intermediate",
+     "shape": [
+      10,
+      512,
+      4096
+     ],
+     "dtype": "torch.bfloat16",
+     "sha16": "5c392071c0ef9e20",
+     "norm": 642.3925170898438,
+     "max_abs": 15.6875,
+     "nonfinite": 0
+    },
+    {
+     "name": "backbone.encoder.layer.0.intermediate.dense",
+     "shape": [
+      10,
+      512,
+      4096
+     ],
+     "dtype": "torch.bfloat16",
+     "sha16": "50a488bc33c020fb",
+     "norm": 21045.07421875,
+     "max_abs": 25.125,
+     "nonfinite": 0
+    },
+    {
+     "name": "backbone.encoder.layer.0.intermediate.intermediate_act_fn",
+     "shape": [
+      10,
+      512,
+      4096
+     ],
+     "dtype": "torch.bfloat16",
+     "sha16": "5c392071c0ef9e20",
+     "norm": 642.3925170898438,
+     "max_abs": 15.6875,
+     "nonfinite": 0
+    },
+    {
+     "name": "backbone.encoder.layer.0.output",
+     "shape": [
+      10,
+      512,
+      1024
+     ],
+     "dtype": "torch.float32",
+     "sha16": "7ab2b72ffc3fe3e8",
+     "norm": 1918.6993408203125,
+     "max_abs": 22.64049530029297,
+     "nonfinite": 0
+    }
+   ]
+  },
+  {
+   "call": 2,
+   "field": "negative_1",
+   "layers": [
+    {
+     "name": "backbone.embeddings",
+     "shape": [
+      10,
+      512,
+      1024
+     ],
+     "dtype": "torch.float32",
+     "sha16": "933bc51e76fec7e5",
+     "norm": 2005.1142578125,
+     "max_abs": 7.779483795166016,
+     "nonfinite": 0
+    },
+    {
+     "name": "backbone.encoder.layer.0",
+     "shape": [
+      10,
+      512,
+      1024
+     ],
+     "dtype": "torch.float32",
+     "sha16": "8cc7e6b0280a11f3",
+     "norm": 1819.28466796875,
+     "max_abs": 22.409809112548828,
+     "nonfinite": 0
+    },
+    {
+     "name": "backbone.encoder.layer.0.attention",
+     "shape": [
+      10,
+      512,
+      1024
+     ],
+     "dtype": "torch.float32",
+     "sha16": "c3023a450353bb6e",
+     "norm": 2301.269287109375,
+     "max_abs": 30.500207901000977,
+     "nonfinite": 0
+    },
+    {
+     "name": "backbone.encoder.layer.0.attention.output",
+     "shape": [
+      10,
+      512,
+      1024
+     ],
+     "dtype": "torch.float32",
+     "sha16": "c3023a450353bb6e",
+     "norm": 2301.269287109375,
+     "max_abs": 30.500207901000977,
+     "nonfinite": 0
+    },
+    {
+     "name": "backbone.encoder.layer.0.intermediate",
+     "shape": [
+      10,
+      512,
+      4096
+     ],
+     "dtype": "torch.bfloat16",
+     "sha16": "ca0c3d2153d515d9",
+     "norm": 754.4541015625,
+     "max_abs": 16.5,
+     "nonfinite": 0
+    },
+    {
+     "name": "backbone.encoder.layer.0.intermediate.dense",
+     "shape": [
+      10,
+      512,
+      4096
+     ],
+     "dtype": "torch.bfloat16",
+     "sha16": "9876a02536f5acb4",
+     "norm": 25854.646484375,
+     "max_abs": 28.625,
+     "nonfinite": 0
+    },
+    {
+     "name": "backbone.encoder.layer.0.intermediate.intermediate_act_fn",
+     "shape": [
+      10,
+      512,
+      4096
+     ],
+     "dtype": "torch.bfloat16",
+     "sha16": "ca0c3d2153d515d9",
+     "norm": 754.4541015625,
+     "max_abs": 16.5,
+     "nonfinite": 0
+    },
+    {
+     "name": "backbone.encoder.layer.0.output",
+     "shape": [
+      10,
+      512,
+      1024
+     ],
+     "dtype": "torch.float32",
+     "sha16": "8cc7e6b0280a11f3",
+     "norm": 1819.28466796875,
+     "max_abs": 22.409809112548828,
+     "nonfinite": 0
+    }
+   ]
+  },
+  {
+   "call": 3,
+   "field": "negative_2",
+   "layers": [
+    {
+     "name": "backbone.embeddings",
+     "shape": [
+      10,
+      433,
+      1024
+     ],
+     "dtype": "torch.float32",
+     "sha16": "2faa9f67874f7605",
+     "norm": 1825.54150390625,
+     "max_abs": 7.779483795166016,
+     "nonfinite": 0
+    },
+    {
+     "name": "backbone.encoder.layer.0",
+     "shape": [
+      10,
+      433,
+      1024
+     ],
+     "dtype": "torch.float32",
+     "sha16": "65196f8cfa2d026d",
+     "norm": 1705.630615234375,
+     "max_abs": 22.872068405151367,
+     "nonfinite": 0
+    },
+    {
+     "name": "backbone.encoder.layer.0.attention",
+     "shape": [
+      10,
+      433,
+      1024
+     ],
+     "dtype": "torch.float32",
+     "sha16": "1873b1027bf3c548",
+     "norm": 2096.5546875,
+     "max_abs": 31.347253799438477,
+     "nonfinite": 0
+    },
+    {
+     "name": "backbone.encoder.layer.0.attention.output",
+     "shape": [
+      10,
+      433,
+      1024
+     ],
+     "dtype": "torch.float32",
+     "sha16": "1873b1027bf3c548",
+     "norm": 2096.5546875,
+     "max_abs": 31.347253799438477,
+     "nonfinite": 0
+    },
+    {
+     "name": "backbone.encoder.layer.0.intermediate",
+     "shape": [
+      10,
+      433,
+      4096
+     ],
+     "dtype": "torch.bfloat16",
+     "sha16": "ec9429af27be50e4",
+     "norm": 626.321533203125,
+     "max_abs": 11.125,
+     "nonfinite": 0
+    },
+    {
+     "name": "backbone.encoder.layer.0.intermediate.dense",
+     "shape": [
+      10,
+      433,
+      4096
+     ],
+     "dtype": "torch.bfloat16",
+     "sha16": "551e0e7870f5d356",
+     "norm": 21613.943359375,
+     "max_abs": 25.625,
+     "nonfinite": 0
+    },
+    {
+     "name": "backbone.encoder.layer.0.intermediate.intermediate_act_fn",
+     "shape": [
+      10,
+      433,
+      4096
+     ],
+     "dtype": "torch.bfloat16",
+     "sha16": "ec9429af27be50e4",
+     "norm": 626.321533203125,
+     "max_abs": 11.125,
+     "nonfinite": 0
+    },
+    {
+     "name": "backbone.encoder.layer.0.output",
+     "shape": [
+      10,
+      433,
+      1024
+     ],
+     "dtype": "torch.float32",
+     "sha16": "65196f8cfa2d026d",
+     "norm": 1705.630615234375,
+     "max_abs": 22.872068405151367,
+     "nonfinite": 0
+    }
+   ]
+  },
+  {
+   "call": 4,
+   "field": "negative_3",
+   "layers": [
+    {
+     "name": "backbone.embeddings",
+     "shape": [
+      10,
+      512,
+      1024
+     ],
+     "dtype": "torch.float32",
+     "sha16": "c7d656d7a20618c2",
+     "norm": 1995.2445068359375,
+     "max_abs": 7.779483795166016,
+     "nonfinite": 0
+    },
+    {
+     "name": "backbone.encoder.layer.0",
+     "shape": [
+      10,
+      512,
+      1024
+     ],
+     "dtype": "torch.float32",
+     "sha16": "a68ed1e8590620ca",
+     "norm": 1842.725341796875,
+     "max_abs": 22.705854415893555,
+     "nonfinite": 0
+    },
+    {
+     "name": "backbone.encoder.layer.0.attention",
+     "shape": [
+      10,
+      512,
+      1024
+     ],
+     "dtype": "torch.float32",
+     "sha16": "574030617b5ae0e5",
+     "norm": 2287.816162109375,
+     "max_abs": 31.09146499633789,
+     "nonfinite": 0
+    },
+    {
+     "name": "backbone.encoder.layer.0.attention.output",
+     "shape": [
+      10,
+      512,
+      1024
+     ],
+     "dtype": "torch.float32",
+     "sha16": "574030617b5ae0e5",
+     "norm": 2287.816162109375,
+     "max_abs": 31.09146499633789,
+     "nonfinite": 0
+    },
+    {
+     "name": "backbone.encoder.layer.0.intermediate",
+     "shape": [
+      10,
+      512,
+      4096
+     ],
+     "dtype": "torch.bfloat16",
+     "sha16": "9f08031f2e0fb2c4",
+     "norm": 715.3200073242188,
+     "max_abs": 11.3125,
+     "nonfinite": 0
+    },
+    {
+     "name": "backbone.encoder.layer.0.intermediate.dense",
+     "shape": [
+      10,
+      512,
+      4096
+     ],
+     "dtype": "torch.bfloat16",
+     "sha16": "85b87caac42f44c6",
+     "norm": 24321.8203125,
+     "max_abs": 26.25,
+     "nonfinite": 0
+    },
+    {
+     "name": "backbone.encoder.layer.0.intermediate.intermediate_act_fn",
+     "shape": [
+      10,
+      512,
+      4096
+     ],
+     "dtype": "torch.bfloat16",
+     "sha16": "9f08031f2e0fb2c4",
+     "norm": 715.3200073242188,
+     "max_abs": 11.3125,
+     "nonfinite": 0
+    },
+    {
+     "name": "backbone.encoder.layer.0.output",
+     "shape": [
+      10,
+      512,
+      1024
+     ],
+     "dtype": "torch.float32",
+     "sha16": "a68ed1e8590620ca",
+     "norm": 1842.725341796875,
+     "max_abs": 22.705854415893555,
+     "nonfinite": 0
+    }
+   ]
+  }
+ ]
+}

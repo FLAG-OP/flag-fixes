@@ -300,6 +300,17 @@ negative_1..3 五个字段；再与 native 的同一字段逐层比较。原始 
 layer 2 key bias（A，7.575467）。也就是说梯度偏差已经传播到全模型，不能把某一层当作
 “唯一首个坏层”；逐层数据在 `layer-trace/native_vs_*_grad_layers.json`。
 
+**layer 0 子模块**（`--modules layer0/attn`）：
+
+- G：`attention` 和 `attention.output` 完全一致，`intermediate.dense` 也一致；首个偏离是
+  `intermediate.intermediate_act_fn`（GELU 本身），positive 为 5.947e-06、negative_1 为
+  3.401e-06，layer 0 输出累积到 6.165e-05。即 G 的首个偏差点就是 GELU，不是前面的 linear。
+- M：首个偏离是 layer 0 的 `attention.self` Q/K/V：positive 的 query 为 0、key 3.472e-05、
+  value 2.806e-05；negative_1 的 query/key/value 为 3.215e-05 / 2.585e-05 / 2.477e-05。
+  随后 `attention.output.dense` 2.398e-04、`intermediate.dense` 3.728e-04、`output.dense`
+  8.890e-04。单独跑 linear/QKV/bmm/SDPA 又全部逐位一致，因此剩余差异在 QKV 构造周围的
+  layout/transpose 或编译器融合，具体 fusion 仍未定位。
+
 **单算子 backward 探针**：`numerics_backward_probe.py` 用固定输入/grad_output 隔离算子：
 
 - GELU backward（`aten::gelu_backward`）：`grad_x` 的 `l2_rel=8.625881e-06`、
@@ -308,9 +319,9 @@ layer 2 key bias（A，7.575467）。也就是说梯度偏差已经传播到全�
 - GEMM FAST：1024→1024、1024→4096、4096→1024 三种 linear，以及
   `bmm[120,512,64]×[120,64,512]`、`scaled_dot_product_attention[10,12,512,64]`，
   forward 和 grad_x/grad_w/grad_q/k/v **全部逐位一致**。
-- 因此 M 的长字段整模型差异不是这些独立算子能复现的；它出现在编译/融合后的整模型路径，
-  具体是哪一个 fusion 仍需继续缩小。这个结果也避免了把 GEMM 差异错误归因到普通
-  `F.linear`/`bmm` 数值实现。
+- 因此 M 的长字段整模型差异不是这些独立算子（包括 fused QKV）能复现的；它出现在编译/
+  融合后的整模型路径，具体是哪一个 fusion 仍需继续缩小。这个结果也避免了把 GEMM 差异
+  错误归因到普通 `F.linear`/`bmm` 数值实现。
 
 复现：
 

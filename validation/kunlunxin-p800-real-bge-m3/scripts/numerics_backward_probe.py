@@ -32,6 +32,13 @@ def build_tensors(dev, op):
         grad_out = torch.randn(120, 512, 512, generator=g).bfloat16().to(dev)
         x.requires_grad_(True); w.requires_grad_(True)
         return {"x": x, "w": w, "grad_out": grad_out}
+    if op == "qkv":
+        x = torch.randn(10, 512, 1024, generator=g).bfloat16().to(dev)
+        w = torch.randn(3072, 1024, generator=g).bfloat16().to(dev)
+        b = torch.randn(3072, generator=g).bfloat16().to(dev)
+        grad_out = torch.randn(10, 512, 3072, generator=g).bfloat16().to(dev)
+        x.requires_grad_(True); w.requires_grad_(True); b.requires_grad_(True)
+        return {"x": x, "w": w, "b": b, "grad_out": grad_out}
     if op == "sdpa":
         q = torch.randn(10, 12, 512, 64, generator=g).bfloat16().to(dev)
         k = torch.randn(10, 12, 512, 64, generator=g).bfloat16().to(dev)
@@ -125,7 +132,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="mode", required=True)
     r = sub.add_parser("run")
-    r.add_argument("--op", choices=["gelu", "gelu_backward", "linear", "linear_big", "linear_out", "bmm", "sdpa"], required=True)
+    r.add_argument("--op", choices=["gelu", "gelu_backward", "linear", "linear_big", "linear_out", "qkv", "bmm", "sdpa"], required=True)
     r.add_argument("--label", required=True); r.add_argument("--out", required=True)
     r.add_argument("--flagscale-root", default="/workspace/FlagScale-stock")
     r.add_argument("--flaggems-include", default=None)
