@@ -14,6 +14,7 @@ STAGE=${1:?stage}; CARD=${2:?card}; shift 2
 CONFIGS=("$@"); [ ${#CONFIGS[@]} -eq 0 ] && CONFIGS=(native gemm gelu opt all gelu_gemm)
 BATCH=${BATCH:-$EV/results-clean/numerics-2026-12-02}
 SEED=${SEED:-42}
+RUN_TIMEOUT=${RUN_TIMEOUT:-3600}
 OUT=$BATCH/$STAGE; LOG=$EV/logs-clean/$(basename "$BATCH")
 mkdir -p "$OUT" "$LOG" "$OUT/history" "$EV/.triton" "$EV/.flaggems" "$EV/.torch_ext"
 export PYDEPS=${PYDEPS:-/tmp/opencode/pydeps}
@@ -43,7 +44,7 @@ for cfg in "${CONFIGS[@]}"; do
   echo "=== [$STAGE $cfg] $(date +%T) card $CARD -> $artefact"
   echo "    env: PYTHONPATH=$pp | FLAGSCALE=$fs | $env | include=$include"
   t0=$(date +%s)
-  CUDA_VISIBLE_DEVICES=$CARD PYTHONPATH=$pp env $env timeout 3600 "${cmd[@]}" > "$log" 2>&1; rc=$?
+  CUDA_VISIBLE_DEVICES=$CARD PYTHONPATH=$pp env $env timeout "$RUN_TIMEOUT" "${cmd[@]}" > "$log" 2>&1; rc=$?
   elapsed=$(( $(date +%s) - t0 ))
   grep -a -v "SYMBOL_REWRITE\|libbkcl\|import hook" "$log" | tail -4 | sed 's/^/    /'
   if [ $rc -ne 0 ] || [ ! -s "$artefact" ]; then

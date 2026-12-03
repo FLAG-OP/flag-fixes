@@ -1,0 +1,31 @@
+{
+ "manifest": "issue9 2026-12-03 300-step seed42",
+ "criteria_signoff": "pending",
+ "checks": [
+  {
+   "id": "trajectory",
+   "kind": "trajectory",
+   "verdict": "FAIL",
+   "evidence": {
+    "native": "trajectory/native/summary.json",
+    "native_r2": "trajectory/native_r2/summary.json",
+    "gemm": "trajectory/gemm/summary.json",
+    "gelu": "trajectory/gelu/summary.json",
+    "all": "trajectory/all/summary.json"
+   },
+   "notes": [
+    "gemm: per-step loss relative difference 0.1063 above 0.02",
+    "gelu: per-step loss relative difference 0.0919 above 0.02",
+    "all: per-step loss relative difference 0.1108 above 0.02",
+    "gemm: param_l2_rel_max 0.015416 above 0.01",
+    "gemm: param_max_abs 0.001648 above 0.001",
+    "gelu: param_l2_rel_max 0.014165 above 0.01",
+    "gelu: param_max_abs 0.001553 above 0.001",
+    "all: param_l2_rel_max 0.017213 above 0.01",
+    "all: param_max_abs 0.001711 above 0.001"
+   ]
+  }
+ ],
+ "overall": "FAIL",
+ "exit": 1
+}
