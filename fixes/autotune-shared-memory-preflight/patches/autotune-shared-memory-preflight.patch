@@ -1,0 +1,68 @@
+diff --git a/src/flag_gems/utils/libentry.py b/src/flag_gems/utils/libentry.py
+index 2ce6a1642..d6e808352 100755
+--- a/src/flag_gems/utils/libentry.py
++++ b/src/flag_gems/utils/libentry.py
+@@ -497,6 +497,63 @@ class LibTuner(triton.runtime.Autotuner):
+         )
+         self.cache: ConfigCache = libcache[self.config_table_name]
+ 
++    def _exceeds_device_shared_memory(self, args, config, meta) -> bool:
++        """Pre-compile ``config`` without launching it and report whether the
++        compiled kernel needs more shared memory than the device provides.
++
++        Launching a kernel that exceeds the device shared-memory limit is
++        supposed to fail with ``OutOfResources`` before the kernel runs, but
++        on some PPU driver/runtime combinations such a launch is rejected by
++        the backend runtime as ``Triton Error [HGGC]: an illegal memory
++        access was encountered`` instead.  Checking ``kernel.metadata.shared``
++        after a ``warmup`` compile keeps that decision off the device
++        entirely, so an over-limit configuration is never launched.
++        """
++        from triton.runtime import driver as triton_driver
++
++        try:
++            fn = self.fn
++            while fn is not None and not isinstance(
++                fn, triton.runtime.JITFunction
++            ):
++                fn = getattr(fn, "fn", None)
++            if fn is None:
++                return False
++            current = dict(meta, **config.all_kwargs())
++            grid = current.pop("grid", None)
++            current.pop("warmup", None)
++            kernel = fn.run(*args, grid=grid, warmup=True, **current)
++            if kernel is None:
++                return False
++            shared = getattr(kernel.metadata, "shared", 0) or 0
++            if shared <= 0:
++                return False
++            device = triton_driver.active.get_current_device()
++            max_shared = triton_driver.active.utils.get_device_properties(
++                device
++            ).get("max_shared_mem", 0)
++            if max_shared and shared > max_shared:
++                logging.warning(
++                    "Skip autotuning config %s for %s: kernel requires %d "
++                    "bytes of shared memory but the device only provides "
++                    "%d bytes.",
++                    config,
++                    self.base_fn.__name__,
++                    shared,
++                    max_shared,
++                )
++                return True
++            return False
++        except Exception:
++            # The candidate cannot even be pre-compiled here; fall through
++            # and let the regular benchmark path handle it the usual way.
++            return False
++
++    def _bench(self, *args, config, **meta):
++        if self._exceeds_device_shared_memory(args, config, meta):
++            return [float("inf"), float("inf"), float("inf")]
++        return super()._bench(*args, config=config, **meta)
++
+     def _make_config_table_name(self) -> str:
+         """Namespace best configs by selection mode and timing protocol."""
+         base = f"{self.__name__}_{self.kernel_hash}"

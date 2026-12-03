@@ -1,0 +1,67 @@
+# 验证记录：autotune-shared-memory-preflight
+
+验证机：PPU ZW810E（64 SM，max_shared_mem=262144 字节）、HGGC 13.0、
+driver 1.5.1；FlagGems 5.4.0+g0d95c2092（基线 `0d95c209`）、torch 2.11.0、
+Triton 3.6.0（flagtree ppu fork）、transformers 5.19.0。命令与环境见
+`results/regression_env.md`。
+
+## 1. 根因证据（修复前采集）
+
+- 编译缓存扫描（`results/shared_mem_scan.json`）：4416 个带 shared 元数据
+  的编译产物中，42 个超设备上限（262144 字节），**全部是 `_attn_fwd`**，
+  shared ∈ {393216, 524288, 720896}，ppu 后端、sm_80，形状特化与
+  metaclip-huge 一致（head_dim 80 → HEAD_DIM 128、S=77/257 → BLOCK 128
+  tile）。
+- 修复前行为（未 patch 的 site-packages，`TRITON_PRINT_AUTOTUNING=1`，
+  同形状同缓存）：同样 4 个超限配置被**发起 launch**、由驱动在 launch 期
+  拒绝：`Autotuning failed with out of resource: shared memory, Required:
+  524288/393216, Hardware limit: 262144`
+  （`results/fixtest_before_excerpt.log`）。即超限配置确实到达 launch
+  阶段；launch 是否安全取决于驱动 —— 故障容器（旧驱动组合）在同一位置
+  报 HGGC illegal memory access。前后两个日志摘录是同一组 4 个配置的
+  一一对应：修复前 launch 后拒绝，修复后 launch 前跳过。
+
+## 2. 修复后验证（PPU，patched `PYTHONPATH=/opt/FlagGems/src`）
+
+- `_attn_fwd` 完整 autotune（全新 FlagGems 配置缓存强制基准）：
+  4 个超限配置（BLOCK_M=128, BLOCK_N=128, warps=8 × stages∈{3,4} ×
+  PRE_LOAD_V∈{False,True}）在 launch 前被预检跳过，原始告警
+  `Skip autotuning config ... kernel requires 524288/393216 bytes of
+  shared memory but the device only provides 262144 bytes`
+  （`results/fixtest_after_excerpt.log`）；sdpa 输出 shape (1,16,77,80)、
+  有限、与 CPU 参照偏差 4.8e-07；无 illegal memory access、无 launch 期
+  OutOfResources。
+- CPU 回归 `tests/test_preflight_guard.py`：5/5 用例 PASS（超限跳过、
+  未超限不跳过、无 shared 元数据不跳过、预编译失败回退、`_bench` 返回
+  inf 且不进父类 benchmark），无需设备。
+- PPU 回归脚本 `tests/repro_shared_memory_preflight.py`（故障形状、全新
+  配置缓存）：PASSED —— 前向有限、CPU 参照偏差 4.8e-07、预检跳过告警
+  8 条、launch 期 out-of-resource 0 条、无 illegal access
+  （`results/preflight_repro_summary.json`）。该脚本在未 patch 的树上
+  运行会因“无预检跳过”断言失败（判据有效）。
+- autotune 开销：修复前后同形状同暖缓存的 autotune 均约 3–6 秒完成
+  （预编译命中 Triton kernel 缓存，无额外净开销）。
+- 补充：同一修复对 `mm_kernel_general`（#9402 报告的 mm 场景）同样生效：
+  metaclip-huge GEMM 形状的 mm autotune 中 4 个 294912 字节（>262144）配
+  置在 launch 前被预检跳过（`results/mm_smoke_excerpt.log`）。
+- 回归（未受影响路径）：
+  - metaclip-huge 形状冷启动 GEMM autotune（addmm 257×1280×3840、
+    mm 257×1280×3840、addmm 2464×1280×1280、257×1280×5120、257×5120×1280，
+    fp32，全冷 `FLAGGEMS_CACHE_DIR`/`TRITON_CACHE_DIR`）：全部通过。
+  - 完整 MetaClip2Model（ViT-H/14 vision+text、随机权重、全冷缓存、
+    `CUDA_LAUNCH_BLOCKING=1`）：fp32/B=32 与 bf16/B=32 各 2 轮前向通过、
+    `logits_per_image` 有限。
+  - attention 分步变体（连续/非连续 view × causal/bool mask/-inf mask ×
+    fp32/bf16，B=32）：与 CPU 参照最大偏差 fp32 6e-07、bf16 9.5e-03、
+    mask 4.8e-07，全部有限。
+
+## 3. 边界与限制
+
+- 修复只改变 autotune 基准阶段对“编译期即可判定超限”的配置的处理：
+  从“launch 后由驱动拒绝（行为随驱动变化）”改为“launch 前跳过（确定
+  性）”。配置缓存命中路径与非 autotune 单配置路径不变。
+- 未验证项：故障容器的旧驱动组合（HGGC illegal memory access 的直接
+  前后对比）无法在本机重建；#9402 的 mm 冷启动间歇崩溃为间歇性，未在
+  本机复现。因此 hardware_status=unverified、deployable=false。
+- 预编译复用 Triton kernel 缓存，正式 benchmark 命中缓存；实测修复后
+  autotune 总时长与修复前同量级（compile 占主导）。

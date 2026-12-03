@@ -1,0 +1,17 @@
+# 结果
+
+- `shared_mem_scan.json` — 全部本地 Triton 编译缓存的 shared 内存扫描摘
+  要：超设备上限（262144 字节）的编译产物清单，全部为 `_attn_fwd`。
+- `fixtest_after_excerpt.log` — 修复后（patched）`_attn_fwd` autotune 全
+  流程日志摘录：超限配置在 launch 前被预检跳过的原始告警行。
+- `fixtest_before_excerpt.log` — 修复前（unpatched site-packages）同一
+  形状 autotune 日志摘录：超限配置被发起 launch、由驱动在 launch 期
+  拒绝（`Autotuning failed with out of resource: shared memory`）。
+- `preflight_repro_summary.json` — `tests/repro_shared_memory_preflight.py`
+  的运行摘要。
+- `mm_smoke_excerpt.log` — mm autotune 中 `mm_kernel_general` 超限配置
+  被预检跳过的告警摘录（修复同样覆盖 #9402 的 mm 场景）。
+- `regression_env.md` — 验证环境与命令记录。
+
+原始长日志保留在验证机 /tmp（冷启动复现约数 GB 编译缓存），不在仓库保
+存；本目录只保留有出处的摘录与结构化摘要。
