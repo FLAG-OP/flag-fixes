@@ -739,3 +739,20 @@ native/GEMM 进程中用同一组张量重放 `F.linear`：
 - 证据：`results/numerics-2026-12-04-gelunative/`、
   `results/numerics-2026-12-03-300step-s42/trajectory/gelu_native/`、
   `results/numerics-2026-12-03-quality-300step/s42_300_gelu_native.json`。
+
+## 24. GELU 数值对齐尝试：负结果（2026-12-04）
+
+在 FlagGems kunlunxin `gelu_none` 中把 forward 显式升到 fp32（与 generic 实现一致），
+fresh cache 后重跑单算子探针：
+
+- GELU forward `y l2_rel=1.549150e-07`、`max_abs=1.52587890625e-05`；
+- GELU backward `grad_x l2_rel=8.625881e-06`、`max_abs=0.0078125`；
+- 与未打 patch 时**完全相同**。
+
+结论：差异不是 dtype promotion，而是 vendor kernel 的 bf16 舍入/运算顺序；GELU 已在
+约 1 个 bf16 ULP 内，但 24 层累积后会放大到固定权重/300 步判据之外。要在保留 FlagGems
+GELU 的同时做到逐位一致，需要 FlagGems/vendor kernel owner 修改 kernel，当前仓库不做
+这个 kernel 补丁。验收因此保留 native GELU（GELU include 关闭）作为数值基线。
+
+证据：`results/numerics-2026-12-04-gelufix/attempt.json`、`gelu.json`、
+`logs/numerics-2026-12-04-gelufix-*.log`。
