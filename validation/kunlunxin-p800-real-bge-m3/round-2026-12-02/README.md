@@ -370,7 +370,7 @@ cold step + 3 个 warm step，并对一个 warm step 采 kernel trace（`XPU_ENA
 - 以上是单卡、单 batch/shape、带 profiler 的微基准；正式 3 进程整步性能和 shape bucket
   后的稳态数据仍 PENDING。
 
-## 11. 30 步筛选尝试：BLOCKED（2026-12-03）
+## 11. 30 步筛选首次尝试：BLOCKED（2026-12-03，已由 §12 重试替代）
 
 在卡 5 上用 `BATCH=results-clean/numerics-2026-12-03-30step STEPS=30` 尝试
 native/gemm/gelu/all 的 30 步轨迹。native 在 step 28 被 SIGKILL（rc=137），没有生成
@@ -383,4 +383,46 @@ loss/参数结论。
 证据：`results/numerics-2026-12-03-30step/blocked.json`、
 `logs/numerics-2026-12-03/numerics-2026-12-03-30step.log`、
 `logs/numerics-2026-12-03/trajectory_native.log`、`logs/numerics-2026-12-03/health-card*.log`。
-由于固定权重精度门槛仍未通过，30 步筛选本来就只是探索性观察，不构成最终配置选择。
+由于固定权重精度门槛仍未通过，30 步筛选本来就只是探索性观察，不构成最终配置选择。随后在卡 6 上的重试成功，见 §12。
+
+
+## 12. 30 步筛选重试与固定验证集质量（2026-12-03）
+
+在卡 6 上重跑完整 7 配置 30 步矩阵，使用新目录
+`results-clean/numerics-2026-12-03-30step-r2`，5+2 个进程全部 exit 0：
+
+| 配置 | elapsed | 最大逐步 loss 相对差 | 最终参数 l2_rel max | max_abs |
+|---|---:|---:|---:|---:|
+| native | 412.7 s | — | — | — |
+| native_r2 | 429.1 s | 0（摘要逐项相同） | 0 | 0 |
+| gemm | 417.7 s | 0.007494 | 1.72e-04 | 4.8e-05 |
+| opt | 419 s | 0.007025 | 1.80e-04 | 4.1e-05 |
+| gelu | 801.8 s | 0.008415 | 1.81e-04 | 4.6e-05 |
+| all | 404.4 s | 0.010792 | 1.53e-04 | 4.7e-05 |
+| gelu_gemm | 421 s | 0.005310 | 1.65e-04 | 3.9e-05 |
+
+- 五字段输入指纹 `f535fc0ce29ff199`，120 个 micro-batch；native_r2 的 30 步
+  loss/param/grad 摘要逐项相同（噪声底 0）。
+- `trajectory_final_compare.py` 七个终态全部 `names_equal=True`、`matches_summary=True`；
+  候选最终参数 `l2_rel ≤1.81e-04`、`max_abs ≤4.8e-05`（判据 1e-2 / 1e-3）。
+- `numerics_accept.py` 对本批只跑 trajectory check：**PASS**（观察值）；因为
+  `criteria_signoff` 仍是 pending，overall 为 **PENDING**、exit 3，不是正式验收。
+- gelu 的 801.8 s 仍包含按 shape 编译；与 §10 的 cold/warm 结论一致。
+
+### 固定验证集质量
+
+`numerics_retrieval_eval.py` 用训练同一套 embedding 路径，在固定 validation split 的 256 个
+query 上评估；候选池为 256 个 positive + 768 个 hard negative（global 1024），同时保留
+batch 内 40 候选的指标。所有 checkpoint 都用 native 评测环境加载，避免把训练配置混进评测。
+
+| checkpoint | MRR | Recall@1 | Recall@5 | Recall@10 | nDCG@10 |
+|---|---:|---:|---:|---:|---:|
+| base（0 步） | 0.489326 | 0.304688 | 0.714844 | 0.863281 | 0.573374 |
+| native 30 步 | 0.488885 | 0.304688 | 0.714844 | 0.859375 | 0.572072 |
+| gemm 30 步 | 0.491642 | 0.304688 | 0.722656 | 0.859375 | 0.574300 |
+| gelu 30 步 | 0.489329 | 0.304688 | 0.714844 | 0.859375 | 0.572313 |
+| all 30 步 | 0.490761 | 0.304688 | 0.718750 | 0.859375 | 0.573579 |
+
+30 步仍在 warmup（lr 3e-6），各配置与 base 的 MRR 差 ≤0.0024、nDCG@10 差 ≤0.0026，
+只能说明评测入口可用与量级一致，不能当收敛或最终质量。100–300 步 × 3 seed 和
+MRR/nDCG/Recall@K 的正式筛选仍是 PENDING。

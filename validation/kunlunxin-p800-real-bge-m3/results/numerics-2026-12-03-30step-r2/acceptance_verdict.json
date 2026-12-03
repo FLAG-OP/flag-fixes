@@ -1,0 +1,36 @@
+{
+ "manifest": "issue9 2026-12-03 30-step trajectory (retry after Xid)",
+ "criteria_signoff": "pending",
+ "checks": [
+  {
+   "id": "trajectory",
+   "kind": "trajectory",
+   "verdict": "PASS",
+   "evidence": {
+    "native": "trajectory/native/summary.json",
+    "native_r2": "trajectory/native_r2/summary.json",
+    "gemm": "trajectory/gemm/summary.json",
+    "opt": "trajectory/opt/summary.json",
+    "gelu": "trajectory/gelu/summary.json",
+    "all": "trajectory/all/summary.json",
+    "gelu_gemm": "trajectory/gelu_gemm/summary.json"
+   },
+   "notes": [
+    "native same-seed rerun: loss/param/grad digests identical on every step (noise floor 0)",
+    "native: fingerprint f535fc0ce29ff199 over 120 micro-batches",
+    "gemm: fingerprint f535fc0ce29ff199 over 120 micro-batches",
+    "opt: fingerprint f535fc0ce29ff199 over 120 micro-batches",
+    "gelu: fingerprint f535fc0ce29ff199 over 120 micro-batches",
+    "all: fingerprint f535fc0ce29ff199 over 120 micro-batches",
+    "gelu_gemm: fingerprint f535fc0ce29ff199 over 120 micro-batches",
+    "gemm: final param l2_rel max 0.000172, max_abs 0.000048",
+    "opt: final param l2_rel max 0.000180, max_abs 0.000041",
+    "gelu: final param l2_rel max 0.000181, max_abs 0.000046",
+    "all: final param l2_rel max 0.000153, max_abs 0.000047",
+    "gelu_gemm: final param l2_rel max 0.000165, max_abs 0.000039"
+   ]
+  }
+ ],
+ "overall": "PENDING",
+ "exit": 3
+}
