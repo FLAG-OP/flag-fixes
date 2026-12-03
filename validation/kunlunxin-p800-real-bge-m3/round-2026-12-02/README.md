@@ -756,3 +756,20 @@ GELU 的同时做到逐位一致，需要 FlagGems/vendor kernel owner 修改 ke
 
 证据：`results/numerics-2026-12-04-gelufix/attempt.json`、`gelu.json`、
 `logs/numerics-2026-12-04-gelufix-*.log`。
+
+## 25. Kernel 对齐正式 BLOCKED 与验收范围请求（2026-12-04）
+
+`results/kernel-alignment-blocked.json` 记录了两个 kernel 的边界：
+
+- **XMLIR FAST GEMM**：FAST kernel 是厂商二进制，环境里没有源码或可替换 API；
+  第一次调用 0、稳态 `2.5641599784523124e-05`；唯一安全 control 是
+  `XMLIR_MATMUL_FAST_MODE=0`。精确对齐需要 XMLIR/厂商 kernel owner。
+- **FlagGems GELU**：Triton 源码可改，但 fp32 提升 patch 不改变结果
+  （forward 1.549150e-07、backward 8.625881e-06）。对照 fp64 正确舍入，native GELU
+  在 1,048,576 个元素中仅 2 个 sub-ULP 不一致（exact frac 0.9999980926513672，
+  max_abs 5.960464477539063e-08）；要逐位对齐需要厂商/FlagGems owner 提供高精度
+  erf/舍入实现。
+- **Criteria**：仍 PENDING。需要 owner 明确验收范围：
+  1. 接受 `native GELU + FAST_MODE=0` 的数值基线并签收 criteria；或
+  2. 要求优化后的 GELU/FAST kernel 也通过固定权重 + 300 步 + 质量后才签收。
+  在 owner 决定前，Issue #9 保持 open；已完成的 PASS 只是观察值。
