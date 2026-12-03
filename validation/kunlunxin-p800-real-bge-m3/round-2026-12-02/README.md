@@ -369,3 +369,18 @@ cold step + 3 个 warm step，并对一个 warm step 采 kernel trace（`XPU_ENA
   精确到某个 fusion 的归因仍需继续拆。
 - 以上是单卡、单 batch/shape、带 profiler 的微基准；正式 3 进程整步性能和 shape bucket
   后的稳态数据仍 PENDING。
+
+## 11. 30 步筛选尝试：BLOCKED（2026-12-03）
+
+在卡 5 上用 `BATCH=results-clean/numerics-2026-12-03-30step STEPS=30` 尝试
+native/gemm/gelu/all 的 30 步轨迹。native 在 step 28 被 SIGKILL（rc=137），没有生成
+`summary.json`；随后停掉矩阵，未继续跑 gelu/all。dmesg 同时记录多个 PCI 设备的
+`KL_XID_KERNEL_EXCEPTION`（`0000:16:00`、`0000:bb:00`、`0000:03:00`），不是配置错误或
+普通异常。事件后健康检查（300 次 2048×2048 bf16 matmul）在卡 3/4/5/6 均 `EXIT=0`，说明
+是瞬时/整机级平台事件，但本次 30 步运行仍应记为 **BLOCKED**，不能从 partial log 推出
+loss/参数结论。
+
+证据：`results/numerics-2026-12-03-30step/blocked.json`、
+`logs/numerics-2026-12-03/numerics-2026-12-03-30step.log`、
+`logs/numerics-2026-12-03/trajectory_native.log`、`logs/numerics-2026-12-03/health-card*.log`。
+由于固定权重精度门槛仍未通过，30 步筛选本来就只是探索性观察，不构成最终配置选择。
