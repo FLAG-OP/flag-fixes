@@ -350,5 +350,11 @@ cold step + 3 个 warm step，并对一个 warm step 采 kernel trace（`XPU_ENA
   **按 shape 的 JIT 编译/autotune** 一致，而不是稳态 kernel 慢。
 - M 的 warm step 894 ms vs native 918 ms（约 2.6%），cold 1.07 s vs 1.09 s；FAST GEMM 没有
   明显的编译惩罚，但固定权重梯度/长字段前向差异仍需修。
+- 按 kernel 名称粗分 top-25（覆盖 90–93% device time）：native 为 GELU 311.4 ms / GEMM
+  226.2 ms / cast-transpose 112.9 ms / attention 85.5 ms；GELU 为 GELU 164.1 / GEMM 226.2 /
+  cast-transpose 112.9 / attention 85.5；GEMM 为 GELU 311.5 / cast-transpose 148.9 /
+  GEMM 132.3 / attention 85.3；A 为 GELU 164.1 / cast-transpose 148.6 / GEMM 131.8 /
+  attention 85.3。cast/transpose 占 device time 的 13–18%，是 GELU 之后的第二/第三大项；
+  精确到某个 fusion 的归因仍需继续拆。
 - 以上是单卡、单 batch/shape、带 profiler 的微基准；正式 3 进程整步性能和 shape bucket
   后的稳态数据仍 PENDING。
