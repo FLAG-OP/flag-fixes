@@ -69,6 +69,11 @@ cd /opt/FlagGems && PYTHONPATH="$TARGET_FIXED/src" \
   （精确基线预演）。
 - 缺设备/缺 flag_gems 时两个测试脚本退出码 2 并打印 `MISSING ...`
   （skip 不算通过），已在脚本内显式区分。
+- `results/verify-2026-12-03.json` 与 `results/verify-2026-12-03-clean.json`
+  是在本地暂存管理树（source_commit `59b956082` / `e4aa22f78`）上跑出的工具
+  原始输出，先 dirty 后干净各一份，按 linear-5379 的审阅惯例原样保留、不改写
+  其中 SHA；两份的 target hash 判定与两个硬件命令结果完全一致。PR 分支自身的
+  verify 复跑属后续维护者操作，本目录不预写未跑过的结果。
 
 ## not-run 清单
 
