@@ -676,3 +676,35 @@ native/GEMM 进程中用同一组张量重放 `F.linear`：
   9%–17% 的数值失败。
 - 因此建议：在 FAST kernel 完成数值对齐前，验收配置显式关闭 FAST；
   不要把 `FAST_TUNE=1` 的“第一次调用精确”当作正确性证据。
+
+## 22. 应用 FAST_MODE=0：固定权重与 300 步验证（2026-12-04）
+
+把验收配置 M 改为 `XMLIR_MATMUL_FAST_MODE=0`（新增 `config_gemm_fast0`），重跑：
+
+### 固定权重 7 batch
+
+`results/numerics-2026-12-04-fast0/fixed_compare.compact.json`：
+
+- `comparison_complete=true`、`errors=[]`、`overall=PASS`、7 个 batch（0,1,2,3,5,23,56）；
+- loss / logits / 所有梯度 `l2_rel=0.0`，flattened cosine 1.0（打印精度），无失败规则；
+- batch 23 loss 0.737988 与 native 相同。
+
+### 300 步 seed 42
+
+在同一 `300step-s42` 批次补 `gemm_fast0`（4185 s，exit 0，输入指纹
+`3b1d68c2266f2e0e`）：
+
+- 300 步的 loss / param / grad / optimizer-state 摘要与 native **逐项相同**；
+- `final.pt` 391 个参数逐张量 `torch.equal` 全 True，digest 相同；
+- 300 步质量与 native 完全相同：MRR 0.495789、nDCG@10 0.579025。
+
+### 决策
+
+- `FAST_MODE=0` 能把 M 的数值失败完全消除，但它是**关闭优化的 workaround**，不是
+  FAST kernel 修复；性能代价约 2.6%（warm 918 ms vs 894 ms），远小于 300 步 9%–17%
+  的数值失败。
+- 因此验收配置暂时固定为 `FAST_MODE=0`；FAST kernel 的数值对齐需要厂商/编译器侧
+  修改，当前仓库不做 kernel 补丁。若后续提供对齐后的 FAST kernel，用
+  `numerics_linear_repeat_probe.py` + 固定权重 7 batch + 300 步 seed42 三步复验。
+- 证据：`results/numerics-2026-12-04-fast0/`、`results/numerics-2026-12-03-300step-s42/trajectory/gemm_fast0/`、
+  `results/numerics-2026-12-03-quality-300step/s42_300_gemm_fast0.json`。
