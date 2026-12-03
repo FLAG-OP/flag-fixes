@@ -1,0 +1,34 @@
+{
+  "fix": "all-strided-layout",
+  "passed": true,
+  "scope": "declared commands only; does not promote catalog hardware status",
+  "target": "/tmp/opencode/applytest",
+  "source_commit": "e4aa22f78c2917b33a0fe39314a7ac02997d4951",
+  "source_dirty": false,
+  "results": [
+    {
+      "name": "all-strided-repro",
+      "level": "repro",
+      "argv": [
+        "/usr/local/bin/python3",
+        "/tmp/opencode/mgr/fixes/all-strided-layout/tests/repro_all_strided.py"
+      ],
+      "returncode": 0,
+      "passed": true,
+      "stdout": "col .all(): True\ncpu .all(): True\ncontig .all(): True\ncol contiguous = False | device cuda:0\nstrided any(): True (cpu True )\nREPRO OK\n",
+      "stderr": "/tmp/opencode/applytest/src/flag_gems/config.py:171: UserWarning: resolve_user_setting: no exclude ops found; returning empty list\n  warnings.warn(\n/usr/local/lib/python3.12/site-packages/torch/library.py:363: UserWarning: Warning only once for all operators,  other operators may also be overridden.\n  Overriding a previously registered kernel for the same operator and the same dispatch key\n  operator: aten::__ilshift__.Tensor(Tensor(a!) self, Tensor other) -> Tensor(a!)\n    registered at aten/src/ATen/RegisterSchema.cpp:6\n  dispatch key: CUDA\n  previous kernel: registered at aten/src/ATen/RegisterCPU_3.cpp:7150\n       new kernel: registered at /tmp/opencode/applytest/src/flag_gems/__init__.py:63 (Triggered internally at ../aten/src/ATen/core/dispatch/OperatorEntry.cpp:208.)\n  self.m.impl(\nWARNING:root:Skipped registering operator: This is not allowed since there's already a kernel registered from python overriding ne_.Scalar's behavior for CUDA dispatch key and aten namespace.\nWARNING:root:Skipped registering operator: This is not allowed since there's already a kernel registered from python overriding ne_.Tensor's behavior for CUDA dispatch key and aten namespace.\nWARNING:root:Skipped registering operator: This is not allowed since there's already a kernel registered from python overriding unbind_copy.int's behavior for CUDA dispatch key and aten namespace.\n"
+    },
+    {
+      "name": "all-strided-regression",
+      "level": "regression",
+      "argv": [
+        "/usr/local/bin/python3",
+        "/tmp/opencode/mgr/fixes/all-strided-layout/tests/test_all_strided_layout.py"
+      ],
+      "returncode": 0,
+      "passed": true,
+      "stdout": "PASS col-slice all (problem19): all=True (want True), any=True (want True)\nPASS stride-2 column: all=False (want False), any=True (want True)\nPASS stride-2 all-ones column: all=True (want True), any=True (want True)\nPASS expand stride-0: all=True (want True), any=True (want True)\nPASS transposed 2-D: all=False (want False), any=True (want True)\nPASS float16 stride-2 column: all=False (want False), any=True (want True)\nPASS int32 stride-2 column: all=False (want False), any=True (want True)\nPASS dim=0 on column slice: all=True (want True), any=True (want True)\nPASS dim=1 on contiguous rows: all(dim=1)=[False, False] (want [False, False])\nPASS contiguous 2-D: all=False (want False), any=False (want False)\nPASS contiguous with zero: all=False (want False), any=True (want True)\nPASS empty: all=True (want True), any=False (want False)\nALL PASS\n",
+      "stderr": "/tmp/opencode/applytest/src/flag_gems/config.py:171: UserWarning: resolve_user_setting: no exclude ops found; returning empty list\n  warnings.warn(\n/usr/local/lib/python3.12/site-packages/torch/library.py:363: UserWarning: Warning only once for all operators,  other operators may also be overridden.\n  Overriding a previously registered kernel for the same operator and the same dispatch key\n  operator: aten::__ilshift__.Tensor(Tensor(a!) self, Tensor other) -> Tensor(a!)\n    registered at aten/src/ATen/RegisterSchema.cpp:6\n  dispatch key: CUDA\n  previous kernel: registered at aten/src/ATen/RegisterCPU_3.cpp:7150\n       new kernel: registered at /tmp/opencode/applytest/src/flag_gems/__init__.py:63 (Triggered internally at ../aten/src/ATen/core/dispatch/OperatorEntry.cpp:208.)\n  self.m.impl(\nWARNING:root:Skipped registering operator: This is not allowed since there's already a kernel registered from python overriding ne_.Scalar's behavior for CUDA dispatch key and aten namespace.\nWARNING:root:Skipped registering operator: This is not allowed since there's already a kernel registered from python overriding ne_.Tensor's behavior for CUDA dispatch key and aten namespace.\nWARNING:root:Skipped registering operator: This is not allowed since there's already a kernel registered from python overriding unbind_copy.int's behavior for CUDA dispatch key and aten namespace.\n"
+    }
+  ]
+}
