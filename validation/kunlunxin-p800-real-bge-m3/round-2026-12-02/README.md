@@ -585,8 +585,42 @@ seed 44 的 native/gemm/gelu/all + native_r2 全部 exit 0，输入指纹
 
 - 模型内首个偏离是 layer 0 `attention.self` 的 Q/K/V 输出：positive query 0、
   key 3.472e-05、value 2.806e-05；negative_1 三者均非零。
-- 独立 `F.linear`（1024/4096）、fused QKV `[3072,1024]`、bmm、SDPA 在 native/GEMM 下
-  forward 与 grad 全部逐位一致；单算子探针无法复现模型内的 K/V 偏差。
-- 因此剩余差异在编译器实际生成的 QKV 融合/布局路径，而不是普通 linear/bmm 数值实现；
-  要精确到具体 fusion 需要 XPU 编译器图/算子名，当前无法从 Python 层进一步拆分。
-  这是**已缩小的负结果**，不把 QKV 差异错误归因到单一算子。
+- 用真实 layer-0 hidden input 和实际 Q/K/V 权重做隔离 replay（§18）复现了同样的
+  query 0 / key 3.472e-05 / value 2.806e-05：差异不在全图上下文，而在 `F.linear` 的
+  FAST 稳态 kernel。此前“单算子全 0”是因为每个探针只调用了**第一次** `F.linear`，
+  第一次调用仍是 native fallback；第二次起才切到 FAST kernel。
+- 因此 QKV 的最终归因是 `XMLIR_MATMUL_FAST_MODE=1` 的稳态 GEMM kernel 数值差异，
+  不是 hydrax、layout 或普通 bmm/SDPA。修复应针对 FAST kernel 的数值路径，或在不关闭
+  优化的情况下做 kernel 对齐。
+
+
+## 18. QKV 精确归因：FAST GEMM 第一次调用 vs 稳态（2026-12-04）
+
+`numerics_qkv_actual_probe.py` 从 native 模型抓取 batch 23 positive 字段的真实
+layer-0 hidden input `x`（10×512×1024）和 query/key/value 的实际权重/偏置，再在独立
+native/GEMM 进程中用同一组张量重放 `F.linear`：
+
+| 输出 | native vs GEMM l2_rel |
+|---|---:|
+| query | 0 |
+| key | 3.472e-05 |
+| value | 2.806e-05 |
+
+这与模型内 layer-0 的 Q/K/V 偏差完全一致，说明不需要全图或编译器图就能复现。
+
+**调用顺序**：把 key 放到第一次调用，结果反转——key 0、query 2.564e-05、value 2.806e-05。
+说明不是权重/layout 特定。
+
+**同一个 query 权重连续调用 4 次**（`numerics_linear_repeat_probe.py`）：
+
+| 环境 | call 0 | call 1 | call 2 | call 3 |
+|---|---:|---:|---:|---:|
+| native | 0 | 0 | 0 | 0 |
+| FAST_MODE=1, FAST_TUNE=1 | 0 | 2.564e-05 | 2.564e-05 | 2.564e-05 |
+| FAST_MODE=1, FAST_TUNE=0 | 2.564e-05 | 2.564e-05 | 2.564e-05 | 2.564e-05 |
+
+结论：`FAST_TUNE=1` 的第一次 linear 仍走 native fallback，第二次起切到 FAST 稳态 kernel；
+`FAST_TUNE=0` 从第一次起就是 FAST kernel。模型调用顺序是 query→key→value，所以 query
+恰好是“第一次调用”而精确，key/value 是后续调用而偏离。此前所有单算子探针都只调用一次，
+因此误判为“单算子全 0”。这是本轮 QKV 的精确根因，也解释了为什么固定权重 M 的差异
+出现在所有后续 linear/MLP 上。
