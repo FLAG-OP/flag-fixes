@@ -1,0 +1,6 @@
+REPRO: bug present (exit 1)
+  - A: float -inf mask (valid cols only in last tile) produced NaN (4096/4096 elements)
+  - A2: bool mask (True=attend, valid cols only in last tile) produced NaN
+  - B: k contiguous / v strided layout deviates (maxdiff 1.466e+00); V offset must not reuse K batch/head strides
+  - B2: k strided / v contiguous layout deviates (maxdiff 1.131e+00)
+[exit=1]

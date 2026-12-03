@@ -1,0 +1,96 @@
+diff --git a/src/flag_gems/ops/attention.py b/src/flag_gems/ops/attention.py
+index 59159ef..0e2ca04 100644
+--- a/src/flag_gems/ops/attention.py
++++ b/src/flag_gems/ops/attention.py
+@@ -115,18 +115,26 @@ def _attn_fwd_inner(
+                 qk = qk * qk_scale * LOG2E + tl.where(mask, 0, -1.0e6)
+ 
+             m_ij = tl.maximum(m_i, tl.max(qk, 1))
+-            qk -= m_ij[:, None]
++            # A tile whose columns are all masked (-inf scores) leaves m_ij at
++            # -inf; subtracting it directly yields NaN (-inf - -inf) that then
++            # propagates through p/acc and is never cleaned because alpha is 0.
++            # Shift by a finite stand-in instead: exp2(-inf - 0) = 0 keeps p,
++            # l_ij and acc untouched until a tile with an unmasked column
++            # arrives, and m_i stays -inf so that tile renormalizes correctly.
++            m_shift = tl.where(m_ij == -float("inf"), 0.0, m_ij)
++            qk -= m_shift[:, None]
+         else:
+             qk *= qk_scale * LOG2E
+             if HAS_ATTN_MASK:
+                 qk = qk + attn_mask
+             m_ij = tl.maximum(m_i, tl.max(qk, 1))
+-            qk = qk - m_ij[:, None]
++            m_shift = tl.where(m_ij == -float("inf"), 0.0, m_ij)
++            qk = qk - m_shift[:, None]
+ 
+         p = tl.math.exp2(qk)
+         l_ij = tl.sum(p, 1)
+         # -- update m_i and l_i
+-        alpha = tl.math.exp2(m_i - m_ij)
++        alpha = tl.math.exp2(m_i - m_shift)
+         l_i = l_i * alpha + l_ij
+         # -- update output accumulator --
+         acc = acc * alpha[:, None]
+@@ -229,9 +237,14 @@ def _attn_fwd(
+     o_offset = (
+         batch_id.to(tl.int64) * stride_o_batch + head_id.to(tl.int64) * stride_o_head
+     )
+-    kv_offset = (
++    # K and V may have different layouts (e.g. a non-contiguous qkv view where
++    # one of them was materialized), so compute their offsets separately.
++    k_offset = (
+         batch_id.to(tl.int64) * stride_k_batch + kv_head_id.to(tl.int64) * stride_k_head
+     )
++    v_offset = (
++        batch_id.to(tl.int64) * stride_v_batch + kv_head_id.to(tl.int64) * stride_v_head
++    )
+ 
+     offs_headsize = tl.arange(0, HEAD_DIM)
+ 
+@@ -248,13 +261,13 @@ def _attn_fwd(
+     )
+     K_block_ptr = (
+         K
+-        + kv_offset
++        + k_offset
+         + offs_n[None, :] * stride_k_seqlen
+         + offs_headsize[:, None] * stride_k_headsize
+     )
+     V_block_ptr = (
+         V
+-        + kv_offset
++        + v_offset
+         + offs_n[:, None] * stride_v_seqlen
+         + offs_headsize[None, :] * stride_v_headsize
+     )
+@@ -354,6 +367,12 @@ def _attn_fwd(
+             HEAD_DIM_ACTUAL,
+         )
+     # epilogue
++    # A query row whose mask is entirely -inf leaves l_i at 0; log2(0) and the
++    # division of the (zero) accumulator by it both yield NaN. Native attention
++    # returns output 0 / LSE -inf for such rows, so use a safe stand-in: for
++    # masked rows m_i stays -inf (so the stored LSE is -inf either way) and the
++    # zero accumulator stays zero.
++    l_i = tl.where(l_i == 0.0, 1.0, l_i)
+     m_i += tl.math.log2(l_i)
+     acc = acc / l_i[:, None]
+     m_ptrs = M + off_hz * Q_CTX + offs_m
+@@ -925,8 +944,15 @@ def scaled_dot_product_attention_forward(
+ 
+     if attn_mask is not None:
+         HAS_ATTN_MASK = True
++        # torch broadcasts 2D (L, S) and 3D (N, L, S) masks to 4D; the kernel
++        # below indexes strides for all four dims, so lift lower-rank masks.
++        while attn_mask.dim() < 4:
++            attn_mask = attn_mask.unsqueeze(0)
+         if attn_mask.dtype == torch.bool:
+-            attn_mask = attn_mask.to(query.dtype) * -1.0e6
++            # PyTorch semantics: True means the position participates in
++            # attention, so the additive bias must be 0 for True and a large
++            # negative value for False.
++            attn_mask = attn_mask.logical_not().to(query.dtype) * -1.0e6
+         stride_attn_mask_batch = attn_mask.stride(0)
+         stride_attn_mask_head = attn_mask.stride(1)
+         stride_attn_mask_q_seqlen = attn_mask.stride(2)
