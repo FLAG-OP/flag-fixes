@@ -2,114 +2,44 @@ XCCL /root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/to
 [35mSYMBOL_REWRITE [0m[32mtorch success[0m
 /root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch/library.py:364: UserWarning: Warning only once for all operators,  other operators may also be overridden.
   Overriding a previously registered kernel for the same operator and the same dispatch key
-  operator: aten::gelu(Tensor self, *, str approximate="none") -> Tensor
+  operator: aten::gelu_backward(Tensor grad_output, Tensor self, *, str approximate="none") -> Tensor
     registered at /pytorch/build/aten/src/ATen/RegisterSchema.cpp:6
   dispatch key: CUDA
-  previous kernel: registered at /pytorch/aten/src/ATen/functorch/BatchRulesUnaryOps.cpp:64
+  previous kernel: registered at /pytorch/aten/src/ATen/functorch/BatchRulesBinaryOps.cpp:352
        new kernel: registered at /workspace/FlagGems-fixed/src/flag_gems/__init__.py:20 (Triggered internally at /pytorch/aten/src/ATen/core/dispatch/OperatorEntry.cpp:218.)
   self.m.impl(
 [flaggems] enabled vendor=kunlunxin version=5.0.0 mode=include ops=['gelu', 'gelu_backward'] (FLAGGEMS_CACHE_DIR=/workspace/evidence/.flaggems, TRITON_CACHE_DIR=/workspace/evidence/.triton, TORCH_EXTENSIONS_DIR=/workspace/evidence/.torch_ext)
 `torch_dtype` is deprecated! Use `dtype` instead!
 lr schedule: cosine 2e-05 -> 2e-06 (total_steps=estimated after epoch 1), warmup 200 steps
-step 0: loss=1.321985 lr=1.000e-07 |g|=12.8142 update=5.181e-05 changed=208240 param=d696c1f70bdc7b0e grad=bf91717dde32e980 state=442f0ed201b55ec2 wall=4637ms
-step 1: loss=0.944812 lr=2.000e-07 |g|=12.1266 update=1.085e-04 changed=310454 param=4fc1b0558b52cf42 grad=3199f510f1e948c0 state=db2e5ebacf94da1b wall=3294ms
-step 2: loss=0.694452 lr=3.000e-07 |g|=9.0177 update=1.829e-04 changed=399419 param=160b4124b5f7d4d2 grad=3a6294353d994fe5 state=57465ff72a102a78 wall=3164ms
-step 3: loss=0.656424 lr=4.000e-07 |g|=11.4291 update=2.149e-04 changed=443716 param=651387323eb6cc07 grad=d45b736e1b8642c2 state=562a057d4928e5a2 wall=3291ms
-step 4: loss=0.763892 lr=5.000e-07 |g|=11.0246 update=2.470e-04 changed=481081 param=1ff0ace11df08016 grad=13d086e071f7be6a state=ea2ec97f3a74cc2f wall=3538ms
-step 5: loss=0.839508 lr=6.000e-07 |g|=10.8719 update=3.151e-04 changed=541961 param=9962997fd4bd1728 grad=f898d447a22450f4 state=90488f60f2e804b5 wall=3559ms
-step 6: loss=1.116467 lr=7.000e-07 |g|=12.5001 update=3.633e-04 changed=585299 param=b4b4382e54e37f75 grad=98caaf442ccf5abc state=c08b42e85f042009 wall=3431ms
-step 7: loss=0.817114 lr=8.000e-07 |g|=11.0254 update=4.055e-04 changed=626602 param=9af07c2541e756c3 grad=2e0f15f4beaff3c4 state=96bb6257d32a8c40 wall=3157ms
-step 8: loss=0.773975 lr=9.000e-07 |g|=12.6360 update=4.445e-04 changed=667129 param=9c719090b7978fb7 grad=1fc7ce2267012dfa state=389658a72dbfc6f7 wall=3028ms
-step 9: loss=0.734338 lr=1.000e-06 |g|=9.8011 update=4.912e-04 changed=717467 param=c39fe97bedf3de78 grad=de32080ef170e2f6 state=d9bf84b77c1679ef wall=3032ms
-step 10: loss=0.761475 lr=1.100e-06 |g|=12.7325 update=5.277e-04 changed=752289 param=000b9a794e580802 grad=b42a56e93ab28e8f state=0bc0ab30017ca9e7 wall=3245ms
-step 11: loss=0.562057 lr=1.200e-06 |g|=8.9741 update=5.956e-04 changed=811198 param=f8fc817910e573ff grad=253c144c6dd0ebe4 state=1b12e7c92b4eca40 wall=3335ms
-step 12: loss=0.875751 lr=1.300e-06 |g|=11.8853 update=6.570e-04 changed=857614 param=47d42bb37103a0cf grad=e947dc1a4dc800f7 state=7f308902ca9fdc53 wall=3565ms
-step 13: loss=1.244043 lr=1.400e-06 |g|=12.8944 update=6.825e-04 changed=871258 param=3362ea2bd94e0e7e grad=28aee1bb28865da8 state=f7f1bf44b8a1e7bc wall=3118ms
-step 14: loss=0.782028 lr=1.500e-06 |g|=10.3047 update=7.487e-04 changed=917633 param=020a7fa703e3f95e grad=e2672da31c9d4d64 state=339358ecbfec3e2d wall=4691ms
-step 15: loss=0.630542 lr=1.600e-06 |g|=9.4970 update=8.361e-04 changed=981807 param=f25436474d0518dd grad=a0919286e3b67ad6 state=1bfb5dbe8d0e95a8 wall=3211ms
-step 16: loss=0.779187 lr=1.700e-06 |g|=10.3745 update=9.074e-04 changed=1034799 param=20b3c13a8286256f grad=8a5cb2a0b4b60de4 state=2db71b0c3023dd59 wall=3185ms
-step 17: loss=0.559607 lr=1.800e-06 |g|=8.9808 update=1.000e-03 changed=1103484 param=c073a77ba10ab8f2 grad=a10a3e87bcc6a5b2 state=4f533b6fdbebea5d wall=3387ms
-step 18: loss=0.585962 lr=1.900e-06 |g|=10.0471 update=1.087e-03 changed=1167773 param=e4cc21dcedda821e grad=b1f0441fcaad0993 state=10aad273f3e16c03 wall=3610ms
-step 19: loss=1.122540 lr=2.000e-06 |g|=11.6944 update=1.122e-03 changed=1193544 param=884cf1265a547299 grad=7dd46d78e789d542 state=06a7befbfe6559a8 wall=3213ms
-step 20: loss=1.056842 lr=2.100e-06 |g|=11.2029 update=1.165e-03 changed=1224216 param=120927fc022cf672 grad=171e192d5233eaf5 state=5f4524d877b5cd9f wall=3049ms
-step 21: loss=0.806793 lr=2.200e-06 |g|=10.5324 update=1.237e-03 changed=1273970 param=8b3473dcc7cbca58 grad=0b276a2a02c661ce state=adf22968214415a5 wall=3335ms
-step 22: loss=0.471841 lr=2.300e-06 |g|=7.0863 update=1.340e-03 changed=1339795 param=06ff146f25f5586d grad=8d0af08772956416 state=57ed404267b5df4d wall=3487ms
-step 23: loss=0.615466 lr=2.400e-06 |g|=9.8723 update=1.423e-03 changed=1396377 param=fa0251d45b8f6657 grad=cebdeb6792c4eac1 state=c687457a4cce1e5f wall=3335ms
-step 24: loss=0.551001 lr=2.500e-06 |g|=11.0967 update=1.467e-03 changed=1422574 param=d79221b7cb41267a grad=714c33b7ad5baff2 state=9ca90f5159e991f2 wall=4349ms
-step 25: loss=0.861829 lr=2.600e-06 |g|=11.1428 update=1.530e-03 changed=1460734 param=5613008202aca9b6 grad=bbf7d6e812179077 state=85b2ab279e5c75fc wall=4098ms
-step 26: loss=1.001239 lr=2.700e-06 |g|=11.0416 update=1.590e-03 changed=1491069 param=71a81a39be020947 grad=ea64e7935f49228e state=3de89f9ba3b64d4b wall=3264ms
-step 27: loss=0.843152 lr=2.800e-06 |g|=9.8906 update=1.702e-03 changed=1552725 param=7f73c22b18727f2f grad=7c63a2a77a7e17e6 state=6a3c6c56af3b06cd wall=3391ms
-step 28: loss=0.633635 lr=2.900e-06 |g|=8.6058 update=1.838e-03 changed=1623226 param=71bf1b1af64f0296 grad=322b8a41eacb0a7b state=538a9c362f8e9433 wall=3357ms
-step 29: loss=0.537390 lr=3.000e-06 |g|=8.0366 update=1.972e-03 changed=1693588 param=80aa5df112c0f816 grad=52dd7a300a7d7a0b state=a10818ab57837e79 wall=3365ms
-step 30: loss=0.573523 lr=3.100e-06 |g|=12.6086 update=2.042e-03 changed=1738314 param=0b0945cb7e774347 grad=943e0a32c7ec3357 state=598484d05aee6e71 wall=3553ms
-step 31: loss=0.480035 lr=3.200e-06 |g|=9.4097 update=2.155e-03 changed=1797974 param=6a476d04faeb8ca8 grad=7445b8c3ada7b1c0 state=e56be414214c36c2 wall=5582ms
-step 32: loss=0.944940 lr=3.300e-06 |g|=10.2913 update=2.206e-03 changed=1821462 param=a4fbef428a013be2 grad=0dc993e6df95f2b6 state=816df6d7da2ce0ce wall=3117ms
-step 33: loss=0.748328 lr=3.400e-06 |g|=9.7572 update=2.335e-03 changed=1885921 param=cf5e27cfb5383468 grad=2e555064cf61703d state=9132a05c9bbff2eb wall=3524ms
-step 34: loss=0.683990 lr=3.500e-06 |g|=9.2068 update=2.482e-03 changed=1965674 param=9bb062239f7027ba grad=8b3a03d8a92ed2cd state=5331f64452496022 wall=3170ms
-step 35: loss=0.593524 lr=3.600e-06 |g|=10.3346 update=2.578e-03 changed=2013698 param=1380f7bfbfefddfb grad=4b80f8afd498985b state=7c7772b7ff2616f8 wall=3306ms
-step 36: loss=0.716409 lr=3.700e-06 |g|=10.3352 update=2.738e-03 changed=2102654 param=5868b98ae5d7ae42 grad=1c568924d0baba83 state=1fb5c41fc286cdfd wall=3387ms
-step 37: loss=0.742993 lr=3.800e-06 |g|=13.3598 update=2.868e-03 changed=2175752 param=5d59e304cf1f5975 grad=f4701a9f23a6e0af state=d9b78e3f3483470a wall=5068ms
-step 38: loss=1.244507 lr=3.900e-06 |g|=14.4176 update=2.832e-03 changed=2162736 param=35587cfb73444485 grad=8c26a6555fb3e491 state=b62f0b39a52bb5e0 wall=3496ms
-step 39: loss=0.912219 lr=4.000e-06 |g|=10.2896 update=2.900e-03 changed=2194555 param=f76d9442fb6e1410 grad=7375d5b10a7d4f5d state=12abb66c6849f528 wall=3122ms
-step 40: loss=0.735608 lr=4.100e-06 |g|=11.2046 update=3.008e-03 changed=2251037 param=b21f54adcee44d6f grad=7a199ca05804cd63 state=66706eae11c13e73 wall=3236ms
-step 41: loss=0.820743 lr=4.200e-06 |g|=12.6983 update=3.068e-03 changed=2284010 param=8d8a4417323e7143 grad=5dc47d2ed6c095ef state=0f96a02398d1b73f wall=3139ms
-step 42: loss=0.785596 lr=4.300e-06 |g|=9.5996 update=3.204e-03 changed=2354877 param=d4d7c7f123ab065a grad=dfad66232a9c8f7e state=72f7b0e05b110f47 wall=3570ms
-step 43: loss=0.396115 lr=4.400e-06 |g|=8.7813 update=3.318e-03 changed=2402121 param=f26237d5d12e35c5 grad=5da44d7b70fde47c state=78c02728c9609874 wall=3558ms
-step 44: loss=0.840845 lr=4.500e-06 |g|=11.7503 update=3.429e-03 changed=2461127 param=adf3f77293a3d261 grad=074fcc638bbb3cfc state=738ebdbe54de2621 wall=3760ms
-step 45: loss=0.652710 lr=4.600e-06 |g|=8.8631 update=3.527e-03 changed=2489695 param=1193d917f3838144 grad=8846cf4971c793c4 state=746f1c61e92c0e24 wall=3121ms
-step 46: loss=0.748993 lr=4.700e-06 |g|=13.5463 update=3.566e-03 changed=2499061 param=50b4050e71b902e0 grad=8ac9abdaf7c658f0 state=53048f3c4f63e65b wall=3144ms
-step 47: loss=0.765294 lr=4.800e-06 |g|=10.3423 update=3.764e-03 changed=2592508 param=0e8def879898d697 grad=7e135abcc71feab0 state=bcdaa400d72476e7 wall=3261ms
-step 48: loss=0.827930 lr=4.900e-06 |g|=9.9115 update=3.916e-03 changed=2661990 param=41e81917ae5a25fd grad=cde09cdeabdc899f state=b029f58e118e31c3 wall=3214ms
-step 49: loss=0.672992 lr=5.000e-06 |g|=19.1518 update=3.798e-03 changed=2611672 param=35fb6abfab163e6c grad=16a881f67b7af2a1 state=4563947470aa45c8 wall=3524ms
-step 50: loss=0.790979 lr=5.100e-06 |g|=11.3851 update=3.978e-03 changed=2702141 param=808c4efb3defb445 grad=2bc2b7abce764127 state=068127f8879d845a wall=3707ms
-step 51: loss=0.952698 lr=5.200e-06 |g|=11.1693 update=4.018e-03 changed=2726187 param=5aa001fbdd7b7e68 grad=42614c26d9ffc3de state=d25a848b9e5ef2f0 wall=3260ms
-step 52: loss=0.720911 lr=5.300e-06 |g|=9.1502 update=4.180e-03 changed=2789208 param=7855e9f2a77b327b grad=fadd724bdbb8167a state=e7590d2583044595 wall=3167ms
-step 53: loss=0.734851 lr=5.400e-06 |g|=10.6500 update=4.254e-03 changed=2825435 param=3891ad3506b6e14a grad=ab2a9b677ebb426f state=4da7f09127f5b43c wall=3229ms
-step 54: loss=0.825885 lr=5.500e-06 |g|=14.0352 update=4.351e-03 changed=2873307 param=80e7267e8821d530 grad=42ec3c79357c76b0 state=aa8f021bbc494b83 wall=3370ms
-step 55: loss=0.735925 lr=5.600e-06 |g|=9.8641 update=4.573e-03 changed=2968953 param=1ee3228dd2462c52 grad=8b8f4628873a4590 state=9db7926ac41a0169 wall=3423ms
-step 56: loss=0.567305 lr=5.700e-06 |g|=8.8093 update=4.835e-03 changed=3073399 param=2eb94794ad202a5e grad=e611114084d7d56c state=f8af3424147a1486 wall=3745ms
-step 57: loss=0.782664 lr=5.800e-06 |g|=10.6824 update=4.912e-03 changed=3102812 param=d7d6173bf33f534f grad=8e6a61c905964185 state=285d327379dea4a9 wall=3798ms
-step 58: loss=0.876129 lr=5.900e-06 |g|=10.1749 update=5.027e-03 changed=3138314 param=7cb893d49e43c1f9 grad=95eb5459c504120c state=53af46295357ea91 wall=3145ms
-step 59: loss=0.826007 lr=6.000e-06 |g|=13.1693 update=5.042e-03 changed=3151236 param=b95928e9e1f0c83a grad=b41267146c6fbcd4 state=261132bd4a0b6017 wall=3144ms
-step 60: loss=0.582309 lr=6.100e-06 |g|=9.3145 update=5.147e-03 changed=3191429 param=6e761c6b9d0039f7 grad=cc31188d81ba4b18 state=6ac5d085aafcd50e wall=3340ms
-step 61: loss=0.727850 lr=6.200e-06 |g|=16.2324 update=5.151e-03 changed=3196290 param=681352429787b188 grad=ffbce93b1d6b9962 state=8f79fa2c5ea8db55 wall=3284ms
-step 62: loss=0.616303 lr=6.300e-06 |g|=10.0711 update=5.394e-03 changed=3289666 param=aa9d493988502163 grad=be85b1ed4c241158 state=96a1aaf757c9fcdc wall=3588ms
-step 63: loss=0.855359 lr=6.400e-06 |g|=12.2892 update=5.581e-03 changed=3364538 param=4a0f65f83c485ee2 grad=20902baa6ab644f5 state=0d6a7ee5d5f59df9 wall=5361ms
-step 64: loss=1.224393 lr=6.500e-06 |g|=14.6250 update=5.351e-03 changed=3286754 param=fd4c07aeaccc0df8 grad=ba1256471ab6f099 state=40c51c4f44cb59c0 wall=3190ms
-step 65: loss=0.999268 lr=6.600e-06 |g|=11.2455 update=5.520e-03 changed=3350875 param=8e3f2b62e427454b grad=48fa19e09b8686e1 state=c224fac50b3349ff wall=3080ms
-step 66: loss=0.618542 lr=6.700e-06 |g|=8.6579 update=5.760e-03 changed=3435254 param=9e522270027381d5 grad=2ed3765627b7f320 state=858ae4eb21132b8f wall=3212ms
-step 67: loss=0.679855 lr=6.800e-06 |g|=13.9649 update=5.747e-03 changed=3420562 param=1980056d16a7a95b grad=1ca79d8272f152ee state=18f153ea8f1820fc wall=3333ms
-step 68: loss=0.620294 lr=6.900e-06 |g|=17.0011 update=5.605e-03 changed=3358896 param=29507d5bb23cbaed grad=daafa065cb83965e state=f36e48af7a9835fd wall=3412ms
-step 69: loss=0.647797 lr=7.000e-06 |g|=12.4380 update=5.901e-03 changed=3478958 param=608bcde5f41bab66 grad=9ed54c283a6d3d74 state=006cbdd51a59bbbb wall=3752ms
-step 70: loss=1.017981 lr=7.100e-06 |g|=13.2531 update=5.873e-03 changed=3482610 param=33b1712fb5f9cc69 grad=2e93a3ce5576d8d1 state=534a5cf4f28889ca wall=3459ms
-step 71: loss=1.067743 lr=7.200e-06 |g|=12.5030 update=6.001e-03 changed=3531142 param=761b516624f7ecd2 grad=c56d683ed3cb6841 state=1aa4e15ba6979e54 wall=3194ms
-step 72: loss=0.819666 lr=7.300e-06 |g|=11.5065 update=6.174e-03 changed=3595518 param=57ce0707a461e135 grad=272e2a62319c5d1f state=34cfe7c7ede05633 wall=3270ms
-step 73: loss=0.836438 lr=7.400e-06 |g|=10.4229 update=6.558e-03 changed=3743112 param=a73eafcf1d295f1d grad=a2b52d0c285979f7 state=0928b89c6cb6f420 wall=3419ms
-step 74: loss=0.622906 lr=7.500e-06 |g|=9.8223 update=6.953e-03 changed=3886571 param=5d090c4e937f2716 grad=85f6474c917945e8 state=68a714bf4b78710d wall=3475ms
-step 75: loss=0.584076 lr=7.600e-06 |g|=9.0112 update=7.193e-03 changed=3971779 param=bdaf95b8a3e78882 grad=13632a16e8ef4a35 state=90fa1bb55a8f5cb0 wall=3645ms
-step 76: loss=0.743634 lr=7.700e-06 |g|=12.8343 update=7.197e-03 changed=3979282 param=1e6c2f7b783958f1 grad=b486c932ec073427 state=13a253c380dfb5ef wall=3747ms
-step 77: loss=1.084436 lr=7.800e-06 |g|=11.0205 update=7.197e-03 changed=3979097 param=8fd7b1c341a580d7 grad=748f4960078fcd52 state=cc6f6c8ea576f961 wall=3128ms
-step 78: loss=0.781985 lr=7.900e-06 |g|=10.4228 update=7.433e-03 changed=4056242 param=5210955f7df38ca2 grad=42bdbed583c40d4f state=8c8cacb1a59ffa80 wall=3190ms
-step 79: loss=0.596442 lr=8.000e-06 |g|=9.2445 update=7.693e-03 changed=4146603 param=d71bd0b3c2ef0861 grad=f0bb46bc0f966443 state=eea663a84c7cfd88 wall=3173ms
-step 80: loss=0.673859 lr=8.100e-06 |g|=10.0009 update=7.950e-03 changed=4248558 param=bf45fdadc659fe20 grad=20a25edc4ebca511 state=c1ceac155cb2b9d0 wall=3144ms
-step 81: loss=0.701100 lr=8.200e-06 |g|=11.0572 update=8.052e-03 changed=4294327 param=af4abd5ff9515de3 grad=4293b37783cd4c17 state=f3074a7e486dff3e wall=3415ms
-step 82: loss=0.564270 lr=8.300e-06 |g|=10.4050 update=8.247e-03 changed=4353356 param=898697a2bdc5dd06 grad=a99df6c323f7d7a6 state=72e3198f719cca8c wall=3609ms
-step 83: loss=1.049719 lr=8.400e-06 |g|=17.6708 update=7.969e-03 changed=4263157 param=4677e9a41797568d grad=0c244dc45aa42bed state=ce3679f307446444 wall=3385ms
-step 84: loss=1.010156 lr=8.500e-06 |g|=12.4078 update=7.932e-03 changed=4247465 param=3ebdbd51e5d739eb grad=5708d55073de053c state=f1f4b3f591307fb3 wall=3228ms
-step 85: loss=0.849945 lr=8.600e-06 |g|=11.4383 update=8.055e-03 changed=4293708 param=84cb290c27e7d567 grad=459694e387105598 state=72199b0e9783759a wall=3172ms
-step 86: loss=0.757788 lr=8.700e-06 |g|=10.0245 update=8.463e-03 changed=4439172 param=85193c2ca801da26 grad=b141b9aaee1eedb5 state=b6f491663aa86a8a wall=3048ms
-step 87: loss=0.697882 lr=8.800e-06 |g|=10.0082 update=8.867e-03 changed=4579758 param=d42f631735d8841c grad=a80e3682e58f5f8e state=9f1a32170007f744 wall=3552ms
-step 88: loss=0.573735 lr=8.900e-06 |g|=10.2206 update=9.180e-03 changed=4694436 param=8f8995d80252323d grad=0fd562d4987ee585 state=200aa7253cc0fc09 wall=3666ms
-step 89: loss=0.962967 lr=9.000e-06 |g|=12.4470 update=9.117e-03 changed=4677689 param=3890db1a5e4dcf8e grad=fa8dea0028809da0 state=c21e7c339cd30f01 wall=3572ms
-step 90: loss=0.764368 lr=9.100e-06 |g|=13.9707 update=9.073e-03 changed=4664557 param=e6e9c66fa8dac828 grad=685608626d903dd3 state=77ba8cd97950b6c1 wall=3190ms
-step 91: loss=0.818781 lr=9.200e-06 |g|=13.8734 update=9.104e-03 changed=4674930 param=64a63e2a14c66840 grad=0d8c53c519ad49c4 state=403a1c1bc7f64be9 wall=3258ms
-step 92: loss=0.842462 lr=9.300e-06 |g|=9.6861 update=9.407e-03 changed=4783280 param=b64488252fecbb98 grad=1f6f3130ad3d482c state=00f8f80e02b849f2 wall=3187ms
-step 93: loss=0.541132 lr=9.400e-06 |g|=9.5068 update=9.740e-03 changed=4886717 param=a29f0e2fe94393f4 grad=8d410e3959062dae state=a3823f8d4fcfd32a wall=5314ms
-step 94: loss=0.632739 lr=9.500e-06 |g|=9.5549 update=1.006e-02 changed=4994234 param=cf5d8c3a41e8fd48 grad=318851835e8a375a state=0aaadcdc2124d39b wall=3635ms
-step 95: loss=0.733075 lr=9.600e-06 |g|=13.3918 update=1.013e-02 changed=5019781 param=c9877fc5f38216e1 grad=87812240d80604ff state=aff069439e940ffc wall=3773ms
-step 96: loss=1.297083 lr=9.700e-06 |g|=13.0330 update=9.539e-03 changed=4825247 param=cd19570e5d9bd3cc grad=1d72362120bda058 state=d581a69d2c7f14f2 wall=3226ms
-step 97: loss=0.813812 lr=9.800e-06 |g|=11.7167 update=9.502e-03 changed=4811516 param=09e7b0480d5c86af grad=4d5bf965634d2062 state=2f3f8dea84536645 wall=3193ms
-step 98: loss=0.673288 lr=9.900e-06 |g|=11.0019 update=9.545e-03 changed=4814266 param=4d6818bb58ae03da grad=50b6ae432cf63755 state=c9a6489b6b06330a wall=3364ms
-step 99: loss=0.703546 lr=1.000e-05 |g|=10.0087 update=1.008e-02 changed=4992930 param=ac84906478daa73b grad=1ab4208c76e8ce55 state=016b4a7de8fe30b7 wall=3328ms
-saved /workspace/evidence/results-clean/numerics-2026-12-03-100step-s44/trajectory/all/summary.json; input fingerprint 035de189d50f975e over 400 consumed micro-batches; failures=0; exit 0
-saved final state: /workspace/evidence/results-clean/numerics-2026-12-03-100step-s44/trajectory/all/final.pt
+step 0: loss=1.254895 lr=1.000e-07 |g|=12.2843 update=5.182e-05 changed=208250 param=0751859238977550 grad=ba7fcb123d7b257a state=098df9e800e039e0 wall=4218ms
+step 1: loss=0.925891 lr=2.000e-07 |g|=11.5901 update=1.083e-04 changed=310006 param=b210f7f2f77cf1f8 grad=4efcd55b33a0e108 state=6545ac0222c50361 wall=3197ms
+step 2: loss=0.657086 lr=3.000e-07 |g|=10.1240 update=1.814e-04 changed=396308 param=8fccfbf7b43337f7 grad=34b75c91cc4dfc34 state=f6ef62d84eb09082 wall=3087ms
+step 3: loss=0.588425 lr=4.000e-07 |g|=10.6438 update=2.145e-04 changed=442885 param=3833cdd8f2643c14 grad=243c448275bd086a state=1f360ff59b86cdf1 wall=3269ms
+step 4: loss=0.715704 lr=5.000e-07 |g|=10.4383 update=2.477e-04 changed=481875 param=41b64efe9b51d1d9 grad=7fcfc0e5b7743c42 state=c71663255ecfd697 wall=3355ms
+step 5: loss=0.814001 lr=6.000e-07 |g|=12.7284 update=3.153e-04 changed=541249 param=f88258b1d39f2ef5 grad=836314bbe69499a0 state=af733b4408df7ddc wall=5034ms
+step 6: loss=1.198700 lr=7.000e-07 |g|=13.1439 update=3.611e-04 changed=582106 param=f50227012345a7b5 grad=f6b671f05f017653 state=13503561a978164e wall=3295ms
+step 7: loss=0.820422 lr=8.000e-07 |g|=12.5898 update=4.033e-04 changed=624197 param=65fa2297e2942d8a grad=45b35a521ab06d2b state=ceffa37c6f366ed1 wall=3136ms
+step 8: loss=0.809180 lr=9.000e-07 |g|=14.1266 update=4.399e-04 changed=661670 param=2de321ba3f702343 grad=44d3721ea59ce590 state=3a95c48d6fde9ad5 wall=3090ms
+step 9: loss=0.729541 lr=1.000e-06 |g|=10.8977 update=4.892e-04 changed=715303 param=9c2ae35559bd380a grad=3647fe0bb0ee81cd state=044b45882d711c96 wall=3048ms
+step 10: loss=0.785837 lr=1.100e-06 |g|=9.8271 update=5.390e-04 changed=764736 param=0b4f160f6d83ad49 grad=908e2cc239fa73fd state=d3eeac4d49b14b3a wall=3275ms
+step 11: loss=0.547998 lr=1.200e-06 |g|=10.1950 update=6.051e-04 changed=819159 param=b1bcdc45e26750fd grad=ea0b157f27c2fc95 state=1fc5701ebc752008 wall=3239ms
+step 12: loss=0.876685 lr=1.300e-06 |g|=12.1933 update=6.743e-04 changed=873045 param=ba5b6d0db082d67f grad=839f4da831d4c6c8 state=4c9c6a6fe80c89ca wall=3575ms
+step 13: loss=1.249860 lr=1.400e-06 |g|=12.1371 update=7.070e-04 changed=894031 param=8a75940993db3be4 grad=ea7d8b0ce5961641 state=bb6b245fe0c0c574 wall=4990ms
+step 14: loss=0.783252 lr=1.500e-06 |g|=9.4241 update=7.788e-04 changed=944649 param=8e2d2981670779ad grad=63a6682d8b90d83b state=6386c9e51315c34f wall=3184ms
+step 15: loss=0.642450 lr=1.600e-06 |g|=10.1499 update=8.563e-04 changed=999659 param=8b09bad6ad9f5564 grad=9e21fd1bf33e0720 state=50e7332b6cce2d48 wall=3362ms
+step 16: loss=0.789917 lr=1.700e-06 |g|=12.0767 update=9.047e-04 changed=1032413 param=dedb19593ec4abe5 grad=14b30a357afb12a3 state=c76499840c044a09 wall=3453ms
+step 17: loss=0.541684 lr=1.800e-06 |g|=9.5894 update=9.896e-04 changed=1096420 param=413d3cefcde19922 grad=8211ff6aadc0fdac state=59007a16ba11338d wall=3724ms
+step 18: loss=0.575159 lr=1.900e-06 |g|=9.2295 update=1.091e-03 changed=1172153 param=ada3c071b0ae2fdc grad=4dfec58c715cc662 state=496396190a601d92 wall=3729ms
+step 19: loss=1.124390 lr=2.000e-06 |g|=12.1089 update=1.133e-03 changed=1202993 param=f7c64b0018d2b799 grad=69a7c435919f48f4 state=a8afbac5ba0dfc7b wall=3416ms
+step 20: loss=1.049011 lr=2.100e-06 |g|=12.6206 update=1.172e-03 changed=1231429 param=4aa5f27a630ccb0c grad=fc3246d9bb5d818f state=c5296a2aad4b8dc5 wall=3071ms
+step 21: loss=0.710425 lr=2.200e-06 |g|=11.8215 update=1.231e-03 changed=1271976 param=86340d3ff89fd90f grad=5c44dd8220a338c2 state=67a69ef922a8c2dd wall=3330ms
+step 22: loss=0.502197 lr=2.300e-06 |g|=9.1609 update=1.308e-03 changed=1323496 param=3c1663513d9b1d89 grad=cc0df6434784e3da state=922e3a4c28258ea6 wall=3404ms
+step 23: loss=0.620773 lr=2.400e-06 |g|=8.8668 update=1.415e-03 changed=1391839 param=52bf041afbb6dccc grad=9be95a7796cc8226 state=caf909f6a3db1717 wall=3325ms
+step 24: loss=0.537378 lr=2.500e-06 |g|=9.0437 update=1.494e-03 changed=1439276 param=428cedf6b050ccfc grad=ec9e3cac7e746430 state=ac8b23016d77347a wall=3447ms
+step 25: loss=0.914319 lr=2.600e-06 |g|=15.8249 update=1.508e-03 changed=1449736 param=b39a31fb7863923c grad=c954162fde17a8cc state=634c73056a2367ec wall=3505ms
+step 26: loss=0.951001 lr=2.700e-06 |g|=83.4812 update=1.434e-03 changed=1404273 param=d674162610e79a4d grad=3eb28a114dd321ce state=339b5610954e43f8 wall=3063ms
+step 27: loss=0.780844 lr=2.800e-06 |g|=9.6482 update=1.589e-03 changed=1495987 param=fafabf175bb1665b grad=4dba4f53e0f0a19a state=7b8d7446411d816b wall=3237ms
+step 28: loss=0.599884 lr=2.900e-06 |g|=8.8809 update=1.739e-03 changed=1573909 param=8f03052585e7e933 grad=349c910241c6bc50 state=40494bfdcd40f257 wall=3147ms
+step 29: loss=0.513287 lr=3.000e-06 |g|=10.2356 update=1.819e-03 changed=1610143 param=44f0d2c02573671f grad=07d80314149e0556 state=0f740cf5ada62359 wall=3207ms
+saved /workspace/evidence/results-clean/numerics-2026-12-03-30step-r2/trajectory/all/summary.json; input fingerprint f535fc0ce29ff199 over 120 consumed micro-batches; failures=0; exit 0
+saved final state: /workspace/evidence/results-clean/numerics-2026-12-03-30step-r2/trajectory/all/final.pt
