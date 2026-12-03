@@ -43,6 +43,16 @@ FlagGems 基线 `0d95c20928ae2002d7d51f6d2df3307eb11bd8a3`
 记录：`results/pytest-mul-before.log`、`results/pytest-mul-after.log`、
 `results/pytest-multiply-after.log`。
 
+## 管理仓库工具检查
+
+- `flag-fixes --root . validate`：valid=true（含本地 8 项 fix 与 9 项 catalog 条目）。
+- `flag-fixes --root . check` / `plan`（--target 基线 FlagGems 树）：exit 0，
+  before/after hash 与 fix.yaml 一致。
+- `python -m compileall -q fixes`：通过；管理仓库 `python -m pytest -q`：
+  27 passed（需 third_party submodule 就位）。
+- `flag-fixes --root . verify mul-mixed-device --target /opt/FlagGems`：
+  passed=true（results/verify-2026-12-03.json）。
+
 ## 未执行项（明确标记，不计为通过）
 
 - problem17 的 xbench-ppu 容器内 `run_model.py --models

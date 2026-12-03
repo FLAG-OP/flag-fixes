@@ -51,7 +51,9 @@ validation:
     cpu→cuda 提升后 out=/mul_ 原地路径不变；mul.out 混合设备仍拒绝（无 flag_gems
     时 stock torch 同样拒绝，属上游行为）；cpu self 的 mul_ 仍报错不落盘。'
   - '回归：上游 tests/test_mul.py 314 passed、tests/test_multiply.py +
-    test_multiply_.py 180 passed，修复前后一致（results/pytest-*.log）。'
+    test_multiply_.py 180 passed，修复前后一致（results/pytest-*.log）。
+    flag-fixes verify 于本分支干净树 15c0251、--target /opt/FlagGems（patch 已
+    应用、mul.py 与 after_sha256 一致）passed=true（results/verify-2026-12-03.json）。'
   - '范围限制：只改 `src/flag_gems/ops/mul.py` 的 `_select_device`；厂商后端覆写
     文件（runtime/backend/_hygon/ops/mul.py、_enflame/gcu400/ops/mul.py）存在同源
     `_select_device`，按"不同后端分条"约定不在本 patch 内，已在 README/diagnosis
