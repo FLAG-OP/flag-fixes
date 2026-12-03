@@ -19,6 +19,7 @@ def main():
     ap.add_argument("--out-dir", required=True)
     ap.add_argument("--steps", type=int, default=3)
     ap.add_argument("--flagscale-root", default="/workspace/FlagScale-stock")
+    ap.add_argument("--no-profile", action="store_true", help="measure steady-state wall time without CUPTI")
     args = ap.parse_args()
 
     sys.path.insert(0, args.flagscale_root)
@@ -71,9 +72,17 @@ def main():
     if rank == 0:
         print("warmup done, entering profiled steps", flush=True)
 
-    from torch.profiler import profile, ProfilerActivity
     walls = []
-    with profile(activities=[ProfilerActivity.CPU, ProfilerActivity.CUDA], acc_events=True) as prof:
+    prof = None
+    if args.no_profile:
+        from contextlib import nullcontext
+        ctx = nullcontext()
+    else:
+        from torch.profiler import profile, ProfilerActivity
+        ctx = profile(activities=[ProfilerActivity.CPU, ProfilerActivity.CUDA], acc_events=True)
+    with ctx as prof_ctx:
+        if prof_ctx is not None:
+            prof = prof_ctx
         for step in range(args.steps):
             t0 = time.perf_counter()
             optimizer.zero_grad(set_to_none=True)
@@ -89,10 +98,11 @@ def main():
             print(f"rank{rank} step {step}: {walls[-1]*1000:.0f}ms loss={float(loss.detach()):.6f}", flush=True)
 
     ops = {}
-    for e in prof.key_averages():
-        if e.device_time_total <= 0:
-            continue
-        ops[e.key] = {"calls": e.count, "ms": e.device_time_total / 1000.0}
+    if prof is not None:
+        for e in prof.key_averages():
+            if e.device_time_total <= 0:
+                continue
+            ops[e.key] = {"calls": e.count, "ms": e.device_time_total / 1000.0}
     aten = {k: v for k, v in ops.items() if k.startswith("aten::")}
     level = aten if aten else ops
     out = {

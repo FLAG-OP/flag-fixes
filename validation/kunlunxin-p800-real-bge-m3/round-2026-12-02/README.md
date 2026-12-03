@@ -560,3 +560,33 @@ seed 44 的 native/gemm/gelu/all + native_r2 全部 exit 0，输入指纹
 - 结论：在修复 GELU 激活/GEMM QKV 数值路径之前，延长训练步数不会让这批候选通过；
   300 步筛选到此为止，不再扩展到更长训练。正式 3 进程性能和真实 FSDP2 仍
   PENDING/BLOCKED。
+
+## 17. 3 进程 FSDP2 稳态基准（2026-12-04）
+
+在卡 3/4/5 上用 `torch.distributed.run --nproc_per_node=3` 和 `fsdp2_profile_step.py`
+跑真实 BGE-M3 FSDP2：2 个 unprofiled warmup step + 5 个 profiled optimizer step，
+`XPU_EVENT_KL3_ENABLE=0`。第一次带 CUPTI 的 3 进程 profiler 在 rank0/1 报
+`cuptiActivityEnable` 失败（不是 FSDP2/collective 问题），改为 `--no-profile` 后成功：
+
+| rank | step 0–4 (ms) | warm 中位 (ms) |
+|---|---:|---:|
+| 0 | 4486.0 / 4668.6 / 4677.3 / 4866.6 / 4821.3 | 4677.3 |
+| 1 | 4486.3 / 4668.0 / 4678.3 / 4865.8 / 4821.7 | 4678.3 |
+| 2 | 4486.1 / 4669.3 / 4678.1 / 4865.8 / 4819.4 | 4678.1 |
+
+- 进程 exit 0；三个 rank 的 step 时间一致（差异 < 2 ms），说明 3 进程集合通信/整步已经
+  跑通；这是 native 配置的**同 shape 稳态 wall 时间**，不是完整 epoch 训练。
+- CUPTI 的 3 进程同时 profiler 不可用，因此没有 kernel/comm 分解；已有的 2 进程
+  `profile-*` 数据仍是 kernel 级分解来源。正式 3 进程 kernel 分解仍 PENDING。
+- 证据：`results/fsdp2-3proc/rank{0,1,2}.json`、
+  `logs/fsdp2-3proc/profile-nocupti.log`、`profile-cupti-failed.log`。
+
+### QKV layout/fusion 归因边界
+
+- 模型内首个偏离是 layer 0 `attention.self` 的 Q/K/V 输出：positive query 0、
+  key 3.472e-05、value 2.806e-05；negative_1 三者均非零。
+- 独立 `F.linear`（1024/4096）、fused QKV `[3072,1024]`、bmm、SDPA 在 native/GEMM 下
+  forward 与 grad 全部逐位一致；单算子探针无法复现模型内的 K/V 偏差。
+- 因此剩余差异在编译器实际生成的 QKV 融合/布局路径，而不是普通 linear/bmm 数值实现；
+  要精确到具体 fusion 需要 XPU 编译器图/算子名，当前无法从 Python 层进一步拆分。
+  这是**已缩小的负结果**，不把 QKV 差异错误归因到单一算子。
