@@ -18,6 +18,14 @@ import sys
 
 CONFIGS = ("gemm", "opt", "gelu", "all", "gelu_gemm")
 TRAJECTORY = ("native", "native_r2", "gemm", "opt", "gelu", "all", "gelu_gemm")
+# Declared completeness set for the fixed-weight comparison: the seven selected micro-batches
+# and the fourteen frozen rules emitted by numerics_compare_fixed.py for this batch.  A compact
+# evidence file that lost a batch or a rule must not pass just because the rest is clean.
+FIXED_BATCHES = (0, 1, 2, 3, 5, 23, 56)
+FIXED_RULES = ("nonfinite", "loss_rel", "logits_l2_rel", "anchors_l2_rel", "positives_l2_rel",
+               "negatives0_l2_rel", "negatives1_l2_rel", "negatives2_l2_rel",
+               "grad_pre_tensor_l2_rel_max", "grad_pre_small_abs_norm_max", "grad_pre_flattened_cosine",
+               "grad_post_tensor_l2_rel_max", "grad_post_small_abs_norm_max", "grad_post_flattened_cosine")
 
 
 def main() -> int:
@@ -39,7 +47,9 @@ def main() -> int:
         "name": "issue9-2026-12-02 fixed-step + optimizer replay + 6-step trajectory",
         "criteria_signoff": "pending",
         "checks": [
-            {"id": "fixed", "kind": "fixed", "evidence": fixed},
+            {"id": "fixed", "kind": "fixed", "criteria": "criteria_fixed_v1.json",
+             "expected_batches": list(FIXED_BATCHES), "expected_rules": list(FIXED_RULES),
+             "evidence": fixed},
             {"id": "replay", "kind": "replay", "criteria": "criteria_replay_v1.json",
              "evidence": {"replay": rel(os.path.join(base, "replay", "replay.json"))}},
             {"id": "trajectory", "kind": "trajectory", "criteria": "criteria_trajectory_v1.json",

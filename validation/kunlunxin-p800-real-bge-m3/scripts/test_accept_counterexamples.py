@@ -47,8 +47,10 @@ def main() -> int:
         shutil.copytree(src, work)
         fc_path = os.path.join(work, "trajectory", "final_compare.json")
         rp_path = os.path.join(work, "replay", "replay.json")
+        opt_path = os.path.join(work, "compare", "native_vs_opt.json")
         fc0 = json.load(open(fc_path))
         rp0 = json.load(open(rp_path))
+        opt0 = json.load(open(opt_path))
 
         def verdict_of(checks: dict, ident: str) -> str:
             return next(c["verdict"] for c in checks["checks"] if c["id"] == ident)
@@ -57,6 +59,22 @@ def main() -> int:
         ok &= check(f"baseline archived verdict (overall {v['overall']}, exit {v['exit']})", v["overall"], "FAIL")
         ok &= check("baseline trajectory check", verdict_of(v, "trajectory"), "PASS")
         ok &= check("baseline replay check", verdict_of(v, "replay"), "PASS")
+        ok &= check("baseline fixed:opt check", verdict_of(v, "fixed:opt"), "PASS")
+
+        opt = copy.deepcopy(opt0)
+        opt["batches"] = [b for b in opt["batches"] if b["index"] == 0]
+        opt["verdicts"] = [x for x in opt["verdicts"] if x["index"] == 0]
+        json.dump(opt, open(opt_path, "w"), indent=1)
+        rc, v = run_accept(work)
+        ok &= check("fixed:opt evidence truncated to one batch", verdict_of(v, "fixed:opt"), "PENDING")
+
+        opt = copy.deepcopy(opt0)
+        opt["batches"][0]["verdicts"] = []
+        opt["verdicts"][0]["results"] = {}
+        json.dump(opt, open(opt_path, "w"), indent=1)
+        rc, v = run_accept(work)
+        ok &= check("fixed:opt batch 0 with empty rule results", verdict_of(v, "fixed:opt"), "PENDING")
+        json.dump(opt0, open(opt_path, "w"), indent=1)
 
         fc = copy.deepcopy(fc0); fc["configs"] = {}
         json.dump(fc, open(fc_path, "w"), indent=1)

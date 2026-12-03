@@ -34,25 +34,107 @@ def load(path: str):
         return None, f"unreadable {path}: {type(error).__name__}: {error}"
 
 
-def check_fixed(path: str) -> tuple[str, list[str]]:
+def check_fixed(path: str, expected_batches: list | None, expected_rules: list | None,
+                expected_criteria_version: str | None = None) -> tuple[str, list[str]]:
+    """A fixed-step comparison is complete only if it covers the declared batch set and every
+    batch carries the full frozen rule set.  A truncated evidence file must not pass merely because
+    the remaining batches are clean.
+    """
     d, err = load(path)
     if d is None:
         return "PENDING", [err]
     if d.get("errors"):
         return "FAIL", d["errors"]
-    if not d.get("batches"):
+    if not expected_batches or not expected_rules:
+        return "PENDING", ["manifest does not declare expected_batches/expected_rules: completeness cannot be checked"]
+    expected_batches = [int(x) for x in expected_batches]
+    expected_rules = [str(x) for x in expected_rules]
+    expected_set, expected_rule_set = set(expected_batches), set(expected_rules)
+    batches = d.get("batches") or []
+    verdicts = d.get("verdicts") or []
+    if not batches:
         return "FAIL", ["no batches compared"]
-    verdicts = d.get("verdicts")
     if not verdicts:
         return "FAIL", ["no criteria applied (observation only)"]
-    failed = [f"batch {b.get('index')}: {rule}" for b in verdicts for rule, res in b.get("results", {}).items() if res == "FAIL"]
+
+    def index_problem(label: str, indices: list) -> tuple[str, list[str]] | None:
+        if len(indices) != len(set(indices)):
+            return "FAIL", [f"{label} contain duplicate batch indices: {indices}"]
+        missing = sorted(expected_set - set(indices))
+        extra = sorted(set(indices) - expected_set)
+        if missing or extra:
+            detail = []
+            if missing:
+                detail.append(f"missing batches {missing}")
+            if extra:
+                detail.append(f"unexpected batches {extra}")
+            # A missing batch is absent evidence; an extra batch is a contradiction.
+            return ("PENDING" if missing else "FAIL"), [f"{label}: " + ", ".join(detail)]
+        return None
+
+    problem = index_problem("batches", [b.get("index") for b in batches])
+    if problem:
+        return problem
+    problem = index_problem("verdicts", [v.get("index") for v in verdicts])
+    if problem:
+        return problem
+    if len(batches) != len(expected_batches) or len(verdicts) != len(expected_batches):
+        return "FAIL", [f"expected {len(expected_batches)} batches/verdicts, got {len(batches)}/{len(verdicts)}"]
+
+    by_index = {v.get("index"): v for v in verdicts}
+    failures, pending = [], []
+    for batch in batches:
+        index = batch.get("index")
+        batch_verdicts = batch.get("verdicts")
+        if not isinstance(batch_verdicts, list) or not batch_verdicts:
+            pending.append(f"batch {index}: no rule verdicts")
+            continue
+        rules = [x.get("rule") for x in batch_verdicts]
+        if len(rules) != len(set(rules)):
+            failures.append(f"batch {index}: duplicate rule names in its verdicts")
+        missing = sorted(expected_rule_set - set(rules))
+        extra = sorted(set(rules) - expected_rule_set)
+        if missing:
+            pending.append(f"batch {index}: missing frozen rules {missing}")
+        if extra:
+            failures.append(f"batch {index}: unexpected rules {extra}")
+        for x in batch_verdicts:
+            if x.get("result") not in ("PASS", "FAIL"):
+                failures.append(f"batch {index}: rule {x.get('rule')} has result {x.get('result')!r}")
+        top = by_index.get(index) or {}
+        results = top.get("results")
+        if not isinstance(results, dict):
+            failures.append(f"batch {index}: top-level verdict has no results")
+            continue
+        if set(results) != expected_rule_set:
+            missing_top = sorted(expected_rule_set - set(results))
+            extra_top = sorted(set(results) - expected_rule_set)
+            if missing_top:
+                pending.append(f"batch {index}: top-level verdict missing rules {missing_top}")
+            if extra_top:
+                failures.append(f"batch {index}: top-level verdict has unexpected rules {extra_top}")
+        for rule, result in results.items():
+            if result not in ("PASS", "FAIL"):
+                failures.append(f"batch {index}: top-level rule {rule} has result {result!r}")
+        for x in batch_verdicts:
+            if results.get(x.get("rule")) != x.get("result"):
+                failures.append(f"batch {index}: rule {x.get('rule')} disagrees between batch and top-level verdicts")
+
+    if failures:
+        return "FAIL", failures
+    if pending:
+        return "PENDING", pending
+    failed = [f"batch {b.get('index')}: {rule}" for b in batches
+              for x in b.get("verdicts", []) for rule, result in [(x.get("rule"), x.get("result"))] if result == "FAIL"]
     if failed:
         return "FAIL", failed
     if d.get("overall") != "PASS":
         return "FAIL", [f"comparator overall is {d.get('overall')}"]
-    if d["ref_model_sha16"] != d["tgt_model_sha16"]:
+    if expected_criteria_version is not None and d.get("criteria_version") != expected_criteria_version:
+        return "FAIL", [f"criteria version {d.get('criteria_version')!r} does not match the declared {expected_criteria_version!r}"]
+    if d.get("ref_model_sha16") != d.get("tgt_model_sha16"):
         return "FAIL", ["model checkpoint hash differs between the compared runs"]
-    return "PASS", [f"{len(d['batches'])} batches, criteria {d.get('criteria_version')}"]
+    return "PASS", [f"{len(batches)} batches, full frozen rule set ({len(expected_rules)} rules), criteria {d.get('criteria_version')}"]
 
 
 def _finite(value) -> bool:
@@ -336,8 +418,15 @@ def judge(manifest: dict, base: str) -> dict:
     for chk in manifest["checks"]:
         kind, paths = chk["kind"], chk.get("evidence", {})
         if kind == "fixed":
+            expected_version = None
+            if chk.get("criteria"):
+                cd, cerr = load(os.path.join(base, chk["criteria"]))
+                if cd is None:
+                    out["checks"].append({"id": chk["id"], "kind": kind, "verdict": "PENDING", "evidence": chk["criteria"], "notes": [cerr]})
+                    verdicts.append("PENDING"); continue
+                expected_version = cd.get("version")
             for pair, rel in paths.items():
-                v, notes = check_fixed(os.path.join(base, rel))
+                v, notes = check_fixed(os.path.join(base, rel), chk.get("expected_batches"), chk.get("expected_rules"), expected_version)
                 out["checks"].append({"id": f"{chk['id']}:{pair}", "kind": kind, "verdict": v, "evidence": rel, "notes": notes})
                 verdicts.append(v)
         elif kind == "replay":
@@ -403,20 +492,57 @@ def selftest() -> int:
         nonlocal ok
         ok &= bool(cond); print(("  ok   " if cond else "  FAIL ") + name)
     with tempfile.TemporaryDirectory() as d:
-        man = {"name": "t", "criteria_signoff": "pending", "checks": [{"id": "fixed", "kind": "fixed", "evidence": {"a_vs_b": "missing.json"}}]}
+        fixed_batches = [0, 1]
+        fixed_rules = ["nonfinite", "loss_rel"]
+
+        def fixed_doc(indices=None, rules=None):
+            indices = fixed_batches if indices is None else indices
+            rules = fixed_rules if rules is None else rules
+            batches, verdicts = [], []
+            for index in indices:
+                batch_verdicts = [{"rule": r, "value": 0.0, "result": "PASS", "detail": ""} for r in rules]
+                batches.append({"index": index, "verdicts": batch_verdicts})
+                verdicts.append({"index": index, "results": {r: "PASS" for r in rules}})
+            return {"errors": [], "batches": batches, "verdicts": verdicts, "overall": "PASS",
+                    "ref_model_sha16": "x", "tgt_model_sha16": "x", "criteria_version": "v1"}
+
+        def fixed_manifest(evidence="g.json", expected=True):
+            chk = {"id": "fixed", "kind": "fixed", "evidence": {"a_vs_b": evidence}}
+            if expected:
+                chk.update({"expected_batches": fixed_batches, "expected_rules": fixed_rules})
+            return {"name": "t", "criteria_signoff": "owner-signed-off", "checks": [chk]}
+
+        man = fixed_manifest(evidence="missing.json")
         json.dump(man, open(f"{d}/m.json", "w"))
         r = judge(man, d)
         expect(r["checks"][0]["verdict"] == "PENDING" and r["exit"] == 3, "missing evidence is PENDING with a non-zero exit, never a pass")
-        good = {"errors": [], "batches": [{}], "verdicts": [{"index": 0, "results": {"nonfinite": "PASS"}}], "overall": "PASS", "ref_model_sha16": "x", "tgt_model_sha16": "x", "criteria_version": "v1"}
-        json.dump(good, open(f"{d}/g.json", "w")); man["checks"][0]["evidence"] = {"a_vs_b": "g.json"}; man["criteria_signoff"] = "owner-signed-off"
+        good = fixed_doc()
+        json.dump(good, open(f"{d}/g.json", "w"))
+        man["checks"][0]["evidence"] = {"a_vs_b": "g.json"}
         r = judge(man, d); expect(r["checks"][0]["verdict"] == "PASS" and r["overall"] == "PASS" and r["exit"] == 0, "satisfied frozen rule with sign-off is PASS")
         man["criteria_signoff"] = "pending"; r = judge(man, d); expect(r["overall"] == "PENDING" and r["exit"] == 3, "same evidence without owner sign-off is PENDING")
-        bad = dict(good); bad["verdicts"] = [{"index": 0, "results": {"nonfinite": "FAIL"}}]; json.dump(bad, open(f"{d}/g.json", "w"))
+        bad = fixed_doc(); bad["verdicts"][0]["results"]["nonfinite"] = "FAIL"; bad["batches"][0]["verdicts"][0]["result"] = "FAIL"; bad["overall"] = "FAIL"
+        json.dump(bad, open(f"{d}/g.json", "w"))
         r = judge(man, d); expect(r["checks"][0]["verdict"] == "FAIL" and r["exit"] == 1, "a broken frozen rule is FAIL")
-        mis = dict(good); mis["errors"] = ["input fingerprints differ"]; json.dump(mis, open(f"{d}/g.json", "w"))
+        mis = fixed_doc(); mis["errors"] = ["input fingerprints differ"]; json.dump(mis, open(f"{d}/g.json", "w"))
         r = judge(man, d); expect(r["checks"][0]["verdict"] == "FAIL", "misaligned inputs are FAIL")
-        obs = dict(good); del obs["verdicts"]; json.dump(obs, open(f"{d}/g.json", "w"))
+        obs = fixed_doc(); del obs["verdicts"]; json.dump(obs, open(f"{d}/g.json", "w"))
         r = judge(man, d); expect(r["checks"][0]["verdict"] == "FAIL", "observation without criteria is not a pass")
+        miss = fixed_doc(indices=[0]); json.dump(miss, open(f"{d}/g.json", "w"))
+        r = judge(man, d); expect(r["checks"][0]["verdict"] == "PENDING", "a missing expected batch is PENDING, not PASS")
+        empty = fixed_doc(); empty["batches"][0]["verdicts"] = []; empty["verdicts"][0]["results"] = {}
+        json.dump(empty, open(f"{d}/g.json", "w"))
+        r = judge(man, d); expect(r["checks"][0]["verdict"] == "PENDING", "empty rule results are PENDING, not PASS")
+        dup = fixed_doc(); dup["batches"].append(dup["batches"][0]); dup["verdicts"].append(dup["verdicts"][0])
+        json.dump(dup, open(f"{d}/g.json", "w"))
+        r = judge(man, d); expect(r["checks"][0]["verdict"] == "FAIL", "duplicate batch/verdict indices are FAIL")
+        extra = fixed_doc(indices=[0, 1, 2]); json.dump(extra, open(f"{d}/g.json", "w"))
+        r = judge(man, d); expect(r["checks"][0]["verdict"] == "FAIL", "an unexpected extra batch is FAIL")
+        mismatch = fixed_doc(); del mismatch["verdicts"][0]["results"]["loss_rel"]
+        json.dump(mismatch, open(f"{d}/g.json", "w"))
+        r = judge(man, d); expect(r["checks"][0]["verdict"] == "FAIL", "batch/top-level rule disagreement is FAIL")
+        json.dump(good, open(f"{d}/g.json", "w")); man = fixed_manifest(expected=False)
+        r = judge(man, d); expect(r["checks"][0]["verdict"] == "PENDING", "manifest without declared batches/rules is PENDING, not PASS")
         rep = {"failures": ["stock replay differs"], "cases": {"real_sequence": []}}; json.dump(rep, open(f"{d}/r.json", "w"))
         man2 = {"name": "t2", "criteria_signoff": "owner-signed-off", "checks": [{"id": "replay", "kind": "replay", "evidence": {"replay": "r.json"}}]}
         expect(judge(man2, d)["checks"][0]["verdict"] == "FAIL", "unfaithful replay is FAIL")

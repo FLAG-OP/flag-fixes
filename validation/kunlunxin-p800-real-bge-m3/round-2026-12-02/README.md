@@ -63,7 +63,10 @@ THUIR/T2Ranking 发布件重建的 200,372 行制品，本批使用公开
 
 判据在 `scripts/criteria_fixed_v1.json`。仓库内 `results/numerics-2026-12-02/compare/native_vs_*.json`
 是**紧凑判定件**（逐 batch 规则值 + verdicts；`"compact"` 字段注明逐张量行已省略，单个文件
-60–72 KB）。逐张量原始张量在 `fixed/<配置>/batch_*.pt`，每个配置约 15 GiB，**没有入库**。
+60–72 KB）。验收清单声明预期 batch 集合 `{0,1,2,3,5,23,56}` 与 14 条冻结规则，并要求
+`batches`/`verdicts` 一一对应、每个 batch 规则完整；缺 batch、空规则、重复索引或 batch 与
+顶层规则不一致都不会判 PASS。逐张量原始张量在 `fixed/<配置>/batch_*.pt`，每个配置约
+15 GiB，**没有入库**。
 两条复现路径分开写：
 
 ```bash
@@ -220,8 +223,9 @@ owner 未签收前不把任何 PASS 当作正式验收）。
 | `trajectory` | PASS | 同 seed native 复跑摘要逐项一致；输入指纹对齐；loss 判据内 |
 
 `overall FAIL`，`exit 1`；`criteria_signoff` 仍为 pending，因此即使全 PASS 也只到 PENDING，
-不会被转成正式验收。`numerics_accept.py --selftest` 22/22（含缺失证据、未对齐、非有限、
-空/缺候选 final 记录、错误终态哈希、NaN 终态误差、replay NaN、无 native 复跑等反例）；
+不会被转成正式验收。`numerics_accept.py --selftest` 28/28（含缺失证据、未对齐、非有限、
+缺 batch/空规则/重复索引/规则不一致、空/缺候选 final 记录、错误终态哈希、NaN 终态误差、
+replay NaN、无 native 复跑等反例）；
 `test_accept_counterexamples.py` 在归档证据的临时副本上逐项复现同样的四类终态输入。
 
 ## 7. 复现
