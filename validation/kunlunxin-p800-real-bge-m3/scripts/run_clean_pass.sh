@@ -14,39 +14,23 @@
 # Env: CARD, FSDP2_CARDS, STAGE limits via the run_stage arguments, LOGDIR.
 set -uo pipefail
 EV=/workspace/evidence
+if [ "${1:-}" = "--selftest" ]; then
+  exec bash "$EV/test_clean_pass_entry.sh"
+fi
 CARD=${CARD:-5}
+SAMPLE_CARD=${SAMPLE_CARD:-$CARD}
 STAMP=${STAMP:-$(date +%Y%m%d-%H%M%S)}
 LOGDIR=${LOGDIR:-$EV/logs-clean/clean-pass-$STAMP}
 mkdir -p "$LOGDIR"
 source "$EV/clean_pass_lib.sh"
-export CARD
+export CARD SAMPLE_CARD
 export FSDP2_CARDS=${FSDP2_CARDS:-5,6}
 
 declare -a STAGE_NAMES STAGE_VERDICTS STAGE_DETAILS
 FAILED=0
 BLOCKED=0
 
-run_stage() {
-  local name=$1 artefact=$2 limit=$3
-  shift 3
-  local log=$LOGDIR/$name.log t0 rc elapsed verdict
-  t0=$(date +%s)
-  timeout --kill-after=30 "$limit" "$@" >"$log" 2>&1
-  rc=$?
-  elapsed=$(( $(date +%s) - t0 ))
-  verdict=$(classify_stage "$rc" "$log" "$artefact" "$t0")
-  STAGE_NAMES+=("$name")
-  STAGE_VERDICTS+=("$verdict")
-  STAGE_DETAILS+=("rc=$rc elapsed=${elapsed}s log=$log artefact=$artefact")
-  echo "### stage $name -> $verdict (rc=$rc, ${elapsed}s)"
-  case $verdict in
-    FAIL) FAILED=$((FAILED + 1)) ;;
-    BLOCKED) BLOCKED=$((BLOCKED + 1)) ;;
-  esac
-  return 0
-}
-
-echo "=== clean pass start $(date) card $CARD fsdp2 cards $FSDP2_CARDS logs $LOGDIR"
+echo "=== clean pass start $(date) train card $CARD sample card $SAMPLE_CARD fsdp2 cards $FSDP2_CARDS logs $LOGDIR"
 if ! bash "$EV/test_clean_pass.sh" > "$LOGDIR/rules-selftest.log" 2>&1; then
   echo "clean-pass rule selftest FAILED (see $LOGDIR/rules-selftest.log)"
   exit 1
@@ -59,32 +43,32 @@ run_stage ablation-matrix "$EV/results-clean/segments/native_r1.json" 7200 \
 run_stage gemm-sweep "$EV/results-clean/gemm/base.json" 3600 \
   bash "$EV/run_gemm_sweep.sh"
 
-run_stage trainer-native-r1 "$EV/logs/trainer/native_r1.log" 3600 \
+CLASSIFY_LOG=$EV/logs/trainer/native_r1.log run_stage trainer-native-r1 "$EV/logs/trainer/native_r1.log" 3600 \
   env MAX_SAMPLES=600 FLAGSCALE_SAVE_EVERY_EPOCH=false FS_TREE=/workspace/FlagScale-stock \
-      FLAGSCALE_ADAMW_FUSED=0 \
+      FLAGSCALE_ADAMW_FUSED=0 TRAIN_CARD="$CARD" SAMPLE_CARD="$SAMPLE_CARD" \
   bash "$EV/train_entry.sh" native 1 "$EV/results-clean/trainer"
 
-run_stage trainer-native-r2 "$EV/logs/trainer/native_r2.log" 3600 \
+CLASSIFY_LOG=$EV/logs/trainer/native_r2.log run_stage trainer-native-r2 "$EV/logs/trainer/native_r2.log" 3600 \
   env MAX_SAMPLES=600 FLAGSCALE_SAVE_EVERY_EPOCH=false FS_TREE=/workspace/FlagScale-stock \
-      FLAGSCALE_ADAMW_FUSED=0 \
+      FLAGSCALE_ADAMW_FUSED=0 TRAIN_CARD="$CARD" SAMPLE_CARD="$SAMPLE_CARD" \
   bash "$EV/train_entry.sh" native 2 "$EV/results-clean/trainer"
 
-run_stage trainer-gelu-r1 "$EV/logs/trainer/gelu_r1.log" 5400 \
+CLASSIFY_LOG=$EV/logs/trainer/gelu_r1.log run_stage trainer-gelu-r1 "$EV/logs/trainer/gelu_r1.log" 5400 \
   env MAX_SAMPLES=600 FLAGSCALE_SAVE_EVERY_EPOCH=false FS_TREE=/workspace/FlagScale \
       FG_TREE=/workspace/FlagGems-fixed/src USE_FLAGGEMS_CFG=true GEMS_VENDOR=kunlunxin \
-      FLAGGEMS_INCLUDE=gelu,gelu_backward FLAGSCALE_ADAMW_FUSED=0 \
+      FLAGGEMS_INCLUDE=gelu,gelu_backward FLAGSCALE_ADAMW_FUSED=0 TRAIN_CARD="$CARD" SAMPLE_CARD="$SAMPLE_CARD" \
   bash "$EV/train_entry.sh" gelu 1 "$EV/results-clean/trainer"
 
-run_stage trainer-all-r1 "$EV/logs/trainer/all_r1.log" 5400 \
+CLASSIFY_LOG=$EV/logs/trainer/all_r1.log run_stage trainer-all-r1 "$EV/logs/trainer/all_r1.log" 5400 \
   env MAX_SAMPLES=600 FLAGSCALE_SAVE_EVERY_EPOCH=false FS_TREE=/workspace/FlagScale \
       FG_TREE=/workspace/FlagGems-fixed/src USE_FLAGGEMS_CFG=true GEMS_VENDOR=kunlunxin \
       FLAGGEMS_INCLUDE=gelu,gelu_backward FLAGSCALE_ADAMW_FUSED=auto \
-      XMLIR_MATMUL_FAST_MODE=1 XMLIR_MATMUL_FAST_TUNE=1 \
+      XMLIR_MATMUL_FAST_MODE=1 XMLIR_MATMUL_FAST_TUNE=1 TRAIN_CARD="$CARD" SAMPLE_CARD="$SAMPLE_CARD" \
   bash "$EV/train_entry.sh" all 1 "$EV/results-clean/trainer"
 
-run_stage trainer-gemm-r1 "$EV/logs/trainer/gemm_r1.log" 3600 \
+CLASSIFY_LOG=$EV/logs/trainer/gemm_r1.log run_stage trainer-gemm-r1 "$EV/logs/trainer/gemm_r1.log" 3600 \
   env MAX_SAMPLES=600 FLAGSCALE_SAVE_EVERY_EPOCH=false FS_TREE=/workspace/FlagScale-stock \
-      FLAGSCALE_ADAMW_FUSED=0 XMLIR_MATMUL_FAST_MODE=1 XMLIR_MATMUL_FAST_TUNE=1 \
+      FLAGSCALE_ADAMW_FUSED=0 XMLIR_MATMUL_FAST_MODE=1 XMLIR_MATMUL_FAST_TUNE=1 TRAIN_CARD="$CARD" SAMPLE_CARD="$SAMPLE_CARD" \
   bash "$EV/train_entry.sh" gemm 1 "$EV/results-clean/trainer"
 
 # Multi-card stages: blocked on platform issue F-P800-1 only when the log carries its recognized

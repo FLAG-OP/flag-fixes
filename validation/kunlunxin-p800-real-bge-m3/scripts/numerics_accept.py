@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import sys
 
@@ -54,120 +55,277 @@ def check_fixed(path: str) -> tuple[str, list[str]]:
     return "PASS", [f"{len(d['batches'])} batches, criteria {d.get('criteria_version')}"]
 
 
+def _finite(value) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(float(value))
+
+
 def check_replay(path: str, rules: dict) -> tuple[str, list[str]]:
     d, err = load(path)
     if d is None:
         return "PENDING", [err]
     if d.get("failures"):
         return "FAIL", d["failures"]
-    if not d.get("cases", {}).get("real_sequence"):
+    seq = d.get("cases", {}).get("real_sequence")
+    if not seq:
         return "FAIL", ["no real-sequence replay"]
-    limit = rules["param_l2_rel_vs_reference_max"]["max"]
-    bad = [r["step"] for r in d["cases"]["real_sequence"] if (r["summary"]["stock_vs_R2"]["l2_rel_max"] or 0) > limit or (r["summary"]["fused_vs_R2"]["l2_rel_max"] or 0) > limit]
-    if bad:
-        return "FAIL", [f"step {s}: parameter difference against the fp64/bf16-storage reference above {limit}" for s in bad]
-    ng = d["cases"].get("no_grad_param", {})
-    if not (ng.get("stock", {}).get("untouched_while_no_grad") and ng.get("fused", {}).get("untouched_while_no_grad")):
-        return "FAIL", ["a parameter without gradient was modified"]
-    return "PASS", [f"{d['steps']} steps replayed; stock replay == capture on every step"]
+    if d.get("stock_fused_flag") is not False:
+        return "FAIL", ["the stock replay did not run the unfused optimizer"]
+    if d.get("fused_fused_flag") is not True:
+        return "FAIL", ["the fused replay did not run the fused optimizer"]
+    if d.get("steps") != len(seq):
+        return "FAIL", [f"step count {len(seq)} differs from the recorded {d.get('steps')}"]
+
+    limit = float(rules["param_l2_rel_vs_reference_max"]["max"])
+    labels = ("stock_vs_R2", "fused_vs_R2", "stock_vs_R1", "fused_vs_R1", "R2_vs_R1",
+              "m_stock_vs_R2", "m_fused_vs_R2", "v_stock_vs_R2", "v_fused_vs_R2")
+    failures, maxima = [], {"stock": 0.0, "fused": 0.0}
+    for rec in seq:
+        step = rec.get("step")
+        if rec.get("stock_replay_equals_capture") is not True:
+            failures.append(f"step {step}: stock replay differs from the captured native trajectory")
+        summary = rec.get("summary")
+        if not isinstance(summary, dict):
+            failures.append(f"step {step}: no per-step summary")
+            continue
+        if summary.get("step_counters_equal") is not True:
+            failures.append(f"step {step}: step counters of stock, fused and the reference differ")
+        if summary.get("nonfinite", 0) != 0:
+            failures.append(f"step {step}: {summary.get('nonfinite')} non-finite values in a parameter or moment")
+        if summary.get("zero_ref_mismatch", 0) != 0:
+            failures.append(f"step {step}: a non-zero difference was measured against a zero reference")
+        for label in labels:
+            block = summary.get(label)
+            if not isinstance(block, dict):
+                failures.append(f"step {step}: no {label} summary")
+                continue
+            if block.get("nonfinite", 0) != 0:
+                failures.append(f"step {step}: {label} has {block.get('nonfinite')} non-finite values")
+            if block.get("zero_ref_mismatch", 0) != 0:
+                failures.append(f"step {step}: {label} differs from a zero reference")
+            for key in ("l2_rel_max", "max_abs"):
+                value = block.get(key)
+                if value is not None and not _finite(value):
+                    failures.append(f"step {step}: {label}.{key} is not finite ({value!r})")
+        for label, key in (("stock_vs_R2", "stock"), ("fused_vs_R2", "fused")):
+            block = summary.get(label)
+            if not isinstance(block, dict):
+                continue
+            value = block.get("l2_rel_max")
+            if value is None:
+                # Only acceptable when every reference norm was zero and the absolute difference
+                # is zero; zero_ref_mismatch above already catches a non-zero difference.
+                if block.get("max_abs") not in (0, 0.0):
+                    failures.append(f"step {step}: {label} has no relative error and max_abs {block.get('max_abs')!r}")
+            elif not _finite(value):
+                failures.append(f"step {step}: {label} l2_rel_max is not finite ({value!r})")
+            elif value > limit:
+                failures.append(f"step {step}: {label} parameter difference {value:.6g} above {limit}")
+            else:
+                maxima[key] = max(maxima[key], float(value))
+
+    # A parameter without a gradient must stay untouched, get no state, and start its own counter
+    # only at its first gradient (the captured pooler weights are in this class).
+    ng = d.get("cases", {}).get("no_grad_param", {})
+    for impl in ("stock", "fused"):
+        x = ng.get(impl) or {}
+        prefix = f"no-grad {impl}"
+        if x.get("untouched_while_no_grad") is not True:
+            failures.append(f"{prefix}: parameter changed while it had no gradient")
+        if x.get("first_update_at_step") != 3:
+            failures.append(f"{prefix}: first update at step {x.get('first_update_at_step')!r}, expected 3")
+        if x.get("steps_param0") != 3 or x.get("steps_param1") != 5:
+            failures.append(f"{prefix}: final step counters {x.get('steps_param0')!r}/{x.get('steps_param1')!r}, expected 3/5")
+        if x.get("state_present_param0") != [False, False, True, True, True]:
+            failures.append(f"{prefix}: moment state created at {x.get('state_present_param0')!r}, expected [False, False, True, True, True]")
+        if x.get("state_created_only_with_grad") is not True:
+            failures.append(f"{prefix}: state exists before the first gradient")
+
+    # A continuation from the captured non-zero moments must reproduce every captured parameter
+    # and keep the per-step counters aligned.
+    rows = d.get("cases", {}).get("nonzero_momentum") or []
+    expected_rows = max(0, int(d.get("steps") or 0) - 3)
+    if len(rows) != expected_rows:
+        failures.append(f"non-zero-momentum case has {len(rows)} steps, expected {expected_rows}")
+    for row in rows:
+        step = row.get("step")
+        if row.get("steps_equal") is not True:
+            failures.append(f"non-zero-momentum step {step}: step counters differ")
+        if row.get("stock_params_equal_capture") is not True:
+            failures.append(f"non-zero-momentum step {step}: stock replay does not reproduce the captured parameters")
+        if row.get("captured_native_m_equals_stock_m") is False:
+            failures.append(f"non-zero-momentum step {step}: stock moment differs from the captured native moment")
+    if failures:
+        return "FAIL", failures
+    return "PASS", [f"{d['steps']} steps replayed; stock replay == capture on every step",
+                    f"max parameter l2_rel vs R2: stock {maxima['stock']:.3e}, fused {maxima['fused']:.3e}"]
+
+
+EXPECTED_TRAJECTORY = ("native", "native_r2", "gemm", "opt", "gelu", "all", "gelu_gemm")
 
 
 def check_trajectory(paths: dict, rules: dict) -> tuple[str, list[str]]:
     import torch
 
-    runs, notes = {}, []
-    for cfg, path in paths["runs"].items():
+    runs, failures, pending = {}, [], []
+    for cfg in EXPECTED_TRAJECTORY:
+        path = paths["runs"].get(cfg)
+        if not path:
+            pending.append(f"{cfg}: no summary in the manifest")
+            continue
         d, err = load(path)
         if d is None:
-            return "PENDING", [err]
+            pending.append(err)
+            continue
         runs[cfg] = d
+    if "native" not in runs:
+        return "PENDING", pending or ["no native trajectory summary"]
     ref = runs["native"]
+
     # noise floor: the criteria require a same-seed native rerun with identical loss/param/grad
     # digests.  Without it the trajectory check is PENDING, not PASS.
-    if "native_r2" in runs:
-        r2 = runs["native_r2"]
+    r2 = runs.get("native_r2")
+    if r2 is None:
+        pending.append("native same-seed rerun not run: noise floor unknown (criteria rule native_same_seed_rerun_identical)")
+    else:
         same = (r2.get("input_fingerprint_all_consumed_sha16") == ref["input_fingerprint_all_consumed_sha16"]
-                and len(r2["steps_record"]) == len(ref["steps_record"])
+                and len(r2.get("steps_record", [])) == len(ref.get("steps_record", []))
                 and all(a["step_loss_mean"] == b["step_loss_mean"] and a["param_sha_16"] == b["param_sha_16"]
                         and a["grad_sha_16"] == b["grad_sha_16"]
                         for a, b in zip(r2["steps_record"], ref["steps_record"])))
         if not same:
-            return "FAIL", ["native same-seed rerun differs in loss/parameter/gradient digests: the noise floor is not zero"]
-        notes.append("native same-seed rerun: loss/param/grad digests identical on every step (noise floor 0)")
-    else:
-        return "PENDING", ["native same-seed rerun not run: noise floor unknown (criteria rule native_same_seed_rerun_identical)"]
-    for cfg, d in runs.items():
-        if cfg == "native_r2":
-            continue
-        if d.get("failures"):
-            return "FAIL", [f"{cfg}: non-finite values recorded"]
-        if d["input_fingerprint_all_consumed_sha16"] != ref["input_fingerprint_all_consumed_sha16"]:
-            return "FAIL", [f"{cfg}: consumed input stream differs from native ({d['input_fingerprint_all_consumed_sha16']} vs {ref['input_fingerprint_all_consumed_sha16']})"]
-        if d["initial_param_sha16"] != ref["initial_param_sha16"]:
-            return "FAIL", [f"{cfg}: initial parameters differ from native"]
-        if d["optimizer_impl"]["fused"] != (cfg in ("opt", "all")):
-            return "FAIL", [f"{cfg}: optimizer implementation actually run is fused={d['optimizer_impl']['fused']}, unexpected for this configuration"]
-        notes.append(f"{cfg}: fingerprint {d['input_fingerprint_all_consumed_sha16']} over {d['consumed_micro_batches_count']} micro-batches")
-    worst = {}
-    for cfg, d in runs.items():
-        if cfg == "native":
-            continue
-        if len(d["steps_record"]) != len(ref["steps_record"]):
-            return "FAIL", [f"{cfg}: step count differs"]
-        loss_rel = max(abs(t["step_loss_mean"] - r["step_loss_mean"]) / max(abs(r["step_loss_mean"]), 1e-12) for t, r in zip(d["steps_record"], ref["steps_record"]))
-        worst[cfg] = {"loss_rel_max": loss_rel}
-        if loss_rel > rules["loss_rel_max_per_step"]["max"]:
-            return "FAIL", [f"{cfg}: per-step loss relative difference {loss_rel:.4f} above {rules['loss_rel_max_per_step']['max']}"]
-    notes.append("per-step loss relative difference vs native: " + ", ".join(f"{c} {v['loss_rel_max']:.4f}" for c, v in worst.items()))
+            failures.append("native same-seed rerun differs in loss/parameter/gradient digests: the noise floor is not zero")
 
-    # final parameters: prefer the compact record when the multi-GiB states are not archived.
-    # The record is only trusted if every file still matches the per-step digest in its summary.
+    notes = []
+    if r2 is not None and not failures:
+        notes.append("native same-seed rerun: loss/param/grad digests identical on every step (noise floor 0)")
+    loss_limit = float(rules["loss_rel_max_per_step"]["max"])
+    for cfg in EXPECTED_TRAJECTORY:
+        if cfg not in runs or cfg == "native_r2":
+            continue
+        d = runs[cfg]
+        if d.get("failures"):
+            failures.append(f"{cfg}: non-finite values recorded")
+            continue
+        if d.get("input_fingerprint_all_consumed_sha16") != ref.get("input_fingerprint_all_consumed_sha16"):
+            failures.append(f"{cfg}: consumed input stream differs from native ({d.get('input_fingerprint_all_consumed_sha16')} vs {ref.get('input_fingerprint_all_consumed_sha16')})")
+            continue
+        if d.get("initial_param_sha16") != ref.get("initial_param_sha16"):
+            failures.append(f"{cfg}: initial parameters differ from native")
+            continue
+        if (d.get("optimizer_impl") or {}).get("fused") != (cfg in ("opt", "all")):
+            failures.append(f"{cfg}: optimizer implementation actually run is fused={(d.get('optimizer_impl') or {}).get('fused')}, unexpected for this configuration")
+            continue
+        if len(d.get("steps_record", [])) != len(ref.get("steps_record", [])):
+            failures.append(f"{cfg}: step count differs")
+            continue
+        rel = []
+        for t, r in zip(d["steps_record"], ref["steps_record"]):
+            if not _finite(t.get("step_loss_mean")) or not _finite(r.get("step_loss_mean")):
+                failures.append(f"{cfg}: non-finite step loss")
+                break
+            rel.append(abs(t["step_loss_mean"] - r["step_loss_mean"]) / max(abs(r["step_loss_mean"]), 1e-12))
+        else:
+            if max(rel, default=0.0) > loss_limit:
+                failures.append(f"{cfg}: per-step loss relative difference {max(rel):.4f} above {loss_limit}")
+            notes.append(f"{cfg}: fingerprint {d['input_fingerprint_all_consumed_sha16']} over {d['consumed_micro_batches_count']} micro-batches")
+
+    # final parameters: prefer the compact record when the multi-GiB states are not archived.  The
+    # record is bound to each run's own last-step digest directly -- a boolean in the file is not
+    # trusted, and neither is an empty or partial configuration map.
     fc_path = paths.get("final_compare")
     if fc_path:
         fc, err = load(fc_path)
         if fc is None:
-            return "PENDING", [err]
-        if not fc.get("native_matches_summary"):
-            return "FAIL", ["native final state does not match the digest recorded in its summary"]
-        for cfg, r in fc.get("configs", {}).items():
-            if not r.get("names_equal"):
-                return "FAIL", [f"{cfg}: final parameter names/order differ from native"]
-            if not r.get("matches_summary"):
-                return "FAIL", [f"{cfg}: final state does not match the digest recorded in its summary"]
-            notes.append(f"{cfg}: final param l2_rel max {r['param_l2_rel_max']:.6f}, max_abs {r['param_max_abs']:.6f}")
-            if r["param_l2_rel_max"] > rules["param_l2_rel_max_per_tensor"]["max"]:
-                return "FAIL", [f"{cfg}: final parameter l2_rel {r['param_l2_rel_max']:.6f} above {rules['param_l2_rel_max_per_tensor']['max']}"]
-            if r["param_max_abs"] > rules["param_max_abs"]["max"]:
-                return "FAIL", [f"{cfg}: final parameter max_abs {r['param_max_abs']:.6f} above {rules['param_max_abs']['max']}"]
-        return "PASS", notes
+            pending.append(err)
+        else:
+            native_last = (ref.get("steps_record") or [{}])[-1].get("param_sha_16")
+            if fc.get("native_param_sha16") != native_last:
+                failures.append(f"native final-state digest {fc.get('native_param_sha16')!r} does not match the native summary {native_last!r}")
+            cfg_rec = fc.get("configs")
+            if not isinstance(cfg_rec, dict) or not cfg_rec:
+                pending.append("final-state record has no configurations (raw final tensors not archived)")
+            else:
+                expected = [c for c in EXPECTED_TRAJECTORY if c != "native"]
+                missing = [c for c in expected if c not in cfg_rec]
+                extra = [c for c in cfg_rec if c not in expected]
+                if missing:
+                    pending.append(f"final-state record is missing {', '.join(missing)}")
+                if extra:
+                    failures.append(f"final-state record has unexpected configurations: {', '.join(sorted(extra))}")
+                for cfg in expected:
+                    r = cfg_rec.get(cfg)
+                    if not isinstance(r, dict) or cfg not in runs:
+                        continue
+                    last = (runs[cfg].get("steps_record") or [{}])[-1].get("param_sha_16")
+                    if not isinstance(r.get("param_sha16"), str):
+                        pending.append(f"{cfg}: no final-state digest")
+                    elif r["param_sha16"] != last:
+                        failures.append(f"{cfg}: final-state digest {r['param_sha16']} does not match the last-step digest {last}")
+                    if r.get("matches_summary") is not True:
+                        failures.append(f"{cfg}: final state is not bound to its summary")
+                    if r.get("names_equal") is not True:
+                        failures.append(f"{cfg}: final parameter names/order differ from native")
+                    for key, rule in (("param_l2_rel_max", "param_l2_rel_max_per_tensor"), ("param_max_abs", "param_max_abs")):
+                        value = r.get(key)
+                        if value is None:
+                            pending.append(f"{cfg}: no {key}")
+                        elif not _finite(value):
+                            failures.append(f"{cfg}: {key} is not finite ({value!r})")
+                        elif cfg == "native_r2" and float(value) != 0.0:
+                            failures.append(f"{cfg}: same-seed rerun final state is not identical ({key} {value})")
+                        elif float(value) > float(rules[rule]["max"]):
+                            failures.append(f"{cfg}: {key} {value:.6f} above {rules[rule]['max']}")
+                    if cfg != "native_r2" and _finite(r.get("param_l2_rel_max")) and _finite(r.get("param_max_abs")):
+                        notes.append(f"{cfg}: final param l2_rel max {r['param_l2_rel_max']:.6f}, max_abs {r['param_max_abs']:.6f}")
+            if failures:
+                return "FAIL", failures
+            if pending:
+                return "PENDING", pending
+            return "PASS", notes
 
     # fallback: compare the full states directly when they are present.
     finals = {}
-    for cfg, path in paths.get("final", {}).items():
+    for cfg in EXPECTED_TRAJECTORY:
+        path = paths.get("final", {}).get(cfg)
+        if not path:
+            continue
         if not os.path.exists(path):
-            return "PENDING", [f"{cfg}: missing final state {path}"]
+            pending.append(f"{cfg}: missing final state {path}")
+            continue
         finals[cfg] = torch.load(path, map_location="cpu", weights_only=False)
     if "native" not in finals:
-        return "PENDING", ["no native final state: final-parameter rules cannot be evaluated"]
+        return "PENDING", pending + ["no native final state: final-parameter rules cannot be evaluated"]
     ref_names, ref_params = finals["native"]["names"], finals["native"]["params"]
     param_notes = []
-    for cfg, st in finals.items():
+    for cfg in EXPECTED_TRAJECTORY:
+        if cfg == "native" or cfg not in finals:
+            continue
+        st = finals[cfg]
         if st["names"] != ref_names:
-            return "FAIL", [f"{cfg}: final parameter names/order differ from native"]
+            failures.append(f"{cfg}: final parameter names/order differ from native")
+            continue
         worst_rel, worst_abs = 0.0, 0.0
         for a, b in zip(st["params"], ref_params):
             x = a.detach().to(torch.float64).flatten()
             y = b.detach().to(torch.float64).flatten()
+            if not bool(torch.isfinite(x).all()) or not bool(torch.isfinite(y).all()):
+                failures.append(f"{cfg}: non-finite final parameters")
+                break
             d = x - y
-            nx = float(y.norm())
-            if nx > 0:
-                worst_rel = max(worst_rel, float(d.norm()) / nx)
+            ny = float(y.norm())
+            if ny > 0:
+                worst_rel = max(worst_rel, float(d.norm()) / ny)
             worst_abs = max(worst_abs, float(d.abs().max()) if d.numel() else 0.0)
-        param_notes.append(f"{cfg}: final param l2_rel max {worst_rel:.6f}, max_abs {worst_abs:.6f}")
-        if worst_rel > rules["param_l2_rel_max_per_tensor"]["max"]:
-            return "FAIL", [f"{cfg}: final parameter l2_rel {worst_rel:.6f} above {rules['param_l2_rel_max_per_tensor']['max']}"]
-        if worst_abs > rules["param_max_abs"]["max"]:
-            return "FAIL", [f"{cfg}: final parameter max_abs {worst_abs:.6f} above {rules['param_max_abs']['max']}"]
+        else:
+            param_notes.append(f"{cfg}: final param l2_rel max {worst_rel:.6f}, max_abs {worst_abs:.6f}")
+            if worst_rel > rules["param_l2_rel_max_per_tensor"]["max"]:
+                failures.append(f"{cfg}: final parameter l2_rel {worst_rel:.6f} above {rules['param_l2_rel_max_per_tensor']['max']}")
+            if worst_abs > rules["param_max_abs"]["max"]:
+                failures.append(f"{cfg}: final parameter max_abs {worst_abs:.6f} above {rules['param_max_abs']['max']}")
+    if failures:
+        return "FAIL", failures
+    if pending:
+        return "PENDING", pending
     notes.extend(param_notes)
     return "PASS", notes
 
@@ -266,25 +424,79 @@ def selftest() -> int:
         expect(judge(man3, d)["overall"] == "FAIL", "a blocked check without its record is FAIL, not BLOCKED")
         json.dump({"blocker": "F-P800-1"}, open(f"{d}/none.json", "w"))
         expect(judge(man3, d)["overall"] == "BLOCKED" and judge(man3, d)["exit"] == 3, "a recorded blocker is BLOCKED with a non-zero exit")
-        # trajectory: compact final-state record, bound to the per-step digests, is accepted
-        run = {"failures": 0, "input_fingerprint_all_consumed_sha16": "fp", "initial_param_sha16": "init",
-               "optimizer_impl": {"fused": False}, "consumed_micro_batches_count": 8,
-               "steps_record": [{"step_loss_mean": 1.0, "param_sha_16": "p0", "grad_sha_16": "g0"},
-                                {"step_loss_mean": 0.99, "param_sha_16": "p1", "grad_sha_16": "g1"}]}
-        json.dump(run, open(f"{d}/native.json", "w")); json.dump(run, open(f"{d}/gemm.json", "w")); json.dump(run, open(f"{d}/native_r2.json", "w"))
-        fc = {"native_matches_summary": True, "configs": {"gemm": {"names_equal": True, "matches_summary": True,
-              "param_l2_rel_max": 1e-6, "param_max_abs": 1e-7}}}
+        # ---- replay counterexamples: a device NaN, a doctored NaN summary and the state /
+        # continuation checks must all fail, while a clean replay passes.
+        def replay_doc():
+            labels = ("stock_vs_R2", "fused_vs_R2", "stock_vs_R1", "fused_vs_R1", "R2_vs_R1",
+                      "m_stock_vs_R2", "m_fused_vs_R2", "v_stock_vs_R2", "v_fused_vs_R2")
+            block = lambda: {"l2_rel_max": 0.0, "max_abs": 0.0, "nonfinite": 0, "zero_ref_mismatch": 0, "tensors": 1}
+            seq = []
+            for i in range(6):
+                summary = {label: block() for label in labels}
+                summary.update({"step_counters_equal": True, "nonfinite": 0, "zero_ref_mismatch": 0})
+                seq.append({"step": i + 1, "stock_replay_equals_capture": True, "summary": summary})
+            ng = {impl: {"untouched_while_no_grad": True, "first_update_at_step": 3, "steps_param0": 3, "steps_param1": 5,
+                         "state_present_param0": [False, False, True, True, True], "state_created_only_with_grad": True}
+                  for impl in ("stock", "fused")}
+            rows = [{"step": 4 + i, "steps_equal": True, "stock_params_equal_capture": True,
+                     "captured_native_m_equals_stock_m": None} for i in range(3)]
+            return {"steps": 6, "failures": [], "stock_fused_flag": False, "fused_fused_flag": True,
+                    "cases": {"real_sequence": seq, "no_grad_param": ng, "nonzero_momentum": rows}}
+        replay_rules = {"param_l2_rel_vs_reference_max": {"max": 0.01}}
+        rp = replay_doc(); json.dump(rp, open(f"{d}/rp.json", "w"))
+        expect(check_replay(f"{d}/rp.json", replay_rules)[0] == "PASS", "clean replay is PASS")
+        rp["cases"]["real_sequence"][0]["summary"]["fused_vs_R2"]["l2_rel_max"] = float("nan"); json.dump(rp, open(f"{d}/rp.json", "w"))
+        expect(check_replay(f"{d}/rp.json", replay_rules)[0] == "FAIL", "replay NaN in fused_vs_R2 is FAIL, not PASS")
+        rp = replay_doc(); rp["cases"]["real_sequence"][0]["summary"]["stock_vs_R2"]["nonfinite"] = 1; json.dump(rp, open(f"{d}/rp.json", "w"))
+        expect(check_replay(f"{d}/rp.json", replay_rules)[0] == "FAIL", "replay non-finite count is FAIL")
+        rp = replay_doc(); rp["cases"]["real_sequence"][2]["stock_replay_equals_capture"] = False; json.dump(rp, open(f"{d}/rp.json", "w"))
+        expect(check_replay(f"{d}/rp.json", replay_rules)[0] == "FAIL", "unfaithful stock replay is FAIL")
+        rp = replay_doc(); rp["cases"]["no_grad_param"]["stock"]["state_present_param0"] = [False, True, True, True, True]; json.dump(rp, open(f"{d}/rp.json", "w"))
+        expect(check_replay(f"{d}/rp.json", replay_rules)[0] == "FAIL", "moment state created before the first gradient is FAIL")
+        rp = replay_doc(); rp["cases"]["nonzero_momentum"][1]["stock_params_equal_capture"] = False; json.dump(rp, open(f"{d}/rp.json", "w"))
+        expect(check_replay(f"{d}/rp.json", replay_rules)[0] == "FAIL", "non-zero-momentum continuation that misses the capture is FAIL")
+
+        # ---- trajectory: compact final-state record, bound directly to each run's last digest.
+        def trajectory_doc(fused, last):
+            return {"failures": 0, "input_fingerprint_all_consumed_sha16": "fp", "initial_param_sha16": "init",
+                    "optimizer_impl": {"fused": fused}, "consumed_micro_batches_count": 8,
+                    "steps_record": [{"step_loss_mean": 1.0, "param_sha_16": "p0", "grad_sha_16": "g0"},
+                                     {"step_loss_mean": 0.99, "param_sha_16": last, "grad_sha_16": "g1"}]}
+        docs = {"native": trajectory_doc(False, "p1"), "native_r2": trajectory_doc(False, "p1")}
+        for cfg in ("gemm", "opt", "gelu", "all", "gelu_gemm"):
+            docs[cfg] = trajectory_doc(cfg in ("opt", "all"), "p1")
+        for cfg, doc in docs.items():
+            json.dump(doc, open(f"{d}/{cfg}.json", "w"))
+        fc = {"native_param_sha16": "p1", "native_matches_summary": True,
+              "configs": {cfg: {"names_equal": True, "matches_summary": True, "param_sha16": "p1",
+                                "param_l2_rel_max": 0.0 if cfg == "native_r2" else 1e-6,
+                                "param_max_abs": 0.0 if cfg == "native_r2" else 1e-7}
+                          for cfg in ("native_r2", "gemm", "opt", "gelu", "all", "gelu_gemm")}}
         json.dump(fc, open(f"{d}/fc.json", "w"))
         man4 = {"name": "t4", "criteria_signoff": "owner-signed-off", "checks": [{"id": "traj", "kind": "trajectory",
                 "rules": {"loss_rel_max_per_step": {"max": 0.05}, "param_l2_rel_max_per_tensor": {"max": 0.01},
                           "param_max_abs": {"max": 0.01}},
-                "evidence": {"runs": {"native": "native.json", "native_r2": "native_r2.json", "gemm": "gemm.json"}, "final_compare": "fc.json"}}]}
+                "evidence": {"runs": {cfg: f"{cfg}.json" for cfg in docs}, "final_compare": "fc.json"}}]}
         expect(judge(man4, d)["checks"][0]["verdict"] == "PASS", "compact final-state record with matching digests is PASS")
+
+        fc_empty = dict(fc); fc_empty["configs"] = {}; json.dump(fc_empty, open(f"{d}/fc.json", "w"))
+        expect(judge(man4, d)["checks"][0]["verdict"] == "PENDING", "empty final-state configuration map is PENDING, not PASS")
+        fc_missing = {"native_param_sha16": "p1", "configs": {k: v for k, v in fc["configs"].items() if k != "gemm"}}
+        json.dump(fc_missing, open(f"{d}/fc.json", "w"))
+        expect(judge(man4, d)["checks"][0]["verdict"] == "PENDING", "a missing candidate final state is PENDING, not PASS")
+        fc_wrong = json.loads(json.dumps(fc)); fc_wrong["configs"]["gemm"]["param_sha16"] = "deadbeef"; fc_wrong["configs"]["gemm"]["matches_summary"] = True
+        json.dump(fc_wrong, open(f"{d}/fc.json", "w"))
+        expect(judge(man4, d)["checks"][0]["verdict"] == "FAIL", "a wrong final-state digest with matches_summary=true is FAIL")
+        fc_nan = json.loads(json.dumps(fc)); fc_nan["configs"]["gemm"]["param_l2_rel_max"] = float("nan")
+        json.dump(fc_nan, open(f"{d}/fc.json", "w"))
+        expect(judge(man4, d)["checks"][0]["verdict"] == "FAIL", "a NaN final-state error is FAIL")
+        json.dump(fc, open(f"{d}/fc.json", "w"))
         man4["checks"][0]["evidence"]["runs"].pop("native_r2")
         expect(judge(man4, d)["checks"][0]["verdict"] == "PENDING", "trajectory without a native rerun is PENDING, not PASS")
         man4["checks"][0]["evidence"]["runs"]["native_r2"] = "native_r2.json"
-        fc["configs"]["gemm"]["matches_summary"] = False; json.dump(fc, open(f"{d}/fc.json", "w"))
-        expect(judge(man4, d)["checks"][0]["verdict"] == "FAIL", "final-state record not bound to the trajectory is FAIL")
+        fc_native = json.loads(json.dumps(fc)); fc_native["native_param_sha16"] = "deadbeef"
+        json.dump(fc_native, open(f"{d}/fc.json", "w"))
+        expect(judge(man4, d)["checks"][0]["verdict"] == "FAIL", "a native final-state digest that misses its summary is FAIL")
     print("selftest", "OK" if ok else "FAILED"); return 0 if ok else 1
 
 

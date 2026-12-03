@@ -42,19 +42,52 @@ artefact_fresh() {
   [ "$mtime" -ge "$t0" ]
 }
 
-# classify_stage RC LOG ARTEFACT [T0] -- prints PASS / FAIL / BLOCKED.
+# classify_stage RC LOG ARTEFACT [T0] [EXTRA_LOG...] -- prints PASS / FAIL / BLOCKED.
+# EXTRA_LOG is the real job log when the wrapper only relays a short tail (the trainer writes its
+# own log); signatures are searched in every log, config errors still win over platform blocks.
 classify_stage() {
-  local rc=$1 log=$2 artefact=$3 t0=${4:-0} pat
+  local rc=$1 log=$2 artefact=$3 t0=${4:-0} pat f
+  if [ $# -ge 4 ]; then shift 4; else shift $#; fi
   if [ "$rc" -eq 0 ]; then
     if artefact_fresh "$artefact" "$t0"; then echo PASS; else echo FAIL; fi
     return 0
   fi
-  [ -f "$log" ] || { echo FAIL; return 0; }
+  local -a logs=("$log" "$@")
   for pat in "${CONFIG_ERROR_PATTERNS[@]}"; do
-    if grep -Eq -- "$pat" "$log"; then echo FAIL; return 0; fi
+    for f in "${logs[@]}"; do
+      if [ -f "$f" ] && grep -Eq -- "$pat" "$f"; then echo FAIL; return 0; fi
+    done
   done
   for pat in "${PLATFORM_SIGNATURES[@]}"; do
-    if grep -Eq -- "$pat" "$log"; then echo BLOCKED; return 0; fi
+    for f in "${logs[@]}"; do
+      if [ -f "$f" ] && grep -Eq -- "$pat" "$f"; then echo BLOCKED; return 0; fi
+    done
   done
   echo FAIL
+}
+
+# run_stage NAME ARTEFACT LIMIT COMMAND... -- run one command through the verdict rules.
+# Globals (set by the caller): LOGDIR, STAGE_NAMES, STAGE_VERDICTS, STAGE_DETAILS, FAILED, BLOCKED.
+# CLASSIFY_LOG (optional) names the real job log; it is searched in addition to the wrapper log.
+run_stage() {
+  local name=$1 artefact=$2 limit=$3
+  shift 3
+  mkdir -p "$LOGDIR"
+  local log=$LOGDIR/$name.log t0 rc elapsed verdict
+  local -a extra=()
+  if [ -n "${CLASSIFY_LOG:-}" ] && [ "$CLASSIFY_LOG" != "$log" ]; then extra+=("$CLASSIFY_LOG"); fi
+  t0=$(date +%s)
+  timeout --kill-after=30 "$limit" "$@" >"$log" 2>&1
+  rc=$?
+  elapsed=$(( $(date +%s) - t0 ))
+  verdict=$(classify_stage "$rc" "$log" "$artefact" "$t0" "${extra[@]}")
+  STAGE_NAMES+=("$name")
+  STAGE_VERDICTS+=("$verdict")
+  STAGE_DETAILS+=("rc=$rc elapsed=${elapsed}s log=$log${extra:+ classify_log=${extra[*]}} artefact=$artefact")
+  echo "### stage $name -> $verdict (rc=$rc, ${elapsed}s)"
+  case $verdict in
+    FAIL) FAILED=$((FAILED + 1)) ;;
+    BLOCKED) BLOCKED=$((BLOCKED + 1)) ;;
+  esac
+  return 0
 }

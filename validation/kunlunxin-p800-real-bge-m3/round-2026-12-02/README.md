@@ -63,13 +63,28 @@ THUIR/T2Ranking 发布件重建的 200,372 行制品，本批使用公开
 
 判据在 `scripts/criteria_fixed_v1.json`。仓库内 `results/numerics-2026-12-02/compare/native_vs_*.json`
 是**紧凑判定件**（逐 batch 规则值 + verdicts；`"compact"` 字段注明逐张量行已省略，单个文件
-~15 KB）。完整逐张量行（每个 ~2 MB）留在运行目录，可由已归档的 `fixed/*/summary.json`
-用同一条命令重算：
+60–72 KB）。逐张量原始张量在 `fixed/<配置>/batch_*.pt`，每个配置约 15 GiB，**没有入库**。
+两条复现路径分开写：
 
 ```bash
-python3 scripts/numerics_compare_fixed.py --ref results/numerics-2026-12-02/fixed/native \
-  --tgt results/numerics-2026-12-02/fixed/gemm --criteria scripts/criteria_fixed_v1.json \
-  --out /tmp/full.json    # 省略 --compact 即保留逐张量行
+# 1) CPU、只用仓库归档的紧凑 JSON，复算总判定（不需要原始张量）
+cd validation/kunlunxin-p800-real-bge-m3
+python3 scripts/numerics_accept.py --manifest results/numerics-2026-12-02/acceptance_manifest.json \
+  --out /tmp/verdict.json
+# exit 1 = 固定权重梯度判定 FAIL；具体 batch/rule 在 verdict 的 notes 里
+```
+
+```bash
+# 2) P800：原始张量在运行机 /workspace/evidence/results-clean/numerics-2026-12-02/fixed/<配置>/batch_*.pt；
+#    若已丢失，用同配置重跑（卡 5，每配置约 82–168 s）后再做逐张量比较
+cd /workspace/evidence
+bash run_numerics_v3.sh fixed 5 native gemm
+python3 numerics_compare_fixed.py --ref results-clean/numerics-2026-12-02/fixed/native \
+  --tgt results-clean/numerics-2026-12-02/fixed/gemm --criteria criteria_fixed_v1.json \
+  --out /tmp/full.json          # 省略 --compact 保留逐张量行
+# comparison_complete=true 且 exit 1 -> 比较已完成，梯度确实超限
+# comparison_complete=false 且 exit 2 -> batch_*.pt 缺失/不可读，errors 里是 FileNotFoundError，
+#                                        表示比较没有完成，不能读成“梯度超限”
 ```
 
 ## 2. 固定梯度 optimizer replay（`optimizer_replay.py`）
@@ -78,6 +93,8 @@ python3 scripts/numerics_compare_fixed.py --ref results/numerics-2026-12-02/fixe
 step counter；把同一梯度序列交给设备上的 stock 与 fused AdamW，再与两个 CPU fp64 参考比较：
 R1 = 纯 fp64 recurrence；R2 = fp64 运算、每步后把 p/m/v 舍入到 bf16（理想 bf16 存储）。
 输入都先转成设备实际消费的 bf16 值。判据 `criteria_replay_v1.json` 在运行前固定。
+本节数字是用修正后的差值公式重算的：分母统一取 R2 参考范数，设备与参考两侧都检查 NaN/Inf；
+上一版分母取设备范数且只检查参考侧，已作废。
 
 抓取：6 步、389/391 个张量有梯度（`backbone.pooler.dense.weight/bias` 无梯度），
 capture 15.8 GiB；六步 loss 与 native 轨迹的 step mean 完全一致（1.257288、0.919495、
@@ -91,10 +108,15 @@ capture 的参数摘要逐位相同（faithfulness）。
 | 3 | 3e-7 | true | 1.629e-07 | 2.450e-08 | 3.808e-05 | 3.064e-03 / 1.815e-04 |
 | 4 | 4e-7 | true | 3.597e-07 | 2.450e-08 | 5.652e-05 | 3.580e-03 / 2.164e-04 |
 | 5 | 5e-7 | true | 1.138e-06 | 3.235e-08 | 7.777e-05 | 4.083e-03 / 2.506e-04 |
-| 6 | 6e-7 | true | 1.877e-06 | 4.476e-08 | 9.902e-05 | 4.561e-03 / 3.205e-04 |
+| 6 | 6e-7 | true | 1.877e-06 | 4.476e-08 | 9.901e-05 | 4.561e-03 / 3.205e-04 |
 
 读数：
 
+- 差值统一用 **R2 参考范数**作分母；设备与参考两侧的参数、一阶矩、二阶矩都检查非有限值，
+  任一 NaN/Inf 计入 `nonfinite` 并置数值字段为空；参考范数为零的张量按绝对差单独判定
+  （`zero_ref_mismatch`），不会被丢弃。验收同时检查 `stock_replay_equals_capture`、逐步
+  `step_counters_equal`、无梯度参数的 `state_present_param0=[False,False,True,True,True]`、
+  以及非零动量续跑每一步是否复现 capture 的参数摘要。
 - 判据上限 `param_l2_rel_vs_reference_max = 0.01`；stock 最大 1.877e-06、fused 最大
   4.476e-08，均远低于上限。`step_counters_equal` 六步全 true，无非有限项。
 - **R2 vs R1 的 1e-5–1e-4 是 bf16 存储效应，不是实现误差**：R1 的理想更新范数到第 6 步为
@@ -105,7 +127,8 @@ capture 的参数摘要逐位相同（faithfulness）。
 - 无梯度参数用例：stock 与 fused 都在前两步保持参数不变，第 3 步首次更新，step counter
   为 3/5，状态只在首次有梯度时创建——`no_grad_param_untouched` 通过。
 - 非零动量续跑：从 capture 的第 3 步后 m/v 重启，跑第 4–6 步，stock vs fused 最大
-  1.877e-06；capture 只在第 3 步后保存 m/v，后续步的 native m 未抓取，因此
+  1.877e-06，且每一步的参数摘要都与 capture 相同（`stock_params_equal_capture` 3/3）；
+  capture 只在第 3 步后保存 m/v，后续步的 native m 未抓取，因此
   `captured_native_m_equals_stock_m` 记为“未抓取”（None），不是 false。
 - `optimizer_replay.py --selftest`：fp64 参考与 torch fp64 AdamW 的 param/m/v 相对差
   1.85e-18 / 1.15e-16 / 8.56e-17；None-grad 跳过语义与 torch 一致（param 2.17e-19）。
@@ -169,8 +192,11 @@ GELU 在本批出现明显的 shape 相关回归（固定权重 b0/b2/b56 为 12
 
 `run_fsdp2.sh` 与 `run_clean_pass.sh` 已改为立即保存并
 传播真实返回码，只有日志中出现已识别平台签名（`KL_XID_KERNEL_EXCEPTION`、BKCL/XCCL
-timeout/hang、F-P800-1 等）才判 BLOCKED，配置错误/缺文件/普通异常一律 FAIL。CPU 替身用例
-`test_clean_pass.sh` 13/13 通过。
+timeout/hang、F-P800-1 等）才判 BLOCKED，配置错误/缺文件/普通异常一律 FAIL。训练阶段现在
+显式把 `TRAIN_CARD` 传给 trainer（`CUDA_VISIBLE_DEVICES` 不再缺失）、把 `SAMPLE_CARD` 传给
+`xpu-smi`，并把真实训练日志作为 `CLASSIFY_LOG` 与包装日志一起分类。CPU 替身用例
+`test_clean_pass.sh` 13/13、`run_clean_pass.sh --selftest` 6/6（真实日志中的 XCCL timeout ->
+BLOCKED，配置错误 -> FAIL，配置错误优先于平台标签）通过。
 
 ## 6. 正式验收入口与退出码
 
@@ -190,12 +216,13 @@ owner 未签收前不把任何 PASS 当作正式验收）。
 | `fixed:gelu` | FAIL | 梯度规则失败 |
 | `fixed:all` | FAIL | 梯度规则失败 |
 | `fixed:gelu_gemm` | FAIL | 梯度规则失败 |
-| `replay` | PASS | 6 步；stock replay 逐步等于 capture |
+| `replay` | PASS | 6 步；stock replay 逐步等于 capture；stock/fused vs R2 最大 1.877e-06 / 4.476e-08 |
 | `trajectory` | PASS | 同 seed native 复跑摘要逐项一致；输入指纹对齐；loss 判据内 |
 
 `overall FAIL`，`exit 1`；`criteria_signoff` 仍为 pending，因此即使全 PASS 也只到 PENDING，
-不会被转成正式验收。`numerics_accept.py --selftest` 12/12（含缺失证据、未对齐、非有限、
-未绑定摘要的 final 记录、无 native 复跑等反例）。
+不会被转成正式验收。`numerics_accept.py --selftest` 22/22（含缺失证据、未对齐、非有限、
+空/缺候选 final 记录、错误终态哈希、NaN 终态误差、replay NaN、无 native 复跑等反例）；
+`test_accept_counterexamples.py` 在归档证据的临时副本上逐项复现同样的四类终态输入。
 
 ## 7. 复现
 
@@ -204,17 +231,20 @@ owner 未签收前不把任何 PASS 当作正式验收）。
 cd /workspace/evidence
 bash run_numerics_v3.sh fixed 5 native gemm opt gelu all gelu_gemm
 bash run_numerics_v3.sh trajectory 5 native gemm opt gelu all gelu_gemm
+bash run_numerics_v3.sh trajectory 3 native_r2          # 同 seed native 复跑（噪声底）
 bash run_numerics_v3.sh replay-capture 5 native
 python3 optimizer_replay.py replay \
   --capture results-clean/numerics-2026-12-02/replay-capture/native/capture.pt \
-  --out results-clean/numerics-2026-12-02/replay/replay.json
+  --out results-clean/numerics-2026-12-02/replay/replay.json --compact
 python3 make_acceptance_manifest.py --batch results-clean/numerics-2026-12-02
 ```
 
-`run_clean_pass.sh` 的 CPU 替身规则测试不依赖设备：
+`run_clean_pass.sh` 的 CPU 替身规则测试不依赖设备；`--selftest` 走的是正式 pass 的同一个
+`run_stage` 入口，并验证“平台签名只在真实训练日志里”仍判 BLOCKED：
 
 ```bash
-bash test_clean_pass.sh     # 13 cases: pass / missing artefact / stale / config / ordinary / known block
+bash test_clean_pass.sh          # 13 cases: pass / missing artefact / stale / config / ordinary / known block
+bash run_clean_pass.sh --selftest  # 6 cases through run_stage: real-log XCCL -> BLOCKED, config -> FAIL, ...
 ```
 
 ## 8. 本批结论（不等同于 issue 完成）

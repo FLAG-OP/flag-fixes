@@ -179,6 +179,7 @@ def main() -> int:
         out["failed_rules"] = sum(1 for b in out["verdicts"] for x in b["results"].values() if x == "FAIL")
     else:
         out["overall"] = "observation"
+    out["comparison_complete"] = bool(out["batches"]) and not out["errors"]
     if a.compact:
         for cb in out["batches"]:
             cb.pop("grads_pre", None)
@@ -190,7 +191,13 @@ def main() -> int:
         print(f"batch {cb['index']}: loss {cb['ref_loss']:.6f} vs {cb['tgt_loss']:.6f} (l2_rel {cb['loss']['l2_rel']}); "
               f"logits l2_rel {cb['logits']['l2_rel']:.2e}; grad tensor l2_rel max {g['l2_rel_max']} ({g['l2_rel_max_tensor']}, |g| {g['l2_rel_max_ref_norm']}); "
               f"flattened cosine {g['flattened_cosine']}", flush=True)
-    print("errors:", out["errors"], "| overall:", out["overall"], flush=True)
+    if out["errors"]:
+        print(f"errors: {out['errors']} | comparison_complete: false -> the per-tensor comparison did NOT run; "
+              "this is missing evidence, not a measured gradient failure", flush=True)
+    else:
+        print(f"errors: [] | comparison_complete: true | overall: {out['overall']}", flush=True)
+    if not out["comparison_complete"]:
+        return 2   # missing/unreadable raw tensors: no numeric verdict was produced
     return 0 if out["overall"] == "PASS" else 1
 
 
