@@ -39,8 +39,10 @@ flag_gems 后端设备（`_DEVICE_NAME`）上的操作数的 device；都不在�
 ## 验证摘要
 
 - `tests/repro_mul_mixed_device.py`：基线 exit 1（复现原错误），修复后 exit 0。
-- 边界 15 项（双向混合、fp32/fp16/bf16/int/bool/complex、0-dim、number、纯
-  CPU、`out=`、`mul_` 原地）连续 3 轮全过，数值对齐 CPU 参考。
+- 边界 16 项（双向混合、fp32/fp16/bf16/int/bool/complex、0-dim、number、纯
+  CPU、`out=`、`mul_` 原地）连续 3 轮全过。参考值在 `flag_gems.enable()` 之前
+  由 stock torch 在 CPU 上独立计算（原地用例保留未修改输入副本），每项同时
+  比较数值与结果设备；基线 A/B 同脚本 7 项混合用例复现原错误（exit 1）。
 - 上游回归 `tests/test_mul.py`（314 passed）、`tests/test_multiply.py` +
   `tests/test_multiply_.py`（180 passed）修复前后一致。
 - xbench 整模型回归未复跑（harness 不在本机），`hardware_status=unverified`、

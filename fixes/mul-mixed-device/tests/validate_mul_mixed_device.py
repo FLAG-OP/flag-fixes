@@ -16,10 +16,18 @@
 
     PYTHONPATH={target} python3 validate_mul_mixed_device.py
 
-15 assertions over both operand orders, fp32/fp16/bf16/int/bool/complex,
-0-dim scalars, numbers, pure-CPU fallback, out= rejection, in-place mul_,
-against CPU references. Exit 0 = all pass, 1 = any failure,
-2 = device/backend unavailable.
+Phase 1 (before flag_gems.enable()): every input is built and its native
+reference computed by stock torch on CPU from CPU twins of the exact same
+values; the in-place case keeps an untouched copy of the pre-mutation
+input. Phase 2: flag_gems is enabled, the same inputs are multiplied
+mixed-device, and each result is compared against the precomputed
+reference on BOTH values and result device — so the mixed-device path is
+checked against an independent stock-torch oracle, not against another
+flag_gems call.
+
+16 assertions over both operand orders, fp32/fp16/bf16/int/bool/complex,
+0-dim scalars, numbers, pure-CPU fallback, out= rejection, in-place mul_.
+Exit 0 = all pass, 1 = any failure, 2 = device/backend unavailable.
 """
 
 import sys
@@ -34,89 +42,123 @@ except RuntimeError as exc:  # pragma: no cover - device-less CI
     print(f"SKIP: no {BACKEND} device available: {exc}")
     sys.exit(2)
 
+torch.manual_seed(0)
+
+# ------------------------------------------------------------------ phase 1
+# Inputs (accelerator operands start as CPU twins of identical values) and
+# native stock-torch CPU references, all before flag_gems.enable().
+a = torch.randn(1, 8)                       # case 1/2 CPU operand
+b0 = torch.randn(4, 8)                      # -> backend
+ref_ab = a * b0                             # native reference, both orders
+
+c = torch.tensor(2.0)                       # 0-dim CPU scalar
+x0 = torch.randn(3, 4)                      # -> backend
+ref_cx = c * x0
+
+m = torch.randn(3, 4)                       # both-CPU case
+n = torch.randn(3, 4)
+ref_mn = m * n
+
+y0 = torch.randn(4, 8)                      # in-place self, pre-mutation copy
+ref_y = y0 * a                              # reference from unmutated input
+
+ca = torch.complex(torch.randn(2, 3), torch.randn(2, 3))
+cb0 = torch.complex(torch.randn(2, 3), torch.randn(2, 3))   # -> backend
+ref_c = ca * cb0
+
+ia = torch.ones(1, 5, dtype=torch.long)
+ib0 = torch.full((3, 5), 2, dtype=torch.long)               # -> backend
+ref_i = ia * ib0
+
+ba = torch.tensor([True, False], dtype=torch.bool)
+bb0 = torch.tensor([True, True], dtype=torch.bool)          # -> backend
+ref_b = ba * bb0
+
+ha = torch.randn(1, 8, dtype=torch.float16)
+hb0 = torch.randn(4, 8, dtype=torch.float16)                # -> backend
+ref_h = ha * hb0
+
+bfa = torch.randn(1, 8, dtype=torch.bfloat16)
+bfb0 = torch.randn(4, 8, dtype=torch.bfloat16)              # -> backend
+ref_bf = bfa * bfb0
+
+h20 = torch.randn(4, 768)                                   # -> backend
+ref_ones_h = torch.ones(1, 1) * h20
+
+# ------------------------------------------------------------------ phase 2
 import flag_gems  # noqa: E402
 
 flag_gems.enable()
-torch.manual_seed(0)
 
 ok = True
-def check(name, cond):
+def expect(name, fn, expect_error=False):
+    """Record one assertion; a RuntimeError counts as FAIL unless expected."""
     global ok
-    print(("PASS " if cond else "FAIL ") + name)
-    ok = ok and cond
+    try:
+        cond = fn()
+        if expect_error:
+            print(f"FAIL {name}: expected RuntimeError, got none")
+            ok = False
+        else:
+            print(("PASS " if cond else "FAIL ") + name)
+            ok = ok and bool(cond)
+    except RuntimeError as exc:
+        if expect_error:
+            print("PASS " + name)
+        else:
+            print(f"FAIL {name}: raised {type(exc).__name__}: {exc}")
+            ok = False
 
-a = torch.randn(1, 8); b = torch.randn(4, 8, device="cuda")
-ref = (a.cuda() * b).cpu()
+b = b0.to(BACKEND)
+expect("cpu(1,8) * cuda(4,8) on cuda, values+device",
+       lambda: (lambda r: torch.allclose(r.cpu(), ref_ab) and r.device.type == BACKEND)(a * b))
+expect("cuda(4,8) * cpu(1,8) values+device",
+       lambda: (lambda r: torch.allclose(r.cpu(), ref_ab) and r.device.type == BACKEND)(b * a))
 
-# 1/2. mixed device, both orders, values vs cpu reference
-r = a * b
-check("cpu(1,8) * cuda(4,8) on cuda, values match", torch.allclose(r.cpu(), ref) and r.device.type == "cuda")
-r2 = b * a
-check("cuda * cpu(1,8) matches", torch.allclose(r2.cpu(), ref) and r2.device.type == "cuda")
+x = x0.to(BACKEND)
+expect("cpu 0-dim * cuda vs native", lambda: torch.allclose((c * x).cpu(), ref_cx))
+expect("cuda * cpu 0-dim vs native", lambda: torch.allclose((x * c).cpu(), ref_cx))
 
-# 3. 0-dim cpu tensor as scalar
-c = torch.tensor(2.0)
-x = torch.randn(3, 4, device="cuda")
-check("cpu 0-dim * cuda", torch.allclose((c * x).cpu(), (2.0 * x).cpu()))
-check("cuda * cpu 0-dim", torch.allclose((x * c).cpu(), (x * 2.0).cpu()))
+expect("cpu * cpu stays cpu",
+       lambda: (m * n).device.type == "cpu" and torch.allclose(m * n, ref_mn))
 
-# 4. both cpu unchanged
-m = torch.randn(3, 4); n = torch.randn(3, 4)
-check("cpu * cpu stays cpu", (m * n).device.type == "cpu" and torch.allclose(m * n, m.cpu() * n.cpu()))
+expect("number * cpu tensor vs native", lambda: torch.allclose(2 * m, 2.0 * m))
+expect("cpu tensor * number vs native", lambda: torch.allclose(m * 3, m * 3.0))
 
-# 5. numbers
-check("number * cpu tensor", torch.allclose(2 * m, 2.0 * m))
-check("cpu tensor * number", torch.allclose(m * 3, m * 3.0))
+# mul.out with mixed devices: stock aten also rejects (verified w/o flag_gems)
+out = torch.empty(4, 8, device=BACKEND)
+expect("mixed out= rejected (same as stock aten)",
+       lambda: torch.mul(a, b, out=out) is not None, expect_error=True)
 
-# 6. mul.out with mixed devices: stock aten also rejects (verified w/o flag_gems)
-out = torch.empty(4, 8, device="cuda")
-try:
-    torch.mul(a, b, out=out)
-    check("mixed out= rejected (same as stock aten)", False)
-except RuntimeError:
-    check("mixed out= rejected (same as stock aten)", True)
+# mul_ in-place: y starts as the untouched CPU-twin value; y0 keeps it
+y = y0.to(BACKEND)
+expect("inplace cuda.mul_(cpu (1,8)) values+device",
+       lambda: (y.mul_(a), torch.allclose(y.cpu(), ref_y) and y.device.type == BACKEND)[1])
 
-# 7. mul_ in-place, cuda self with cpu (1,8) other
-y = torch.randn(4, 8, device="cuda")
-yref = (y * a.cuda()).cpu()
-y.mul_(a)
-check("inplace cuda.mul_(cpu (1,8)) matches", torch.allclose(y.cpu(), yref))
-
-# 8. inplace with cpu self + cuda other must still error (aten rejects too)
+# inplace with cpu self + cuda other must still error (aten rejects too)
 z = torch.ones(2)
-try:
-    z.mul_(torch.tensor(2.0, device="cuda"))
-    check("inplace cpu self + cuda other still errors", False)
-except RuntimeError:
-    check("inplace cpu self + cuda other still errors", True)
+expect("inplace cpu self + cuda other still errors",
+       lambda: z.mul_(torch.tensor(2.0, device=BACKEND)) is not None, expect_error=True)
 
-# 9. complex mixed
-ca = torch.complex(torch.randn(2,3), torch.randn(2,3))
-cb = torch.complex(torch.randn(2,3,device='cuda'), torch.randn(2,3,device='cuda'))
-rc = ca * cb
-check("complex cpu * cuda matches", torch.allclose(rc.cpu(), (ca.cuda()*cb.cuda()).cpu()))
+cb = cb0.to(BACKEND)
+expect("complex cpu * cuda vs native",
+       lambda: (lambda r: torch.allclose(r.cpu(), ref_c) and r.device.type == BACKEND)(ca * cb))
 
-# 10. int / bool dtypes
-ia = torch.ones(1, 5, dtype=torch.long)
-ib = torch.full((3, 5), 2, dtype=torch.long, device="cuda")
-check("int cpu * int cuda", torch.equal((ia*ib).cpu(), torch.full((3,5),2,dtype=torch.long)))
-ba = torch.tensor([True, False], dtype=torch.bool)
-bb = torch.tensor([True, True], dtype=torch.bool, device="cuda")
-check("bool cpu * bool cuda", torch.equal((ba*bb).cpu(), torch.tensor([True, False])))
+ib = ib0.to(BACKEND)
+expect("int cpu * int cuda vs native", lambda: torch.equal((ia * ib).cpu(), ref_i))
+bb = bb0.to(BACKEND)
+expect("bool cpu * bool cuda vs native", lambda: torch.equal((ba * bb).cpu(), ref_b))
 
-# 11. bf16 / fp16 mixed (embedding dtype in the benchmark)
-ha = torch.randn(1, 8, dtype=torch.float16)
-hb = torch.randn(4, 8, dtype=torch.float16, device="cuda")
-check("fp16 cpu * fp16 cuda matches", torch.allclose((ha*hb).float().cpu(), (ha.cuda()*hb).float().cpu(), atol=1e-2))
-bfa = torch.randn(1, 8, dtype=torch.bfloat16)
-bfb = torch.randn(4, 8, dtype=torch.bfloat16, device="cuda")
-check("bf16 cpu * bf16 cuda matches", torch.allclose((bfa*bfb).float().cpu(), (bfa.cuda()*bfb).float().cpu(), atol=1e-1))
+hb = hb0.to(BACKEND)
+expect("fp16 cpu * fp16 cuda vs native",
+       lambda: torch.allclose((ha * hb).float().cpu(), ref_h.float(), atol=1e-2))
+bfb = bfb0.to(BACKEND)
+expect("bf16 cpu * bf16 cuda vs native",
+       lambda: torch.allclose((bfa * bfb).float().cpu(), ref_bf.float(), atol=1e-1))
 
-# 12. larger shape closer to real embedding: (16, 768) mask * (4, 768) hidden
-ma = torch.randint(0, 2, (4, 1), device="cuda").float()
-ha2 = torch.randn(4, 768, device="cuda")
-r3 = torch.ones(1, 1) * ha2   # cpu (1,1) * cuda — mask-like
-check("cpu (1,1) * cuda (4,768) matches", torch.allclose(r3.cpu(), ha2.cpu()))
+h2 = h20.to(BACKEND)
+expect("cpu (1,1) * cuda (4,768) values+device",
+       lambda: (lambda r: torch.allclose(r.cpu(), ref_ones_h) and r.device.type == BACKEND)(torch.ones(1, 1) * h2))
 
 print("ALL OK" if ok else "SOME FAILED")
 sys.exit(0 if ok else 1)

@@ -12,21 +12,20 @@ WARNING:root:Skipped registering operator: This is not allowed since there's alr
 WARNING:root:Skipped registering operator: This is not allowed since there's already a kernel registered from python overriding ne_.Tensor's behavior for CUDA dispatch key and aten namespace.
 WARNING:root:Skipped registering operator: This is not allowed since there's already a kernel registered from python overriding unbind_copy.int's behavior for CUDA dispatch key and aten namespace.
 WARNING:flag_gems.flagtune.cost_model:FlagTune AUTO Cost Model disabled for operator flaggems/mul on all devices and variants in this process; failed identity=ModelIdentity(platform_key='thead-zw810e', op_id='flaggems/mul', variant='broadcast_2d', dtype_key='f32-f32-f32'); falling back to default tuning; phase=preload; reason=ModelSourceError: FlagTuneDependencyError: FlagTune model loading requires optional dependency 'xgboost' (failed to import 'xgboost'); install FlagTree with the 'flagtune' extra
-WARNING:flag_gems.flagtune.cost_model:FlagTune AUTO Cost Model disabled for operator flaggems/mul on all devices and variants in this process; failed identity=ModelIdentity(platform_key='thead-zw810e', op_id='flaggems/mul', variant='scalar', dtype_key='f32-f32'); falling back to default tuning; phase=preload; reason=ModelSourceError: FlagTuneDependencyError: FlagTune model loading requires optional dependency 'xgboost' (failed to import 'xgboost'); install FlagTree with the 'flagtune' extra
-PASS cpu(1,8) * cuda(4,8) on cuda, values match
-PASS cuda * cpu(1,8) matches
-PASS cpu 0-dim * cuda
-PASS cuda * cpu 0-dim
+PASS cpu(1,8) * cuda(4,8) on cuda, values+device
+PASS cuda(4,8) * cpu(1,8) values+device
+PASS cpu 0-dim * cuda vs native
+PASS cuda * cpu 0-dim vs native
 PASS cpu * cpu stays cpu
-PASS number * cpu tensor
-PASS cpu tensor * number
+PASS number * cpu tensor vs native
+PASS cpu tensor * number vs native
 PASS mixed out= rejected (same as stock aten)
-PASS inplace cuda.mul_(cpu (1,8)) matches
+PASS inplace cuda.mul_(cpu (1,8)) values+device
 PASS inplace cpu self + cuda other still errors
-PASS complex cpu * cuda matches
-PASS int cpu * int cuda
-PASS bool cpu * bool cuda
-PASS fp16 cpu * fp16 cuda matches
-PASS bf16 cpu * bf16 cuda matches
-PASS cpu (1,1) * cuda (4,768) matches
+PASS complex cpu * cuda vs native
+PASS int cpu * int cuda vs native
+PASS bool cpu * bool cuda vs native
+PASS fp16 cpu * fp16 cuda vs native
+PASS bf16 cpu * bf16 cuda vs native
+PASS cpu (1,1) * cuda (4,768) values+device
 ALL OK

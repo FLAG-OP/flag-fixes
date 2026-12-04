@@ -44,16 +44,22 @@ validation:
   - '复现：tests/repro_mul_mixed_device.py 在基线 0d95c2092 上 exit 1（direct 与
     operator 两条路径都复现原错误，与 problem17 实测 traceback 一致），修复后
     exit 0（results/repro-before-r1.log / repro-after-r1.log）。'
-  - '边界：2026-12-03 PPU-ZW810E（PPU-SMI 1.28，driver 1.5.1-1d747a，HGGC 13.0，
+  - '边界：2026-12-04 PPU-ZW810E（PPU-SMI 1.28，driver 1.5.1-1d747a，HGGC 13.0，
     torch 2.11.0+v0.1.0.ppu2.1.0.oe，triton 3.6.0）validate 16 项全过、连续 3 轮
-    exit 0（results/validate-run{1,2,3}.log）：双向混合 fp32/fp16/bf16/int/bool/
-    complex 数值对齐 CPU 参考；0-dim CPU 标量张量、number×tensor、纯 CPU、
-    cpu→cuda 提升后 out=/mul_ 原地路径不变；mul.out 混合设备仍拒绝（无 flag_gems
-    时 stock torch 同样拒绝，属上游行为）；cpu self 的 mul_ 仍报错不落盘。'
+    exit 0（results/validate-run{1,2,3}.log）。参考值在 flag_gems.enable() 之前
+    由 stock torch 在 CPU 上独立计算（加速器操作数以同值 CPU 孪生张量创建，
+    原地用例保留未修改输入副本），每项同时比较数值与结果设备；基线 A/B 同脚本
+    7 项 CPU 在前混合用例复现原错误、其余 9 项 PASS（results/
+    validate-baseline-r1.log）：双向混合 fp32/fp16/bf16/int/bool/complex 对齐
+    独立 CPU 参考；0-dim CPU 标量张量、number×tensor、纯 CPU、cpu→cuda 提升后
+    out=/mul_ 原地路径不变；mul.out 混合设备仍拒绝（无 flag_gems 时 stock torch
+    同样拒绝，属上游行为）；cpu self 的 mul_ 仍报错不落盘。'
   - '回归：上游 tests/test_mul.py 314 passed、tests/test_multiply.py +
     test_multiply_.py 180 passed，修复前后一致（results/pytest-*.log）。
-    flag-fixes verify 于本分支干净树 15c0251、--target /opt/FlagGems（patch 已
-    应用、mul.py 与 after_sha256 一致）passed=true（results/verify-2026-12-03.json）。'
+    flag-fixes verify 于本分支干净树、--target /opt/FlagGems（patch 已应用、
+    mul.py 与 after_sha256 一致）按 fix.yaml 两条声明命令（repro + regression）
+    运行 passed=true（results/verify-2026-12-04.json；2026-12-03 首次仅含
+    repro 的结果见 verify-2026-12-03.json）。'
   - '范围限制：只改 `src/flag_gems/ops/mul.py` 的 `_select_device`；厂商后端覆写
     文件（runtime/backend/_hygon/ops/mul.py、_enflame/gcu400/ops/mul.py）存在同源
     `_select_device`，按"不同后端分条"约定不在本 patch 内，已在 README/diagnosis
@@ -69,6 +75,12 @@ validation:
   - name: mul-mixed-device-repro
     script: tests/repro_mul_mixed_device.py
     level: repro
+    timeout_seconds: 600
+    env:
+      PYTHONPATH: '{target}'
+  - name: mul-mixed-device-boundary
+    script: tests/validate_mul_mixed_device.py
+    level: regression
     timeout_seconds: 600
     env:
       PYTHONPATH: '{target}'
