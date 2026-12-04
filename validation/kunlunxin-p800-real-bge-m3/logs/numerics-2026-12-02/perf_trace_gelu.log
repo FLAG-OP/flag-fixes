@@ -1,0 +1,16 @@
+XCCL /root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch_xmlir/libbkcl.so loaded
+[35mSYMBOL_REWRITE [0m[32mtorch success[0m
+/root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch/library.py:364: UserWarning: Warning only once for all operators,  other operators may also be overridden.
+  Overriding a previously registered kernel for the same operator and the same dispatch key
+  operator: aten::gelu(Tensor self, *, str approximate="none") -> Tensor
+    registered at /pytorch/build/aten/src/ATen/RegisterSchema.cpp:6
+  dispatch key: CUDA
+  previous kernel: registered at /pytorch/aten/src/ATen/functorch/BatchRulesUnaryOps.cpp:64
+       new kernel: registered at /workspace/FlagGems-fixed/src/flag_gems/__init__.py:20 (Triggered internally at /pytorch/aten/src/ATen/core/dispatch/OperatorEntry.cpp:218.)
+  self.m.impl(
+[flaggems] enabled vendor=kunlunxin version=5.0.0 mode=include ops=['gelu', 'gelu_backward'] (FLAGGEMS_CACHE_DIR=/tmp/opencode/perf-cache/gelu/flaggems, TRITON_CACHE_DIR=/tmp/opencode/perf-cache/gelu/triton, TORCH_EXTENSIONS_DIR=/tmp/opencode/perf-cache/gelu/ext)
+`torch_dtype` is deprecated! Use `dtype` instead!
+gelu warm 1: 804.3 ms loss 0.797607
+gelu warm 2: 819.1 ms loss 0.805713
+gelu warm 3: 803.6 ms loss 0.857520
+gelu: cold 9214.4 ms, warm median 804.3 ms -> results-clean/numerics-2026-12-02/perf-trace/gelu.json

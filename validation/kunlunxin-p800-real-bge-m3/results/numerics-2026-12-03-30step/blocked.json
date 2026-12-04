@@ -1,0 +1,33 @@
+{
+ "stage": "trajectory-30step",
+ "attempt": "2026-12-03",
+ "status": "BLOCKED",
+ "blocker": "KL_XID_KERNEL_EXCEPTION",
+ "card": 5,
+ "labels_attempted": [
+  "native"
+ ],
+ "labels_completed": [],
+ "native_last_logged_step": 28,
+ "command_rc": 137,
+ "detail": "native 30-step trajectory was SIGKILLed after step 28 (rc=137); dmesg records KL_XID_KERNEL_EXCEPTION for the python pid and other cards. The runner had no summary/artefact, so no numeric verdict exists. The matrix run was stopped before gelu/all.",
+ "dmesg_xid": [
+  "[673619.182534] KLRM: Xid (PCI:0000:16:00): 0, pid=1595918, name=python3, KL_XID_KERNEL_EXCEPTION, ch=0",
+  "[673627.049486] KLRM: Xid (PCI:0000:bb:00): 0, pid=1594849, name=python, KL_XID_KERNEL_EXCEPTION, ch=0",
+  "[673691.335679] KLRM: Xid (PCI:0000:03:00): 0, pid=1603253, name=python3, KL_XID_KERNEL_EXCEPTION, ch=0"
+ ],
+ "health_recheck_after": {
+  "3": "PASS (tiny_compute 300 matmuls, EXIT=0)",
+  "4": "PASS (tiny_compute 300 matmuls, EXIT=0)",
+  "5": "PASS (tiny_compute 300 matmuls, EXIT=0)",
+  "6": "PASS (tiny_compute 300 matmuls, EXIT=0)"
+ },
+ "health_logs": [
+  "logs/numerics-2026-12-03/health-card3-20261203.log",
+  "logs/numerics-2026-12-03/health-card4-20261203.log",
+  "logs/numerics-2026-12-03/health-card5-20261203.log",
+  "logs/numerics-2026-12-03/health-card6-20261203.log"
+ ],
+ "run_log": "logs/numerics-2026-12-03-30step.log",
+ "labels_log": "logs/numerics-2026-12-03/trajectory_native_first_attempt.log"
+}

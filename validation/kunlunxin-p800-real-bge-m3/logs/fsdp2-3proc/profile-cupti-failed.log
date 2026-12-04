@@ -1,0 +1,103 @@
+XCCL /root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch_xmlir/libbkcl.so loaded
+[35mSYMBOL_REWRITE [0m[32mtorch success[0m
+/root/miniconda/envs/python310_torch29_cuda/lib/python3.10/runpy.py:126: RuntimeWarning: 'torch.distributed.run' found in sys.modules after import of package 'torch.distributed', but prior to execution of 'torch.distributed.run'; this may result in unpredictable behaviour
+  warn(RuntimeWarning(msg))
+XCCL /root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch_xmlir/libbkcl.so loaded
+XCCL /root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch_xmlir/libbkcl.so loaded
+XCCL /root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch_xmlir/libbkcl.so loaded
+[35mSYMBOL_REWRITE [0m[32mtorch success[0m
+[35mSYMBOL_REWRITE [0m[32mtorch success[0m
+[35mSYMBOL_REWRITE [0m[32mtorch success[0m
+`torch_dtype` is deprecated! Use `dtype` instead!
+`torch_dtype` is deprecated! Use `dtype` instead!
+`torch_dtype` is deprecated! Use `dtype` instead!
+[fsdp2] coalesced all-gather shim installed on ProcessGroupXCCL, ProcessGroupGloo: per-tensor _allgather_base fallback
+[fsdp2] funcol.all_gather_tensor overridden (per-tensor fallback for this backend)
+[fsdp2] FSDP2 sharded 24 transformer blocks, 0 oversized leaf module(s) and the root over 3 rank(s); compute dtype torch.bfloat16, reduce dtype torch.bfloat16, max param group 1024 MiB
+[fsdp2] coalesced all-gather shim installed on ProcessGroupXCCL, ProcessGroupGloo: per-tensor _allgather_base fallback
+[fsdp2] funcol.all_gather_tensor overridden (per-tensor fallback for this backend)
+[fsdp2] coalesced all-gather shim installed on ProcessGroupXCCL, ProcessGroupGloo: per-tensor _allgather_base fallback
+[fsdp2] funcol.all_gather_tensor overridden (per-tensor fallback for this backend)
+[fsdp2] FSDP2 sharded 24 transformer blocks, 0 oversized leaf module(s) and the root over 3 rank(s); compute dtype torch.bfloat16, reduce dtype torch.bfloat16, max param group 1024 MiB
+[00:05:46][VM-20-4-ubuntu][1449621:1449621][INFO][XCCL][globals.cpp:346] xccl version: 101c420 [rdma] [[fix] all2allv nranks=1 precision issue] build data: Apr 14 2026 04:43:53
+[00:05:46][VM-20-4-ubuntu][1449623:1449623][INFO][XCCL][globals.cpp:346] xccl version: 101c420 [rdma] [[fix] all2allv nranks=1 precision issue] build data: Apr 14 2026 04:43:53
+[fsdp2] FSDP2 sharded 24 transformer blocks, 0 oversized leaf module(s) and the root over 3 rank(s); compute dtype torch.bfloat16, reduce dtype torch.bfloat16, max param group 1024 MiB
+[00:05:46][VM-20-4-ubuntu][1449622:1449622][INFO][XCCL][globals.cpp:346] xccl version: 101c420 [rdma] [[fix] all2allv nranks=1 precision issue] build data: Apr 14 2026 04:43:53
+/**************************************************************************************/
+WARNING! Fallback to PCIE, because no XPULINK ring found.
+XCCL performance may be degraded.
+
+For further details, contact KLX XCCL team for help
+/**************************************************************************************/
+warmup done, entering profiled steps
+[rank0]: Traceback (most recent call last):
+[rank0]:   File "/workspace/evidence/fsdp2_profile_step.py", line 115, in <module>
+[rank0]:     main()
+[rank0]:   File "/workspace/evidence/fsdp2_profile_step.py", line 76, in main
+[rank0]:     with profile(activities=[ProfilerActivity.CPU, ProfilerActivity.CUDA], acc_events=True) as prof:
+[rank0]:   File "/root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch/profiler/profiler.py", line 806, in __enter__
+[rank0]:     self.start()
+[rank0]:   File "/root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch/profiler/profiler.py", line 816, in start
+[rank0]:     self._transit_action(ProfilerAction.NONE, self.current_action)
+[rank0]:   File "/root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch/profiler/profiler.py", line 872, in _transit_action
+[rank0]:     action()
+[rank0]:   File "/root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch/profiler/profiler.py", line 203, in prepare_trace
+[rank0]:     self.profiler._prepare_trace()
+[rank0]:   File "/root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch/autograd/profiler.py", line 366, in _prepare_trace
+[rank0]:     _prepare_profiler(self.config(create_trace_id=True), self.kineto_activities)
+[rank0]: RuntimeError: [2026-12-04 00:05:58] [FATAL] [/mnt/ssd3/xpytorch/workspace/afce1bbc-66a1-4529-8228-718621f2ebaf/subpod/baidu/xpu/cupti/lib/cupti/cupti_activity.cpp:98:cuptiActivityEnable] CUTOOL_CALL func pExportTable->etiEventSamplingSetMode(ctx, true) failed with error 17
+
+[rank1]: Traceback (most recent call last):
+[rank1]:   File "/workspace/evidence/fsdp2_profile_step.py", line 115, in <module>
+[rank1]:     main()
+[rank1]:   File "/workspace/evidence/fsdp2_profile_step.py", line 76, in main
+[rank1]:     with profile(activities=[ProfilerActivity.CPU, ProfilerActivity.CUDA], acc_events=True) as prof:
+[rank1]:   File "/root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch/profiler/profiler.py", line 806, in __enter__
+[rank1]:     self.start()
+[rank1]:   File "/root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch/profiler/profiler.py", line 816, in start
+[rank1]:     self._transit_action(ProfilerAction.NONE, self.current_action)
+[rank1]:   File "/root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch/profiler/profiler.py", line 872, in _transit_action
+[rank1]:     action()
+[rank1]:   File "/root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch/profiler/profiler.py", line 203, in prepare_trace
+[rank1]:     self.profiler._prepare_trace()
+[rank1]:   File "/root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch/autograd/profiler.py", line 366, in _prepare_trace
+[rank1]:     _prepare_profiler(self.config(create_trace_id=True), self.kineto_activities)
+[rank1]: RuntimeError: [2026-12-04 00:05:58] [FATAL] [/mnt/ssd3/xpytorch/workspace/afce1bbc-66a1-4529-8228-718621f2ebaf/subpod/baidu/xpu/cupti/lib/cupti/cupti_activity.cpp:98:cuptiActivityEnable] CUTOOL_CALL func pExportTable->etiEventSamplingSetMode(ctx, true) failed with error 17
+
+W1204 00:05:59.953000 1449615 site-packages/torch/distributed/elastic/multiprocessing/api.py:908] Sending process 1449622 closing signal SIGTERM
+W1204 00:05:59.954000 1449615 site-packages/torch/distributed/elastic/multiprocessing/api.py:908] Sending process 1449623 closing signal SIGTERM
+W1204 00:06:29.954000 1449615 site-packages/torch/distributed/elastic/multiprocessing/api.py:927] Unable to shutdown process 1449623 via Signals.SIGTERM, forcefully exiting via Signals.SIGKILL
+E1204 00:06:34.053000 1449615 site-packages/torch/distributed/elastic/multiprocessing/api.py:882] failed (exitcode: 1) local_rank: 0 (pid: 1449621) of binary: /root/miniconda/envs/python310_torch29_cuda/bin/python3
+Traceback (most recent call last):
+  File "/root/miniconda/envs/python310_torch29_cuda/lib/python3.10/runpy.py", line 196, in _run_module_as_main
+    return _run_code(code, main_globals, None,
+  File "/root/miniconda/envs/python310_torch29_cuda/lib/python3.10/runpy.py", line 86, in _run_code
+    exec(code, run_globals)
+  File "/root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch/distributed/run.py", line 940, in <module>
+    main()
+  File "/root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch/distributed/elastic/multiprocessing/errors/__init__.py", line 357, in wrapper
+    return f(*args, **kwargs)
+  File "/root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch/distributed/run.py", line 936, in main
+    run(args)
+  File "/root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch/distributed/run.py", line 927, in run
+    elastic_launch(
+  File "/root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch/distributed/launcher/api.py", line 156, in __call__
+    return launch_agent(self._config, self._entrypoint, list(args))
+  File "/root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch/distributed/launcher/api.py", line 293, in launch_agent
+    raise ChildFailedError(
+torch.distributed.elastic.multiprocessing.errors.ChildFailedError: 
+============================================================
+/workspace/evidence/fsdp2_profile_step.py FAILED
+------------------------------------------------------------
+Failures:
+  <NO_OTHER_FAILURES>
+------------------------------------------------------------
+Root Cause (first observed failure):
+[0]:
+  time      : 2026-12-04_00:05:59
+  host      : VM-20-4-ubuntu
+  rank      : 0 (local_rank: 0)
+  exitcode  : 1 (pid: 1449621)
+  error_file: <N/A>
+  traceback : To enable traceback see: https://pytorch.org/docs/stable/elastic/errors.html
+============================================================

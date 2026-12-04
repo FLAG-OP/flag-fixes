@@ -1,0 +1,32 @@
+{
+ "date": "2026-12-04",
+ "fast_gemm": {
+  "status": "BLOCKED",
+  "kernel": "XMLIR_MATMUL_FAST_MODE vendor binary",
+  "evidence": {
+   "repeat_probe": "results-clean/numerics-2026-12-04-qkv/repeat/fast_tune1.json",
+   "first_call_exact": 0.0,
+   "steady_state_l2_rel": 2.5641599784523124e-05,
+   "safe_control": "XMLIR_MATMUL_FAST_MODE=0 gives 0 for all calls"
+  },
+  "reason": "No FAST kernel source/API in the environment; only disable via FAST_MODE=0. Exact alignment requires the XMLIR/vendor kernel owner."
+ },
+ "flaggems_gelu": {
+  "status": "BLOCKED",
+  "kernel": "flag_gems kunlunxin gelu_none / gelu_backward_none (Triton)",
+  "evidence": {
+   "fp32_patch": "results-clean/numerics-2026-12-04-gelufix/attempt.json",
+   "forward_l2_rel": 1.54915e-07,
+   "backward_l2_rel": 8.625881e-06,
+   "native_vs_fp64_round_bf16_exact_frac": 0.9999980926513672,
+   "native_vs_fp64_mismatch": 2,
+   "native_vs_fp64_numel": 1048576,
+   "native_vs_fp64_max_abs": 5.960464477539063e-08
+  },
+  "reason": "Native GELU is essentially correctly-rounded fp64 erf; the Triton kernel differs by ~1 bf16 ULP and an fp32 promotion does not change it. Exact alignment requires the vendor/FlagGems owner's high-precision erf/rounding implementation."
+ },
+ "criteria": {
+  "status": "PENDING",
+  "decision_needed": "owner must decide whether the acceptance scope is the native-GELU + FAST_MODE=0 numeric baseline, or whether optimized GELU/FAST kernels must pass before sign-off."
+ }
+}

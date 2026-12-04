@@ -1,0 +1,2521 @@
+{
+ "ref": "native",
+ "tgt": "gemm_fast0",
+ "ref_env": {
+  "XMLIR_MATMUL_FAST_MODE": null,
+  "XMLIR_MATMUL_FAST_TUNE": null,
+  "KLX_USE_AUTOTUNE": "0",
+  "XMLIR_ENABLE_LINEAR_FC_FUSION": null,
+  "XMLIR_ENABLE_XBLAS_ADDMM": null,
+  "XMLIR_FC_AUTOTUNE_BOOL": null,
+  "XMLIR_BMM_DISPATCH_VALUE": null,
+  "FLAGSCALE_ADAMW_FUSED": null,
+  "GEMS_VENDOR": "kunlunxin",
+  "FLAGGEMS_INCLUDE": null,
+  "XPU_EVENT_KL3_ENABLE": null,
+  "PYDEPS": "/tmp/opencode/pydeps"
+ },
+ "tgt_env": {
+  "XMLIR_MATMUL_FAST_MODE": "0",
+  "XMLIR_MATMUL_FAST_TUNE": null,
+  "KLX_USE_AUTOTUNE": "0",
+  "XMLIR_ENABLE_LINEAR_FC_FUSION": null,
+  "XMLIR_ENABLE_XBLAS_ADDMM": null,
+  "XMLIR_FC_AUTOTUNE_BOOL": null,
+  "XMLIR_BMM_DISPATCH_VALUE": null,
+  "FLAGSCALE_ADAMW_FUSED": null,
+  "GEMS_VENDOR": "kunlunxin",
+  "FLAGGEMS_INCLUDE": null,
+  "XPU_EVENT_KL3_ENABLE": null,
+  "PYDEPS": null
+ },
+ "ref_optimizer": {
+  "type": "AdamW",
+  "fused": false,
+  "foreach": "None",
+  "param_groups": 1,
+  "lr": 2e-05,
+  "weight_decay": 0.01,
+  "betas": [
+   0.9,
+   0.999
+  ],
+  "eps": 1e-08
+ },
+ "tgt_optimizer": {
+  "type": "AdamW",
+  "fused": false,
+  "foreach": "None",
+  "param_groups": 1,
+  "lr": 2e-05,
+  "weight_decay": 0.01,
+  "betas": [
+   0.9,
+   0.999
+  ],
+  "eps": 1e-08
+ },
+ "ref_gems_enabled": false,
+ "tgt_gems_enabled": false,
+ "ref_model_sha16": "74fb309b3eeac427",
+ "tgt_model_sha16": "74fb309b3eeac427",
+ "ref_source_hashes": {
+  "flagscale": {
+   "flagscale/train/train_retrieval.py": "53a5b8a899f10ed706f38b874503433c79d185ac25aeea3a84f00e10a8362f51",
+   "flagscale/train/utils/flaggems.py": "cff9890b022a8ec548619a5302f0e38a9ddd4a949665bffa82dd4702b20a1cd2",
+   "flagscale/train/losses/retrieval.py": "cd84e26f077dd6f5b292423f7a15a459240ad692bcb923da694b375ffe7bc3e1",
+   "flagscale/train/datasets/retrieval.py": "f129d8e47e5d94a4480fc8b0b041f9a194700990d25a04b33706f5e6e4845c22",
+   "flagscale/models/retrieval/bge_m3.py": "fe220b489287a30f6b301ed780dfcd1634acfafe9c9423b133a03cf2089a59f4",
+   "flagscale/models/retrieval/transformer_encoder.py": "88a7b1bcb1b068595635f083a0eb110f8ee3376f48242a5d2da24246a201e36b"
+  }
+ },
+ "tgt_source_hashes": {
+  "flagscale": {
+   "flagscale/train/train_retrieval.py": "53a5b8a899f10ed706f38b874503433c79d185ac25aeea3a84f00e10a8362f51",
+   "flagscale/train/utils/flaggems.py": "cff9890b022a8ec548619a5302f0e38a9ddd4a949665bffa82dd4702b20a1cd2",
+   "flagscale/train/losses/retrieval.py": "cd84e26f077dd6f5b292423f7a15a459240ad692bcb923da694b375ffe7bc3e1",
+   "flagscale/train/datasets/retrieval.py": "f129d8e47e5d94a4480fc8b0b041f9a194700990d25a04b33706f5e6e4845c22",
+   "flagscale/models/retrieval/bge_m3.py": "fe220b489287a30f6b301ed780dfcd1634acfafe9c9423b133a03cf2089a59f4",
+   "flagscale/models/retrieval/transformer_encoder.py": "88a7b1bcb1b068595635f083a0eb110f8ee3376f48242a5d2da24246a201e36b"
+  }
+ },
+ "batches": [
+  {
+   "index": 0,
+   "loss": {
+    "numel": 1,
+    "ref_norm": 1.3014404773712158,
+    "tgt_norm": 1.3014404773712158,
+    "diff_norm": 0.0,
+    "max_abs": 0.0,
+    "ref_nonfinite": 0,
+    "tgt_nonfinite": 0,
+    "l2_rel": 0.0,
+    "cosine": 1.0,
+    "numeric_equal_frac": 1.0
+   },
+   "logits": {
+    "numel": 400,
+    "ref_norm": 158.3683203874555,
+    "tgt_norm": 158.3683203874555,
+    "diff_norm": 0.0,
+    "max_abs": 0.0,
+    "ref_nonfinite": 0,
+    "tgt_nonfinite": 0,
+    "l2_rel": 0.0,
+    "cosine": 0.9999999999999999,
+    "numeric_equal_frac": 1.0
+   },
+   "anchors": {
+    "numel": 10240,
+    "ref_norm": 3.1622777044222707,
+    "tgt_norm": 3.1622777044222707,
+    "diff_norm": 0.0,
+    "max_abs": 0.0,
+    "ref_nonfinite": 0,
+    "tgt_nonfinite": 0,
+    "l2_rel": 0.0,
+    "cosine": 0.9999999999999982,
+    "numeric_equal_frac": 1.0
+   },
+   "positives": {
+    "numel": 10240,
+    "ref_norm": 3.162277635085836,
+    "tgt_norm": 3.162277635085836,
+    "diff_norm": 0.0,
+    "max_abs": 0.0,
+    "ref_nonfinite": 0,
+    "tgt_nonfinite": 0,
+    "l2_rel": 0.0,
+    "cosine": 0.9999999999999988,
+    "numeric_equal_frac": 1.0
+   },
+   "negatives": [
+    {
+     "numel": 10240,
+     "ref_norm": 3.162277686495849,
+     "tgt_norm": 3.162277686495849,
+     "diff_norm": 0.0,
+     "max_abs": 0.0,
+     "ref_nonfinite": 0,
+     "tgt_nonfinite": 0,
+     "l2_rel": 0.0,
+     "cosine": 0.9999999999999988,
+     "numeric_equal_frac": 1.0
+    },
+    {
+     "numel": 10240,
+     "ref_norm": 3.1622776949010682,
+     "tgt_norm": 3.1622776949010682,
+     "diff_norm": 0.0,
+     "max_abs": 0.0,
+     "ref_nonfinite": 0,
+     "tgt_nonfinite": 0,
+     "l2_rel": 0.0,
+     "cosine": 0.9999999999999971,
+     "numeric_equal_frac": 1.0
+    },
+    {
+     "numel": 10240,
+     "ref_norm": 3.1622776379928093,
+     "tgt_norm": 3.1622776379928093,
+     "diff_norm": 0.0,
+     "max_abs": 0.0,
+     "ref_nonfinite": 0,
+     "tgt_nonfinite": 0,
+     "l2_rel": 0.0,
+     "cosine": 0.999999999999998,
+     "numeric_equal_frac": 1.0
+    }
+   ],
+   "aggregate": {
+    "small_floor": 0.01,
+    "grads_pre": {
+     "tensors": 389,
+     "tensors_above_floor": 365,
+     "tensors_below_floor": 24,
+     "l2_rel_max": 0.0,
+     "l2_rel_max_tensor": "backbone.encoder.layer.9.output.dense.weight",
+     "l2_rel_max_ref_norm": 1.2097208380027082,
+     "l2_rel_max_cosine": 1.0,
+     "small_abs_norm_max": 0.0,
+     "small_abs_norm_max_tensor": "backbone.encoder.layer.9.attention.self.key.bias",
+     "small_abs_max_abs": 0.0,
+     "max_abs_any": 0.0,
+     "flattened_l2_rel": 0.0,
+     "flattened_cosine": 1.0,
+     "nonfinite": 0,
+     "top_by_l2_rel": [
+      [
+       0.0,
+       "backbone.encoder.layer.9.output.dense.weight",
+       1.2097208380027082,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.9.output.dense.bias",
+       0.1904169976494994,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.9.output.LayerNorm.weight",
+       0.23983002677725743,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.9.output.LayerNorm.bias",
+       0.2269933382909396,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.9.intermediate.dense.weight",
+       2.415052853716884,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.9.intermediate.dense.bias",
+       0.07074266261397469,
+       0.0,
+       0.9999999999999998
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.9.attention.self.value.weight",
+       5.222256292245603,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.9.attention.self.value.bias",
+       0.18189041112982554,
+       0.0,
+       1.0
+      ]
+     ]
+    },
+    "grads_post": {
+     "tensors": 389,
+     "tensors_above_floor": 151,
+     "tensors_below_floor": 238,
+     "l2_rel_max": 0.0,
+     "l2_rel_max_tensor": "backbone.encoder.layer.9.output.dense.weight",
+     "l2_rel_max_ref_norm": 0.04666306679558887,
+     "l2_rel_max_cosine": 1.0,
+     "small_abs_norm_max": 0.0,
+     "small_abs_norm_max_tensor": "backbone.encoder.layer.9.output.dense.bias",
+     "small_abs_max_abs": 0.0,
+     "max_abs_any": 0.0,
+     "flattened_l2_rel": 0.0,
+     "flattened_cosine": 1.0,
+     "nonfinite": 0,
+     "top_by_l2_rel": [
+      [
+       0.0,
+       "backbone.encoder.layer.9.output.dense.weight",
+       0.04666306679558887,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.9.intermediate.dense.weight",
+       0.09315058379627505,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.9.attention.self.value.weight",
+       0.20144847402935176,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.9.attention.self.query.weight",
+       0.027604465383035327,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.9.attention.self.key.weight",
+       0.023456111104755015,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.9.attention.output.dense.weight",
+       0.03680948598902536,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.8.output.dense.weight",
+       0.04631931803258505,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.8.intermediate.dense.weight",
+       0.10263546060674475,
+       0.0,
+       1.0
+      ]
+     ]
+    }
+   },
+   "ref_loss": 1.3014404773712158,
+   "tgt_loss": 1.3014404773712158,
+   "verdicts": [
+    {
+     "rule": "nonfinite",
+     "value": 0,
+     "result": "PASS",
+     "detail": "non-finite elements in target loss/embeddings/gradients"
+    },
+    {
+     "rule": "loss_rel",
+     "value": 0.0,
+     "result": "PASS",
+     "detail": "|loss_t - loss_r| / |loss_r|"
+    },
+    {
+     "rule": "logits_l2_rel",
+     "value": 0.0,
+     "result": "PASS",
+     "detail": "||t - r|| / ||r||"
+    },
+    {
+     "rule": "anchors_l2_rel",
+     "value": 0.0,
+     "result": "PASS",
+     "detail": "||t - r|| / ||r||"
+    },
+    {
+     "rule": "positives_l2_rel",
+     "value": 0.0,
+     "result": "PASS",
+     "detail": "||t - r|| / ||r||"
+    },
+    {
+     "rule": "negatives0_l2_rel",
+     "value": 0.0,
+     "result": "PASS",
+     "detail": "||t - r|| / ||r||"
+    },
+    {
+     "rule": "negatives1_l2_rel",
+     "value": 0.0,
+     "result": "PASS",
+     "detail": "||t - r|| / ||r||"
+    },
+    {
+     "rule": "negatives2_l2_rel",
+     "value": 0.0,
+     "result": "PASS",
+     "detail": "||t - r|| / ||r||"
+    },
+    {
+     "rule": "grad_pre_tensor_l2_rel_max",
+     "value": 0.0,
+     "result": "PASS",
+     "detail": "max over the 365 tensors with ||g_ref|| >= 0.01 (backbone.encoder.layer.9.output.dense.weight)"
+    },
+    {
+     "rule": "grad_pre_small_abs_norm_max",
+     "value": 0.0,
+     "result": "PASS",
+     "detail": "||t - r|| over the 24 tensors with ||g_ref|| < 0.01 (backbone.encoder.layer.9.attention.self.key.bias)"
+    },
+    {
+     "rule": "grad_pre_flattened_cosine",
+     "value": 1.0,
+     "result": "PASS",
+     "detail": "cosine of the full flattened gradient"
+    },
+    {
+     "rule": "grad_post_tensor_l2_rel_max",
+     "value": 0.0,
+     "result": "PASS",
+     "detail": "max over the 151 tensors with ||g_ref|| >= 0.01 (backbone.encoder.layer.9.output.dense.weight)"
+    },
+    {
+     "rule": "grad_post_small_abs_norm_max",
+     "value": 0.0,
+     "result": "PASS",
+     "detail": "||t - r|| over the 238 tensors with ||g_ref|| < 0.01 (backbone.encoder.layer.9.output.dense.bias)"
+    },
+    {
+     "rule": "grad_post_flattened_cosine",
+     "value": 1.0,
+     "result": "PASS",
+     "detail": "cosine of the full flattened gradient"
+    }
+   ]
+  },
+  {
+   "index": 1,
+   "loss": {
+    "numel": 1,
+    "ref_norm": 1.9416015148162842,
+    "tgt_norm": 1.9416015148162842,
+    "diff_norm": 0.0,
+    "max_abs": 0.0,
+    "ref_nonfinite": 0,
+    "tgt_nonfinite": 0,
+    "l2_rel": 0.0,
+    "cosine": 1.0,
+    "numeric_equal_frac": 1.0
+   },
+   "logits": {
+    "numel": 400,
+    "ref_norm": 169.13047385820215,
+    "tgt_norm": 169.13047385820215,
+    "diff_norm": 0.0,
+    "max_abs": 0.0,
+    "ref_nonfinite": 0,
+    "tgt_nonfinite": 0,
+    "l2_rel": 0.0,
+    "cosine": 1.0,
+    "numeric_equal_frac": 1.0
+   },
+   "anchors": {
+    "numel": 10240,
+    "ref_norm": 3.1622776639677537,
+    "tgt_norm": 3.1622776639677537,
+    "diff_norm": 0.0,
+    "max_abs": 0.0,
+    "ref_nonfinite": 0,
+    "tgt_nonfinite": 0,
+    "l2_rel": 0.0,
+    "cosine": 0.9999999999999984,
+    "numeric_equal_frac": 1.0
+   },
+   "positives": {
+    "numel": 10240,
+    "ref_norm": 3.162277598704737,
+    "tgt_norm": 3.162277598704737,
+    "diff_norm": 0.0,
+    "max_abs": 0.0,
+    "ref_nonfinite": 0,
+    "tgt_nonfinite": 0,
+    "l2_rel": 0.0,
+    "cosine": 0.9999999999999988,
+    "numeric_equal_frac": 1.0
+   },
+   "negatives": [
+    {
+     "numel": 10240,
+     "ref_norm": 3.162277653931114,
+     "tgt_norm": 3.162277653931114,
+     "diff_norm": 0.0,
+     "max_abs": 0.0,
+     "ref_nonfinite": 0,
+     "tgt_nonfinite": 0,
+     "l2_rel": 0.0,
+     "cosine": 0.9999999999999973,
+     "numeric_equal_frac": 1.0
+    },
+    {
+     "numel": 10240,
+     "ref_norm": 3.1622776946547395,
+     "tgt_norm": 3.1622776946547395,
+     "diff_norm": 0.0,
+     "max_abs": 0.0,
+     "ref_nonfinite": 0,
+     "tgt_nonfinite": 0,
+     "l2_rel": 0.0,
+     "cosine": 0.9999999999999991,
+     "numeric_equal_frac": 1.0
+    },
+    {
+     "numel": 10240,
+     "ref_norm": 3.162277684016659,
+     "tgt_norm": 3.162277684016659,
+     "diff_norm": 0.0,
+     "max_abs": 0.0,
+     "ref_nonfinite": 0,
+     "tgt_nonfinite": 0,
+     "l2_rel": 0.0,
+     "cosine": 0.9999999999999984,
+     "numeric_equal_frac": 1.0
+    }
+   ],
+   "aggregate": {
+    "small_floor": 0.01,
+    "grads_pre": {
+     "tensors": 389,
+     "tensors_above_floor": 365,
+     "tensors_below_floor": 24,
+     "l2_rel_max": 0.0,
+     "l2_rel_max_tensor": "backbone.encoder.layer.9.output.dense.weight",
+     "l2_rel_max_ref_norm": 1.2706642635548009,
+     "l2_rel_max_cosine": 1.0,
+     "small_abs_norm_max": 0.0,
+     "small_abs_norm_max_tensor": "backbone.encoder.layer.9.attention.self.key.bias",
+     "small_abs_max_abs": 0.0,
+     "max_abs_any": 0.0,
+     "flattened_l2_rel": 0.0,
+     "flattened_cosine": 0.9999999999999997,
+     "nonfinite": 0,
+     "top_by_l2_rel": [
+      [
+       0.0,
+       "backbone.encoder.layer.9.output.dense.weight",
+       1.2706642635548009,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.9.output.dense.bias",
+       0.1815999515621175,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.9.output.LayerNorm.weight",
+       0.16573764917419098,
+       0.0,
+       0.9999999999999999
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.9.output.LayerNorm.bias",
+       0.21869751676415797,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.9.intermediate.dense.weight",
+       2.657756121954592,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.9.intermediate.dense.bias",
+       0.07759816884889101,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.9.attention.self.value.weight",
+       4.927417836172868,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.9.attention.self.value.bias",
+       0.17218976718449966,
+       0.0,
+       1.0
+      ]
+     ]
+    },
+    "grads_post": {
+     "tensors": 389,
+     "tensors_above_floor": 153,
+     "tensors_below_floor": 236,
+     "l2_rel_max": 0.0,
+     "l2_rel_max_tensor": "backbone.encoder.layer.9.output.dense.weight",
+     "l2_rel_max_ref_norm": 0.04653071051462455,
+     "l2_rel_max_cosine": 1.0,
+     "small_abs_norm_max": 0.0,
+     "small_abs_norm_max_tensor": "backbone.encoder.layer.9.output.dense.bias",
+     "small_abs_max_abs": 0.0,
+     "max_abs_any": 0.0,
+     "flattened_l2_rel": 0.0,
+     "flattened_cosine": 0.9999999999999998,
+     "nonfinite": 0,
+     "top_by_l2_rel": [
+      [
+       0.0,
+       "backbone.encoder.layer.9.output.dense.weight",
+       0.04653071051462455,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.9.intermediate.dense.weight",
+       0.09730486331445258,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.9.attention.self.value.weight",
+       0.1804629754031879,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.9.attention.self.query.weight",
+       0.02885028593164317,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.9.attention.self.key.weight",
+       0.023035146406849137,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.9.attention.output.dense.weight",
+       0.037276432734079004,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.8.output.dense.weight",
+       0.04456520443280133,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.8.intermediate.dense.weight",
+       0.0968020948358098,
+       0.0,
+       1.0
+      ]
+     ]
+    }
+   },
+   "ref_loss": 1.9416015148162842,
+   "tgt_loss": 1.9416015148162842,
+   "verdicts": [
+    {
+     "rule": "nonfinite",
+     "value": 0,
+     "result": "PASS",
+     "detail": "non-finite elements in target loss/embeddings/gradients"
+    },
+    {
+     "rule": "loss_rel",
+     "value": 0.0,
+     "result": "PASS",
+     "detail": "|loss_t - loss_r| / |loss_r|"
+    },
+    {
+     "rule": "logits_l2_rel",
+     "value": 0.0,
+     "result": "PASS",
+     "detail": "||t - r|| / ||r||"
+    },
+    {
+     "rule": "anchors_l2_rel",
+     "value": 0.0,
+     "result": "PASS",
+     "detail": "||t - r|| / ||r||"
+    },
+    {
+     "rule": "positives_l2_rel",
+     "value": 0.0,
+     "result": "PASS",
+     "detail": "||t - r|| / ||r||"
+    },
+    {
+     "rule": "negatives0_l2_rel",
+     "value": 0.0,
+     "result": "PASS",
+     "detail": "||t - r|| / ||r||"
+    },
+    {
+     "rule": "negatives1_l2_rel",
+     "value": 0.0,
+     "result": "PASS",
+     "detail": "||t - r|| / ||r||"
+    },
+    {
+     "rule": "negatives2_l2_rel",
+     "value": 0.0,
+     "result": "PASS",
+     "detail": "||t - r|| / ||r||"
+    },
+    {
+     "rule": "grad_pre_tensor_l2_rel_max",
+     "value": 0.0,
+     "result": "PASS",
+     "detail": "max over the 365 tensors with ||g_ref|| >= 0.01 (backbone.encoder.layer.9.output.dense.weight)"
+    },
+    {
+     "rule": "grad_pre_small_abs_norm_max",
+     "value": 0.0,
+     "result": "PASS",
+     "detail": "||t - r|| over the 24 tensors with ||g_ref|| < 0.01 (backbone.encoder.layer.9.attention.self.key.bias)"
+    },
+    {
+     "rule": "grad_pre_flattened_cosine",
+     "value": 0.9999999999999997,
+     "result": "PASS",
+     "detail": "cosine of the full flattened gradient"
+    },
+    {
+     "rule": "grad_post_tensor_l2_rel_max",
+     "value": 0.0,
+     "result": "PASS",
+     "detail": "max over the 153 tensors with ||g_ref|| >= 0.01 (backbone.encoder.layer.9.output.dense.weight)"
+    },
+    {
+     "rule": "grad_post_small_abs_norm_max",
+     "value": 0.0,
+     "result": "PASS",
+     "detail": "||t - r|| over the 236 tensors with ||g_ref|| < 0.01 (backbone.encoder.layer.9.output.dense.bias)"
+    },
+    {
+     "rule": "grad_post_flattened_cosine",
+     "value": 0.9999999999999998,
+     "result": "PASS",
+     "detail": "cosine of the full flattened gradient"
+    }
+   ]
+  },
+  {
+   "index": 2,
+   "loss": {
+    "numel": 1,
+    "ref_norm": 1.488183617591858,
+    "tgt_norm": 1.488183617591858,
+    "diff_norm": 0.0,
+    "max_abs": 0.0,
+    "ref_nonfinite": 0,
+    "tgt_nonfinite": 0,
+    "l2_rel": 0.0,
+    "cosine": 1.0,
+    "numeric_equal_frac": 1.0
+   },
+   "logits": {
+    "numel": 400,
+    "ref_norm": 155.70056288659694,
+    "tgt_norm": 155.70056288659694,
+    "diff_norm": 0.0,
+    "max_abs": 0.0,
+    "ref_nonfinite": 0,
+    "tgt_nonfinite": 0,
+    "l2_rel": 0.0,
+    "cosine": 0.9999999999999999,
+    "numeric_equal_frac": 1.0
+   },
+   "anchors": {
+    "numel": 10240,
+    "ref_norm": 3.1622776793581195,
+    "tgt_norm": 3.1622776793581195,
+    "diff_norm": 0.0,
+    "max_abs": 0.0,
+    "ref_nonfinite": 0,
+    "tgt_nonfinite": 0,
+    "l2_rel": 0.0,
+    "cosine": 0.999999999999997,
+    "numeric_equal_frac": 1.0
+   },
+   "positives": {
+    "numel": 10240,
+    "ref_norm": 3.162277723501182,
+    "tgt_norm": 3.162277723501182,
+    "diff_norm": 0.0,
+    "max_abs": 0.0,
+    "ref_nonfinite": 0,
+    "tgt_nonfinite": 0,
+    "l2_rel": 0.0,
+    "cosine": 0.9999999999999988,
+    "numeric_equal_frac": 1.0
+   },
+   "negatives": [
+    {
+     "numel": 10240,
+     "ref_norm": 3.1622777152191537,
+     "tgt_norm": 3.1622777152191537,
+     "diff_norm": 0.0,
+     "max_abs": 0.0,
+     "ref_nonfinite": 0,
+     "tgt_nonfinite": 0,
+     "l2_rel": 0.0,
+     "cosine": 0.9999999999999982,
+     "numeric_equal_frac": 1.0
+    },
+    {
+     "numel": 10240,
+     "ref_norm": 3.1622776834547115,
+     "tgt_norm": 3.1622776834547115,
+     "diff_norm": 0.0,
+     "max_abs": 0.0,
+     "ref_nonfinite": 0,
+     "tgt_nonfinite": 0,
+     "l2_rel": 0.0,
+     "cosine": 0.9999999999999979,
+     "numeric_equal_frac": 1.0
+    },
+    {
+     "numel": 10240,
+     "ref_norm": 3.1622776318864845,
+     "tgt_norm": 3.1622776318864845,
+     "diff_norm": 0.0,
+     "max_abs": 0.0,
+     "ref_nonfinite": 0,
+     "tgt_nonfinite": 0,
+     "l2_rel": 0.0,
+     "cosine": 0.9999999999999977,
+     "numeric_equal_frac": 1.0
+    }
+   ],
+   "aggregate": {
+    "small_floor": 0.01,
+    "grads_pre": {
+     "tensors": 389,
+     "tensors_above_floor": 365,
+     "tensors_below_floor": 24,
+     "l2_rel_max": 0.0,
+     "l2_rel_max_tensor": "backbone.encoder.layer.9.output.dense.weight",
+     "l2_rel_max_ref_norm": 1.2332353091407424,
+     "l2_rel_max_cosine": 1.0,
+     "small_abs_norm_max": 0.0,
+     "small_abs_norm_max_tensor": "backbone.encoder.layer.9.attention.self.key.bias",
+     "small_abs_max_abs": 0.0,
+     "max_abs_any": 0.0,
+     "flattened_l2_rel": 0.0,
+     "flattened_cosine": 0.9999999999999998,
+     "nonfinite": 0,
+     "top_by_l2_rel": [
+      [
+       0.0,
+       "backbone.encoder.layer.9.output.dense.weight",
+       1.2332353091407424,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.9.output.dense.bias",
+       0.18884446111409178,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.9.output.LayerNorm.weight",
+       0.17347807895880676,
+       0.0,
+       0.9999999999999999
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.9.output.LayerNorm.bias",
+       0.22733382564755344,
+       0.0,
+       0.9999999999999999
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.9.intermediate.dense.weight",
+       2.5707220036877594,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.9.intermediate.dense.bias",
+       0.0729332406306012,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.9.attention.self.value.weight",
+       5.07529226705726,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.9.attention.self.value.bias",
+       0.17761364518526968,
+       0.0,
+       1.0
+      ]
+     ]
+    },
+    "grads_post": {
+     "tensors": 389,
+     "tensors_above_floor": 155,
+     "tensors_below_floor": 234,
+     "l2_rel_max": 0.0,
+     "l2_rel_max_tensor": "backbone.encoder.layer.9.output.dense.weight",
+     "l2_rel_max_ref_norm": 0.04726940872789963,
+     "l2_rel_max_cosine": 1.0,
+     "small_abs_norm_max": 0.0,
+     "small_abs_norm_max_tensor": "backbone.encoder.layer.9.output.dense.bias",
+     "small_abs_max_abs": 0.0,
+     "max_abs_any": 0.0,
+     "flattened_l2_rel": 0.0,
+     "flattened_cosine": 0.9999999999999998,
+     "nonfinite": 0,
+     "top_by_l2_rel": [
+      [
+       0.0,
+       "backbone.encoder.layer.9.output.dense.weight",
+       0.04726940872789963,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.9.intermediate.dense.weight",
+       0.09853082539017684,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.9.attention.self.value.weight",
+       0.19453535229628052,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.9.attention.self.query.weight",
+       0.03338469800020368,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.9.attention.self.key.weight",
+       0.025821645633647205,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.9.attention.output.dense.weight",
+       0.04252555013557248,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.8.output.dense.weight",
+       0.04719150988014549,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.8.intermediate.dense.weight",
+       0.10484335339662766,
+       0.0,
+       1.0
+      ]
+     ]
+    }
+   },
+   "ref_loss": 1.488183617591858,
+   "tgt_loss": 1.488183617591858,
+   "verdicts": [
+    {
+     "rule": "nonfinite",
+     "value": 0,
+     "result": "PASS",
+     "detail": "non-finite elements in target loss/embeddings/gradients"
+    },
+    {
+     "rule": "loss_rel",
+     "value": 0.0,
+     "result": "PASS",
+     "detail": "|loss_t - loss_r| / |loss_r|"
+    },
+    {
+     "rule": "logits_l2_rel",
+     "value": 0.0,
+     "result": "PASS",
+     "detail": "||t - r|| / ||r||"
+    },
+    {
+     "rule": "anchors_l2_rel",
+     "value": 0.0,
+     "result": "PASS",
+     "detail": "||t - r|| / ||r||"
+    },
+    {
+     "rule": "positives_l2_rel",
+     "value": 0.0,
+     "result": "PASS",
+     "detail": "||t - r|| / ||r||"
+    },
+    {
+     "rule": "negatives0_l2_rel",
+     "value": 0.0,
+     "result": "PASS",
+     "detail": "||t - r|| / ||r||"
+    },
+    {
+     "rule": "negatives1_l2_rel",
+     "value": 0.0,
+     "result": "PASS",
+     "detail": "||t - r|| / ||r||"
+    },
+    {
+     "rule": "negatives2_l2_rel",
+     "value": 0.0,
+     "result": "PASS",
+     "detail": "||t - r|| / ||r||"
+    },
+    {
+     "rule": "grad_pre_tensor_l2_rel_max",
+     "value": 0.0,
+     "result": "PASS",
+     "detail": "max over the 365 tensors with ||g_ref|| >= 0.01 (backbone.encoder.layer.9.output.dense.weight)"
+    },
+    {
+     "rule": "grad_pre_small_abs_norm_max",
+     "value": 0.0,
+     "result": "PASS",
+     "detail": "||t - r|| over the 24 tensors with ||g_ref|| < 0.01 (backbone.encoder.layer.9.attention.self.key.bias)"
+    },
+    {
+     "rule": "grad_pre_flattened_cosine",
+     "value": 0.9999999999999998,
+     "result": "PASS",
+     "detail": "cosine of the full flattened gradient"
+    },
+    {
+     "rule": "grad_post_tensor_l2_rel_max",
+     "value": 0.0,
+     "result": "PASS",
+     "detail": "max over the 155 tensors with ||g_ref|| >= 0.01 (backbone.encoder.layer.9.output.dense.weight)"
+    },
+    {
+     "rule": "grad_post_small_abs_norm_max",
+     "value": 0.0,
+     "result": "PASS",
+     "detail": "||t - r|| over the 234 tensors with ||g_ref|| < 0.01 (backbone.encoder.layer.9.output.dense.bias)"
+    },
+    {
+     "rule": "grad_post_flattened_cosine",
+     "value": 0.9999999999999998,
+     "result": "PASS",
+     "detail": "cosine of the full flattened gradient"
+    }
+   ]
+  },
+  {
+   "index": 3,
+   "loss": {
+    "numel": 1,
+    "ref_norm": 0.772167980670929,
+    "tgt_norm": 0.772167980670929,
+    "diff_norm": 0.0,
+    "max_abs": 0.0,
+    "ref_nonfinite": 0,
+    "tgt_nonfinite": 0,
+    "l2_rel": 0.0,
+    "cosine": 1.0,
+    "numeric_equal_frac": 1.0
+   },
+   "logits": {
+    "numel": 400,
+    "ref_norm": 135.859090173652,
+    "tgt_norm": 135.859090173652,
+    "diff_norm": 0.0,
+    "max_abs": 0.0,
+    "ref_nonfinite": 0,
+    "tgt_nonfinite": 0,
+    "l2_rel": 0.0,
+    "cosine": 0.9999999999999998,
+    "numeric_equal_frac": 1.0
+   },
+   "anchors": {
+    "numel": 10240,
+    "ref_norm": 3.162277692382737,
+    "tgt_norm": 3.162277692382737,
+    "diff_norm": 0.0,
+    "max_abs": 0.0,
+    "ref_nonfinite": 0,
+    "tgt_nonfinite": 0,
+    "l2_rel": 0.0,
+    "cosine": 0.9999999999999973,
+    "numeric_equal_frac": 1.0
+   },
+   "positives": {
+    "numel": 10240,
+    "ref_norm": 3.1622776414516216,
+    "tgt_norm": 3.1622776414516216,
+    "diff_norm": 0.0,
+    "max_abs": 0.0,
+    "ref_nonfinite": 0,
+    "tgt_nonfinite": 0,
+    "l2_rel": 0.0,
+    "cosine": 0.9999999999999973,
+    "numeric_equal_frac": 1.0
+   },
+   "negatives": [
+    {
+     "numel": 10240,
+     "ref_norm": 3.1622776209376195,
+     "tgt_norm": 3.1622776209376195,
+     "diff_norm": 0.0,
+     "max_abs": 0.0,
+     "ref_nonfinite": 0,
+     "tgt_nonfinite": 0,
+     "l2_rel": 0.0,
+     "cosine": 0.9999999999999976,
+     "numeric_equal_frac": 1.0
+    },
+    {
+     "numel": 10240,
+     "ref_norm": 3.1622776694544132,
+     "tgt_norm": 3.1622776694544132,
+     "diff_norm": 0.0,
+     "max_abs": 0.0,
+     "ref_nonfinite": 0,
+     "tgt_nonfinite": 0,
+     "l2_rel": 0.0,
+     "cosine": 0.999999999999998,
+     "numeric_equal_frac": 1.0
+    },
+    {
+     "numel": 10240,
+     "ref_norm": 3.1622776165779856,
+     "tgt_norm": 3.1622776165779856,
+     "diff_norm": 0.0,
+     "max_abs": 0.0,
+     "ref_nonfinite": 0,
+     "tgt_nonfinite": 0,
+     "l2_rel": 0.0,
+     "cosine": 0.9999999999999977,
+     "numeric_equal_frac": 1.0
+    }
+   ],
+   "aggregate": {
+    "small_floor": 0.01,
+    "grads_pre": {
+     "tensors": 389,
+     "tensors_above_floor": 365,
+     "tensors_below_floor": 24,
+     "l2_rel_max": 0.0,
+     "l2_rel_max_tensor": "backbone.encoder.layer.9.output.dense.weight",
+     "l2_rel_max_ref_norm": 0.905768643466425,
+     "l2_rel_max_cosine": 1.0,
+     "small_abs_norm_max": 0.0,
+     "small_abs_norm_max_tensor": "backbone.encoder.layer.9.attention.self.key.bias",
+     "small_abs_max_abs": 0.0,
+     "max_abs_any": 0.0,
+     "flattened_l2_rel": 0.0,
+     "flattened_cosine": 0.9999999999999998,
+     "nonfinite": 0,
+     "top_by_l2_rel": [
+      [
+       0.0,
+       "backbone.encoder.layer.9.output.dense.weight",
+       0.905768643466425,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.9.output.dense.bias",
+       0.1281144508703838,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.9.output.LayerNorm.weight",
+       0.1347261470972599,
+       0.0,
+       0.9999999999999998
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.9.output.LayerNorm.bias",
+       0.15716196413552327,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.9.intermediate.dense.weight",
+       2.0419013962473205,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.9.intermediate.dense.bias",
+       0.0584122061186495,
+       0.0,
+       0.9999999999999999
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.9.attention.self.value.weight",
+       3.762537047556081,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.9.attention.self.value.bias",
+       0.1310546715049849,
+       0.0,
+       1.0
+      ]
+     ]
+    },
+    "grads_post": {
+     "tensors": 389,
+     "tensors_above_floor": 157,
+     "tensors_below_floor": 232,
+     "l2_rel_max": 0.0,
+     "l2_rel_max_tensor": "backbone.encoder.layer.9.output.dense.weight",
+     "l2_rel_max_ref_norm": 0.04444900207052396,
+     "l2_rel_max_cosine": 1.0,
+     "small_abs_norm_max": 0.0,
+     "small_abs_norm_max_tensor": "backbone.encoder.layer.9.output.dense.bias",
+     "small_abs_max_abs": 0.0,
+     "max_abs_any": 0.0,
+     "flattened_l2_rel": 0.0,
+     "flattened_cosine": 1.0,
+     "nonfinite": 0,
+     "top_by_l2_rel": [
+      [
+       0.0,
+       "backbone.encoder.layer.9.output.dense.weight",
+       0.04444900207052396,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.9.intermediate.dense.weight",
+       0.10019871429067082,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.9.attention.self.value.weight",
+       0.1846264639749978,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.9.attention.self.query.weight",
+       0.02820814275499765,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.9.attention.self.key.weight",
+       0.02558875676914297,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.9.attention.output.dense.weight",
+       0.03884932198254958,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.8.output.dense.weight",
+       0.04584384525387304,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.8.intermediate.dense.weight",
+       0.10210452557801877,
+       0.0,
+       1.0
+      ]
+     ]
+    }
+   },
+   "ref_loss": 0.772167980670929,
+   "tgt_loss": 0.772167980670929,
+   "verdicts": [
+    {
+     "rule": "nonfinite",
+     "value": 0,
+     "result": "PASS",
+     "detail": "non-finite elements in target loss/embeddings/gradients"
+    },
+    {
+     "rule": "loss_rel",
+     "value": 0.0,
+     "result": "PASS",
+     "detail": "|loss_t - loss_r| / |loss_r|"
+    },
+    {
+     "rule": "logits_l2_rel",
+     "value": 0.0,
+     "result": "PASS",
+     "detail": "||t - r|| / ||r||"
+    },
+    {
+     "rule": "anchors_l2_rel",
+     "value": 0.0,
+     "result": "PASS",
+     "detail": "||t - r|| / ||r||"
+    },
+    {
+     "rule": "positives_l2_rel",
+     "value": 0.0,
+     "result": "PASS",
+     "detail": "||t - r|| / ||r||"
+    },
+    {
+     "rule": "negatives0_l2_rel",
+     "value": 0.0,
+     "result": "PASS",
+     "detail": "||t - r|| / ||r||"
+    },
+    {
+     "rule": "negatives1_l2_rel",
+     "value": 0.0,
+     "result": "PASS",
+     "detail": "||t - r|| / ||r||"
+    },
+    {
+     "rule": "negatives2_l2_rel",
+     "value": 0.0,
+     "result": "PASS",
+     "detail": "||t - r|| / ||r||"
+    },
+    {
+     "rule": "grad_pre_tensor_l2_rel_max",
+     "value": 0.0,
+     "result": "PASS",
+     "detail": "max over the 365 tensors with ||g_ref|| >= 0.01 (backbone.encoder.layer.9.output.dense.weight)"
+    },
+    {
+     "rule": "grad_pre_small_abs_norm_max",
+     "value": 0.0,
+     "result": "PASS",
+     "detail": "||t - r|| over the 24 tensors with ||g_ref|| < 0.01 (backbone.encoder.layer.9.attention.self.key.bias)"
+    },
+    {
+     "rule": "grad_pre_flattened_cosine",
+     "value": 0.9999999999999998,
+     "result": "PASS",
+     "detail": "cosine of the full flattened gradient"
+    },
+    {
+     "rule": "grad_post_tensor_l2_rel_max",
+     "value": 0.0,
+     "result": "PASS",
+     "detail": "max over the 157 tensors with ||g_ref|| >= 0.01 (backbone.encoder.layer.9.output.dense.weight)"
+    },
+    {
+     "rule": "grad_post_small_abs_norm_max",
+     "value": 0.0,
+     "result": "PASS",
+     "detail": "||t - r|| over the 232 tensors with ||g_ref|| < 0.01 (backbone.encoder.layer.9.output.dense.bias)"
+    },
+    {
+     "rule": "grad_post_flattened_cosine",
+     "value": 1.0,
+     "result": "PASS",
+     "detail": "cosine of the full flattened gradient"
+    }
+   ]
+  },
+  {
+   "index": 5,
+   "loss": {
+    "numel": 1,
+    "ref_norm": 0.9742187261581421,
+    "tgt_norm": 0.9742187261581421,
+    "diff_norm": 0.0,
+    "max_abs": 0.0,
+    "ref_nonfinite": 0,
+    "tgt_nonfinite": 0,
+    "l2_rel": 0.0,
+    "cosine": 1.0,
+    "numeric_equal_frac": 1.0
+   },
+   "logits": {
+    "numel": 400,
+    "ref_norm": 141.8498996931924,
+    "tgt_norm": 141.8498996931924,
+    "diff_norm": 0.0,
+    "max_abs": 0.0,
+    "ref_nonfinite": 0,
+    "tgt_nonfinite": 0,
+    "l2_rel": 0.0,
+    "cosine": 1.0,
+    "numeric_equal_frac": 1.0
+   },
+   "anchors": {
+    "numel": 10240,
+    "ref_norm": 3.1622776575595455,
+    "tgt_norm": 3.1622776575595455,
+    "diff_norm": 0.0,
+    "max_abs": 0.0,
+    "ref_nonfinite": 0,
+    "tgt_nonfinite": 0,
+    "l2_rel": 0.0,
+    "cosine": 0.9999999999999979,
+    "numeric_equal_frac": 1.0
+   },
+   "positives": {
+    "numel": 10240,
+    "ref_norm": 3.162277660786565,
+    "tgt_norm": 3.162277660786565,
+    "diff_norm": 0.0,
+    "max_abs": 0.0,
+    "ref_nonfinite": 0,
+    "tgt_nonfinite": 0,
+    "l2_rel": 0.0,
+    "cosine": 0.9999999999999976,
+    "numeric_equal_frac": 1.0
+   },
+   "negatives": [
+    {
+     "numel": 10240,
+     "ref_norm": 3.1622776453255415,
+     "tgt_norm": 3.1622776453255415,
+     "diff_norm": 0.0,
+     "max_abs": 0.0,
+     "ref_nonfinite": 0,
+     "tgt_nonfinite": 0,
+     "l2_rel": 0.0,
+     "cosine": 0.9999999999999982,
+     "numeric_equal_frac": 1.0
+    },
+    {
+     "numel": 10240,
+     "ref_norm": 3.1622776390698597,
+     "tgt_norm": 3.1622776390698597,
+     "diff_norm": 0.0,
+     "max_abs": 0.0,
+     "ref_nonfinite": 0,
+     "tgt_nonfinite": 0,
+     "l2_rel": 0.0,
+     "cosine": 0.9999999999999976,
+     "numeric_equal_frac": 1.0
+    },
+    {
+     "numel": 10240,
+     "ref_norm": 3.16227761456337,
+     "tgt_norm": 3.16227761456337,
+     "diff_norm": 0.0,
+     "max_abs": 0.0,
+     "ref_nonfinite": 0,
+     "tgt_nonfinite": 0,
+     "l2_rel": 0.0,
+     "cosine": 0.9999999999999967,
+     "numeric_equal_frac": 1.0
+    }
+   ],
+   "aggregate": {
+    "small_floor": 0.01,
+    "grads_pre": {
+     "tensors": 389,
+     "tensors_above_floor": 365,
+     "tensors_below_floor": 24,
+     "l2_rel_max": 0.0,
+     "l2_rel_max_tensor": "backbone.encoder.layer.9.output.dense.weight",
+     "l2_rel_max_ref_norm": 1.0868543990495811,
+     "l2_rel_max_cosine": 1.0,
+     "small_abs_norm_max": 0.0,
+     "small_abs_norm_max_tensor": "backbone.encoder.layer.9.attention.self.key.bias",
+     "small_abs_max_abs": 0.0,
+     "max_abs_any": 0.0,
+     "flattened_l2_rel": 0.0,
+     "flattened_cosine": 0.9999999999999998,
+     "nonfinite": 0,
+     "top_by_l2_rel": [
+      [
+       0.0,
+       "backbone.encoder.layer.9.output.dense.weight",
+       1.0868543990495811,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.9.output.dense.bias",
+       0.15913987210146593,
+       0.0,
+       0.9999999999999999
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.9.output.LayerNorm.weight",
+       0.17844994913472634,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.9.output.LayerNorm.bias",
+       0.1981603877773832,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.9.intermediate.dense.weight",
+       2.081243293664322,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.9.intermediate.dense.bias",
+       0.059942298964047416,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.9.attention.self.value.weight",
+       4.139972530330892,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.9.attention.self.value.bias",
+       0.14407504327484663,
+       0.0,
+       1.0
+      ]
+     ]
+    },
+    "grads_post": {
+     "tensors": 389,
+     "tensors_above_floor": 158,
+     "tensors_below_floor": 231,
+     "l2_rel_max": 0.0,
+     "l2_rel_max_tensor": "backbone.encoder.layer.9.output.dense.weight",
+     "l2_rel_max_ref_norm": 0.048560304044540245,
+     "l2_rel_max_cosine": 1.0,
+     "small_abs_norm_max": 0.0,
+     "small_abs_norm_max_tensor": "backbone.encoder.layer.9.output.dense.bias",
+     "small_abs_max_abs": 0.0,
+     "max_abs_any": 0.0,
+     "flattened_l2_rel": 0.0,
+     "flattened_cosine": 1.0,
+     "nonfinite": 0,
+     "top_by_l2_rel": [
+      [
+       0.0,
+       "backbone.encoder.layer.9.output.dense.weight",
+       0.048560304044540245,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.9.intermediate.dense.weight",
+       0.09297783742865463,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.9.attention.self.value.weight",
+       0.18495291989290566,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.9.attention.self.query.weight",
+       0.028656719846402116,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.9.attention.self.key.weight",
+       0.023343890609227484,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.9.attention.output.dense.weight",
+       0.04014557701937754,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.8.output.dense.weight",
+       0.04693502336934774,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.8.intermediate.dense.weight",
+       0.09415291673475137,
+       0.0,
+       1.0
+      ]
+     ]
+    }
+   },
+   "ref_loss": 0.9742187261581421,
+   "tgt_loss": 0.9742187261581421,
+   "verdicts": [
+    {
+     "rule": "nonfinite",
+     "value": 0,
+     "result": "PASS",
+     "detail": "non-finite elements in target loss/embeddings/gradients"
+    },
+    {
+     "rule": "loss_rel",
+     "value": 0.0,
+     "result": "PASS",
+     "detail": "|loss_t - loss_r| / |loss_r|"
+    },
+    {
+     "rule": "logits_l2_rel",
+     "value": 0.0,
+     "result": "PASS",
+     "detail": "||t - r|| / ||r||"
+    },
+    {
+     "rule": "anchors_l2_rel",
+     "value": 0.0,
+     "result": "PASS",
+     "detail": "||t - r|| / ||r||"
+    },
+    {
+     "rule": "positives_l2_rel",
+     "value": 0.0,
+     "result": "PASS",
+     "detail": "||t - r|| / ||r||"
+    },
+    {
+     "rule": "negatives0_l2_rel",
+     "value": 0.0,
+     "result": "PASS",
+     "detail": "||t - r|| / ||r||"
+    },
+    {
+     "rule": "negatives1_l2_rel",
+     "value": 0.0,
+     "result": "PASS",
+     "detail": "||t - r|| / ||r||"
+    },
+    {
+     "rule": "negatives2_l2_rel",
+     "value": 0.0,
+     "result": "PASS",
+     "detail": "||t - r|| / ||r||"
+    },
+    {
+     "rule": "grad_pre_tensor_l2_rel_max",
+     "value": 0.0,
+     "result": "PASS",
+     "detail": "max over the 365 tensors with ||g_ref|| >= 0.01 (backbone.encoder.layer.9.output.dense.weight)"
+    },
+    {
+     "rule": "grad_pre_small_abs_norm_max",
+     "value": 0.0,
+     "result": "PASS",
+     "detail": "||t - r|| over the 24 tensors with ||g_ref|| < 0.01 (backbone.encoder.layer.9.attention.self.key.bias)"
+    },
+    {
+     "rule": "grad_pre_flattened_cosine",
+     "value": 0.9999999999999998,
+     "result": "PASS",
+     "detail": "cosine of the full flattened gradient"
+    },
+    {
+     "rule": "grad_post_tensor_l2_rel_max",
+     "value": 0.0,
+     "result": "PASS",
+     "detail": "max over the 158 tensors with ||g_ref|| >= 0.01 (backbone.encoder.layer.9.output.dense.weight)"
+    },
+    {
+     "rule": "grad_post_small_abs_norm_max",
+     "value": 0.0,
+     "result": "PASS",
+     "detail": "||t - r|| over the 231 tensors with ||g_ref|| < 0.01 (backbone.encoder.layer.9.output.dense.bias)"
+    },
+    {
+     "rule": "grad_post_flattened_cosine",
+     "value": 1.0,
+     "result": "PASS",
+     "detail": "cosine of the full flattened gradient"
+    }
+   ]
+  },
+  {
+   "index": 23,
+   "loss": {
+    "numel": 1,
+    "ref_norm": 0.737988293170929,
+    "tgt_norm": 0.737988293170929,
+    "diff_norm": 0.0,
+    "max_abs": 0.0,
+    "ref_nonfinite": 0,
+    "tgt_nonfinite": 0,
+    "l2_rel": 0.0,
+    "cosine": 1.0,
+    "numeric_equal_frac": 1.0
+   },
+   "logits": {
+    "numel": 400,
+    "ref_norm": 151.58068350974423,
+    "tgt_norm": 151.58068350974423,
+    "diff_norm": 0.0,
+    "max_abs": 0.0,
+    "ref_nonfinite": 0,
+    "tgt_nonfinite": 0,
+    "l2_rel": 0.0,
+    "cosine": 1.0,
+    "numeric_equal_frac": 1.0
+   },
+   "anchors": {
+    "numel": 10240,
+    "ref_norm": 3.162277623558422,
+    "tgt_norm": 3.162277623558422,
+    "diff_norm": 0.0,
+    "max_abs": 0.0,
+    "ref_nonfinite": 0,
+    "tgt_nonfinite": 0,
+    "l2_rel": 0.0,
+    "cosine": 0.9999999999999973,
+    "numeric_equal_frac": 1.0
+   },
+   "positives": {
+    "numel": 10240,
+    "ref_norm": 3.1622776876324052,
+    "tgt_norm": 3.1622776876324052,
+    "diff_norm": 0.0,
+    "max_abs": 0.0,
+    "ref_nonfinite": 0,
+    "tgt_nonfinite": 0,
+    "l2_rel": 0.0,
+    "cosine": 0.9999999999999988,
+    "numeric_equal_frac": 1.0
+   },
+   "negatives": [
+    {
+     "numel": 10240,
+     "ref_norm": 3.162277670054804,
+     "tgt_norm": 3.162277670054804,
+     "diff_norm": 0.0,
+     "max_abs": 0.0,
+     "ref_nonfinite": 0,
+     "tgt_nonfinite": 0,
+     "l2_rel": 0.0,
+     "cosine": 0.9999999999999971,
+     "numeric_equal_frac": 1.0
+    },
+    {
+     "numel": 10240,
+     "ref_norm": 3.162277661022088,
+     "tgt_norm": 3.162277661022088,
+     "diff_norm": 0.0,
+     "max_abs": 0.0,
+     "ref_nonfinite": 0,
+     "tgt_nonfinite": 0,
+     "l2_rel": 0.0,
+     "cosine": 0.9999999999999976,
+     "numeric_equal_frac": 1.0
+    },
+    {
+     "numel": 10240,
+     "ref_norm": 3.162277643711623,
+     "tgt_norm": 3.162277643711623,
+     "diff_norm": 0.0,
+     "max_abs": 0.0,
+     "ref_nonfinite": 0,
+     "tgt_nonfinite": 0,
+     "l2_rel": 0.0,
+     "cosine": 0.9999999999999973,
+     "numeric_equal_frac": 1.0
+    }
+   ],
+   "aggregate": {
+    "small_floor": 0.01,
+    "grads_pre": {
+     "tensors": 389,
+     "tensors_above_floor": 365,
+     "tensors_below_floor": 24,
+     "l2_rel_max": 0.0,
+     "l2_rel_max_tensor": "backbone.encoder.layer.9.output.dense.weight",
+     "l2_rel_max_ref_norm": 0.839752912772228,
+     "l2_rel_max_cosine": 1.0,
+     "small_abs_norm_max": 0.0,
+     "small_abs_norm_max_tensor": "backbone.encoder.layer.9.attention.self.key.bias",
+     "small_abs_max_abs": 0.0,
+     "max_abs_any": 0.0,
+     "flattened_l2_rel": 0.0,
+     "flattened_cosine": 0.9999999999999997,
+     "nonfinite": 0,
+     "top_by_l2_rel": [
+      [
+       0.0,
+       "backbone.encoder.layer.9.output.dense.weight",
+       0.839752912772228,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.9.output.dense.bias",
+       0.11599218246749979,
+       0.0,
+       0.9999999999999999
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.9.output.LayerNorm.weight",
+       0.13799984787665875,
+       0.0,
+       0.9999999999999998
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.9.output.LayerNorm.bias",
+       0.16161858253611125,
+       0.0,
+       0.9999999999999999
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.9.intermediate.dense.weight",
+       1.720427997791218,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.9.intermediate.dense.bias",
+       0.05075590119123981,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.9.attention.self.value.weight",
+       3.3682810537366685,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.9.attention.self.value.bias",
+       0.11768871331459735,
+       0.0,
+       1.0
+      ]
+     ]
+    },
+    "grads_post": {
+     "tensors": 389,
+     "tensors_above_floor": 160,
+     "tensors_below_floor": 229,
+     "l2_rel_max": 0.0,
+     "l2_rel_max_tensor": "backbone.encoder.layer.9.output.dense.weight",
+     "l2_rel_max_ref_norm": 0.04428220498113289,
+     "l2_rel_max_cosine": 1.0,
+     "small_abs_norm_max": 0.0,
+     "small_abs_norm_max_tensor": "backbone.encoder.layer.9.output.dense.bias",
+     "small_abs_max_abs": 0.0,
+     "max_abs_any": 0.0,
+     "flattened_l2_rel": 0.0,
+     "flattened_cosine": 0.9999999999999991,
+     "nonfinite": 0,
+     "top_by_l2_rel": [
+      [
+       0.0,
+       "backbone.encoder.layer.9.output.dense.weight",
+       0.04428220498113289,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.9.intermediate.dense.weight",
+       0.0907414549902104,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.9.attention.self.value.weight",
+       0.17762426017621671,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.9.attention.self.query.weight",
+       0.030701121121392047,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.9.attention.self.key.weight",
+       0.03109209157412994,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.9.attention.output.dense.weight",
+       0.039735152800327404,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.8.output.dense.weight",
+       0.044596290202220966,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.8.intermediate.dense.weight",
+       0.09259777381273863,
+       0.0,
+       1.0
+      ]
+     ]
+    }
+   },
+   "ref_loss": 0.737988293170929,
+   "tgt_loss": 0.737988293170929,
+   "verdicts": [
+    {
+     "rule": "nonfinite",
+     "value": 0,
+     "result": "PASS",
+     "detail": "non-finite elements in target loss/embeddings/gradients"
+    },
+    {
+     "rule": "loss_rel",
+     "value": 0.0,
+     "result": "PASS",
+     "detail": "|loss_t - loss_r| / |loss_r|"
+    },
+    {
+     "rule": "logits_l2_rel",
+     "value": 0.0,
+     "result": "PASS",
+     "detail": "||t - r|| / ||r||"
+    },
+    {
+     "rule": "anchors_l2_rel",
+     "value": 0.0,
+     "result": "PASS",
+     "detail": "||t - r|| / ||r||"
+    },
+    {
+     "rule": "positives_l2_rel",
+     "value": 0.0,
+     "result": "PASS",
+     "detail": "||t - r|| / ||r||"
+    },
+    {
+     "rule": "negatives0_l2_rel",
+     "value": 0.0,
+     "result": "PASS",
+     "detail": "||t - r|| / ||r||"
+    },
+    {
+     "rule": "negatives1_l2_rel",
+     "value": 0.0,
+     "result": "PASS",
+     "detail": "||t - r|| / ||r||"
+    },
+    {
+     "rule": "negatives2_l2_rel",
+     "value": 0.0,
+     "result": "PASS",
+     "detail": "||t - r|| / ||r||"
+    },
+    {
+     "rule": "grad_pre_tensor_l2_rel_max",
+     "value": 0.0,
+     "result": "PASS",
+     "detail": "max over the 365 tensors with ||g_ref|| >= 0.01 (backbone.encoder.layer.9.output.dense.weight)"
+    },
+    {
+     "rule": "grad_pre_small_abs_norm_max",
+     "value": 0.0,
+     "result": "PASS",
+     "detail": "||t - r|| over the 24 tensors with ||g_ref|| < 0.01 (backbone.encoder.layer.9.attention.self.key.bias)"
+    },
+    {
+     "rule": "grad_pre_flattened_cosine",
+     "value": 0.9999999999999997,
+     "result": "PASS",
+     "detail": "cosine of the full flattened gradient"
+    },
+    {
+     "rule": "grad_post_tensor_l2_rel_max",
+     "value": 0.0,
+     "result": "PASS",
+     "detail": "max over the 160 tensors with ||g_ref|| >= 0.01 (backbone.encoder.layer.9.output.dense.weight)"
+    },
+    {
+     "rule": "grad_post_small_abs_norm_max",
+     "value": 0.0,
+     "result": "PASS",
+     "detail": "||t - r|| over the 229 tensors with ||g_ref|| < 0.01 (backbone.encoder.layer.9.output.dense.bias)"
+    },
+    {
+     "rule": "grad_post_flattened_cosine",
+     "value": 0.9999999999999991,
+     "result": "PASS",
+     "detail": "cosine of the full flattened gradient"
+    }
+   ]
+  },
+  {
+   "index": 56,
+   "loss": {
+    "numel": 1,
+    "ref_norm": 0.70159912109375,
+    "tgt_norm": 0.70159912109375,
+    "diff_norm": 0.0,
+    "max_abs": 0.0,
+    "ref_nonfinite": 0,
+    "tgt_nonfinite": 0,
+    "l2_rel": 0.0,
+    "cosine": 1.0,
+    "numeric_equal_frac": 1.0
+   },
+   "logits": {
+    "numel": 400,
+    "ref_norm": 155.4269337607908,
+    "tgt_norm": 155.4269337607908,
+    "diff_norm": 0.0,
+    "max_abs": 0.0,
+    "ref_nonfinite": 0,
+    "tgt_nonfinite": 0,
+    "l2_rel": 0.0,
+    "cosine": 0.9999999999999999,
+    "numeric_equal_frac": 1.0
+   },
+   "anchors": {
+    "numel": 10240,
+    "ref_norm": 3.1622776674165314,
+    "tgt_norm": 3.1622776674165314,
+    "diff_norm": 0.0,
+    "max_abs": 0.0,
+    "ref_nonfinite": 0,
+    "tgt_nonfinite": 0,
+    "l2_rel": 0.0,
+    "cosine": 0.9999999999999984,
+    "numeric_equal_frac": 1.0
+   },
+   "positives": {
+    "numel": 10240,
+    "ref_norm": 3.1622776382040954,
+    "tgt_norm": 3.1622776382040954,
+    "diff_norm": 0.0,
+    "max_abs": 0.0,
+    "ref_nonfinite": 0,
+    "tgt_nonfinite": 0,
+    "l2_rel": 0.0,
+    "cosine": 0.9999999999999988,
+    "numeric_equal_frac": 1.0
+   },
+   "negatives": [
+    {
+     "numel": 10240,
+     "ref_norm": 3.162277605878484,
+     "tgt_norm": 3.162277605878484,
+     "diff_norm": 0.0,
+     "max_abs": 0.0,
+     "ref_nonfinite": 0,
+     "tgt_nonfinite": 0,
+     "l2_rel": 0.0,
+     "cosine": 0.999999999999997,
+     "numeric_equal_frac": 1.0
+    },
+    {
+     "numel": 10240,
+     "ref_norm": 3.1622776652784332,
+     "tgt_norm": 3.1622776652784332,
+     "diff_norm": 0.0,
+     "max_abs": 0.0,
+     "ref_nonfinite": 0,
+     "tgt_nonfinite": 0,
+     "l2_rel": 0.0,
+     "cosine": 0.9999999999999984,
+     "numeric_equal_frac": 1.0
+    },
+    {
+     "numel": 10240,
+     "ref_norm": 3.162277644784956,
+     "tgt_norm": 3.162277644784956,
+     "diff_norm": 0.0,
+     "max_abs": 0.0,
+     "ref_nonfinite": 0,
+     "tgt_nonfinite": 0,
+     "l2_rel": 0.0,
+     "cosine": 0.9999999999999977,
+     "numeric_equal_frac": 1.0
+    }
+   ],
+   "aggregate": {
+    "small_floor": 0.01,
+    "grads_pre": {
+     "tensors": 389,
+     "tensors_above_floor": 365,
+     "tensors_below_floor": 24,
+     "l2_rel_max": 0.0,
+     "l2_rel_max_tensor": "backbone.encoder.layer.9.output.dense.weight",
+     "l2_rel_max_ref_norm": 0.8075452754885584,
+     "l2_rel_max_cosine": 1.0,
+     "small_abs_norm_max": 0.0,
+     "small_abs_norm_max_tensor": "backbone.encoder.layer.9.attention.self.key.bias",
+     "small_abs_max_abs": 0.0,
+     "max_abs_any": 0.0,
+     "flattened_l2_rel": 0.0,
+     "flattened_cosine": 1.0,
+     "nonfinite": 0,
+     "top_by_l2_rel": [
+      [
+       0.0,
+       "backbone.encoder.layer.9.output.dense.weight",
+       0.8075452754885584,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.9.output.dense.bias",
+       0.1134555479835609,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.9.output.LayerNorm.weight",
+       0.14202768845782818,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.9.output.LayerNorm.bias",
+       0.1451656295101136,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.9.intermediate.dense.weight",
+       1.7439766919618698,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.9.intermediate.dense.bias",
+       0.05013766072130956,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.9.attention.self.value.weight",
+       3.081212346846304,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.9.attention.self.value.bias",
+       0.10819237899327754,
+       0.0,
+       1.0
+      ]
+     ]
+    },
+    "grads_post": {
+     "tensors": 389,
+     "tensors_above_floor": 157,
+     "tensors_below_floor": 232,
+     "l2_rel_max": 0.0,
+     "l2_rel_max_tensor": "backbone.encoder.layer.9.output.dense.weight",
+     "l2_rel_max_ref_norm": 0.048305689701838475,
+     "l2_rel_max_cosine": 1.0,
+     "small_abs_norm_max": 0.0,
+     "small_abs_norm_max_tensor": "backbone.encoder.layer.9.output.dense.bias",
+     "small_abs_max_abs": 0.0,
+     "max_abs_any": 0.0,
+     "flattened_l2_rel": 0.0,
+     "flattened_cosine": 1.0,
+     "nonfinite": 0,
+     "top_by_l2_rel": [
+      [
+       0.0,
+       "backbone.encoder.layer.9.output.dense.weight",
+       0.048305689701838475,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.9.intermediate.dense.weight",
+       0.10434237503175947,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.9.attention.self.value.weight",
+       0.18429069311573268,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.9.attention.self.query.weight",
+       0.0349018795854872,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.9.attention.self.key.weight",
+       0.029564682248923387,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.9.attention.output.dense.weight",
+       0.046024077640608146,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.9.attention.output.LayerNorm.weight",
+       0.011345760809842552,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       "backbone.encoder.layer.8.output.dense.weight",
+       0.05091171664828023,
+       0.0,
+       1.0
+      ]
+     ]
+    }
+   },
+   "ref_loss": 0.70159912109375,
+   "tgt_loss": 0.70159912109375,
+   "verdicts": [
+    {
+     "rule": "nonfinite",
+     "value": 0,
+     "result": "PASS",
+     "detail": "non-finite elements in target loss/embeddings/gradients"
+    },
+    {
+     "rule": "loss_rel",
+     "value": 0.0,
+     "result": "PASS",
+     "detail": "|loss_t - loss_r| / |loss_r|"
+    },
+    {
+     "rule": "logits_l2_rel",
+     "value": 0.0,
+     "result": "PASS",
+     "detail": "||t - r|| / ||r||"
+    },
+    {
+     "rule": "anchors_l2_rel",
+     "value": 0.0,
+     "result": "PASS",
+     "detail": "||t - r|| / ||r||"
+    },
+    {
+     "rule": "positives_l2_rel",
+     "value": 0.0,
+     "result": "PASS",
+     "detail": "||t - r|| / ||r||"
+    },
+    {
+     "rule": "negatives0_l2_rel",
+     "value": 0.0,
+     "result": "PASS",
+     "detail": "||t - r|| / ||r||"
+    },
+    {
+     "rule": "negatives1_l2_rel",
+     "value": 0.0,
+     "result": "PASS",
+     "detail": "||t - r|| / ||r||"
+    },
+    {
+     "rule": "negatives2_l2_rel",
+     "value": 0.0,
+     "result": "PASS",
+     "detail": "||t - r|| / ||r||"
+    },
+    {
+     "rule": "grad_pre_tensor_l2_rel_max",
+     "value": 0.0,
+     "result": "PASS",
+     "detail": "max over the 365 tensors with ||g_ref|| >= 0.01 (backbone.encoder.layer.9.output.dense.weight)"
+    },
+    {
+     "rule": "grad_pre_small_abs_norm_max",
+     "value": 0.0,
+     "result": "PASS",
+     "detail": "||t - r|| over the 24 tensors with ||g_ref|| < 0.01 (backbone.encoder.layer.9.attention.self.key.bias)"
+    },
+    {
+     "rule": "grad_pre_flattened_cosine",
+     "value": 1.0,
+     "result": "PASS",
+     "detail": "cosine of the full flattened gradient"
+    },
+    {
+     "rule": "grad_post_tensor_l2_rel_max",
+     "value": 0.0,
+     "result": "PASS",
+     "detail": "max over the 157 tensors with ||g_ref|| >= 0.01 (backbone.encoder.layer.9.output.dense.weight)"
+    },
+    {
+     "rule": "grad_post_small_abs_norm_max",
+     "value": 0.0,
+     "result": "PASS",
+     "detail": "||t - r|| over the 232 tensors with ||g_ref|| < 0.01 (backbone.encoder.layer.9.output.dense.bias)"
+    },
+    {
+     "rule": "grad_post_flattened_cosine",
+     "value": 1.0,
+     "result": "PASS",
+     "detail": "cosine of the full flattened gradient"
+    }
+   ]
+  }
+ ],
+ "errors": [],
+ "criteria_version": "fixed-step-v1 (declared 2026-12-02, before the first fixed-step run; proposed by the AI agent, pending owner sign-off)",
+ "verdicts": [
+  {
+   "index": 0,
+   "results": {
+    "nonfinite": "PASS",
+    "loss_rel": "PASS",
+    "logits_l2_rel": "PASS",
+    "anchors_l2_rel": "PASS",
+    "positives_l2_rel": "PASS",
+    "negatives0_l2_rel": "PASS",
+    "negatives1_l2_rel": "PASS",
+    "negatives2_l2_rel": "PASS",
+    "grad_pre_tensor_l2_rel_max": "PASS",
+    "grad_pre_small_abs_norm_max": "PASS",
+    "grad_pre_flattened_cosine": "PASS",
+    "grad_post_tensor_l2_rel_max": "PASS",
+    "grad_post_small_abs_norm_max": "PASS",
+    "grad_post_flattened_cosine": "PASS"
+   }
+  },
+  {
+   "index": 1,
+   "results": {
+    "nonfinite": "PASS",
+    "loss_rel": "PASS",
+    "logits_l2_rel": "PASS",
+    "anchors_l2_rel": "PASS",
+    "positives_l2_rel": "PASS",
+    "negatives0_l2_rel": "PASS",
+    "negatives1_l2_rel": "PASS",
+    "negatives2_l2_rel": "PASS",
+    "grad_pre_tensor_l2_rel_max": "PASS",
+    "grad_pre_small_abs_norm_max": "PASS",
+    "grad_pre_flattened_cosine": "PASS",
+    "grad_post_tensor_l2_rel_max": "PASS",
+    "grad_post_small_abs_norm_max": "PASS",
+    "grad_post_flattened_cosine": "PASS"
+   }
+  },
+  {
+   "index": 2,
+   "results": {
+    "nonfinite": "PASS",
+    "loss_rel": "PASS",
+    "logits_l2_rel": "PASS",
+    "anchors_l2_rel": "PASS",
+    "positives_l2_rel": "PASS",
+    "negatives0_l2_rel": "PASS",
+    "negatives1_l2_rel": "PASS",
+    "negatives2_l2_rel": "PASS",
+    "grad_pre_tensor_l2_rel_max": "PASS",
+    "grad_pre_small_abs_norm_max": "PASS",
+    "grad_pre_flattened_cosine": "PASS",
+    "grad_post_tensor_l2_rel_max": "PASS",
+    "grad_post_small_abs_norm_max": "PASS",
+    "grad_post_flattened_cosine": "PASS"
+   }
+  },
+  {
+   "index": 3,
+   "results": {
+    "nonfinite": "PASS",
+    "loss_rel": "PASS",
+    "logits_l2_rel": "PASS",
+    "anchors_l2_rel": "PASS",
+    "positives_l2_rel": "PASS",
+    "negatives0_l2_rel": "PASS",
+    "negatives1_l2_rel": "PASS",
+    "negatives2_l2_rel": "PASS",
+    "grad_pre_tensor_l2_rel_max": "PASS",
+    "grad_pre_small_abs_norm_max": "PASS",
+    "grad_pre_flattened_cosine": "PASS",
+    "grad_post_tensor_l2_rel_max": "PASS",
+    "grad_post_small_abs_norm_max": "PASS",
+    "grad_post_flattened_cosine": "PASS"
+   }
+  },
+  {
+   "index": 5,
+   "results": {
+    "nonfinite": "PASS",
+    "loss_rel": "PASS",
+    "logits_l2_rel": "PASS",
+    "anchors_l2_rel": "PASS",
+    "positives_l2_rel": "PASS",
+    "negatives0_l2_rel": "PASS",
+    "negatives1_l2_rel": "PASS",
+    "negatives2_l2_rel": "PASS",
+    "grad_pre_tensor_l2_rel_max": "PASS",
+    "grad_pre_small_abs_norm_max": "PASS",
+    "grad_pre_flattened_cosine": "PASS",
+    "grad_post_tensor_l2_rel_max": "PASS",
+    "grad_post_small_abs_norm_max": "PASS",
+    "grad_post_flattened_cosine": "PASS"
+   }
+  },
+  {
+   "index": 23,
+   "results": {
+    "nonfinite": "PASS",
+    "loss_rel": "PASS",
+    "logits_l2_rel": "PASS",
+    "anchors_l2_rel": "PASS",
+    "positives_l2_rel": "PASS",
+    "negatives0_l2_rel": "PASS",
+    "negatives1_l2_rel": "PASS",
+    "negatives2_l2_rel": "PASS",
+    "grad_pre_tensor_l2_rel_max": "PASS",
+    "grad_pre_small_abs_norm_max": "PASS",
+    "grad_pre_flattened_cosine": "PASS",
+    "grad_post_tensor_l2_rel_max": "PASS",
+    "grad_post_small_abs_norm_max": "PASS",
+    "grad_post_flattened_cosine": "PASS"
+   }
+  },
+  {
+   "index": 56,
+   "results": {
+    "nonfinite": "PASS",
+    "loss_rel": "PASS",
+    "logits_l2_rel": "PASS",
+    "anchors_l2_rel": "PASS",
+    "positives_l2_rel": "PASS",
+    "negatives0_l2_rel": "PASS",
+    "negatives1_l2_rel": "PASS",
+    "negatives2_l2_rel": "PASS",
+    "grad_pre_tensor_l2_rel_max": "PASS",
+    "grad_pre_small_abs_norm_max": "PASS",
+    "grad_pre_flattened_cosine": "PASS",
+    "grad_post_tensor_l2_rel_max": "PASS",
+    "grad_post_small_abs_norm_max": "PASS",
+    "grad_post_flattened_cosine": "PASS"
+   }
+  }
+ ],
+ "overall": "PASS",
+ "failed_rules": 0,
+ "comparison_complete": true,
+ "compact": "per-tensor gradient rows omitted; regenerate from summary.json with this script"
+}

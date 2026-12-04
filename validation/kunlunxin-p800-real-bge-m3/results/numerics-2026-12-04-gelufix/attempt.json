@@ -1,0 +1,11 @@
+{
+ "patch": "kunlunxin gelu_none: x_fp32 = x.to(tl.float32); output = 0.5*x_fp32*(1+erf(x_fp32*scale))",
+ "result": {
+  "y_l2_rel": 1.54915e-07,
+  "grad_x_l2_rel": 8.625881e-06,
+  "max_abs_y": 1.52587890625e-05,
+  "max_abs_grad_x": 0.0078125
+ },
+ "unchanged_vs_unpatched": true,
+ "conclusion": "fp32 promotion does not change the result; remaining difference is vendor bf16 rounding/operation order in the GELU kernel. A numerically exact kernel requires the FlagGems/vendor kernel owner; native GELU remains the acceptance baseline."
+}
