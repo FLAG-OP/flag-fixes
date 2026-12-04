@@ -1,0 +1,21 @@
+diff --git a/src/flag_gems/ops/mul.py b/src/flag_gems/ops/mul.py
+index 1067f1e26..99f1d3130 100644
+--- a/src/flag_gems/ops/mul.py
++++ b/src/flag_gems/ops/mul.py
+@@ -369,10 +369,13 @@ def _is_tensor_or_number(value) -> bool:
+ 
+ 
+ def _select_device(a, b):
+-    for value in (a, b):
+-        if isinstance(value, torch.Tensor):
++    tensors = [value for value in (a, b) if isinstance(value, torch.Tensor)]
++    if not tensors:
++        return torch.device("cpu")
++    for value in tensors:
++        if value.device.type == _DEVICE_NAME:
+             return value.device
+-    return torch.device("cpu")
++    return tensors[0].device
+ 
+ 
+ def _as_tensor(value, *, device, dtype):
