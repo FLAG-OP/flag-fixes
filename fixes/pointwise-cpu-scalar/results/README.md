@@ -10,6 +10,9 @@
   （exit 1，14 FAIL / exit 0，22 PASS）
 - `flaggems-regression.log`：修复树 FlagGems 官方回归 26+18 个测试文件
   （6728+1125 passed，0 failed）
+- `*-r2.log`：审阅修正提交（cea980ec 重交 31b92695 的内容）后按审阅要求
+  复跑的同输入成对记录，结论与首轮一致（baseline 三件套 exit 1，fixed
+  三件套 exit 0）；固定树重放方式与首轮相同。
 
 baseline 与 fixed 日志采自同一独立克隆的干净基线（git stash）与修复态
 （git stash pop），环境与命令完全一致。

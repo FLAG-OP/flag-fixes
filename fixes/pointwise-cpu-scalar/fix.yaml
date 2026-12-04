@@ -97,6 +97,13 @@ validation:
     2.11.0+v0.1.0.ppu2.1.0.oe、triton 3.5.0+gitcc5446cf、transformers 5.19.0，
     CUDA_VISIBLE_DEVICES=0。problem.md 的容器侧 xbench 回归（run_model.py +
     rasyosef/splade-mini + 独立 --result-root）与平台验收未在本环境执行。
+  - |-
+    审阅修正轮（2026-12-04）：初次提交 31b92695 的文件因 blob 创建方式错误
+    全部损坏（API -f content=@file 不展开 @file），CI validate 失败。重提交
+    cea980ec：21 个 blob 经本地 git hash-object 比对后写入，远端 contents API
+    回读 sha256 与工作树逐字节一致；CI（干净检出+子模块，3.10/3.12）run
+    47249347738 通过。同输入复跑 results/*-r2.log 与首轮结论一致；本地
+    flag-fixes verify 结果见 results/verify-*.json。
   commands:
   - name: cpu-scalar-repro
     script: tests/repro_cpu_scalar.py

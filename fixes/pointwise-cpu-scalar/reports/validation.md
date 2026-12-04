@@ -43,6 +43,23 @@ NOTE 报告（AssertionError，预存）。
 - patch 应用后两个文件 sha256 与 fix.yaml targets[].after_sha256 及 `src/`
   快照一致（9528cfab…、f0383acd…）。
 
+## 审阅修正轮（2026-12-04）
+
+- 初次提交 31b92695 的 21 个文件因创建方式错误全部为损坏 blob（API
+  `-f content=@file` 不展开 `@file`，每个文件被写成字面路径字符串），CI
+  validate 失败；评审意见要求从保存原始实现的工作树重新提交。
+- 重新提交 cea980eccf4e38a7e951268d35647f110acb324b：21 个 blob 全部经本地
+  `git hash-object` 逐个比对后写入，并在远端用 contents API 逐文件回读
+  base64 解码后 sha256 比对，21/21 与本目录文件逐字节一致（其中
+  results/README.md 及 6 份 `*-r2.log` 为复审轮新增，见下）。
+- 同输入复跑（同一 FlagGems 独立克隆，git stash 干净基线 / stash pop 修复态
+  的固定流程）：`results/*-r2.log`，baseline 三件套 exit 1、fixed 三件套
+  exit 0，与首轮一致。
+- CI（干净检出 + 子模块，Python 3.10/3.12）：run 47249347738 于提交
+  cea980ec 通过，`flag-fixes validate` 在 CI 中完整跑通。
+- 本地 `flag-fixes verify pointwise-cpu-scalar`（目标为仅含本 patch 的
+  FlagGems 0d95c2092 独立克隆）结果见 `results/verify-*.json`。
+
 ## 未完成事项（不作为通过记录）
 
 - problem.md 容器侧 xbench 回归（rasyosef/splade-mini + run_model.py +
