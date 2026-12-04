@@ -366,18 +366,29 @@ class Conv2d(torch.autograd.Function):
             bias is None or weight.shape[0] == bias.shape[0]
         ), "Incompatible weights ({weight.shape}) and bias ({bias.shape}) shape"
 
+        # F.conv2d broadcasts int and single-element sequences to both spatial
+        # dims (aten receives e.g. stride=(1,) as [1]); expand them here too.
         if isinstance(stride, (list, tuple)):
-            stride_height, stride_width = stride
+            if len(stride) == 1:
+                stride_height = stride_width = stride[0]
+            else:
+                stride_height, stride_width = stride
         else:
             stride_height = stride_width = stride
 
         if isinstance(padding, (list, tuple)):
-            padding_height, padding_width = padding
+            if len(padding) == 1:
+                padding_height = padding_width = padding[0]
+            else:
+                padding_height, padding_width = padding
         else:
             padding_height = padding_width = padding
 
         if isinstance(dilation, (list, tuple)):
-            dilation_height, dilation_width = dilation
+            if len(dilation) == 1:
+                dilation_height = dilation_width = dilation[0]
+            else:
+                dilation_height, dilation_width = dilation
         else:
             dilation_height = dilation_width = dilation
 
@@ -665,17 +676,24 @@ class Conv2d(torch.autograd.Function):
 # todo test SymInt[2] of stride or padding
 def conv2d(input, weight, bias=None, stride=1, padding=0, dilation=1, groups=1):
     if isinstance(padding, str):
-        # nn.Conv2d forwards its tuple attributes, so a padding='same'
-        # convolution with unit stride arrives here as stride=(1, 1) and
-        # dilation=(1, 1). Normalize per dimension before checking; a real
+        # F.conv2d expands int arguments to lists before dispatch, so this
+        # wrapper sees stride=[1, 1] for `stride=1` and the user's original
+        # single-element sequence for `stride=(1,)`; aten broadcasts both to
+        # two spatial dims. Normalize per dimension before checking; a real
         # stride > 1 stays rejected, matching torch's own
         # "padding='same' is not supported for strided convolutions".
         if isinstance(stride, (list, tuple)):
-            stride_height, stride_width = stride
+            if len(stride) == 1:
+                stride_height = stride_width = stride[0]
+            else:
+                stride_height, stride_width = stride
         else:
             stride_height = stride_width = stride
         if isinstance(dilation, (list, tuple)):
-            dilation_height, dilation_width = dilation
+            if len(dilation) == 1:
+                dilation_height = dilation_width = dilation[0]
+            else:
+                dilation_height, dilation_width = dilation
         else:
             dilation_height = dilation_width = dilation
         if padding == "same":
@@ -732,11 +750,25 @@ def conv2d(input, weight, bias=None, stride=1, padding=0, dilation=1, groups=1):
             # spatial axis independently; the trailing slice trims the extra pad
             # that ceil() introduces on the bottom/right, matching torch's "same".
             padding = (padding_h, padding_w)
-            return Conv2d.apply(input, weight, bias, stride, padding, dilation, groups)[
-                ..., (oh - ih) :, (ow - iw) :
-            ]
+            return Conv2d.apply(
+                input,
+                weight,
+                bias,
+                (stride_height, stride_width),
+                padding,
+                (dilation_height, dilation_width),
+                groups,
+            )[..., (oh - ih) :, (ow - iw) :]
         elif padding == "valid":
-            return Conv2d.apply(input, weight, bias, stride, 0, dilation, groups)
+            return Conv2d.apply(
+                input,
+                weight,
+                bias,
+                (stride_height, stride_width),
+                0,
+                (dilation_height, dilation_width),
+                groups,
+            )
         else:
             raise ValueError(
                 f"Unsupported padding string: {padding}, only'valild'/'same' are allowed."

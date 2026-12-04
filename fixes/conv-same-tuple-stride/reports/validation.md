@@ -18,6 +18,25 @@ The superseded 2026-12-03 log is kept unmodified in `results/` with a
 warning header in `results/README.md`. The repro and caller scripts were
 already correct (their oracles were computed pre-enable) and are unchanged.
 
+## Review round 2 (PR #19, 2026-12-05)
+
+The reviewer identified a further gap: single-element sequences reach the
+wrapper as-is. `F.conv2d` expands int arguments to lists before the
+`aten.conv2d.padding` entry, but an explicit `stride=(1,)` or
+`dilation=(2,)` arrives as `[1]` / `[2]`, and native torch broadcasts it to
+both spatial dims. The round-1 fix only handled two-element sequences, so
+these calls raised `ValueError: not enough values to unpack` in both the
+unfixed and round-1 trees (confirmed on device), while `stride=1` works
+because the C++ layer normalizes it to `[1, 1]`. The numeric-padding path
+inside `Conv2d.forward` had the same two-element-only unpacking
+(`F.conv2d(stride=(1,), padding=0)` also crashed).
+
+The fix now expands length-1 stride/dilation/padding sequences in both the
+string-padding wrapper branch and `Conv2d.forward`, and passes the
+normalized per-dimension values to `Conv2d.apply`. Both reviewer cases plus
+numeric-path boundaries were verified against the pre-enable native oracle
+(`results/regression-postfix-2026-12-05.log`, 29/29).
+
 ## Pre-fix reproduction (baseline `0d95c20928ae2002d7d51f6d2df3307eb11bd8a3`)
 
 | Script | Tree | Result |
@@ -30,8 +49,8 @@ The conv2d failure matches problem.md's 2026-09-01 live container log
 
 ## Post-fix parity (patched target tree, patch result identical to `src/` snapshot)
 
-`tests/test_conv_same_padding.py` — exit 0, 23/23 passed
-(`results/regression-postfix-2026-12-04.log`). Every case compares the
+`tests/test_conv_same_padding.py` — exit 0, 29/29 passed
+(`results/regression-postfix-2026-12-05.log`). Every case compares the
 flag_gems output with the pre-enable native reference on identical weights
 and inputs:
 
@@ -39,6 +58,8 @@ and inputs:
 | --- | --- |
 | conv2d fp32: k=3 8x8 (reported shape), non-square 7x9, k=5, groups=2, no-bias, even kernels k=2 (8x8) and k=4 (9x9), dilation (2,2) tuple and int 3 | 0.0 (k=1 case: 1.19e-7) |
 | `F.conv2d` fp32: int stride 1, tuple (1,1), list [1,1], dilation (2,2) | 0.0 |
+| `F.conv2d` fp32 single-element sequences, 'same' padding: `stride=(1,)`, `dilation=(2,)`, `dilation=[2]` on a 6x6 input (the two reviewer cases are the first two) | 0.0 |
+| `F.conv2d` fp32 single-element sequences, numeric padding: `stride=(1,)`, `dilation=(2,)`, `padding=(1,)` | 0.0 |
 | conv1d fp32: tuple stride (1,), dilation tuple | 0.0 |
 | conv2d bf16 224x224 | 1.56e-2 = 1 bf16 ulp at magnitude ~2.8 |
 | conv1d bf16 | 7.81e-3 = 1 bf16 ulp at magnitude ~1-2 |
@@ -69,8 +90,9 @@ files are byte-identical to the `src/flag_gems/ops/` snapshots
 conv-same-tuple-stride --target <pristine FlagGems 0d95c2092 tree>` passed
 baseline-hash staging, and `flag-fixes verify` ran all three declared
 commands through the repository tool with passed=true
-(`results/verify-2026-12-04.json`; recorded against the local verification
-worktree commit, not the PR commit).
+(`results/verify-2026-12-05.json`, round-2 patch; round-1 record kept as
+`results/verify-2026-12-04.json`; both recorded against the local
+verification worktree commit, not the PR commit).
 
 ## Not covered / remaining
 

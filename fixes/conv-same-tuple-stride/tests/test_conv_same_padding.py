@@ -15,8 +15,17 @@ case. Tolerances are per dtype; the bfloat16 bound is one bf16 ulp at the
 observed output magnitude (measured deviations are <= 1 ulp, a rounding
 order effect).
 
+Second review round: F.conv2d expands int arguments to lists before the
+aten entry, and single-element sequences (stride=(1,), dilation=(2,))
+pass through as-is; aten broadcasts them to both spatial dims. The fix
+expands length-1 stride/dilation/padding sequences, so the two reviewer
+cases — F.conv2d(..., padding='same', stride=(1,)) and
+F.conv2d(..., padding='same', dilation=(2,)) on a 6x6 input — and the
+equivalent numeric-padding boundary cases are covered from the F.conv2d
+entry below.
+
 Cases: odd/even/1x1 kernels, non-square inputs, int/tuple/list stride and
-dilation (including dilation > 1), groups, bias on/off,
+dilation (including single-element and dilation > 1), groups, bias on/off,
 float32/bfloat16/float16, conv1d, and rejection parity for genuinely
 strided 'same' convolutions.
 
@@ -68,17 +77,17 @@ def conv2d_case(name, ic, oc, kernel, size, sizes=None, stride=1, dilation=1,
     register(f"conv2d {name}", run, dtype)
 
 
-def functional_case(name, stride, dilation=1, dtype=torch.float32):
+def functional_case(name, stride, pad, dilation=1, dtype=torch.float32, size=8):
     torch.manual_seed(0)
     w = torch.randn(4, 3, 3, 3, device=device, dtype=dtype)
     b = torch.randn(4, device=device, dtype=dtype)
-    x = torch.randn(2, 3, 8, 8, device=device, dtype=dtype)
+    x = torch.randn(2, 3, size, size, device=device, dtype=dtype)
 
     def run():
         with torch.no_grad():
-            return F.conv2d(x, w, b, stride=stride, padding="same", dilation=dilation)
+            return F.conv2d(x, w, b, stride=stride, padding=pad, dilation=dilation)
 
-    register(f"F.conv2d stride={stride!r} dilation={dilation!r}", run, dtype)
+    register(f"F.conv2d {name}", run, dtype)
 
 
 def conv1d_case(name, ic, oc, kernel, length, stride=1, dilation=1, groups=1,
@@ -109,10 +118,20 @@ conv2d_case("no-bias", 3, 4, 3, 8, bias=False)
 conv2d_case("bfloat16 224x224", 3, 4, 3, 224, dtype=torch.bfloat16)
 conv2d_case("float16 16x16", 3, 4, 3, 16, dtype=torch.float16)
 
-functional_case("int", 1)
-functional_case("tuple", (1, 1))
-functional_case("list", [1, 1])
-functional_case("dilation", 1, dilation=(2, 2))
+functional_case("stride=1 dilation=1", 1, "same")
+functional_case("stride=(1, 1)", (1, 1), "same")
+functional_case("stride=[1, 1]", [1, 1], "same")
+functional_case("dilation=(2, 2)", 1, "same", dilation=(2, 2))
+
+# Single-element sequences pass through F.conv2d to the wrapper as-is and
+# aten broadcasts them to both spatial dims; the first two are the exact
+# reviewer cases (6x6 input, 3x3 kernel, spatial size preserved).
+functional_case("single-element stride=(1,) same", (1,), "same", size=6)
+functional_case("single-element dilation=(2,) same", 1, "same", dilation=(2,), size=6)
+functional_case("single-element dilation=[2] same", 1, "same", dilation=[2], size=6)
+functional_case("single-element stride=(1,) numeric", (1,), 0)
+functional_case("single-element dilation=(2,) numeric", 1, 0, dilation=(2,))
+functional_case("single-element padding=(1,) numeric", 1, (1,))
 
 conv1d_case("tuple-stride k3", 3, 4, 3, 8)
 conv1d_case("dilation-tuple", 3, 4, 3, 8, dilation=(2,))

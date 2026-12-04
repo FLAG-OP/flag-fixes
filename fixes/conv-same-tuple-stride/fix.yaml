@@ -16,11 +16,11 @@ target:
   baseline_commit: 0d95c20928ae2002d7d51f6d2df3307eb11bd8a3
 patches:
 - path: patches/conv-same-tuple-stride.patch
-  sha256: ac784b794beae392748e8085be209bfa457740764eae451c017d85496a57dd89
+  sha256: 7333754b01c44bb175a3cb2f7436c5a256111fef90295446d4d479cf6144df9e
 targets:
 - path: src/flag_gems/ops/conv2d.py
   before_sha256: 290a77432d169331d594a59696d61e6b020ed65ce0e1d1a18ece3b669ff391e7
-  after_sha256: 283264d2929790d088abd0ab7cf589cb23781307bf4aebe64812cf070ae65f99
+  after_sha256: 2e95b1ee8efc2329ca82f7a4292af2713142c9faa5e8757205a1709d04201817
   after_source: src/flag_gems/ops/conv2d.py
 - path: src/flag_gems/ops/conv1d.py
   before_sha256: f58ddbfa8a270e16afae5760be1d0eb9074dfb85cacaf5a14d1f7e64582efa8d
@@ -33,24 +33,31 @@ conflicts: []
 validation:
   hardware_status: unverified
   evidence:
-  - 根因：`nn.Conv2d(..., padding='same')` 允许 stride 全为 1 的组合，但 forward
-    把元组属性 `stride=(1, 1)`、`dilation=(1, 1)` 原样传给 F.conv2d；flag_gems 的
-    conv2d 包装器在字符串 padding 分支中写的是 `assert stride == 1`，元组 (1, 1)
-    与标量 1 不相等，因此即使每维步长都是 1 也抛 AssertionError。同一分支还直接
-    用原始 `stride`/`dilation` 计算输出尺寸，元组会得到错误结果或 TypeError。
+  - 根因：`F.conv2d` 在进入 `aten.conv2d.padding` 前把 int 参数展开为列表，因此
+    包装器收到的 stride/dilation 恒为列表（`stride=1` → `[1, 1]`），而用户显式
+    传入的单元素序列（`stride=(1,)`、`dilation=(2,)`）原样透传为 `[1]`/`[2]`；
+    `nn.Conv2d` 的元组属性同理。未修复代码 `assert stride == 1` 对任何列表形式
+    都失败，即使每维步长都是 1；同一分支还直接用原始 `stride`/`dilation` 计算
+    输出尺寸，单元素/两元素序列会得到错误结果或 TypeError/ValueError。
     kakaobrain/align-base（transformers AlignVision，EfficientNet 家族）大量使用
     `nn.Conv2d(padding='same')`，其视觉塔前向在 flag_gems 下必然崩溃。
-    torch 原生对同一输入正常返回，且 torch 在 nn.Conv2d 与 C++ 层均只拒绝真正的
-    stride>1（"padding='same' is not supported for strided convolutions"）。
+    torch 原生对上述全部输入正常返回，且 torch 在 nn.Conv2d 与 C++ 层均只拒绝
+    真正的 stride>1（"padding='same' is not supported for strided
+    convolutions"）。
   - 复现（problem.md，2026-09-01 live，x-benchmark run_model.py
     --models kakaobrain/align-base）：conv2d.py:669 assert 失败，
     "Doesn't support any stride values other than 1 in padding = 'same' mode"。
     本地修复前复现：tests/repro_conv2d_same_stride.py 在未修复的
     site-packages flag_gems 上退出码 1，输出见
     results/repro-prefix-2026-12-03.log。
-  - 修复：conv2d 的字符串 padding 分支在检查前按维度归一化 stride/dilation，断言
-    改为逐维 `stride_height == 1 and stride_width == 1`，输出尺寸公式改用逐维
-    标量；错误消息改为 f-string，真实显示 stride 值（原消息 {stride} 从未插值）。
+  - 修复：conv2d 的字符串 padding 分支在检查前按维度归一化 stride/dilation，
+    单元素序列（F.conv2d 对显式传入的 `stride=(1,)`/`dilation=(2,)` 原样透传，
+    与 torch 的广播语义一致）扩展到两个空间维度，断言改为逐维
+    `stride_height == 1 and stride_width == 1`，输出尺寸公式改用逐维标量，并把
+    归一化后的参数传入 Conv2d.apply；Conv2d.forward 的数值 padding 路径对
+    stride/padding/dilation 做同样的单元素扩展（`F.conv2d(stride=(1,),
+    padding=0)` 在修复前的同一文件处也会崩溃）；错误消息改为 f-string，真实
+    显示 stride 值（原消息 {stride} 从未插值）。
     conv1d 同类缺陷（`nn.Conv1d(padding='same')` 传 (1,) 同样触发断言，修复前
     设备实测见 reports/validation.md）把断言改为已归一化的 `stride_width == 1`。
     conv3d 原本就按维度断言，无缺陷，未改动。真正的 stride>1 在 'same' 模式下
@@ -58,14 +65,17 @@ validation:
   - 边界：只改 conv1d.py/conv2d.py 的字符串 padding 分支包装逻辑，不改 Triton
     kernel、dispatch 注册和 autograd。'valid' 分支与数值 padding 路径不变。
   - 本地回归：tests/test_conv_same_padding.py，PPU-ZW810E（cuda dispatch key，
-    torch 2.11.0 + triton 3.6.0）23/23 通过。oracle 在 flag_gems.enable() 之前
+    torch 2.11.0 + triton 3.6.0）29/29 通过。oracle 在 flag_gems.enable() 之前
     计算并保存，同权重同输入重跑后逐用例比较并输出形状与最大绝对误差：fp32 用例
     （奇/偶核 k=2/k=4、非方形 7x9、dilation (2,2)/(3)、groups=2、bias 有无、
-    int/元组/列表 stride、conv1d）为 0.0（k=1 为 1.19e-7）；bf16/fp16 最大差异
-    为各自 dtype 的 1 ulp（1.56e-2 / 1.95e-3，累加顺序舍入），容差按 dtype 设为
-    2 ulp。stride=2/(2,2)/(1,2) 与 conv1d stride=2 在 'same' 模式下的拒绝行为
+    int/元组/列表 stride、单元素序列 `stride=(1,)`/`dilation=(2,)`/`dilation=[2]`
+    的 same 与数值 padding 边界、conv1d）为 0.0（k=1 为 1.19e-7）；其中 6x6
+    输入的 `stride=(1,)` 与 `dilation=(2,)` 是第二轮审阅意见点名的两个用例，
+    空间尺寸保持 6x6、与原生逐位一致；bf16/fp16 最大差异为各自 dtype 的
+    1 ulp（1.56e-2 / 1.95e-3，累加顺序舍入），容差按 dtype 设为 2 ulp。
+    stride=2/(2,2)/(1,2) 与 conv1d stride=2 在 'same' 模式下的拒绝行为
     在原生与 flag_gems 两侧分别记录，保持一致。见
-    results/regression-postfix-2026-12-04.log。第一版回归脚本（2026-12-03）的
+    results/regression-postfix-2026-12-05.log。第一版回归脚本（2026-12-03）的
     参照在 enable() 之后计算、两侧都经 flag_gems，不构成对照证据（PR19 审阅
     意见）；旧日志原样保留并标记 superseded。
   - Caller 级 e2e：tests/test_conv_callers.py 用 AlignVisionConfig 随机初始化

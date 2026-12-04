@@ -44,6 +44,18 @@ The same assert existed in `conv1d` (`nn.Conv1d` forwards `stride=(1,)`) with
 the same failure mode; `conv3d` already normalized per dimension before
 asserting and was correct.
 
+Second review round (PR #19): the entry point reaches the wrapper in two
+ways. `F.conv2d` expands int arguments to lists before `aten.conv2d.padding`
+(`stride=1` arrives as `[1, 1]`), but explicitly passed single-element
+sequences arrive as-is (`stride=(1,)` → `[1]`, `dilation=(2,)` → `[2]`), and
+native torch broadcasts them to both spatial dims. A fix that only unpacks
+two-element sequences therefore still raises
+`ValueError: not enough values to unpack` for those calls — confirmed on
+device in both the unfixed and the round-1 tree. The numeric-padding path
+inside `Conv2d.forward` had the same two-element-only unpacking. The fix
+consequently expands length-1 sequences in both places and passes the
+normalized per-dimension values down to `Conv2d.apply`.
+
 ## Why the caller hits it
 
 `kakaobrain/align-base` is a dual-encoder ALIGN model; its vision tower

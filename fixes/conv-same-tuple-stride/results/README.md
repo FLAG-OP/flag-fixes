@@ -8,6 +8,14 @@ Small evidence logs captured on the local PPU-ZW810E device
   reported AssertionError.
 - `repro-postfix-2026-12-03.log` — same script against the patched target
   tree; exit 0, max_diff=0.0 versus the pre-enable native torch oracle.
+- `regression-postfix-2026-12-05.log` — `tests/test_conv_same_padding.py`
+  (second review round), 29/29 passed. Adds the two reviewer cases
+  (`F.conv2d(..., padding='same', stride=(1,))` and
+  `F.conv2d(..., padding='same', dilation=(2,))` on a 6x6 input) and the
+  single-element numeric-padding boundaries (`stride=(1,)`,
+  `dilation=(2,)`, `padding=(1,)`), all exact (max_abs_err=0.0) against the
+  pre-enable native reference; the rest of the matrix is unchanged from the
+  2026-12-04 run.
 - `regression-postfix-2026-12-04.log` — `tests/test_conv_same_padding.py`
   (review-round revision), 23/23 passed. Every case compares the flag_gems
   run against a native reference computed and stored BEFORE
@@ -22,6 +30,14 @@ Small evidence logs captured on the local PPU-ZW810E device
 - `callers-postfix-2026-12-03.log` — `tests/test_conv_callers.py`
   (AlignVisionModel), exit 0, max_diff=5.78e-23. The oracle in this script
   is computed pre-enable; unaffected by the review finding.
+- `verify-2026-12-05.json` — `flag-fixes verify` after the second review
+  round (all three declared commands rc=0, passed=true), against the
+  plan-target tree patched with the updated
+  `patches/conv-same-tuple-stride.patch` (sha256
+  `7333754b01c44bb175a3cb2f7436c5a256111fef90295446d4d479cf6144df9e`).
+  Recorded against the local verification worktree commit
+  (`c98ea46...`, with the synced fix sources uncommitted in that worktree);
+  not the PR commit.
 - `verify-2026-12-04.json` — `flag-fixes verify conv-same-tuple-stride`
   through the repository tool after the review fix (all three declared
   commands rc=0, passed=true), against a locally committed verification

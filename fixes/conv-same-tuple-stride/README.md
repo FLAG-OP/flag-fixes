@@ -12,9 +12,11 @@
 
 ## Problem
 
-`torch.nn.Conv2d(..., padding="same")` accepts stride values that are 1 in
-every dimension, but its `forward` passes the module attributes to
-`F.conv2d` as tuples: `stride=(1, 1)`, `dilation=(1, 1)`. The flag_gems
+`F.conv2d` expands int arguments to lists before the `aten.conv2d.padding`
+entry, but explicitly passed single-element sequences — `stride=(1,)`,
+`dilation=(2,)` — reach the wrapper as-is as `[1]` / `[2]`, and native torch
+broadcasts them to both spatial dims. `nn.Conv2d.forward` also forwards its
+tuple attributes (`stride=(1, 1)`, `dilation=(1, 1)`). The flag_gems
 wrapper checked the raw argument:
 
 ```python
@@ -23,9 +25,14 @@ assert stride == 1, "Doesn't support any stride values other than 1 \
 ```
 
 `(1, 1) != 1`, so every `nn.Conv2d(padding='same')` module crashed under
-flag_gems even though the actual stride is unit. The same branch then used
-the raw `stride`/`dilation` in the output-size formulas, which with tuples
-would produce wrong sizes or a `TypeError`.
+flag_gems even though the actual stride is unit, and any single- or
+two-element sequence raised `AssertionError` or, after the round-1 fix
+without length-1 handling, `ValueError: not enough values to unpack`. The
+same branch then used the raw `stride`/`dilation` in the output-size
+formulas, which with sequences would produce wrong sizes or a `TypeError`.
+The numeric-padding path inside `Conv2d.forward` had the same
+two-element-only unpacking (`F.conv2d(stride=(1,), padding=0)` also
+crashed).
 
 This is exactly the failure reported for `kakaobrain/align-base`
 (x-benchmark `run_model.py`, 2026-09-01 live): the model's vision tower is
@@ -35,11 +42,15 @@ an EfficientNet whose convolutions are all built as
 ## Fix
 
 Normalize `stride` and `dilation` per dimension before the string-padding
-handling in `conv2d`, assert per dimension, and use the per-dimension
-scalars in the output-size formulas; make the rejection message an f-string
-so the actual stride value is shown. In `conv1d`, the same assert bug is
-fixed against the already-normalized `stride_width` (`nn.Conv1d` forwards
-`stride=(1,)`). `conv3d` already asserted per dimension and is untouched.
+handling in `conv2d` — expanding length-1 sequences to both spatial dims,
+matching aten's broadcast — assert per dimension, use the per-dimension
+scalars in the output-size formulas, and pass the normalized values to
+`Conv2d.apply`. `Conv2d.forward` expands length-1 stride/padding/dilation
+sequences the same way for the numeric-padding path. Make the rejection
+message an f-string so the actual stride value is shown. In `conv1d`, the
+same assert bug is fixed against the already-normalized `stride_width`
+(`nn.Conv1d` forwards `stride=(1,)`). `conv3d` already asserted per
+dimension and is untouched.
 
 A genuine `stride > 1` with `padding='same'` remains rejected — native torch
 rejects it in both `nn.Conv2d` and the C++ convolution path
@@ -54,14 +65,16 @@ computed and stored before `flag_gems.enable()`:
 | Script | Pre-fix | Post-fix |
 | --- | --- | --- |
 | `tests/repro_conv2d_same_stride.py` | exit 1, AssertionError (`results/repro-prefix-2026-12-03.log`) | exit 0, max_diff=0.0 (`results/repro-postfix-2026-12-03.log`) |
-| `tests/test_conv_same_padding.py` | — | 23/23 passed (`results/regression-postfix-2026-12-04.log`) |
+| `tests/test_conv_same_padding.py` | — | 29/29 passed (`results/regression-postfix-2026-12-05.log`) |
 | `tests/test_conv_callers.py` (AlignVisionModel forward) | — | exit 0, max_diff=5.78e-23 (`results/callers-postfix-2026-12-03.log`) |
 
 The regression compares every case against a pre-enable native reference on
 identical weights and inputs and reports per-case shape and max abs error:
 fp32 cases are 0.0 (k=1: 1.19e-7) — including even kernels k=2/k=4,
-non-square inputs, dilation 2/3 and groups; bf16/fp16 deviations are one
-ulp of the dtype (rounding order). Rejection parity is recorded on both
+non-square inputs, dilation 2/3, groups, and the single-element sequences
+`stride=(1,)` / `dilation=(2,)` / `dilation=[2]` in both 'same' and
+numeric-padding forms; bf16/fp16 deviations are one ulp of the dtype
+(rounding order). Rejection parity is recorded on both
 sides: stride>1 with 'same' raises under native torch and still raises
 under flag_gems. The first regression revision (2026-12-03) compared
 flag_gems against itself after `enable()` — a reviewer finding on PR #19;
