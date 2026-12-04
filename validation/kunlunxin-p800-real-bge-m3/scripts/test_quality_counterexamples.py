@@ -57,6 +57,23 @@ def main():
         expect("checkpoint seed mismatch", Q.judge(work, CRIT, SEEDS, ["gemm", "gelu", "all"], "300")["overall"], "FAIL")
         shutil.copy(os.path.join(src, "s42_300_gemm.json"), work)
 
+        p43 = os.path.join(work, "s43_300_all.json")
+        d = json.load(open(p43)); ranks = list(d["global_ranks"])
+        changed = 0
+        for i, r in enumerate(ranks):
+            if r == 1 and changed < 3:
+                ranks[i] = 2; changed += 1
+            elif r == 4 and changed < 9:
+                ranks[i] = 2; changed += 1
+        d["global_ranks"] = ranks
+        json.dump(d, open(p43, "w"), indent=1)
+        expect("ranks changed, archived metrics unchanged", Q.judge(work, CRIT, SEEDS, ["gemm", "gelu", "all"], "300")["overall"], "FAIL")
+        shutil.copy(os.path.join(src, "s43_300_all.json"), work)
+
+        shutil.copy(os.path.join(work, "s43_300_native.json"), os.path.join(work, "s43_300_all.json"))
+        expect("candidate replaced by same-seed native record", Q.judge(work, CRIT, SEEDS, ["gemm", "gelu", "all"], "300")["overall"], "FAIL")
+        shutil.copy(os.path.join(src, "s43_300_all.json"), work)
+
         os.rename(os.path.join(work, "s43_300_gelu.json"), os.path.join(tmp, "missing.json"))
         expect("missing one candidate group", Q.judge(work, CRIT, SEEDS, ["gemm", "gelu", "all"], "300")["overall"], "PENDING")
 

@@ -14,6 +14,17 @@ import argparse, json, math, os, sys
 METRICS = ("mrr", "recall@1", "recall@5", "recall@10", "ndcg@10")
 
 
+def metrics_from_ranks(ranks):
+    import math
+    n = len(ranks)
+    return {"queries": n,
+            "mrr": sum(1.0 / r for r in ranks) / n,
+            "recall@1": sum(r <= 1 for r in ranks) / n,
+            "recall@5": sum(r <= 5 for r in ranks) / n,
+            "recall@10": sum(r <= 10 for r in ranks) / n,
+            "ndcg@10": sum((1.0 / math.log2(r + 1)) if r <= 10 else 0.0 for r in ranks) / n}
+
+
 def load(path):
     if not os.path.exists(path):
         return None, f"missing {path}"
@@ -27,8 +38,8 @@ def finite(value):
     return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(float(value))
 
 
-def validate_doc(doc, expected_seed, label, native_doc=None):
-    """Return (errors, pending).  Invalid evidence is an error, absent fields are pending."""
+def validate_doc(doc, expected_seed, label, native_doc=None, expected_config=None, expected_steps=None):
+    """Return (errors, pending, recomputed_metrics).  Invalid evidence is an error."""
     errors, pending = [], []
     if doc.get("loaded") is None:
         errors.append(f"{label}: loaded=null (not a trained checkpoint)")
@@ -40,6 +51,15 @@ def validate_doc(doc, expected_seed, label, native_doc=None):
             pending.append(f"{label}: no checkpoint digest")
         if loaded.get("missing") not in (0, None):
             errors.append(f"{label}: {loaded.get('missing')} parameters missing when loading")
+        if expected_steps is not None and loaded.get("steps") != expected_steps:
+            errors.append(f"{label}: checkpoint steps {loaded.get('steps')!r}, expected {expected_steps}")
+    if expected_config is not None and doc.get("label") != label:
+        errors.append(f"{label}: label={doc.get('label')!r}, expected {label}")
+    if expected_config is not None:
+        f = str((doc.get("loaded") or {}).get("file", ""))
+        want = f"-{label.split('_')[0]}/trajectory/{expected_config}/final.pt"
+        if want not in f:
+            errors.append(f"{label}: checkpoint file {f!r} is not the {expected_config} record")
     if doc.get("queries") != 256:
         errors.append(f"{label}: queries={doc.get('queries')!r}, expected 256")
     if doc.get("global_candidates") != 1024:
@@ -47,6 +67,7 @@ def validate_doc(doc, expected_seed, label, native_doc=None):
     if doc.get("nonfinite", 0) != 0:
         errors.append(f"{label}: nonfinite={doc.get('nonfinite')!r}")
     ranks = doc.get("global_ranks")
+    recomputed = None
     if not isinstance(ranks, list):
         pending.append(f"{label}: no global_ranks")
     elif len(ranks) != 256:
@@ -54,11 +75,14 @@ def validate_doc(doc, expected_seed, label, native_doc=None):
     else:
         if any(not isinstance(r, int) or r < 1 or r > 1024 for r in ranks):
             errors.append(f"{label}: global_ranks contain invalid values")
-        m = doc.get("global_metrics") or {}
-        if finite(m.get("mrr")):
-            recomputed = sum(1.0 / r for r in ranks) / len(ranks)
-            if abs(recomputed - float(m["mrr"])) > 1e-12:
-                errors.append(f"{label}: global MRR {m['mrr']} != recomputed {recomputed}")
+        else:
+            recomputed = metrics_from_ranks(ranks)
+            archived = doc.get("global_metrics") or {}
+            for key in METRICS:
+                if not finite(archived.get(key)):
+                    errors.append(f"{label}: archived metric {key} is not finite ({archived.get(key)!r})")
+                elif abs(float(archived[key]) - float(recomputed[key])) > 1e-12:
+                    errors.append(f"{label}: archived {key} {archived[key]} != recomputed {recomputed[key]}")
     gm = doc.get("global_metrics") or {}
     for key in METRICS:
         if not finite(gm.get(key)):
@@ -72,7 +96,7 @@ def validate_doc(doc, expected_seed, label, native_doc=None):
             errors.append(f"{label}: query order digest differs from native")
         if doc.get("candidate_order_sha16") != native_doc.get("candidate_order_sha16"):
             errors.append(f"{label}: candidate order digest differs from native")
-    return errors, pending
+    return errors, pending, recomputed
 
 
 def judge(quality_dir, criteria, seeds, configs, tag="300"):
@@ -97,22 +121,28 @@ def judge(quality_dir, criteria, seeds, configs, tag="300"):
         if nd is None:
             checks.append({"seed": seed, "config": "native", "verdict": "PENDING", "notes": [err]})
             pending.append(err); continue
-        errors, pend = validate_doc(nd, expected_seed, f"{seed}/native")
+        errors, pend, ng = validate_doc(nd, expected_seed, f"{seed}/native", expected_steps=int(tag))
         if errors or pend:
             checks.append({"seed": seed, "config": "native", "verdict": "FAIL" if errors else "PENDING", "notes": errors + pend})
             failures.extend(errors); pending.extend(pend); continue
-        ng = nd["global_metrics"]
+        if ng is None:
+            checks.append({"seed": seed, "config": "native", "verdict": "PENDING", "notes": ["no recomputed metrics"]})
+            pending.append(f"{seed}/native: no recomputed metrics"); continue
         for cfg in configs:
             cpath = os.path.join(quality_dir, f"{seed}_{tag}_{cfg}.json")
             cd, err = load(cpath)
             if cd is None:
                 checks.append({"seed": seed, "config": cfg, "verdict": "PENDING", "notes": [err]})
                 pending.append(err); continue
-            errors, pend = validate_doc(cd, expected_seed, f"{seed}/{cfg}", native_doc=nd)
+            errors, pend, cg = validate_doc(cd, expected_seed, f"{seed}_{tag}_{cfg}",
+                                            native_doc=nd, expected_config=cfg, expected_steps=int(tag))
             if errors or pend:
                 checks.append({"seed": seed, "config": cfg, "verdict": "FAIL" if errors else "PENDING", "notes": errors + pend})
                 failures.extend(errors); pending.extend(pend); continue
-            cg = cd["global_metrics"]; deltas = {}; bad = False; notes = []
+            if cg is None:
+                checks.append({"seed": seed, "config": cfg, "verdict": "PENDING", "notes": ["no recomputed metrics"]})
+                pending.append(f"{seed}/{cfg}: no recomputed metrics"); continue
+            deltas = {}; bad = False; notes = []
             for key, rule in (("mrr", "mrr_delta_min"), ("ndcg@10", "ndcg10_delta_min"),
                               ("recall@10", "recall10_delta_min"), ("recall@1", "recall1_delta_min")):
                 delta = float(cg[key]) - float(ng[key]); deltas[key] = delta

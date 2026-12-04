@@ -816,11 +816,17 @@ native 比较 retrieval 非劣性：
 | 44/gelu | +0.001596 [-0.006896,+0.010724] | +0.001484 [-0.005708,+0.009221] | 20/256 |
 | 44/all | -0.001688 [-0.010217,+0.007590] | -0.001294 [-0.009182,+0.007054] | 20/256 |
 
-- 所有区间跨 0；256 个 query 中仅 11–39 个排名发生变化。
-- `numerics_quality_accept.py` 现在拒绝：NaN 指标、空 seeds/configs、1 条 query、
-  `loaded=null`、query/candidate 顺序哈希不一致、候选数不是 1024、checkpoint seed 不匹配、
-  缺一组证据；`test_quality_counterexamples.py` 9 个反例全部按预期
-  （PASS/FAIL/PENDING），见 `logs/numerics-2026-12-04-quality-counterexamples.log`。
+- 所有区间跨 0；256 个 query 中仅 11–39 个排名发生变化。但 **9 组中有 8 组的 MRR
+  95% 区间下界低于 -0.005**（仅 seed44/gemm 为 -0.001451），所以区间仍容许超过门槛的
+  下降；`quality-v1` 是**固定验证集的点估计验收**，不是 95% 非劣性检验。
+- `numerics_quality_accept.py` 现在从 `global_ranks` 重算 MRR / nDCG@10 / Recall@1 /
+  Recall@10 / Recall@5，核对归档值并用重算值比较阈值；同时拒绝 NaN、空 seeds/configs、
+  1 条 query、`loaded=null`、query/candidate 顺序哈希不一致、候选数不是 1024、
+  checkpoint seed/steps/config/label/file 不匹配、缺一组证据。
+- `test_quality_counterexamples.py` 实际输出：完整 9 组 PASS；NaN/空选择/1 query/
+  loaded null/顺序/候选数/seed/“改 ranks 保留旧指标”/“同 seed native 记录冒充候选”
+  均 FAIL；缺一组 PENDING。日志：
+  `logs/numerics-2026-12-04-quality-counterexamples.log`。
 - owner 于 2026-12-04 审阅后确认（“感觉差不多 提交回复吧”），`quality-v1` 记为
   owner-approved；最终 `overall PASS / exit 0`。这是**端到端质量验收**，不是 kernel
   数值修复：FAST/GELU 的逐张量/逐步严格判据仍不能通过。
