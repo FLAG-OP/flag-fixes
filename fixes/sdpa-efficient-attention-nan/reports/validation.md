@@ -1,9 +1,9 @@
 # Validation
 
-日期：2026-12-03。设备：PPU-ZW810E 单卡。环境：python 3.12、torch
-2.11.0+v0.1.0.ppu、flag_gems 5.4.0+g0d95c2092（attention.py 与上游 tag
-v5.4.0 = commit 6ed2f3907… 逐字节相同）、transformers 5.19.0、triton ppu
-(flagtree) 后端。
+日期：2026-12-03（首轮）；评审修订复验：2026-12-04。设备：PPU-ZW810E 单
+卡。环境：python 3.12、torch 2.11.0+v0.1.0.ppu、flag_gems
+5.4.0+g0d95c2092（attention.py 与上游 tag v5.4.0 = commit 6ed2f3907… 逐
+字节相同）、transformers 5.19.0、triton ppu (flagtree) 后端。
 
 ## 结论
 
@@ -18,8 +18,11 @@ hardware_status。**
 | `git apply --check`（基线 = tag v5.4.0 的 attention.py） | pass |
 | apply 后与 after_source 快照逐字节比较 | pass（cmp 一致） |
 | before sha256 | `483ad9e880f223b4341ff6f427fe7504501dace5405efa07bffd4cb59af2eda9` |
-| after sha256 | `634367d42aed64ed29a36f45724595bb0431beb55af7e0bdd6a09f2e50df3a3b` |
-| patch sha256 | `1a0cc2baf5d443b54b9b08045bf09e5a6da225baa436b8a8746a5df3696c187d` |
+| after sha256 | `8457a4e5adb29e5bb5f4ec95f5f86e9f13df4eab45648c04417838574b55d731` |
+| patch sha256 | `b54fa11b0c886315be4627c6fb62d6d7b64028784615710c9d0e62ef8aaa9dbf` |
+
+> 评审修订（2026-12-04）后重新生成：修复前版本 after sha256 为
+> `634367d4…`、patch sha256 `1a0cc2ba…`（PR f427be9d）。
 
 ## 2. 复现（level: repro）
 
@@ -37,7 +40,7 @@ padding mask，batch 4）。
 
 ## 3. 回归矩阵（level: regression）
 
-`tests/test_sdpa_regression.py`，修复后 22/22 PASS（exit 0，
+`tests/test_sdpa_regression.py`，修复后 29/29 PASS（exit 0，
 `results/regression_fixed.log`）：
 
 - fp32/fp16/bf16 × float/bool mask，生产式 4D bool（含 pad query 行全
@@ -45,10 +48,35 @@ padding mask，batch 4）。
   bf16 9.77e-04，均低于各自容差）；
 - K/V 布局 4 组合（q,k strided+v cont / q,v strided+k cont / k,v
   strided+q cont / 全 strided+float mask）：maxdiff 0；
-- 全 mask query 行：输出有限（native 对齐）；
+- 全 mask query 行：Q=K=0、V=1 构造下输出精确 0.0（fp32/fp16/bf16），
+  未遮蔽行为精确 1；float -inf mask 全 mask 行有限（native 对齐）；
+- wrapper 直接调用，B=2/H=3 广播：共享 2D bool（maxdiff 4.77e-07）、
+  共享 2D float、按 head 广播 3D bool（maxdiff 5.96e-07）；
 - 2D float / 3D float / 2D bool mask 直接调用 wrapper：不再 IndexError，
   与参考一致；
 - causal、无 mask：与参考一致（路径行为不变）。
+
+## 3b. 评审回复验证（PR21 评审意见 1/2，level: regression）
+
+`tests/review_broadcast_and_rowmask.py` 直接调用 wrapper：
+
+| 用例 | PR f427be9d（评审前） | 修复后 |
+|---|---|---|
+| bool 2D shared，B=2/H=3 | maxdiff **2.483**（越界读错） | 1.431e-06 |
+| float 2D shared，B=2/H=3 | maxdiff **2.568** | 1.431e-06 |
+| bool 3D per-head，B=2 | maxdiff **0.980** | 2.146e-06 |
+| 整行 False，Q=K=0、V=1 [fp32] | 行输出 **1.0**（均匀平均，native 为 0） | 精确 **0.0** |
+| 整行 False [fp16] | 行输出 **NaN** | 精确 **0.0** |
+| 整行 False [bf16] | 行输出 **1.0** | 精确 **0.0** |
+| 混合部分+整行遮蔽 | NaN | 有限；非全遮蔽行 maxdiff 1.79e-06 |
+
+PPU 原生对照（flag_gems 未启用，`F.scaled_dot_product_attention` bool
+mask，Q=K=0、V=1）：全遮蔽行 **0.0**、未遮蔽行 **1.0**——修复后 wrapper
+与其一致。原始输出：`results/review_cases_pr_version.log`（exit 1）、
+`results/review_cases_fixed.log`（exit 0）。
+
+说明：纯 softmax 参考公式在整行 -inf 处为 NaN，混合用例对非全遮蔽行比较、
+全遮蔽行单独断言有限且为精确 0。
 
 ## 4. 端到端（level: e2e）
 

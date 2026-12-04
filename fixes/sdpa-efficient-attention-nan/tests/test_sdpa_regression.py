@@ -86,7 +86,22 @@ def main():
             o = F.scaled_dot_product_attention(*args, attn_mask=mask4)
             check(f"layout {name}", (o - r).abs().max().item() < 2e-5)
 
-    # 4: fully-masked query row (native returns 0 rows; must not be NaN)
+    # 4: fully-masked query row (native returns exact 0; must not be NaN or a
+    # uniform softmax over V — the reviewer's Q=K=0, V=1 construction)
+    mrow = torch.ones(64, 64, dtype=torch.bool, device="cuda:0")
+    mrow[3, :] = False  # row 3 fully masked
+    q0 = torch.zeros(1, 1, 64, 64, device="cuda:0")
+    k0 = torch.zeros_like(q0)
+    v1 = torch.ones_like(q0)
+    o = F.scaled_dot_product_attention(q0, k0, v1, attn_mask=mrow)
+    check("fully-masked row exact 0 [fp32]", o[0, 0, 3].abs().max().item() == 0.0,
+          f"row absmax {o[0, 0, 3].abs().max().item():.3e}")
+    check("fully-masked row neighbors 1", o[0, 0, 0, 0].item() == 1.0)
+    for dt in (torch.float16, torch.bfloat16):
+        o = F.scaled_dot_product_attention(q0.to(dt), k0.to(dt), v1.to(dt), attn_mask=mrow)
+        check(f"fully-masked row exact 0 [{dt}]",
+              o[0, 0, 3].abs().max().item() == 0.0,
+              f"row absmax {o[0, 0, 3].abs().max().item():.3e}")
     fm4 = torch.zeros(64, 64, device="cuda:0")
     fm4[3, :] = float("-inf")
     q2 = torch.randn(1, 1, 64, 64, device="cuda:0")
@@ -95,8 +110,43 @@ def main():
     o = F.scaled_dot_product_attention(q2, k2, v2, attn_mask=fm4)
     check("fully-masked row finite (native-aligned)", torch.isfinite(o).all().item())
 
-    # 5: 2D/3D masks through the flag_gems wrapper directly
+    # 4b: multi-batch/head broadcast masks through the wrapper directly.
     from flag_gems.ops.attention import scaled_dot_product_attention_forward as fw
+    # A 2D (L,S) mask is shared by all batch/head; a 3D (H,L,S) mask is
+    # broadcast over batch. The kernel indexes all four dims, so the wrapper
+    # must expand broadcast dims to zero strides or batch>1/head>1 reads OOB.
+    Bb, Hb, Lb, Sb, Db = 2, 3, 64, 64, 32
+    qb = torch.randn(Bb, Hb, Lb, Db, device="cuda:0")
+    kb = torch.randn(Bb, Hb, Sb, Db, device="cuda:0")
+    vb = torch.randn(Bb, Hb, Sb, Db, device="cuda:0")
+
+    def ref4(mask):
+        m = mask
+        while m.dim() < 4:
+            m = m.unsqueeze(0)
+        if m.dtype == torch.bool:
+            m = torch.where(m, 0.0, torch.tensor(float("-inf"), device=m.device))
+        m = m.expand(Bb, Hb, Lb, Sb)
+        return ((qb @ kb.transpose(-2, -1)) / (Db**0.5) + m).softmax(-1) @ vb
+
+    m2d = torch.zeros(Lb, Sb, dtype=torch.bool, device="cuda:0")
+    m2d[:, -3:] = True
+    o, _ = fw(qb, kb, vb, attn_mask=m2d)
+    check("wrapper bool 2D shared B2H3", (o - ref4(m2d)).abs().max().item() < 2e-5,
+          f"maxdiff {(o - ref4(m2d)).abs().max().item():.2e}")
+    f2d = torch.zeros(Lb, Sb, device="cuda:0")
+    f2d[:, :-3] = float("-inf")
+    o, _ = fw(qb, kb, vb, attn_mask=f2d)
+    check("wrapper float 2D shared B2H3", (o - ref4(f2d)).abs().max().item() < 2e-5)
+    m3d = torch.zeros(Hb, Lb, Sb, dtype=torch.bool, device="cuda:0")
+    for h in range(Hb):
+        m3d[h, :, h::Hb] = True
+    o, _ = fw(qb, kb, vb, attn_mask=m3d)
+    check("wrapper bool 3D per-head B2", (o - ref4(m3d)).abs().max().item() < 2e-5,
+          f"maxdiff {(o - ref4(m3d)).abs().max().item():.2e}")
+
+
+    # 5: 2D/3D masks through the flag_gems wrapper directly
     m2d = torch.zeros(64, 64, device="cuda:0")
     m2d[:, -10:] = 0.0
     m2d[:, :-10] = float("-inf")

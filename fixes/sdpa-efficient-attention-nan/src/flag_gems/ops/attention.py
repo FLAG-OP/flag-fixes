@@ -950,9 +950,29 @@ def scaled_dot_product_attention_forward(
             attn_mask = attn_mask.unsqueeze(0)
         if attn_mask.dtype == torch.bool:
             # PyTorch semantics: True means the position participates in
-            # attention, so the additive bias must be 0 for True and a large
-            # negative value for False.
-            attn_mask = attn_mask.logical_not().to(query.dtype) * -1.0e6
+            # attention. torch's convert_boolean_attn_mask builds a 0 / -inf
+            # additive bias; a finite stand-in (e.g. -1.0e6) would leave a
+            # fully-masked row with a uniform softmax over V (non-zero output)
+            # instead of the native zero vector.
+            attn_mask = torch.where(
+                attn_mask,
+                0.0,
+                torch.tensor(float("-inf"), device=attn_mask.device),
+            ).to(query.dtype)
+        # Expand size-1 batch/head/seq dims to the real grid extent: the
+        # unsqueezed dims keep their inner strides, and the kernel multiplies
+        # those strides by the actual batch/head/row indices, which would read
+        # out of bounds for any batch > 1 / head > 1 / broadcast seq dim.
+        expanded_shape = list(attn_mask.shape)
+        if expanded_shape[0] == 1 and query.shape[0] > 1:
+            expanded_shape[0] = query.shape[0]
+        if expanded_shape[1] == 1 and query.shape[1] > 1:
+            expanded_shape[1] = query.shape[1]
+        if expanded_shape[2] == 1:
+            expanded_shape[2] = query.shape[2]
+        if expanded_shape[3] == 1:
+            expanded_shape[3] = key.shape[2]
+        attn_mask = attn_mask.expand(expanded_shape)
         stride_attn_mask_batch = attn_mask.stride(0)
         stride_attn_mask_head = attn_mask.stride(1)
         stride_attn_mask_q_seqlen = attn_mask.stride(2)

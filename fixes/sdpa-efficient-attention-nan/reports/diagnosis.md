@@ -73,8 +73,22 @@ wrapper（直接调用 `_scaled_dot_product_efficient_attention` 时生效）写
 composite 会先 expand 到 4D，所以只有直接调用 flag_gems op 的第三方代码
 会踩到）。
 
-**修法**：`attn_mask.logical_not().to(query.dtype) * -1.0e6`（保留原有
--1.0e6 选择以缩小行为差异面）；`while attn_mask.dim() < 4: unsqueeze(0)`。
+评审（PR21）补充确认两处派生问题：
+
+1. **只 unsqueeze 补维不够**。`(L,S)` mask unsqueeze 后是 `(1,1,L,S)`，
+   batch/head stride 仍是 `L*S`；内核按实际 `batch_id/head_id` 乘 stride
+   索引，B=2 或 H=3 时读越界内存。实测 B=2、H=3 共享 2D bool mask
+   maxdiff 2.483、按 head 广播 3D mask maxdiff 0.980（batch 0 偏移为 0，
+   侥幸正确——与根因 B 同样的掩盖效应）。
+2. **有限值 -1.0e6 的整行遮蔽行为错误**。整行 False 时该行 bias 全为
+   -1.0e6，softmax 退化为对 V 的均匀平均（Q=K=0、V=1 构造下输出 1.0），
+   而 native bool 语义输出精确 0（PPU 实测一致）。fp16 下 -1e6 溢出为
+   -inf 反而侥幸正确，fp32/bf16 错误。
+
+**修法**：bool mask 按 torch `convert_boolean_attn_mask` 语义转
+`where(bool, 0, -inf)` 加性 bias（与内核 m_shift/epilogue 守卫配合，整行
+遮蔽行输出精确 0）；dim<4 的 mask 逐维 unsqueeze 后，把 size-1 的
+batch/head/seq 维 `expand` 到真实网格范围，使广播维 stride 置 0。
 
 ## 根因 D：全 mask query 行 epilogue 0/0
 

@@ -20,19 +20,22 @@ ModernBERT（sliding_window=128 + 右 padding 的 batch）即可复现，路径�
 |---|---|---|---|
 | A | `_attn_fwd_inner`：`m_i` 初始化 -inf，首个 KV tile 整块被 mask 时 `qk - m_ij = -inf - (-inf) = NaN`，永久污染 acc | NaN | 浮点 0/-inf 加性 mask（含 torch 把 bool mask 转换后的生产路径），有效 KV 列集中在尾部 tile（sliding window、padding、前缀 mask） |
 | B | `_attn_fwd`：V_block_ptr 复用 K 的 batch/head stride 计算 `kv_offset` | 错值（batch 0 侥幸正确） | K/V 布局不同——`Wqkv(h).view(B,L,3,H,D).unbind` 的非连续视图，其中一个被 materialize |
-| C | wrapper：bool mask `to(dtype) * -1.0e6` 语义反转（True=attend 被当成被 mask）；2D/3D mask 未升维 | 错值 / IndexError | 直接调用 flag_gems wrapper（不经 torch 生产转换路径） |
+| C | wrapper：bool mask `to(dtype) * -1.0e6` 语义反转（True=attend 被当成被 mask；有限值 bias 还使整行 False 的行 softmax 退化为对 V 的均匀平均）；2D/3D mask 未升维；只补维不 expand 时广播维保留内层 stride，B/H>1 越界读取 | 错值 / IndexError / 越界 | 直接调用 flag_gems wrapper（不经 torch 生产转换路径） |
 | D | epilogue：全 mask query 行 `l_i=0`，`log2(0)`、`acc/0` → NaN | NaN | transformers 把 pad query 行整行 mask 成 -inf |
 
-**修复后行为**：全 -inf tile 与全 mask 行不再产生 NaN（全 mask 行输出对齐
-native 的 0 向量）；K/V 任意布局组合结果与连续布局一致；bool mask 语义与
-torch 一致；2D/3D mask 可用。无 mask / causal 路径数值不变。
+**修复后行为**：全 -inf tile 与全 mask 行不再产生 NaN（全 mask 行输出精确
+0，对齐 native bool 语义）；K/V 任意布局组合结果与连续布局一致；bool mask
+转 0/-inf 加性 bias（torch convert_boolean_attn_mask 语义），整行遮蔽行
+fp32/fp16/bf16 均输出精确 0；2D/3D mask 可用且广播维 expand 到真实网格
+（B/H>1 无越界）。无 mask / causal 路径数值不变。
 
 ## 验证摘要（本机 PPU-ZW810E，draft，未做平台验收）
 
 | 命令 | 基线 | 修复后 |
 |---|---|---|
 | `tests/repro_masked_tile_nan.py`（repro） | exit 1：A NaN 4096/4096、A2 NaN、B maxdiff 1.466、B2 maxdiff 1.131 | exit 0 |
-| `tests/test_sdpa_regression.py`（regression） | — | 22/22 PASS（fp32/fp16/bf16 × bool/float、4 种布局、causal/无 mask 回归） |
+| `tests/test_sdpa_regression.py`（regression） | — | 29/29 PASS（fp32/fp16/bf16 × bool/float、4 种布局、全 mask 行精确 0、B2H3 广播、causal/无 mask 回归） |
+| `tests/review_broadcast_and_rowmask.py`（评审回复） | PR f427be9d 版本 exit 1（广播 maxdiff 2.48 / 整行遮蔽行 1.0） | exit 0：11/11 PASS，广播 maxdiff ≤2.15e-06，全遮蔽行精确 0 |
 | `tests/test_modernbert_e2e.py`（e2e） | 特征 921600/921600 NaN | NaN 0/3072，on/off maxdiff 5.96e-07 |
 
 原始输出在 `results/`，根因分析在 `reports/diagnosis.md`，逐条证据在
@@ -47,6 +50,9 @@ torch 一致；2D/3D mask 可用。无 mask / causal 路径数值不变。
   ModernBERT 同构复现，触发路径一致。
 - 三个内核根因（A/B/D）相互独立但必须同时修复才能消除 problem20 的 NaN，
   故合为一个 fix；wrapper 修复（C）保护直接调用方。
+- 评审修订（2026-12-04）：按评审意见把 bool 转换改为 0/-inf 并对低维 mask
+  增加 expand（原来只 unsqueeze，B/H>1 越界）；新增
+  `tests/review_broadcast_and_rowmask.py` 固化评审用例。
 
 ## 安装
 
