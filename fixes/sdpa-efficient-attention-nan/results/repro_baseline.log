@@ -1,6 +1,8 @@
+### 原始基线（v5.4.0）
 REPRO: bug present (exit 1)
   - A: float -inf mask (valid cols only in last tile) produced NaN (4096/4096 elements)
   - A2: bool mask (True=attend, valid cols only in last tile) produced NaN
   - B: k contiguous / v strided layout deviates (maxdiff 1.466e+00); V offset must not reuse K batch/head strides
   - B2: k strided / v contiguous layout deviates (maxdiff 1.131e+00)
+  - C: finite bias exponent scale wrong — got 0.666667, native 0.731059 (bias must share the QK exponent scale)
 [exit=1]

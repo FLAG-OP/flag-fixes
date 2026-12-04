@@ -22,19 +22,22 @@ ModernBERT（sliding_window=128 + 右 padding 的 batch）即可复现，路径�
 | B | `_attn_fwd`：V_block_ptr 复用 K 的 batch/head stride 计算 `kv_offset` | 错值（batch 0 侥幸正确） | K/V 布局不同——`Wqkv(h).view(B,L,3,H,D).unbind` 的非连续视图，其中一个被 materialize |
 | C | wrapper：bool mask `to(dtype) * -1.0e6` 语义反转（True=attend 被当成被 mask；有限值 bias 还使整行 False 的行 softmax 退化为对 V 的均匀平均）；2D/3D mask 未升维；只补维不 expand 时广播维保留内层 stride，B/H>1 越界读取 | 错值 / IndexError / 越界 | 直接调用 flag_gems wrapper（不经 torch 生产转换路径） |
 | D | epilogue：全 mask query 行 `l_i=0`，`log2(0)`、`acc/0` → NaN | NaN | transformers 把 pad query 行整行 mask 成 -inf |
+| E | 非因果分支：QK 先乘 `qk_scale*LOG2E` 转入 exp2 域，再加自然尺度的有限浮点 bias——指数尺度错位 | 有限 bias 偏离 native（评审构造 0.666667 vs 0.731059） | 任何有限非零加性 bias（alibi、T5/相对位置 bias 类）；0/-inf mask 因 exp2(±inf) 两种尺度等价而完全掩盖 |
 
 **修复后行为**：全 -inf tile 与全 mask 行不再产生 NaN（全 mask 行输出精确
 0，对齐 native bool 语义）；K/V 任意布局组合结果与连续布局一致；bool mask
 转 0/-inf 加性 bias（torch convert_boolean_attn_mask 语义），整行遮蔽行
-fp32/fp16/bf16 均输出精确 0；2D/3D mask 可用且广播维 expand 到真实网格
-（B/H>1 无越界）。无 mask / causal 路径数值不变。
+fp32/fp16/bf16 均输出精确 0；有限浮点 bias 与 QK 同一指数尺度进入
+softmax（与 native 逐元素一致）；2D/3D mask 可用且广播维 expand 到真实
+网格、不可广播维度前置拒绝（B/H>1 无越界）。无 mask / causal 路径数值
+不变。
 
 ## 验证摘要（本机 PPU-ZW810E，draft，未做平台验收）
 
 | 命令 | 基线 | 修复后 |
 |---|---|---|
-| `tests/repro_masked_tile_nan.py`（repro） | exit 1：A NaN 4096/4096、A2 NaN、B maxdiff 1.466、B2 maxdiff 1.131 | exit 0 |
-| `tests/test_sdpa_regression.py`（regression） | — | 29/29 PASS（fp32/fp16/bf16 × bool/float、4 种布局、全 mask 行精确 0、B2H3 广播、causal/无 mask 回归） |
+| `tests/repro_masked_tile_nan.py`（repro） | exit 1：A NaN 4096/4096、A2 NaN、B maxdiff 1.466、B2 maxdiff 1.131、C 0.666667≠0.731059 | exit 0 |
+| `tests/test_sdpa_regression.py`（regression） | — | 32/32 PASS（fp32/fp16/bf16 × bool/float、4 种布局、全 mask 行精确 0、B2H3 广播、±bias 尺度、拒绝不可广播、causal/无 mask 回归） |
 | `tests/review_broadcast_and_rowmask.py`（评审回复） | PR f427be9d 版本 exit 1（广播 maxdiff 2.48 / 整行遮蔽行 1.0） | exit 0：11/11 PASS，广播 maxdiff ≤2.15e-06，全遮蔽行精确 0 |
 | `tests/test_modernbert_e2e.py`（e2e） | 特征 921600/921600 NaN | NaN 0/3072，on/off maxdiff 5.96e-07 |
 
@@ -53,6 +56,9 @@ fp32/fp16/bf16 均输出精确 0；2D/3D mask 可用且广播维 expand 到真�
 - 评审修订（2026-12-04）：按评审意见把 bool 转换改为 0/-inf 并对低维 mask
   增加 expand（原来只 unsqueeze，B/H>1 越界）；新增
   `tests/review_broadcast_and_rowmask.py` 固化评审用例。
+- 评审修订（第三轮，2026-12-05）：非因果分支有限 bias 指数尺度错位
+  （根因 E，预存上游 bug，0/-inf mask 完全掩盖）改为自然尺度先加再统一
+  乘 LOG2E；wrapper 前置拒绝不可广播维度；repro 增加用例 C。
 
 ## 安装
 

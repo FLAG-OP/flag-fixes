@@ -20,14 +20,16 @@
     ],
     "runs": {
       "repro_baseline": {"log": "repro_baseline.log", "exit": 1,
-        "detail": "4/4 用例失败：A NaN 4096/4096；A2 bool NaN；B maxdiff 1.466e+00；B2 maxdiff 1.131e+00"},
+        "detail": "5/5 用例失败：A NaN 4096/4096；A2 bool NaN；B maxdiff 1.466e+00；B2 maxdiff 1.131e+00；C 有限 bias 尺度 0.666667 vs native 0.731059"},
+      "repro_pr_version": {"log": "repro_pr_version.log", "exit": 1,
+        "detail": "PR b38ce829（第二轮修订版）上仅 C 失败：0.666667 vs 0.731059"},
       "repro_fixed": {"log": "repro_fixed.log", "exit": 0},
       "regression_fixed": {"log": "regression_fixed.log", "exit": 0,
-        "detail": "29/29 PASS（fp32/fp16/bf16 x bool/float mask、4 种 K/V 布局、全 mask 行精确 0、B2H3 广播 2D/3D 直接调用、causal/无 mask 回归）"},
+        "detail": "32/32 PASS（fp32/fp16/bf16 x bool/float mask、4 种 K/V 布局、全 mask 行精确 0、B2H3 广播 2D/3D 直接调用、±bias 尺度、拒绝不可广播维度、causal/无 mask 回归）"},
       "review_cases_pr_version": {"log": "review_cases_pr_version.log", "exit": 1,
         "detail": "PR f427be9d 版本上评审意见复现：2D shared maxdiff 2.483、3D per-head 0.980、整行遮蔽行输出 1.0（fp16 为 NaN）、混合遮蔽 NaN"},
       "review_cases_fixed": {"log": "review_cases_fixed.log", "exit": 0,
-        "detail": "11/11 PASS：广播用例 maxdiff ≤2.146e-06；全遮蔽行 fp32/fp16/bf16 精确 0.0（PPU native bool 对照一致：0.0/其余行 1.0）；混合遮蔽非全遮蔽行 maxdiff 1.788e-06"},
+        "detail": "11/11 PASS：广播用例 maxdiff ≤2.146e-06；全遮蔽行 fp32/fp16/bf16 精确 0.0（PPU native bool 对照一致：0.0/其余行 1.0）；混合遮蔽非全遮蔽行 maxdiff 1.669e-06"},
       "e2e_fixed": {"log": "e2e_modernbert_fixed.log", "exit": 0,
         "detail": "ModernBERT (4,300) padded：features NaN 0/3072，flag_gems on/off maxdiff 5.960e-07（评审修订后重跑）"}
     }
@@ -36,7 +38,7 @@
     "git_apply_check": "pass",
     "result_byte_identical_to_after_source": true,
     "before_sha256": "483ad9e880f223b4341ff6f427fe7504501dace5405efa07bffd4cb59af2eda9",
-    "after_sha256": "8457a4e5adb29e5bb5f4ec95f5f86e9f13df4eab45648c04417838574b55d731"
+    "after_sha256": "b26d8a62abc01703df480981800c470fa633779a6920f5d5958deea5841c8e1a"
   },
   "known_limits": [
     " backward kernel（scaled_dot_product_efficient_attention_backward）不支持 attn_mask 为非 None：属预存限制，本修复不触及，含 mask 的训练反向仍需 native 路径",

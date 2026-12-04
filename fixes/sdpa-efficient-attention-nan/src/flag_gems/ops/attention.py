@@ -124,9 +124,16 @@ def _attn_fwd_inner(
             m_shift = tl.where(m_ij == -float("inf"), 0.0, m_ij)
             qk -= m_shift[:, None]
         else:
-            qk *= qk_scale * LOG2E
+            # Apply the additive bias at the natural score scale, then convert
+            # to the exp2 domain together with QK. Adding a finite bias after
+            # the LOG2E conversion weighs it by a different exponent base than
+            # native softmax; 0 / -inf biases hide this because exp2(±inf)
+            # agrees either way, but any finite bias (alibi, T5/relative
+            # position) diverges.
+            qk *= qk_scale
             if HAS_ATTN_MASK:
                 qk = qk + attn_mask
+            qk *= LOG2E
             m_ij = tl.maximum(m_i, tl.max(qk, 1))
             m_shift = tl.where(m_ij == -float("inf"), 0.0, m_ij)
             qk = qk - m_shift[:, None]
@@ -963,15 +970,23 @@ def scaled_dot_product_attention_forward(
         # unsqueezed dims keep their inner strides, and the kernel multiplies
         # those strides by the actual batch/head/row indices, which would read
         # out of bounds for any batch > 1 / head > 1 / broadcast seq dim.
+        # Dims that are neither 1 nor the real extent cannot broadcast —
+        # reject them here instead of letting the kernel index garbage.
         expanded_shape = list(attn_mask.shape)
-        if expanded_shape[0] == 1 and query.shape[0] > 1:
-            expanded_shape[0] = query.shape[0]
-        if expanded_shape[1] == 1 and query.shape[1] > 1:
-            expanded_shape[1] = query.shape[1]
-        if expanded_shape[2] == 1:
-            expanded_shape[2] = query.shape[2]
-        if expanded_shape[3] == 1:
-            expanded_shape[3] = key.shape[2]
+        for dim, size in (
+            (0, query.shape[0]),
+            (1, query.shape[1]),
+            (2, query.shape[2]),
+            (3, key.shape[2]),
+        ):
+            if attn_mask.shape[dim] == 1:
+                expanded_shape[dim] = size
+            elif attn_mask.shape[dim] != size:
+                raise ValueError(
+                    f"Attn mask dim {dim} has size {attn_mask.shape[dim]}, "
+                    f"which is neither 1 nor the broadcast extent {size} "
+                    f"(mask shape {tuple(attn_mask.shape)})"
+                )
         attn_mask = attn_mask.expand(expanded_shape)
         stride_attn_mask_batch = attn_mask.stride(0)
         stride_attn_mask_head = attn_mask.stride(1)

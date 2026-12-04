@@ -18,11 +18,12 @@ hardware_status。**
 | `git apply --check`（基线 = tag v5.4.0 的 attention.py） | pass |
 | apply 后与 after_source 快照逐字节比较 | pass（cmp 一致） |
 | before sha256 | `483ad9e880f223b4341ff6f427fe7504501dace5405efa07bffd4cb59af2eda9` |
-| after sha256 | `8457a4e5adb29e5bb5f4ec95f5f86e9f13df4eab45648c04417838574b55d731` |
-| patch sha256 | `b54fa11b0c886315be4627c6fb62d6d7b64028784615710c9d0e62ef8aaa9dbf` |
+| after sha256 | `b26d8a62abc01703df480981800c470fa633779a6920f5d5958deea5841c8e1a` |
+| patch sha256 | `5a1d7d12c542baed8d5067abf954e1d037f8c441d765d5ba579285c832cf8f8d` |
 
-> 评审修订（2026-12-04）后重新生成：修复前版本 after sha256 为
-> `634367d4…`、patch sha256 `1a0cc2ba…`（PR f427be9d）。
+> 评审修订（2026-12-04/05）后重新生成：第一版 after sha256 为
+> `634367d4…`、patch `1a0cc2ba…`（PR f427be9d）；第二轮 after
+> `8457a4e5…`、patch `b54fa11b…`（b38ce829）。
 
 ## 2. 复现（level: repro）
 
@@ -40,7 +41,7 @@ padding mask，batch 4）。
 
 ## 3. 回归矩阵（level: regression）
 
-`tests/test_sdpa_regression.py`，修复后 29/29 PASS（exit 0，
+`tests/test_sdpa_regression.py`，修复后 32/32 PASS（exit 0，
 `results/regression_fixed.log`）：
 
 - fp32/fp16/bf16 × float/bool mask，生产式 4D bool（含 pad query 行全
@@ -52,6 +53,9 @@ padding mask，batch 4）。
   未遮蔽行为精确 1；float -inf mask 全 mask 行有限（native 对齐）；
 - wrapper 直接调用，B=2/H=3 广播：共享 2D bool（maxdiff 4.77e-07）、
   共享 2D float、按 head 广播 3D bool（maxdiff 5.96e-07）；
+- ±有限 bias 2D 广播 B2H3：与 native 语义逐元素 maxdiff 1.67e-06；
+  评审构造（Q=K=0、V=[0,1]、bias=[0,1]）输出 0.7310586 精确对齐 native；
+- 不可广播维度（如 mask batch=5 vs B=2）进入内核前 ValueError 拒绝；
 - 2D float / 3D float / 2D bool mask 直接调用 wrapper：不再 IndexError，
   与参考一致；
 - causal、无 mask：与参考一致（路径行为不变）。
@@ -77,6 +81,24 @@ mask，Q=K=0、V=1）：全遮蔽行 **0.0**、未遮蔽行 **1.0**——修复�
 
 说明：纯 softmax 参考公式在整行 -inf 处为 NaN，混合用例对非全遮蔽行比较、
 全遮蔽行单独断言有限且为精确 0。
+
+## 3c. 评审第三轮复验（有限 bias 指数尺度，level: regression / repro）
+
+`tests/repro_masked_tile_nan.py` 用例 C（评审构造：2 keys、Q=K=0、
+V=[0,1]、bias=[0,1]）：
+
+| 目标 | 输出 | 退出码 |
+|---|---|---|
+| 原始基线 v5.4.0 | **0.666667**（native 0.731059） | 1（5/5 用例失败，含 A/A2/B/B2/C） |
+| PR b38ce829（第二轮修订版） | **0.666667** | 1（仅 C 失败，`results/repro_pr_version.log`） |
+| 本轮修复后 | **0.7310586**（精确对齐 native） | 0（`results/repro_fixed.log`） |
+
+`tests/test_sdpa_regression.py` 新增：随机 ±有限 bias 2D 广播 B2H3 逐
+元素对照（maxdiff 1.67e-06）；不可广播维度前置拒绝（ValueError）。
+
+> 该 bug 预存于上游非因果路径（非本轮 patch 引入），0/-inf bias 因
+> exp2(±inf) 两种尺度等价而完全掩盖；有限 bias（alibi、T5/相对位置 bias
+> 类）均受影响。
 
 ## 4. 端到端（level: e2e）
 

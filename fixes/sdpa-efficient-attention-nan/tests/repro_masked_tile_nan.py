@@ -81,6 +81,23 @@ def main():
     if d2 > 2e-5:
         fail(f"B2: k strided / v contiguous layout deviates (maxdiff {d2:.3e})")
 
+    # --- C: finite float bias exponent scale (non-causal path, wrapper).
+    # The kernel converts QK to the exp2 domain; a finite additive bias must
+    # be applied at the natural score scale BEFORE that conversion. The
+    # reviewer's construction: Q=K=0, V=[0,1], bias=[0,1] — native gives
+    # softmax([0,1])·V = 0.731059; an unscaled bias gives 0.666667.
+    from flag_gems.ops.attention import scaled_dot_product_attention_forward as fw
+    qz = torch.zeros(1, 1, 1, 64, device="cuda:0")
+    kz = torch.zeros(1, 1, 2, 64, device="cuda:0")
+    vz = torch.zeros(1, 1, 2, 64, device="cuda:0")
+    vz[0, 0, 1, :] = 1.0
+    bz = torch.tensor([[[[0.0, 1.0]]]], device="cuda:0")
+    out_c, _ = fw(qz, kz, vz, attn_mask=bz)
+    got = out_c[0, 0, 0, 0].item()
+    if abs(got - 0.7310586) > 1e-5:
+        fail(f"C: finite bias exponent scale wrong — got {got:.6f}, "
+             "native 0.731059 (bias must share the QK exponent scale)")
+
     if NEEDLE_ROWS:
         print("REPRO: bug present (exit 1)")
         for m in NEEDLE_ROWS:

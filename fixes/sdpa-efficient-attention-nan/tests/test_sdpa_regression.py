@@ -145,6 +145,32 @@ def main():
     check("wrapper bool 3D per-head B2", (o - ref4(m3d)).abs().max().item() < 2e-5,
           f"maxdiff {(o - ref4(m3d)).abs().max().item():.2e}")
 
+    # 4c: finite positive/negative bias must share the QK exponent scale
+    # (reviewer: Q=K=0, V=[0,1], bias=[0,1] → native 0.731059, unscaled 0.666667)
+    qz = torch.zeros(1, 1, 1, 64, device="cuda:0")
+    kz = torch.zeros(1, 1, 2, 64, device="cuda:0")
+    vz = torch.zeros(1, 1, 2, 64, device="cuda:0")
+    vz[0, 0, 1, :] = 1.0
+    bz = torch.tensor([[[[0.0, 1.0]]]], device="cuda:0")
+    o, _ = fw(qz, kz, vz, attn_mask=bz)
+    got = o[0, 0, 0, 0].item()
+    check("finite bias exponent scale (0.731059)", abs(got - 0.7310586) < 1e-5,
+          f"got {got:.6f}")
+    fb2d = torch.randn(Lb, Sb, device="cuda:0") * 2.0
+    o, _ = fw(qb, kb, vb, attn_mask=fb2d)
+    att = (qb @ kb.transpose(-2, -1)) / (Db**0.5) + fb2d
+    r = att.softmax(-1) @ vb
+    d = (o - r).abs().max().item() if torch.isfinite(o).all() else float("nan")
+    check("wrapper float ±bias 2D shared B2H3", d < 2e-5, f"maxdiff {d:.3e}")
+
+    # 4d: non-broadcastable mask dims are rejected before the kernel
+    try:
+        bad = torch.zeros(5, Lb, Sb, device="cuda:0")
+        fw(qb, kb, vb, attn_mask=bad)
+        check("non-broadcastable mask rejected", False, "no error raised")
+    except ValueError:
+        check("non-broadcastable mask rejected", True)
+
 
     # 5: 2D/3D masks through the flag_gems wrapper directly
     m2d = torch.zeros(64, 64, device="cuda:0")

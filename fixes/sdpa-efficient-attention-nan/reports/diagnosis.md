@@ -88,7 +88,31 @@ composite 会先 expand 到 4D，所以只有直接调用 flag_gems op 的第三
 **修法**：bool mask 按 torch `convert_boolean_attn_mask` 语义转
 `where(bool, 0, -inf)` 加性 bias（与内核 m_shift/epilogue 守卫配合，整行
 遮蔽行输出精确 0）；dim<4 的 mask 逐维 unsqueeze 后，把 size-1 的
-batch/head/seq 维 `expand` 到真实网格范围，使广播维 stride 置 0。
+batch/head/seq 维 `expand` 到真实网格范围，使广播维 stride 置 0；各维
+既非 1 也不等于真实范围的输入在进入内核前以 ValueError 拒绝。
+
+## 根因 E：非因果路径有限 bias 的指数尺度错位（评审第三轮发现）
+
+非因果分支（STAGE 3，`is_causal=False` 的唯一路径）原代码：
+
+```python
+qk *= qk_scale * LOG2E     # QK 已转入 exp2 域
+if HAS_ATTN_MASK:
+    qk = qk + attn_mask    # ← bias 仍是自然尺度
+```
+
+softmax 应为 `exp(score*scale + bias)`，正确写法是 bias 与 QK 同尺度相加
+后再转 exp2 域（因果 STAGE-2 分支正是这么写的：先
+`qk = qk*qk_scale + attn_mask` 再 `*= LOG2E`）。0/-inf bias 完全掩盖这个
+bug——exp2(-inf) 在两种尺度下都是 0、加 0 无操作——所以现有浮点用例
+（0/-inf）全部侥幸通过。任何有限非零 bias（alibi、T5/相对位置 bias 类）
+都会偏离 native。
+
+评审构造：2 keys、Q=K=0、V=[0,1]、bias=[0,1]。native
+softmax([0,1])·V = 0.731059；原公式 exp2 域中 [0,1] 归一化后得 0.666667。
+
+**修法**：非因果分支改为 `qk *= qk_scale; if HAS_ATTN_MASK: qk += attn_mask; qk *= LOG2E`，与 STAGE-2 分支结构一致。STAGE-2 中的 -1.0e6 是因果
+带外哨兵值（exp2(-1e6)=0 与尺度无关），不需要改动。
 
 ## 根因 D：全 mask query 行 epilogue 0/0
 
@@ -109,6 +133,8 @@ transformers 会把 pad query 行**整行** mask 成 -inf（query 侧也 mask）
 
 C 独立于 problem20 的生产路径（torch 已在 C++ 侧转换 bool mask），但保护
 直接调用 flag_gems wrapper 的调用方（第三方嵌入、remote code 模型）。
+E 是评审第三轮发现的预存上游 bug，与 problem20 的 0/-inf mask 无关，但
+影响所有有限 bias（alibi/T5 类）的非因果注意力，一并修复。
 
 ## 排查中排除的方向（防走回头路）
 
