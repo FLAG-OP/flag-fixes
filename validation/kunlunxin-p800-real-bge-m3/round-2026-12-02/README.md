@@ -367,6 +367,9 @@ cold step + 3 个 warm step，并对一个 warm step 采 kernel trace（`XPU_ENA
   GEMM 132.3 / attention 85.3；A 为 GELU 164.1 / cast-transpose 148.6 / GEMM 131.8 /
   attention 85.3。cast/transpose 占 device time 的 13–18%，是 GELU 之后的第二/第三大项；
   精确到某个 fusion 的归因仍需继续拆。
+- 口径：`918.1 → 761.7 ms` 是**同一 micro-batch、预热后的 forward+backward**，不是
+  optimizer step；三卡 native FSDP2 的无 CUPTI 基准约 **4.68 s/optimizer step**。
+  这些数字不能直接当作端到端整步收益。
 - 以上是单卡、单 batch/shape、带 profiler 的微基准；正式 3 进程整步性能和 shape bucket
   后的稳态数据仍 PENDING。
 
@@ -641,13 +644,15 @@ native/GEMM 进程中用同一组张量重放 `F.linear`：
 3 rank 不能同时开 CUPTI（`cuptiActivityEnable` 失败）；按 rank 单开
 `XPU_CUPTI_ENABLE_DEVICE=r`，每次 3 rank 一起跑，2 个 profiled step：
 
-| rank | wall median (ms) | all-gather (ms/step) | reduce-scatter (ms/step) | comm-like 合计 (ms/step) | comm 占 wall |
+| rank | wall median (ms) | all-gather (ms/step) | reduce-scatter (ms/step) | comm-like 合计 (ms/step) | 累计通信 kernel 时长 / step wall |
 |---|---:|---:|---:|---:|---:|
 | 0 | 11817 | 8709 | 1032 | 9756 | 82.5% |
 | 1 | 7553 | 4734 | 510 | 5256 | 69.6% |
 | 2 | 9546 | 6626 | 778 | 7416 | 77.7% |
 
-- 通信项以 `kl3_all_gather_raw` 为绝对主导，`kl3_reduce_scatter_raw` 次之；profiler 下
+- 通信项以 `kl3_all_gather_raw` 为绝对主导，`kl3_reduce_scatter_raw` 次之；表中
+  69.6%–82.5% 是**累计通信 kernel 时长 / step wall**，通信和计算可以重叠，不是互斥占比。
+- profiler 下
   step 变慢（7.5–11.8 s vs no-CUPTI 4.68 s），所以这里是**比例/来源分解**，不是正式
   稳态 wall。
 - 日志有 `WARNING! Fallback to PCIE, because no XPULINK ring found`，说明 3 rank 的
@@ -795,8 +800,27 @@ native 比较 retrieval 非劣性：
 
 - 最大负向 MRR 是 seed43/all 的 -0.002892，仍在 -0.005 内；R@10 最大负向 -0.003906，
   在 -0.010 内。
-- 256 个 query 的 paired bootstrap 95% CI 全部跨 0（大多数 query 排名完全不变），
-  说明这些差异在当前验证集上不可区分。
+- 评测输出现在保存了按同一 query 顺序排列的 256 个 global ranks
+  （`global_candidates=1024`、`query_order_sha16=32f834975853c413`），
+  `quality_bootstrap.py` 用这些 ranks 做配对 bootstrap（seed 0、10000 次）：
+
+| seed/config | dMRR [95% CI] | dnDCG@10 [95% CI] | changed queries |
+|---|---|---|---:|
+| 42/gemm | +0.002239 [-0.005116,+0.010127] | +0.000466 [-0.005602,+0.006946] | 21/256 |
+| 42/gelu | +0.000420 [-0.006545,+0.007133] | +0.001407 [-0.004379,+0.007350] | 27/256 |
+| 42/all | +0.001418 [-0.009781,+0.012497] | +0.000042 [-0.009610,+0.009801] | 39/256 |
+| 43/gemm | -0.000676 [-0.006995,+0.005453] | -0.000640 [-0.005523,+0.004013] | 11/256 |
+| 43/gelu | +0.000581 [-0.008064,+0.009506] | +0.003677 [-0.004149,+0.011732] | 19/256 |
+| 43/all | -0.002892 [-0.012487,+0.006857] | -0.002302 [-0.009780,+0.004965] | 26/256 |
+| 44/gemm | +0.001589 [-0.001451,+0.005198] | +0.000279 [-0.003487,+0.003883] | 11/256 |
+| 44/gelu | +0.001596 [-0.006896,+0.010724] | +0.001484 [-0.005708,+0.009221] | 20/256 |
+| 44/all | -0.001688 [-0.010217,+0.007590] | -0.001294 [-0.009182,+0.007054] | 20/256 |
+
+- 所有区间跨 0；256 个 query 中仅 11–39 个排名发生变化。
+- `numerics_quality_accept.py` 现在拒绝：NaN 指标、空 seeds/configs、1 条 query、
+  `loaded=null`、query/candidate 顺序哈希不一致、候选数不是 1024、checkpoint seed 不匹配、
+  缺一组证据；`test_quality_counterexamples.py` 9 个反例全部按预期
+  （PASS/FAIL/PENDING），见 `logs/numerics-2026-12-04-quality-counterexamples.log`。
 - owner 于 2026-12-04 审阅后确认（“感觉差不多 提交回复吧”），`quality-v1` 记为
   owner-approved；最终 `overall PASS / exit 0`。这是**端到端质量验收**，不是 kernel
   数值修复：FAST/GELU 的逐张量/逐步严格判据仍不能通过。
