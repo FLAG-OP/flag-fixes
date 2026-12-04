@@ -5,8 +5,9 @@ Run with the FlagGems source root on PYTHONPATH (the fix.yaml command sets
 PYTHONPATH={target}). Cases compare the flag_gems result for strided views
 against the CPU reference of the same logical tensor.
 
-Exit codes: 0 = pass (or skip when no device is visible), 1 = mismatch.
-A skip is printed explicitly and must not be reported as a device pass.
+Exit codes: 0 = pass, 1 = mismatch, 2 = skip (missing flag_gems or no device).
+A skip is printed explicitly and must never be counted as a device pass;
+callers treat a nonzero-but-2 exit as "not executed".
 """
 
 import sys
@@ -16,14 +17,14 @@ import torch
 try:
     import flag_gems
 except ImportError:
-    print("SKIP: flag_gems not importable (set PYTHONPATH to the FlagGems source root)")
-    sys.exit(0)
+    print("MISSING DEPENDENCY: flag_gems not importable (set PYTHONPATH to the FlagGems source root)")
+    sys.exit(2)
 
 
 def main():
     if not torch.cuda.is_available():
-        print("SKIP: no CUDA-compatible device visible; strided Triton paths need one")
-        return 0
+        print("MISSING DEVICE: no CUDA-compatible device visible; strided Triton paths need one")
+        return 2
 
     flag_gems.enable()
     torch.set_default_device("cuda:0")

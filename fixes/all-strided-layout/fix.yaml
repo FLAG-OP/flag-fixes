@@ -33,6 +33,12 @@ conflicts: []
 validation:
   hardware_status: unverified
   evidence:
+  - 审阅轮 2（2026-12-05）：统一 `tests/test_all_strided_layout.py` 的跳过分支
+    退出码——缺 flag_gems（以桩模块模拟 ImportError）与缺设备
+    （CUDA_VISIBLE_DEVICES=）均打印 MISSING 并退出码 2，正常通过退出码 0，
+    基线 mismatch 退出码 1；与 repro/threeway 两脚本约定一致，调用方不会再把
+    未执行的测试计为通过。实测输出 results/skip-dep-2026-12-05.log、
+    results/skip-device-2026-12-05.log（均为 exit 2）。
   - 审阅轮（2026-12-04）：按审阅意见补充三方对照 tests/threeway_all_any.py，
     相同步长切片输入分别跑原生 PyTorch（子进程不导入 flag_gems，走 aten CUDA
     kernel）、未打补丁 FlagGems、打补丁 FlagGems：native 五个用例全部 True；

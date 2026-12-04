@@ -92,10 +92,20 @@ cd /opt/FlagGems && PYTHONPATH="$TARGET_FIXED/src" \
   是在本地暂存管理树（source_commit `59b956082` / `e4aa22f78`）上跑出的工具
   原始输出，先 dirty 后干净各一份，按 linear-5379 的审阅惯例原样保留、不改写
   其中 SHA；两份的 target hash 判定与两个硬件命令结果完全一致。
+- 审阅轮 2（2026-12-05）：按审阅意见统一 `tests/test_all_strided_layout.py`
+  跳过分支退出码并实测：缺 flag_gems（桩模块模拟 ImportError，stdout 见
+  `results/skip-dep-2026-12-05.log`）与缺设备（`CUDA_VISIBLE_DEVICES=`，
+  `results/skip-device-2026-12-05.log`）均打印 `MISSING ...` 且退出码 2；
+  同一脚本在基线树复跑 exit 1（5 mismatch，`results/regression-baseline-2026-12-05.log`）、
+  打补丁树 exit 0（12/12，`results/regression-fixed-2026-12-05.log`）。
+  repro 与 threeway 两脚本原本即为此约定，未改动。
 - 审阅轮（2026-12-04）：新增 `tests/threeway_all_any.py` 后在同一暂存管理树
   重跑 validate 与 verify，`results/verify-2026-12-04.json` /
   `verify-2026-12-04-clean.json` 三个命令（repro/regression/threeway）全部
   rc=0；分支提交历史见 PR 评论。
+- 审阅轮 2（2026-12-05）：退出码统一后重跑 validate（exit 0）与 verify，
+  `results/verify-2026-12-05.json` / `verify-2026-12-05-clean.json` 三个命令
+  全部 rc=0；skip 分支实测 exit 2 不再计为通过。
 
 ## not-run 清单
 
