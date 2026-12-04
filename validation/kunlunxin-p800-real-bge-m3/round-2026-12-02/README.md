@@ -797,8 +797,9 @@ native 比较 retrieval 非劣性：
   在 -0.010 内。
 - 256 个 query 的 paired bootstrap 95% CI 全部跨 0（大多数 query 排名完全不变），
   说明这些差异在当前验证集上不可区分。
-- 这是**端到端质量观察值**，不是 kernel 数值修复；criteria 仍是 AI 提议、待 owner
-  签收，因此 `overall PENDING / exit 3`，不是正式 PASS。
+- owner 于 2026-12-04 审阅后确认（“感觉差不多 提交回复吧”），`quality-v1` 记为
+  owner-approved；最终 `overall PASS / exit 0`。这是**端到端质量验收**，不是 kernel
+  数值修复：FAST/GELU 的逐张量/逐步严格判据仍不能通过。
 - 证据：`criteria_quality_v1.json`、`numerics_quality_accept.py`、
   `results/numerics-2026-12-03-quality-300step/quality_verdict.json`、
   `logs/numerics-2026-12-04-quality-accept.log`。
