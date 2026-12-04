@@ -773,3 +773,32 @@ GELU 的同时做到逐位一致，需要 FlagGems/vendor kernel owner 修改 ke
   1. 接受 `native GELU + FAST_MODE=0` 的数值基线并签收 criteria；或
   2. 要求优化后的 GELU/FAST kernel 也通过固定权重 + 300 步 + 质量后才签收。
   在 owner 决定前，Issue #9 保持 open；已完成的 PASS 只是观察值。
+
+## 26. 端到端质量判据 quality-v1（2026-12-04）
+
+按“端到端精度区别不大即可”的方向，新增 `criteria_quality_v1.json` 和
+`numerics_quality_accept.py`：固定验证集 256 queries、global 1024 候选，候选与同 seed
+native 比较 retrieval 非劣性：
+
+- MRR 下降 ≤0.005；
+- nDCG@10 下降 ≤0.005；
+- Recall@10 下降 ≤0.010；
+- Recall@1 下降 ≤0.010。
+
+300 步三 seed 的 9 个候选/seed 组合**全部 PASS**：
+
+| seed | gemm dMRR / dnDCG | gelu dMRR / dnDCG | all dMRR / dnDCG |
+|---|---|---|---|
+| 42 | +0.002239 / +0.000466 | +0.000420 / +0.001407 | +0.001418 / +0.000042 |
+| 43 | -0.000676 / -0.000640 | +0.000581 / +0.003677 | -0.002892 / -0.002302 |
+| 44 | +0.001589 / +0.000279 | +0.001596 / +0.001484 | -0.001688 / -0.001294 |
+
+- 最大负向 MRR 是 seed43/all 的 -0.002892，仍在 -0.005 内；R@10 最大负向 -0.003906，
+  在 -0.010 内。
+- 256 个 query 的 paired bootstrap 95% CI 全部跨 0（大多数 query 排名完全不变），
+  说明这些差异在当前验证集上不可区分。
+- 这是**端到端质量观察值**，不是 kernel 数值修复；criteria 仍是 AI 提议、待 owner
+  签收，因此 `overall PENDING / exit 3`，不是正式 PASS。
+- 证据：`criteria_quality_v1.json`、`numerics_quality_accept.py`、
+  `results/numerics-2026-12-03-quality-300step/quality_verdict.json`、
+  `logs/numerics-2026-12-04-quality-accept.log`。

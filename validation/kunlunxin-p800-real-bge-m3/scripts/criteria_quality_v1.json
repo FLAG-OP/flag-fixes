@@ -1,0 +1,12 @@
+{
+ "version": "quality-v1 (declared 2026-12-04, proposed by the AI agent, pending owner sign-off)",
+ "scope": "Fixed validation split, 256 queries, global 1024-candidate pool (256 positives + 768 hard negatives); candidate vs same-seed native. This is an end-to-end retrieval non-inferiority criterion, not a per-tensor/bitwise kernel criterion.",
+ "signoff": "PENDING: owner sign-off required; until then verdicts are observations.",
+ "rules": {
+  "mrr_delta_min": {"min": -0.005, "desc": "candidate MRR - native MRR"},
+  "ndcg10_delta_min": {"min": -0.005, "desc": "candidate nDCG@10 - native nDCG@10"},
+  "recall10_delta_min": {"min": -0.010, "desc": "candidate Recall@10 - native Recall@10"},
+  "recall1_delta_min": {"min": -0.010, "desc": "candidate Recall@1 - native Recall@1"},
+  "nonfinite": {"max": 0}
+ }
+}
