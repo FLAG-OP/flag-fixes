@@ -1,0 +1,84 @@
+{
+ "date": "2026-12-05",
+ "host": "VM-20-4-ubuntu",
+ "device": "KunlunXIN P800",
+ "cards": {
+  "benchmark": [
+   3,
+   4,
+   5,
+   6
+  ],
+  "single_card": 6,
+  "three_card": [
+   3,
+   4,
+   5
+  ]
+ },
+ "torch": "2.9.0+cu129",
+ "python": "3.10.18",
+ "main_commit": "3fa35436c28f82096adfe441fc8fa8ce4c6115e2",
+ "trees": {
+  "FlagScale-stock": null,
+  "FlagScale": null,
+  "FlagGems-fixed": "4e08b44e9"
+ },
+ "config": {
+  "path": "/workspace/FlagScale/examples/retrieval/conf/train/bge_m3.yaml",
+  "sha256": "7aee670d8f2b6b54c3158558bd7b7a19fd7bc065256b0692e1f2eed5039076ef",
+  "batch_size": 10,
+  "gradient_accumulation_steps": 4,
+  "max_samples": 600
+ },
+ "flags": {
+  "single": {
+   "native": {},
+   "gemm": {
+    "XMLIR_MATMUL_FAST_MODE": "1",
+    "XMLIR_MATMUL_FAST_TUNE": "1"
+   },
+   "gelu": {
+    "FLAGGEMS_INCLUDE": "gelu,gelu_backward",
+    "GEMS_VENDOR": "kunlunxin",
+    "FLAGSCALE_ADAMW_FUSED": "0"
+   },
+   "glue": {
+    "XMLIR_ENABLE_LINEAR_FC_FUSION": "0"
+   },
+   "opt": {
+    "FLAGSCALE_ADAMW_FUSED": "auto"
+   },
+   "all": {
+    "FLAGGEMS_INCLUDE": "gelu,gelu_backward",
+    "GEMS_VENDOR": "kunlunxin",
+    "FLAGSCALE_ADAMW_FUSED": "auto",
+    "XMLIR_MATMUL_FAST_MODE": "1",
+    "XMLIR_MATMUL_FAST_TUNE": "1"
+   }
+  },
+  "fsdp2": {
+   "native": {},
+   "all": {
+    "FLAGGEMS_INCLUDE": "gelu,gelu_backward",
+    "GEMS_VENDOR": "kunlunxin",
+    "FLAGSCALE_ADAMW_FUSED": "auto",
+    "XMLIR_MATMUL_FAST_MODE": "1",
+    "XMLIR_MATMUL_FAST_TUNE": "1"
+   }
+  }
+ },
+ "cache": "fresh TRITON/FLAGGEMS/TORCH_EXTENSIONS dir per independent run; 6 prewarm steps then restart loader and 6 measured steps",
+ "sync": "torch.cuda.synchronize() after every optimizer.step()",
+ "samples_per_step": {
+  "single": 40,
+  "fsdp2_3rank": 120
+ },
+ "source_sha256": {
+  "FlagScale-stock/train_retrieval.py": "53a5b8a899f10ed706f38b874503433c79d185ac25aeea3a84f00e10a8362f51",
+  "FlagScale-stock/flaggems.py": "cff9890b022a8ec548619a5302f0e38a9ddd4a949665bffa82dd4702b20a1cd2",
+  "FlagScale/train_retrieval.py": "7444a914ab39239e24be38dff69ac49854cc5fff1b3b7e4d1b1673f9577c2e7c",
+  "FlagGems-fixed/gelu.py": "e9c72e110834d1f040b82541e6f50b3793eb809a5db3af06e3d11b0e3f286048",
+  "bge_m3.py": "fe220b489287a30f6b301ed780dfcd1634acfafe9c9423b133a03cf2089a59f4"
+ }
+}

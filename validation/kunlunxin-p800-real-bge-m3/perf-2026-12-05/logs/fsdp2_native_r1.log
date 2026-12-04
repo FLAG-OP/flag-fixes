@@ -1,0 +1,57 @@
+XCCL /root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch_xmlir/libbkcl.so loaded
+[35mSYMBOL_REWRITE [0m[32mtorch success[0m
+/root/miniconda/envs/python310_torch29_cuda/lib/python3.10/runpy.py:126: RuntimeWarning: 'torch.distributed.run' found in sys.modules after import of package 'torch.distributed', but prior to execution of 'torch.distributed.run'; this may result in unpredictable behaviour
+  warn(RuntimeWarning(msg))
+XCCL /root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch_xmlir/libbkcl.so loaded
+XCCL /root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch_xmlir/libbkcl.so loaded
+XCCL /root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch_xmlir/libbkcl.so loaded
+[35mSYMBOL_REWRITE [0m[32mtorch success[0m
+[35mSYMBOL_REWRITE [0m[32mtorch success[0m
+[35mSYMBOL_REWRITE [0m[32mtorch success[0m
+`torch_dtype` is deprecated! Use `dtype` instead!
+`torch_dtype` is deprecated! Use `dtype` instead!
+`torch_dtype` is deprecated! Use `dtype` instead!
+[fsdp2] coalesced all-gather shim installed on ProcessGroupXCCL, ProcessGroupGloo: per-tensor _allgather_base fallback
+[fsdp2] funcol.all_gather_tensor overridden (per-tensor fallback for this backend)
+[fsdp2] coalesced all-gather shim installed on ProcessGroupXCCL, ProcessGroupGloo: per-tensor _allgather_base fallback
+[fsdp2] funcol.all_gather_tensor overridden (per-tensor fallback for this backend)
+[fsdp2] FSDP2 sharded 24 transformer blocks, 0 oversized leaf module(s) and the root over 3 rank(s); compute dtype torch.bfloat16, reduce dtype torch.bfloat16, max param group 1024 MiB
+[fsdp2] FSDP2 sharded 24 transformer blocks, 0 oversized leaf module(s) and the root over 3 rank(s); compute dtype torch.bfloat16, reduce dtype torch.bfloat16, max param group 1024 MiB
+[fsdp2] coalesced all-gather shim installed on ProcessGroupXCCL, ProcessGroupGloo: per-tensor _allgather_base fallback
+[fsdp2] funcol.all_gather_tensor overridden (per-tensor fallback for this backend)
+[fsdp2] FSDP2 sharded 24 transformer blocks, 0 oversized leaf module(s) and the root over 3 rank(s); compute dtype torch.bfloat16, reduce dtype torch.bfloat16, max param group 1024 MiB
+[02:04:14][VM-20-4-ubuntu][1730533:1730533][INFO][XCCL][globals.cpp:346] xccl version: 101c420 [rdma] [[fix] all2allv nranks=1 precision issue] build data: Apr 14 2026 04:43:53
+[02:04:14][VM-20-4-ubuntu][1730534:1730534][INFO][XCCL][globals.cpp:346] xccl version: 101c420 [rdma] [[fix] all2allv nranks=1 precision issue] build data: Apr 14 2026 04:43:53
+[02:04:14][VM-20-4-ubuntu][1730535:1730535][INFO][XCCL][globals.cpp:346] xccl version: 101c420 [rdma] [[fix] all2allv nranks=1 precision issue] build data: Apr 14 2026 04:43:53
+/**************************************************************************************/
+WARNING! Fallback to PCIE, because no XPULINK ring found.
+XCCL performance may be degraded.
+
+For further details, contact KLX XCCL team for help
+/**************************************************************************************/
+warmup done, entering profiled steps
+rank2 step 0: 4842ms loss=0.963135
+rank0 step 0: 4842ms loss=1.240039
+rank1 step 0: 4842ms loss=1.461133
+rank2 step 1: 4990ms loss=0.721521
+rank0 step 1: 4990ms loss=1.024121
+rank1 step 1: 4989ms loss=0.679346
+rank0 step 2: 4512ms loss=0.708838
+rank2 step 2: 4512ms loss=0.589990
+rank1 step 2: 4513ms loss=0.499951
+rank2 step 3: 4504ms loss=0.628467
+rank0 step 3: 4504ms loss=0.834985
+rank1 step 3: 4504ms loss=0.633887
+rank2 step 4: 4655ms loss=0.809656
+rank0 step 4: 4655ms loss=0.863477
+rank1 step 4: 4656ms loss=0.803015
+rank2 step 5: 4766ms loss=0.512415
+rank0 step 5: 4767ms loss=0.360297
+saved /workspace/evidence/results-clean/perf-2026-12-05/fsdp2-3proc/native/r1/rank2.json
+saved /workspace/evidence/results-clean/perf-2026-12-05/fsdp2-3proc/native/r1/rank0.json
+rank1 step 5: 4766ms loss=0.354565
+saved /workspace/evidence/results-clean/perf-2026-12-05/fsdp2-3proc/native/r1/rank1.json
+[rank0]:[W1205 02:05:13.801558169 ProcessGroupXCCL.cpp:1152] Warning: WARNING: destroy_process_group() was not called before program exit, which can leak resources. For more info, please see https://pytorch.org/docs/stable/distributed.html#shutdown (function operator())
+[rank1]:[W1205 02:05:13.078247958 XCCLUtils.cpp:21] Warning: WARNING: XCCL communicator hasn't been destroyed. This may cause memory leaks. To avoid the risk, you can call `destroy_process_group` during normal exit or `_abort_process_group` when handling failures. (function operator())
+[rank2]:[W1205 02:05:13.117813890 XCCLUtils.cpp:21] Warning: WARNING: XCCL communicator hasn't been destroyed. This may cause memory leaks. To avoid the risk, you can call `destroy_process_group` during normal exit or `_abort_process_group` when handling failures. (function operator())
+[rank0]:[W1205 02:05:13.204326851 XCCLUtils.cpp:21] Warning: WARNING: XCCL communicator hasn't been destroyed. This may cause memory leaks. To avoid the risk, you can call `destroy_process_group` during normal exit or `_abort_process_group` when handling failures. (function operator())
