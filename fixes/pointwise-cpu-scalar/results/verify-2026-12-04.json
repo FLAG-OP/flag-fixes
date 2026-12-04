@@ -1,0 +1,46 @@
+{
+  "fix": "pointwise-cpu-scalar",
+  "passed": true,
+  "scope": "declared commands only; does not promote catalog hardware status",
+  "target": "/tmp/opencode/fix21/FlagGems",
+  "source_commit": "5a4d73b19f09272fed9fca5a5f2fa94949f9a0ca",
+  "source_dirty": false,
+  "results": [
+    {
+      "name": "cpu-scalar-repro",
+      "level": "repro",
+      "argv": [
+        "/usr/local/bin/python3",
+        "/tmp/opencode/fix21/flag-fixes/fixes/pointwise-cpu-scalar/tests/repro_cpu_scalar.py"
+      ],
+      "returncode": 0,
+      "passed": true,
+      "stdout": "PASS: sub.Tensor(cpu0, device)\nPASS: div.Tensor(cpu0, device)\nPASS: sub_(device, cpu0)\nPASS: all repro cases fixed\n",
+      "stderr": "/tmp/opencode/fix21/FlagGems/src/flag_gems/config.py:171: UserWarning: resolve_user_setting: no exclude ops found; returning empty list\n  warnings.warn(\n/usr/local/lib/python3.12/site-packages/torch/library.py:363: UserWarning: Warning only once for all operators,  other operators may also be overridden.\n  Overriding a previously registered kernel for the same operator and the same dispatch key\n  operator: aten::__ilshift__.Tensor(Tensor(a!) self, Tensor other) -> Tensor(a!)\n    registered at aten/src/ATen/RegisterSchema.cpp:6\n  dispatch key: CUDA\n  previous kernel: registered at aten/src/ATen/RegisterCPU_3.cpp:7150\n       new kernel: registered at /tmp/opencode/fix21/FlagGems/src/flag_gems/__init__.py:63 (Triggered internally at ../aten/src/ATen/core/dispatch/OperatorEntry.cpp:208.)\n  self.m.impl(\nWARNING:root:Skipped registering operator: This is not allowed since there's already a kernel registered from python overriding ne_.Scalar's behavior for CUDA dispatch key and aten namespace.\nWARNING:root:Skipped registering operator: This is not allowed since there's already a kernel registered from python overriding ne_.Tensor's behavior for CUDA dispatch key and aten namespace.\nWARNING:root:Skipped registering operator: This is not allowed since there's already a kernel registered from python overriding unbind_copy.int's behavior for CUDA dispatch key and aten namespace.\n"
+    },
+    {
+      "name": "expand-mask-chain",
+      "level": "e2e",
+      "argv": [
+        "/usr/local/bin/python3",
+        "/tmp/opencode/fix21/flag-fixes/fixes/pointwise-cpu-scalar/tests/test_expand_mask_chain.py"
+      ],
+      "returncode": 0,
+      "passed": true,
+      "stdout": "PASS: seed=42 bitwise equal to native\nPASS: seed=43 bitwise equal to native\nPASS: seed=44 bitwise equal to native\nPASS: transformers _expand_mask chain matches native\n",
+      "stderr": "/usr/local/lib/python3.12/site-packages/transformers/modeling_attn_mask_utils.py:202: FutureWarning: The attention mask API under `transformers.modeling_attn_mask_utils` (`AttentionMaskConverter`) is deprecated and will be removed in Transformers v5.10. Please use the new API in `transformers.masking_utils`.\n  warnings.warn(DEPRECATION_MESSAGE, FutureWarning)\n/tmp/opencode/fix21/FlagGems/src/flag_gems/config.py:171: UserWarning: resolve_user_setting: no exclude ops found; returning empty list\n  warnings.warn(\n/usr/local/lib/python3.12/site-packages/torch/library.py:363: UserWarning: Warning only once for all operators,  other operators may also be overridden.\n  Overriding a previously registered kernel for the same operator and the same dispatch key\n  operator: aten::__ilshift__.Tensor(Tensor(a!) self, Tensor other) -> Tensor(a!)\n    registered at aten/src/ATen/RegisterSchema.cpp:6\n  dispatch key: CUDA\n  previous kernel: registered at aten/src/ATen/RegisterCPU_3.cpp:7150\n       new kernel: registered at /tmp/opencode/fix21/FlagGems/src/flag_gems/__init__.py:63 (Triggered internally at ../aten/src/ATen/core/dispatch/OperatorEntry.cpp:208.)\n  self.m.impl(\nWARNING:root:Skipped registering operator: This is not allowed since there's already a kernel registered from python overriding ne_.Scalar's behavior for CUDA dispatch key and aten namespace.\nWARNING:root:Skipped registering operator: This is not allowed since there's already a kernel registered from python overriding ne_.Tensor's behavior for CUDA dispatch key and aten namespace.\nWARNING:root:Skipped registering operator: This is not allowed since there's already a kernel registered from python overriding unbind_copy.int's behavior for CUDA dispatch key and aten namespace.\n/usr/local/lib/python3.12/site-packages/transformers/modeling_attn_mask_utils.py:202: FutureWarning: The attention mask API under `transformers.modeling_attn_mask_utils` (`AttentionMaskConverter`) is deprecated and will be removed in Transformers v5.10. Please use the new API in `transformers.masking_utils`.\n  warnings.warn(DEPRECATION_MESSAGE, FutureWarning)\n"
+    },
+    {
+      "name": "cpu-scalar-regression",
+      "level": "regression",
+      "argv": [
+        "/usr/local/bin/python3",
+        "/tmp/opencode/fix21/flag-fixes/fixes/pointwise-cpu-scalar/tests/test_pointwise_cpu_scalar.py"
+      ],
+      "returncode": 0,
+      "passed": true,
+      "stdout": "PASS: sub(cpu0, x)\nPASS: sub(x, cpu0)\nPASS: sub(cpu0, x, out=)\nPASS: sub_(x, cpu0)\nPASS: sub cpu int64 scalar\nPASS: sub cpu float16 scalar\nPASS: mul cpu bool scalar\nPASS: rsub(cpu0.__rsub__ x)\nPASS: div(cpu0, x)\nPASS: div(x, cpu0)\nPASS: div_(x, cpu0)\nPASS: div(cpu0, x, out=)\nPASS: true_divide(cpu0, x)\nPASS: add(cpu0, x)\nPASS: mul(cpu0, x)\nPASS: mul(x, cpu0)\nPASS: mul_(x, cpu0)\nPASS: clamp(x, cpu0_min, cpu0_max)\nPASS: where(cpu0_cond, x, y)\nPASS: pow(x, cpu0)\nNOTE: minimum(x_dev, cpu0) known gap still present: AssertionError\nPASS: sub cpu0 requires_grad\nPASS: non-0dim CPU tensor raises (expected error path)\nPASS: 22/22 cases\n",
+      "stderr": "/tmp/opencode/fix21/FlagGems/src/flag_gems/config.py:171: UserWarning: resolve_user_setting: no exclude ops found; returning empty list\n  warnings.warn(\n/usr/local/lib/python3.12/site-packages/torch/library.py:363: UserWarning: Warning only once for all operators,  other operators may also be overridden.\n  Overriding a previously registered kernel for the same operator and the same dispatch key\n  operator: aten::__ilshift__.Tensor(Tensor(a!) self, Tensor other) -> Tensor(a!)\n    registered at aten/src/ATen/RegisterSchema.cpp:6\n  dispatch key: CUDA\n  previous kernel: registered at aten/src/ATen/RegisterCPU_3.cpp:7150\n       new kernel: registered at /tmp/opencode/fix21/FlagGems/src/flag_gems/__init__.py:63 (Triggered internally at ../aten/src/ATen/core/dispatch/OperatorEntry.cpp:208.)\n  self.m.impl(\nWARNING:root:Skipped registering operator: This is not allowed since there's already a kernel registered from python overriding ne_.Scalar's behavior for CUDA dispatch key and aten namespace.\nWARNING:root:Skipped registering operator: This is not allowed since there's already a kernel registered from python overriding ne_.Tensor's behavior for CUDA dispatch key and aten namespace.\nWARNING:root:Skipped registering operator: This is not allowed since there's already a kernel registered from python overriding unbind_copy.int's behavior for CUDA dispatch key and aten namespace.\n"
+    }
+  ]
+}

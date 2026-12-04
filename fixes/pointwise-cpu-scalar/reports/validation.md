@@ -58,7 +58,7 @@ NOTE 报告（AssertionError，预存）。
 - CI（干净检出 + 子模块，Python 3.10/3.12）：run 47249347738 于提交
   cea980ec 通过，`flag-fixes validate` 在 CI 中完整跑通。
 - 本地 `flag-fixes verify pointwise-cpu-scalar`（目标为仅含本 patch 的
-  FlagGems 0d95c2092 独立克隆）结果见 `results/verify-*.json`。
+  FlagGems 0d95c2092 独立克隆）结果见 `results/verify-2026-12-04.json`。
 
 ## 未完成事项（不作为通过记录）
 
