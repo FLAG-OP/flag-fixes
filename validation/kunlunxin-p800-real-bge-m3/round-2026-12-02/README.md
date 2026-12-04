@@ -823,9 +823,13 @@ native 比较 retrieval 非劣性：
   Recall@10 / Recall@5，核对归档值并用重算值比较阈值；同时拒绝 NaN、空 seeds/configs、
   1 条 query、`loaded=null`、query/candidate 顺序哈希不一致、候选数不是 1024、
   checkpoint seed/steps/config/label/file 不匹配、缺一组证据。
-- `test_quality_counterexamples.py` 实际输出：完整 9 组 PASS；NaN/空选择/1 query/
-  loaded null/顺序/候选数/seed/“改 ranks 保留旧指标”/“同 seed native 记录冒充候选”
-  均 FAIL；缺一组 PENDING。日志：
+- native 侧也做同样身份校验：`label == {seed}_{tag}_native`、`loaded.file` 包含
+  `-{seed}/trajectory/native/final.pt`、steps/seed 匹配。把候选记录冒充 native 的实际
+  输出是 `FAIL`：`label='s43_300_all', expected s43_300_native`，且
+  `checkpoint file '.../trajectory/all/final.pt' is not the native record`。
+- `test_quality_counterexamples.py` 实际输出（13 项）：完整 9 组 PASS；NaN/空选择/
+  1 query/loaded null/顺序/候选数/seed/“改 ranks 保留旧指标”/“改 ranks 同步更新指标”/
+  “同 seed native 冒充候选”/“候选冒充 native”均 FAIL；缺一组 PENDING。日志：
   `logs/numerics-2026-12-04-quality-counterexamples.log`。
 - owner 于 2026-12-04 审阅后确认（“感觉差不多 提交回复吧”），`quality-v1` 记为
   owner-approved；最终 `overall PASS / exit 0`。这是**端到端质量验收**，不是 kernel

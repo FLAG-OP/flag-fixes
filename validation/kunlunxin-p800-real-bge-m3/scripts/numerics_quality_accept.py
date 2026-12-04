@@ -121,7 +121,8 @@ def judge(quality_dir, criteria, seeds, configs, tag="300"):
         if nd is None:
             checks.append({"seed": seed, "config": "native", "verdict": "PENDING", "notes": [err]})
             pending.append(err); continue
-        errors, pend, ng = validate_doc(nd, expected_seed, f"{seed}/native", expected_steps=int(tag))
+        errors, pend, ng = validate_doc(nd, expected_seed, f"{seed}_{tag}_native",
+                                        expected_config="native", expected_steps=int(tag))
         if errors or pend:
             checks.append({"seed": seed, "config": "native", "verdict": "FAIL" if errors else "PENDING", "notes": errors + pend})
             failures.extend(errors); pending.extend(pend); continue

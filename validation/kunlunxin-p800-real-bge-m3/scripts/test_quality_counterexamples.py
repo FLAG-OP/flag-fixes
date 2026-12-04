@@ -77,6 +77,10 @@ def main():
         expect("candidate replaced by same-seed native record", Q.judge(work, CRIT, SEEDS, ["gemm", "gelu", "all"], "300")["overall"], "FAIL")
         shutil.copy(os.path.join(src, "s43_300_all.json"), work)
 
+        shutil.copy(os.path.join(work, "s43_300_all.json"), os.path.join(work, "s43_300_native.json"))
+        expect("native replaced by same-seed candidate record", Q.judge(work, CRIT, SEEDS, ["gemm", "gelu", "all"], "300")["overall"], "FAIL")
+        shutil.copy(os.path.join(src, "s43_300_native.json"), work)
+
         os.rename(os.path.join(work, "s43_300_gelu.json"), os.path.join(tmp, "missing.json"))
         expect("missing one candidate group", Q.judge(work, CRIT, SEEDS, ["gemm", "gelu", "all"], "300")["overall"], "PENDING")
 
