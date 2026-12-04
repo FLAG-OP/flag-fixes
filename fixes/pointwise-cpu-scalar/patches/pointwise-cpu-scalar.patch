@@ -1,0 +1,70 @@
+diff --git a/src/flag_gems/ops/add.py b/src/flag_gems/ops/add.py
+index 7c6ea34a7..c8b27dcfe 100644
+--- a/src/flag_gems/ops/add.py
++++ b/src/flag_gems/ops/add.py
+@@ -103,7 +103,13 @@ def add(A, B, *, alpha=1):
+             return torch.view_as_complex(out_real).to(torch.result_type(A, B))
+     elif isinstance(A, torch.Tensor) and isinstance(B, torch.Tensor):
+         if B.device != A.device:
+-            B = B.to(A.device)
++            # Native torch treats a 0-dim CPU tensor operand like a scalar
++            # and computes on the device; do not pull device operands back
++            # to the host in that case.
++            if A.is_cpu and A.ndim == 0:
++                A = A.to(B.device)
++            else:
++                B = B.to(A.device)
+         return add_func(A, B, alpha)
+     elif isinstance(A, torch.Tensor):
+         return add_func_tensor_scalar(A, B, alpha)
+@@ -117,7 +123,13 @@ def add_(A, B, *, alpha=1):
+     logger.debug("GEMS ADD_")
+     if isinstance(A, torch.Tensor) and isinstance(B, torch.Tensor):
+         if B.device != A.device:
+-            B = B.to(A.device)
++            # Native torch treats a 0-dim CPU tensor operand like a scalar
++            # and computes on the device; do not pull device operands back
++            # to the host in that case.
++            if A.is_cpu and A.ndim == 0:
++                A = A.to(B.device)
++            else:
++                B = B.to(A.device)
+         return add_func(A, B, alpha, out0=A)
+     elif isinstance(A, torch.Tensor):
+         return add_func_tensor_scalar(A, B, alpha, out0=A)
+diff --git a/src/flag_gems/utils/pointwise_dynamic.py b/src/flag_gems/utils/pointwise_dynamic.py
+index 683fe5baf..551a52e03 100644
+--- a/src/flag_gems/utils/pointwise_dynamic.py
++++ b/src/flag_gems/utils/pointwise_dynamic.py
+@@ -1602,6 +1602,31 @@ class PointwiseDynamicFunction:
+         # and None values that leaked through caller wrappers.
+         valid_out_keys = {f"out{i}" for i in range(schema.num_output_tensors())}
+         kwargs = {k: v for k, v in kwargs.items() if k in valid_out_keys}
++        # Native torch treats a 0-dim CPU tensor operand like a scalar
++        # (TensorIterator cpu-scalar rule), but the Triton kernel needs a
++        # device pointer. When a 0-dim CPU tensor shows up next to non-CPU
++        # tensor operands, move it to their device so the launch matches what
++        # native torch computes instead of failing at the driver.
++        if schema._is_tensor is not None:
++            target_device = None
++            for i, item in enumerate(args):
++                if (
++                    schema.is_tensor(i)
++                    and isinstance(item, torch.Tensor)
++                    and not item.is_cpu
++                ):
++                    target_device = item.device
++                    break
++            if target_device is not None:
++                args = tuple(
++                    item.to(target_device)
++                    if schema.is_tensor(i)
++                    and isinstance(item, torch.Tensor)
++                    and item.is_cpu
++                    and item.ndim == 0
++                    else item
++                    for i, item in enumerate(args)
++                )
+         # input arguments must be passed by position
+         if not _skip_tensor_check and schema._is_tensor is not None:
+             if not check_tensor_attributes(args, (schema._is_tensor)):

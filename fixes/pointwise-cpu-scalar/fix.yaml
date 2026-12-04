@@ -1,0 +1,133 @@
+schema_version: 1
+template_version: 1
+id: pointwise-cpu-scalar
+title: pointwise 层 CPU 0 维标量操作数自动搬移（transformers _expand_mask 崩溃修复）
+owner: null
+status: draft
+deployable: false
+source:
+  kind: local
+  path: fixes/pointwise-cpu-scalar
+  commit: null
+  repository: null
+target:
+  package: flag_gems
+  baseline_version: v5.4.0-2-g0d95c2092
+  baseline_commit: 0d95c20928ae2002d7d51f6d2df3307eb11bd8a3
+patches:
+- path: patches/pointwise-cpu-scalar.patch
+  sha256: 24d1b4c52210880011e13d998019aab14071bb2324a4a559c6098c31f6b1677d
+targets:
+- path: src/flag_gems/utils/pointwise_dynamic.py
+  before_sha256: e2c630c9f0f4dc10885a997513a1a9ddbf9b46e88ebf00a81cac3335ada2939f
+  after_sha256: 9528cfab8279a5e0fd381f06701b0ecf6132f0ad1646d68907af29d7d842c4d4
+  after_source: src/flag_gems/utils/pointwise_dynamic.py
+- path: src/flag_gems/ops/add.py
+  before_sha256: fb8c3c3b146e209e8ec330a18e4fbe83fa345fed94f659dfa294e4f287dc2bb9
+  after_sha256: f0383acd4c379f650ca956f8b83db05da06a54087bba1137b721a8667213f4c2
+  after_source: src/flag_gems/ops/add.py
+backends:
+- cuda
+requires: []
+conflicts: []
+validation:
+  hardware_status: unverified
+  evidence:
+  - |-
+    根因：原生 torch 按 TensorIterator cpu-scalar 规则把 0 维 CPU tensor 操作数
+    等价标量处理；flag_gems 的 pointwise 层没有这条规则。transformers 5.19.0
+    modeling_attn_mask_utils.py:196 的 `inverted_mask = torch.tensor(1.0,
+    dtype=dtype) - expanded_mask` 中 torch.tensor(1.0) 是显式 CPU 0 维 tensor，
+    flag_gems 的 sub.Tensor/div.Tensor 包装把两个操作数都当设备张量传给 Triton，
+    触发 ValueError: Pointer argument (at 0) cannot be accessed from Triton
+    (cpu tensor?)（inplace 为 at 1）。与 problem21 容器实测逐字一致。
+  - |-
+    FLAG_GEMS_SET_DEFAULT_DEVICE=1 成功的原因：torch.tensor() 跟随 default
+    device，标量被建在设备上从而绕开该缺陷；这是规避而非修复，=0（default
+    device 保持 CPU）时复现。修复后不依赖该环境变量。
+  - |-
+    修复：(1) utils/pointwise_dynamic.py prepare_args 在 0 维 CPU tensor 与
+    非 CPU tensor 操作数混合时，把 CPU 0 维标量搬到非 CPU 侧设备（等价于已
+    验证的 0 维设备张量成功路径），一次覆盖所有 pointwise_dynamic 算子
+    （sub/sub_/rsub/div/div_/true_divide/pow/clamp/where 等）；(2) ops/add.py
+    的 add()/add_() 原有 `B.to(A.device)` 在 A 为 CPU 0 维标量时把设备张量
+    拉回主机、反而抵消基础设施规则，改为该情形下把 A 搬到 B 的设备，其余
+    设备不匹配行为不变。
+  - |-
+    边界：只搬 0 维 CPU tensor（与原生 cpu-scalar 规则一致）；非 0 维 CPU
+    张量混合设备仍按原行为报错，不静默搬移；全 CPU 输入不进 flag_gems
+    （CUDA dispatch key），不受影响；minimum/maximum 等入口自带
+    `assert X.device.type == device` 守卫的算子仍响亮失败，属同类已知缺口，
+    登记为后续独立条目（tests/test_pointwise_cpu_scalar.py 中 NOTE 报告，
+    不计入用例判定）。
+  - |-
+    最小复现：tests/repro_cpu_scalar.py（sub/div/sub_ 三例）。修复前退出码 1，
+    三例均抛 ValueError Pointer argument ...（results/repro-baseline.log）；
+    修复后退出码 0 且与原生逐位一致（results/repro-fixed.log）。
+  - |-
+    真实链路：tests/test_expand_mask_chain.py 直接调用 transformers 5.19.0
+    AttentionMaskConverter._expand_mask（problem21 traceback 顶帧），3 个
+    seed 与原生逐位一致。修复前退出码 1（results/expandmask-baseline.log），
+    修复后退出码 0（results/expandmask-fixed.log）。未加载 splade-mini 权重
+    （HF 限流），链路级验证不等价于容器 xbench e2e。
+  - |-
+    回归：tests/test_pointwise_cpu_scalar.py 22 用例（位置矩阵左右/inplace/
+    out、dtype 提升 int64/float16/bool、requires_grad 标量、非 0 维报错边界、
+    与原生对齐），修复前 14/22 失败（results/regression-baseline.log），修复后
+    22/22 通过（results/regression-fixed.log）。div/pow 与原生存在 1ulp 级
+    舍入差（预存），用例按 rtol=1e-5 容差比较，其余逐位比较。
+  - |-
+    上游回归：修复后 FlagGems 自带测试 test_sub/test_rsub/test_div/
+    test_true_divide/test_add/test_mul/test_minimum/test_maximum/test_clamp*/
+    test_pow/test_eq/test_ne/test_ge/test_gt/test_le/test_lt/test_less/
+    test_less_equal/test_subtract_/test_gt_scalar_/test_le_/test_lt_/test_ne_
+    共 6728 passed / 120 skipped；另 test_abs/test_exp/test_log/test_sqrt/
+    test_reciprocal/test_sigmoid/test_tanh/test_relu/test_silu/test_gelu/
+    test_where_self_out/test_clamp_tensor/test_lerp/test_addcdiv/test_addcmul/
+    test_add_relu 等 1125 passed / 73 skipped。无失败
+    （results/flaggems-regression.log）。修复前对照仅用于三件套，全套官方
+    回归只在修复树运行一次。
+  - |-
+    基线与一致性：FlagGems 0d95c20928ae2002d7d51f6d2df3307eb11bd8a3
+    （git describe v5.4.0-2-g0d95c2092）；patch sha256 与 targets 前后 sha256
+    见本清单；patch 在基线上 git apply --check 干净，应用后文件内容与 src/
+    快照逐字节一致。
+  - |-
+    环境：本地 PPU-ZW810E（vendor 解析 thead，cuda dispatch key），torch
+    2.11.0+v0.1.0.ppu2.1.0.oe、triton 3.5.0+gitcc5446cf、transformers 5.19.0，
+    CUDA_VISIBLE_DEVICES=0。problem.md 的容器侧 xbench 回归（run_model.py +
+    rasyosef/splade-mini + 独立 --result-root）与平台验收未在本环境执行。
+  commands:
+  - name: cpu-scalar-repro
+    script: tests/repro_cpu_scalar.py
+    level: repro
+    timeout_seconds: 900
+  - name: expand-mask-chain
+    script: tests/test_expand_mask_chain.py
+    level: e2e
+    timeout_seconds: 900
+  - name: cpu-scalar-regression
+    script: tests/test_pointwise_cpu_scalar.py
+    level: regression
+    timeout_seconds: 1800
+notes:
+- |-
+  缺 flag_gems 或无设备时三个脚本退出码 2（skip 不算通过）；任一用例失败
+  退出码 1；全部通过退出码 0。
+- |-
+  性能：本修复在混合设备命中时为 CPU 0 维标量增加一次显式 H2D 搬移（原生
+  TensorIterator 同样需要把标量值送进计算）；纯设备输入路径只在参数枚举处
+  增加少量 Python 检查，未做性能对照（错误修复，原版无法完成计算，按模板
+  benchmarks 口径不虚构对照）。
+- |-
+  deployable=false、owner=null：未完成容器 xbench 回归、平台验收与维护者
+  审核，不具备部署资格；hardware_status 保持 unverified。
+- |-
+  未覆盖的同类缺口（预存，不在本 patch 范围）：minimum/maximum 及比较算子
+  （eq/ne/gt/ge/lt/le）入口的自带设备守卫或 `B.to(A.device)` 方向处理，
+  0 维 CPU 标量输入下响亮失败；如需统一可在后续条目按同一规则处理。
+- |-
+  共享工作树说明：/opt/FlagGems 工作树当时另有 mul.py 的并行修改（problem17
+  类修复），本 fix 的全部证据在独立克隆（同一基线 commit 0d95c2092，仅含本
+  patch 两个文件改动）上采集，基线日志用同一克隆 git stash 后的干净基线
+  采集，不混入并行改动。
