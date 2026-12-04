@@ -9,6 +9,9 @@
   拒绝（`Autotuning failed with out of resource: shared memory`）。
 - `preflight_repro_summary.json` — `tests/repro_shared_memory_preflight.py`
   的运行摘要。
+- `guard_regression_rev3.log` — `tests/test_preflight_guard.py` 在复审修
+  订 3（判定缓存按编译产物同一性）后的 CPU 回归日志：9/9 PASS，含
+  legal→over-limit 与 over-limit→legal 的 run 级行为。
 - `mm_smoke_excerpt.log` — mm autotune 中 `mm_kernel_general` 超限配置
   被预检跳过的告警摘录（修复同样覆盖 #9402 的 mm 场景）。
 - `regression_env.md` — 验证环境与命令记录。

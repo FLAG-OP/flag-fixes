@@ -72,8 +72,7 @@ Triton 3.6.0（flagtree ppu fork）、transformers 5.19.0。命令与环境见
 
 - 新增 `_assert_config_launchable`：在 best-config 缓存写入前与最终
   launch 前各断言一次选中配置（判定经 `_preflight_verdicts` 缓存，无重复
-  预编译；判定键使用稳定的 config/参数签名，不依赖 `repr(Config)` 的对象
-  地址 —— 否则配置缓存命中路径每次返回新 Config 对象会使缓存失效）。
+  预编译；判定键语义见下方修订 3）。
 - 全超限（benchmark 选择、持久配置缓存恢复、单配置三条路径）现在抛出明
   确 `RuntimeError`：不写入 best-config 缓存、不发起 launch。
 - run 级回归（真实 `LibTuner.run` + 桩判定/桩 kernel，CPU 可跑）：
@@ -81,8 +80,6 @@ Triton 3.6.0（flagtree ppu fork）、transformers 5.19.0。命令与环境见
     入；
   - 一个合法候选 → 仅该候选被 benchmark（1 次 bench launch），最终
     launch 使用且只使用它（BLOCK=64），并写入 best-config 缓存。
-  - 另修复判定缓存键稳定性回归：不同参数签名（dtype/shape）不复用判
-    定，同签名复用（预编译仅 1 次）。
 - CPU 回归 `tests/test_preflight_guard.py` 更新后 8/8 PASS（exit 0）。
 
 修订 2 —— SKIP 退出码：
@@ -96,6 +93,27 @@ Triton 3.6.0（flagtree ppu fork）、transformers 5.19.0。命令与环境见
 - 带 gate 回归冒烟：attention S=77/D=80 fp32 autotune 后正确输出；
   mm 冒烟 `SMOKE OK`（mm diff 2.6e-04，4 个 294912 字节 mm 配置预检跳
   过，无 illegal access）。
+
+修订 3 —— 判定缓存键改为编译产物同一性：
+
+- 初版判定键是 (config, 参数 dtype/shape) 签名。复审指出：同一 config
+  下 call 时传入的 constexpr（如 seq len）会改变编译特化与共享内存需
+  求，旧键会把"可运行"结论错误复用到超限特化上。
+- 现在 `_exceeds_device_shared_memory` 按**实际编译产物**缓存判定：warmup
+  编译返回的 `CompiledKernel` 对象（`id(kernel)`, device）即键。同一编译
+  特化必然返回同一对象（复用判定）；任何改变特化的因素 —— call 时
+  constexpr、标量特化、可除性 —— 都编译出不同对象，判定重新计算。无法
+  识别编译产物时不缓存、每次重新预检（保守但正确）。
+- run 级回归（真实 `LibTuner.run` + 真实 `_exceeds_device_shared_memory` +
+  桩驱动 + 模拟 triton kernel_cache 的"每特化一个稳定产物"）：同一
+  tuner、同一 config、仅 call 时 constexpr（TILE）变化：
+  - legal(TILE=1) → over-limit(TILE=2)：第二次调用被拦截，抛明确
+    RuntimeError，零 launch；
+  - over-limit(TILE=2) → legal(TILE=1)（新 tuner）：第二次调用正常
+    launch。
+  - 单元级：同一编译产物重复预检只做一次判定（缓存命中）；不同产物各
+    自判定，不复用。
+- CPU 回归更新后 9/9 PASS（exit 0）。
 
 证据口径（按审阅要求区分）：
 

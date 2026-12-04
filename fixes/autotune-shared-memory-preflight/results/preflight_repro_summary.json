@@ -1,7 +1,7 @@
 {
  "script": "tests/repro_shared_memory_preflight.py",
  "device": "cuda:0 (PPU ZW810E, max_shared_mem 262144)",
- "flaggems": "5.4.0+g0d95c2092 + autotune-shared-memory-preflight patch (with launch gate)",
+ "flaggems": "5.4.0+g0d95c2092 + autotune-shared-memory-preflight patch (rev3: verdict cache keyed on compiled-kernel identity)",
  "shape": [
   1,
   16,
@@ -17,5 +17,6 @@
  "launch_time_out_of_resource": 0,
  "illegal_memory_access": 0,
  "exit_code": 0,
- "verdict": "PASSED"
+ "verdict": "PASSED",
+ "note": "rerun after review follow-up 3 (verdict cache semantics); TRITON_CACHE_DIR warm, FLAGGEMS_CACHE_DIR cold"
 }

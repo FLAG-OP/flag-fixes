@@ -497,33 +497,6 @@ class LibTuner(triton.runtime.Autotuner):
         )
         self.cache: ConfigCache = libcache[self.config_table_name]
 
-    def _preflight_signature(self, args, config) -> str:
-        """Identity of (config, arg-dtypes/shapes) for verdict caching.
-
-        Compiled shared-memory usage depends on the configuration and on the
-        argument specialization (dtypes/shapes), not on tensor values, so
-        this signature is a stable key for preflight verdicts.  The config
-        part must not rely on ``repr(config)``: best configs restored from
-        the persistent cache are distinct objects with address-bearing
-        default reprs, which would defeat the cache.
-        """
-        config_signature = repr(
-            (
-                tuple(sorted((k, v) for k, v in config.kwargs.items())),
-                getattr(config, "num_warps", None),
-                getattr(config, "num_stages", None),
-                getattr(config, "num_ctas", None),
-                getattr(config, "maxnreg", None),
-            )
-        )
-        parts = [config_signature]
-        for arg in args:
-            if hasattr(arg, "dtype") and hasattr(arg, "shape"):
-                parts.append(f"{arg.dtype}|{tuple(arg.shape)}")
-            else:
-                parts.append(repr(type(arg)))
-        return ";".join(parts)
-
     def _assert_config_launchable(self, args, config, meta) -> None:
         """Refuse to persist or launch a configuration that cannot run.
 
@@ -554,16 +527,20 @@ class LibTuner(triton.runtime.Autotuner):
         access was encountered`` instead.  Checking ``kernel.metadata.shared``
         after a ``warmup`` compile keeps that decision off the device
         entirely, so an over-limit configuration is never launched.
+
+        Verdicts are cached per compiled-kernel identity and device: the
+        object returned by the warmup compile is the artifact of exactly one
+        compile specialization (``JITFunction`` reuses the same
+        ``CompiledKernel`` object for the same signature, constexpr values
+        and argument specialization), and shared memory is a property of
+        that binary.  Anything that changes the specialization — call-time
+        constexpr values, scalar specializations, divisibility — compiles to
+        a different object, so its verdict is computed fresh instead of
+        being reused.  When the compiled artifact cannot be identified, no
+        verdict is cached and the check simply reruns.
         """
         from triton.runtime import driver as triton_driver
 
-        verdicts = getattr(self, "_preflight_verdicts", None)
-        if verdicts is None:
-            verdicts = self._preflight_verdicts = {}
-        verdict_key = self._preflight_signature(args, config)
-        cached = verdicts.get(verdict_key)
-        if cached is not None:
-            return cached
         try:
             fn = self.fn
             while fn is not None and not isinstance(
@@ -578,27 +555,35 @@ class LibTuner(triton.runtime.Autotuner):
             kernel = fn.run(*args, grid=grid, warmup=True, **current)
             if kernel is None:
                 return False
-            shared = getattr(kernel.metadata, "shared", 0) or 0
-            if shared <= 0:
-                return False
+            if hasattr(kernel, "result"):
+                kernel = kernel.result()
             device = triton_driver.active.get_current_device()
-            max_shared = triton_driver.active.utils.get_device_properties(
-                device
-            ).get("max_shared_mem", 0)
-            if max_shared and shared > max_shared:
-                logging.warning(
-                    "Skip autotuning config %s for %s: kernel requires %d "
-                    "bytes of shared memory but the device only provides "
-                    "%d bytes.",
-                    config,
-                    self.base_fn.__name__,
-                    shared,
-                    max_shared,
-                )
-                verdicts[verdict_key] = True
-                return True
-            verdicts[verdict_key] = False
-            return False
+            verdicts = getattr(self, "_preflight_verdicts", None)
+            if verdicts is None:
+                verdicts = self._preflight_verdicts = {}
+            verdict_key = (id(kernel), device)
+            cached = verdicts.get(verdict_key)
+            if cached is not None:
+                return cached
+            shared = getattr(kernel.metadata, "shared", 0) or 0
+            verdict = False
+            if shared > 0:
+                max_shared = triton_driver.active.utils.get_device_properties(
+                    device
+                ).get("max_shared_mem", 0)
+                verdict = bool(max_shared and shared > max_shared)
+                if verdict:
+                    logging.warning(
+                        "Skip autotuning config %s for %s: kernel requires %d "
+                        "bytes of shared memory but the device only provides "
+                        "%d bytes.",
+                        config,
+                        self.base_fn.__name__,
+                        shared,
+                        max_shared,
+                    )
+            verdicts[verdict_key] = verdict
+            return verdict
         except Exception:
             # The candidate cannot even be pre-compiled here; fall through
             # and let the regular benchmark path handle it the usual way.

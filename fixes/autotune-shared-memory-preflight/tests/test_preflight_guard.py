@@ -114,11 +114,8 @@ def _fake_self(behavior, shared_probe=None):
         fn=probe,
         base_fn=types.SimpleNamespace(__name__="_probe_kernel"),
     )
-    # Bind the real preflight helpers so the unbound methods see a complete
+    # Bind the real preflight helper so the unbound methods see a complete
     # duck-typed self.
-    stub._preflight_signature = types.MethodType(
-        LibTuner._preflight_signature, stub
-    )
     stub._exceeds_device_shared_memory = types.MethodType(
         LibTuner._exceeds_device_shared_memory, stub
     )
@@ -179,30 +176,76 @@ def test_precompile_failure_falls_back():
     print("PASS pre-compile failure falls back to normal benchmark path")
 
 
-def test_verdict_is_cached_per_signature():
-    calls = []
+def test_verdict_cached_per_compiled_kernel():
+    """Verdicts key on compiled-kernel identity (review follow-up 3).
 
-    def behavior():
-        calls.append(1)
-        return _FakeKernel(shared=524288)
+    The warmup lookup runs per check (it is what identifies the compiled
+    artifact), but the skip decision is made and cached once per artifact:
+    the same compiled artifact (same compile specialization) logs the skip
+    once and reuses its verdict; a different artifact — e.g. produced by
+    different call-time constexpr values — is decided fresh.
+    """
+    import logging as _logging
 
-    stub = _fake_self(behavior)
-    x = types.SimpleNamespace(dtype="float32", shape=(4, 8))  # duck-typed tensor
+    records: list[str] = []
 
-    def check():
-        return LibTuner._exceeds_device_shared_memory(stub, (x,), _config(128), _META)
+    class _Collector(_logging.Handler):
+        def emit(self, record):
+            records.append(record.getMessage())
 
-    first = _with_fake_driver(262144, check)
-    second = _with_fake_driver(262144, check)
-    assert first is True and second is True
-    assert len(calls) == 1, f"verdict must be cached, compile ran {len(calls)} times"
-    # A different argument signature must not reuse the verdict.
-    y = types.SimpleNamespace(dtype="float32", shape=(16, 8))
-    _with_fake_driver(262144, lambda: LibTuner._exceeds_device_shared_memory(
-        stub, (y,), _config(128), _META
-    ))
-    assert len(calls) == 2, "different arg signature must trigger a fresh preflight"
-    print("PASS preflight verdict cached per (config, arg-signature)")
+    collector = _Collector()
+    _logging.getLogger().addHandler(collector)
+    try:
+        artifact = _FakeKernel(shared=524288)
+        compile_calls = []
+
+        def same_behavior():
+            compile_calls.append(1)
+            return artifact  # kernel cache: same specialization -> same object
+
+        stub = _fake_self(same_behavior)
+        x = types.SimpleNamespace(dtype="float32", shape=(4, 8))
+
+        def check():
+            return _with_fake_driver(
+                262144,
+                lambda: LibTuner._exceeds_device_shared_memory(
+                    stub, (x,), _config(128), _META
+                ),
+            )
+
+        first = check()
+        second = check()
+        assert first is True and second is True
+        skips = [m for m in records if "Skip autotuning config" in m]
+        assert len(skips) == 1, (
+            f"same compiled artifact must decide once, got {len(skips)} decisions"
+        )
+        assert len(stub._preflight_verdicts) == 1, "one artifact, one verdict entry"
+
+        def fresh_behavior():
+            # A different specialization compiles to a different object.
+            return _FakeKernel(shared=524288)
+
+        stub2 = _fake_self(fresh_behavior)
+
+        def check2():
+            return _with_fake_driver(
+                262144,
+                lambda: LibTuner._exceeds_device_shared_memory(
+                    stub2, (x,), _config(128), _META
+                ),
+            )
+
+        check2()
+        check2()
+        assert len(stub2._preflight_verdicts) == 2, (
+            "different compiled artifacts must be decided fresh, one verdict each "
+            f"(got {len(stub2._preflight_verdicts)})"
+        )
+        print("PASS verdict cached per compiled-kernel identity, fresh per new artifact")
+    finally:
+        _logging.getLogger().removeHandler(collector)
 
 
 def test_bench_returns_inf_for_over_limit():
@@ -359,15 +402,127 @@ def test_legal_candidate_among_over_limit_is_used_for_final_launch():
     print("PASS legal candidate among over-limit ones: benchmarked and used for the final launch")
 
 
+# ---------------------------------------------------------------------------
+# Review follow-up 3: the verdict cache must follow the compile
+# specialization, not the autotune config.  Same tuner, same config, only a
+# call-time constexpr (TILE) changes the specialization:
+#   legal -> over-limit: the second call must be blocked (no launch);
+#   over-limit -> legal: the second call must run.
+# Uses the REAL `_exceeds_device_shared_memory` with a stubbed driver and a
+# real JITFunction whose warmup compile returns one fake artifact per
+# specialization (mirroring triton's kernel_cache object identity).
+# ---------------------------------------------------------------------------
+
+
+def _specialization_probe():
+    probe = getattr(_specialization_probe, "_kernel", None)
+    if probe is None:
+
+        @triton.jit
+        def _spec_kernel(x_ptr, TILE: tl.constexpr, BLOCK: tl.constexpr):
+            pass
+
+        _specialization_probe._kernel = probe = _spec_kernel
+    return probe
+
+
+_ARTIFACTS = {1: 131072, 2: 524288}  # TILE -> compiled shared memory bytes
+_LIMIT = 262144
+
+
+def _install_spec_compile(probe, warmups):
+    """Simulate triton's kernel_cache: one stable artifact per TILE."""
+
+    def run(*args, **kwargs):
+        if kwargs.get("warmup"):
+            tile = kwargs["TILE"]
+            warmups.append(tile)
+            return _FakeKernel(shared=_ARTIFACTS[tile])
+        return None
+
+    probe.run = run
+
+
+def test_legal_then_over_limit_second_call_is_blocked():
+    try:
+        import torch  # noqa: F401
+    except Exception as exc:
+        print(f"SKIP: torch unavailable: {exc}")
+        sys.exit(2)
+    x = _tensor()
+    probe = _specialization_probe()
+    warmups, launches = [], []
+
+    def counting_run(*args, **kwargs):
+        if kwargs.get("warmup"):
+            warmups.append(kwargs["TILE"])
+            return _FakeKernel(shared=_ARTIFACTS[kwargs["TILE"]])
+        launches.append(kwargs["TILE"])
+        return None
+
+    probe.run = counting_run
+
+    def fresh_tuner():
+        tuner = LibTuner.get("default")(
+            probe,
+            probe.arg_names,
+            [_config(64)],  # single config: run() takes the non-benchmark path
+            ["x_ptr"],
+            None,
+            None,
+            strategy="default",
+        )
+        return tuner
+
+    def run(tuner, tile):
+        return _with_fake_driver(
+            _LIMIT, lambda: tuner.run(x, grid=(1,), warmup=False, TILE=tile)
+        )
+
+    # legal -> over-limit: the over-limit call must be blocked.
+    tuner = fresh_tuner()
+    run(tuner, 1)
+    assert launches == [1], f"legal specialization must launch, got {launches}"
+    raised = None
+    try:
+        run(tuner, 2)
+    except RuntimeError as exc:
+        raised = exc
+    assert raised is not None and "shared-memory preflight" in str(raised), (
+        f"over-limit specialization must be blocked, got {raised!r}"
+    )
+    assert launches == [1], (
+        f"second (over-limit) call must not launch, got {launches}"
+    )
+    print("PASS legal->over-limit on one tuner/config: second call blocked without launch")
+
+    # over-limit -> legal: the legal call must run (fresh tuner, fresh verdicts,
+    # same probe kernel cache semantics).
+    tuner_b = fresh_tuner()
+    raised_b = None
+    try:
+        run(tuner_b, 2)
+    except RuntimeError as exc:
+        raised_b = exc
+    assert raised_b is not None, "over-limit specialization must be blocked"
+    assert launches == [1], f"over-limit first call must not launch, got {launches}"
+    run(tuner_b, 1)
+    assert launches == [1, 1], (
+        f"legal specialization after an over-limit one must launch, got {launches}"
+    )
+    print("PASS over-limit->legal on one tuner/config: second call runs")
+
+
 def main() -> int:
     test_over_limit_config_is_skipped()
     test_fitting_config_passes()
     test_missing_shared_metadata_passes()
     test_precompile_failure_falls_back()
-    test_verdict_is_cached_per_signature()
+    test_verdict_cached_per_compiled_kernel()
     test_bench_returns_inf_for_over_limit()
     test_all_candidates_over_limit_never_launches_or_caches()
     test_legal_candidate_among_over_limit_is_used_for_final_launch()
+    test_legal_then_over_limit_second_call_is_blocked()
     print("ALL PREFLIGHT GUARD TESTS PASSED")
     return 0
 
