@@ -1,6 +1,6 @@
 # 验证入口
 
-- `test_preflight_guard.py` — CPU 回归（无需设备）。用 stub `JITFunction.run`
+- `test_preflight_guard.py` — CPU 回归（无需设备；退出码：0 通过 / 1 断言失败 / 2 缺依赖 SKIP，非零以便 `verify` 正确判定）。用 stub `JITFunction.run`
   与 `triton.runtime.driver.active` 验证 `LibTuner` 预检逻辑的五个分支：
   超限配置被判定为跳过、未超限不跳过、无 shared 元数据不跳过、预编译失
   败回退原路径、`_bench` 对超限配置返回 `[inf, inf, inf]` 且不进入父类

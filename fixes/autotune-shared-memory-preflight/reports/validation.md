@@ -65,3 +65,43 @@ Triton 3.6.0（flagtree ppu fork）、transformers 5.19.0。命令与环境见
   本机复现。因此 hardware_status=unverified、deployable=false。
 - 预编译复用 Triton kernel 缓存，正式 benchmark 命中缓存；实测修复后
   autotune 总时长与修复前同量级（compile 占主导）。
+
+## 4. 审阅修订（PR#23 评论）后补充验证
+
+修订 1 —— 所有候选都超限时不再 launch：
+
+- 新增 `_assert_config_launchable`：在 best-config 缓存写入前与最终
+  launch 前各断言一次选中配置（判定经 `_preflight_verdicts` 缓存，无重复
+  预编译；判定键使用稳定的 config/参数签名，不依赖 `repr(Config)` 的对象
+  地址 —— 否则配置缓存命中路径每次返回新 Config 对象会使缓存失效）。
+- 全超限（benchmark 选择、持久配置缓存恢复、单配置三条路径）现在抛出明
+  确 `RuntimeError`：不写入 best-config 缓存、不发起 launch。
+- run 级回归（真实 `LibTuner.run` + 桩判定/桩 kernel，CPU 可跑）：
+  - 两个全超限候选 → RuntimeError、`fn.run` 调用 0 次、best-config 不写
+    入；
+  - 一个合法候选 → 仅该候选被 benchmark（1 次 bench launch），最终
+    launch 使用且只使用它（BLOCK=64），并写入 best-config 缓存。
+  - 另修复判定缓存键稳定性回归：不同参数签名（dtype/shape）不复用判
+    定，同签名复用（预编译仅 1 次）。
+- CPU 回归 `tests/test_preflight_guard.py` 更新后 8/8 PASS（exit 0）。
+
+修订 2 —— SKIP 退出码：
+
+- `tests/test_preflight_guard.py` 与 `tests/repro_shared_memory_preflight.py`
+  缺 triton/flag_gems/设备时退出码由 0 改为 2（与失败 1、通过 0 可区
+  分），`verify` 不再把 SKIP 误判为通过。
+- PPU 重跑（patched，`PYTHONPATH=/opt/FlagGems/src`，GPU7）：
+  `PREFLIGHT REPRO PASSED`（exit 0），前向有限、CPU 参照偏差 4.8e-07、
+  无 illegal access；完整日志存 `results/preflight_repro_run.log`。
+- 带 gate 回归冒烟：attention S=77/D=80 fp32 autotune 后正确输出；
+  mm 冒烟 `SMOKE OK`（mm diff 2.6e-04，4 个 294912 字节 mm 配置预检跳
+  过，无 illegal access）。
+
+证据口径（按审阅要求区分）：
+
+- 已验证（本机 driver 1.5.1）："超限配置永不发起 launch"的保护本身，包
+  括 before/after 对照日志、全超限与部分超限的 run 级行为、mm 与
+  attention 的端到端 autotune。
+- 未验证：原始旧驱动（故障容器）上 HGGC illegal memory access 的复现与
+  修复前后对比 —— 该环境无法在本机逐位重建，维持
+  hardware_status=unverified、deployable=false。

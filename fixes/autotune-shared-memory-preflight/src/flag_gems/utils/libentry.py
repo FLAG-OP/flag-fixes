@@ -497,6 +497,52 @@ class LibTuner(triton.runtime.Autotuner):
         )
         self.cache: ConfigCache = libcache[self.config_table_name]
 
+    def _preflight_signature(self, args, config) -> str:
+        """Identity of (config, arg-dtypes/shapes) for verdict caching.
+
+        Compiled shared-memory usage depends on the configuration and on the
+        argument specialization (dtypes/shapes), not on tensor values, so
+        this signature is a stable key for preflight verdicts.  The config
+        part must not rely on ``repr(config)``: best configs restored from
+        the persistent cache are distinct objects with address-bearing
+        default reprs, which would defeat the cache.
+        """
+        config_signature = repr(
+            (
+                tuple(sorted((k, v) for k, v in config.kwargs.items())),
+                getattr(config, "num_warps", None),
+                getattr(config, "num_stages", None),
+                getattr(config, "num_ctas", None),
+                getattr(config, "maxnreg", None),
+            )
+        )
+        parts = [config_signature]
+        for arg in args:
+            if hasattr(arg, "dtype") and hasattr(arg, "shape"):
+                parts.append(f"{arg.dtype}|{tuple(arg.shape)}")
+            else:
+                parts.append(repr(type(arg)))
+        return ";".join(parts)
+
+    def _assert_config_launchable(self, args, config, meta) -> None:
+        """Refuse to persist or launch a configuration that cannot run.
+
+        When every candidate is skipped by the shared-memory preflight, the
+        default policy would still pick one (``min`` over equal ``inf``
+        timings) and the final launch would repeat exactly the over-limit
+        launch this fix exists to prevent.  Fail with a clear error instead,
+        before the best-config cache is written and before the kernel is
+        launched.  This also covers best configs restored from the
+        persistent config cache and single-config (non-benchmarked) paths.
+        """
+        if self._exceeds_device_shared_memory(args, config, meta):
+            raise RuntimeError(
+                f"No launchable autotune config for {self.base_fn.__name__}: "
+                f"selected config {config} requires more shared memory than "
+                f"the device provides (shared-memory preflight); refusing to "
+                f"cache or launch it."
+            )
+
     def _exceeds_device_shared_memory(self, args, config, meta) -> bool:
         """Pre-compile ``config`` without launching it and report whether the
         compiled kernel needs more shared memory than the device provides.
@@ -511,6 +557,13 @@ class LibTuner(triton.runtime.Autotuner):
         """
         from triton.runtime import driver as triton_driver
 
+        verdicts = getattr(self, "_preflight_verdicts", None)
+        if verdicts is None:
+            verdicts = self._preflight_verdicts = {}
+        verdict_key = self._preflight_signature(args, config)
+        cached = verdicts.get(verdict_key)
+        if cached is not None:
+            return cached
         try:
             fn = self.fn
             while fn is not None and not isinstance(
@@ -542,7 +595,9 @@ class LibTuner(triton.runtime.Autotuner):
                     shared,
                     max_shared,
                 )
+                verdicts[verdict_key] = True
                 return True
+            verdicts[verdict_key] = False
             return False
         except Exception:
             # The candidate cannot even be pre-compiled here; fall through
@@ -1126,6 +1181,10 @@ class LibTuner(triton.runtime.Autotuner):
                 bench_end = time.time()
                 self.bench_time = bench_end - bench_start
                 config = best_config
+                # Refuse an all-skipped selection *before* the best-config
+                # cache is written: with every candidate over-limit, the
+                # policy's min() would otherwise persist and launch one.
+                self._assert_config_launchable(args, config, kwargs)
                 if not bypass_config_cache:
                     if self._flagtune_fallback_cache is None:
                         self.cache[config_key] = best_config
@@ -1183,6 +1242,10 @@ class LibTuner(triton.runtime.Autotuner):
                         _entry[0].clear()  # kernel_cache
                         _entry[1].clear()  # kernel_key_cache
 
+        # Last gate before launch: also covers best configs restored from
+        # the persistent config cache and the single-config path, where no
+        # benchmark ran in this process.
+        self._assert_config_launchable(args, config, kwargs)
         ret = self.fn.run(
             *args,
             **kwargs,

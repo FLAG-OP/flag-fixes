@@ -16,11 +16,11 @@ target:
   baseline_commit: 0d95c20928ae2002d7d51f6d2df3307eb11bd8a3
 patches:
 - path: patches/autotune-shared-memory-preflight.patch
-  sha256: 937f906390c2beeac0b2711142f7d6e8a969f6e26bdd16e70022fd8cf9694e42
+  sha256: e605c5723b450dc4134193c329f1d54aea8c5df9a9935f7e697ebe640b426402
 targets:
 - path: src/flag_gems/utils/libentry.py
   before_sha256: a6bcda6d615748d4ec1be4119f245e62002d5347a4b5e983a21cb6dff933d720
-  after_sha256: 59943fb3d991c1962ce4635a2bd531aad49fbf510b3afd29b4efa9e9e1e1ec7e
+  after_sha256: 038062b0af95ed0ce3264054b74a5ccc5fd5439c0140b8a711636841fd6e0727
   before_source: src/flag_gems/utils/libentry.py.before
   after_source: src/flag_gems/utils/libentry.py
 backends:
@@ -91,6 +91,21 @@ validation:
     逐位重建该环境，故未能直接观测修复前后差异；本机 driver 1.5.1 下修复
     前后均不崩溃（差别是超限配置“launch 后被拒”变为“launch 前跳过”），
     因此 hardware_status 维持 unverified、deployable=false。'
+  - '审阅修订（PR#23 评论）：1) 所有候选都超限时，默认策略的 min() 仍会
+    选中并 launch 第一个候选 —— 现于 best-config 缓存写入前与最终 launch
+    前各加一道 `_assert_config_launchable` 门（判定缓存命中，无重复预编
+    译），全超限时抛出明确 RuntimeError，不写缓存、不 launch；同时覆盖配
+    置缓存命中与单配置路径恢复的超限 best config。run 级回归：两个全超限
+    候选 → 报错、fn.run 调用 0 次、best-config 不写入；一个合法候选 → 仅
+    该候选被 benchmark 且用于最终 launch
+    （tests/test_preflight_guard.py 后两个用例）。2) 验证脚本缺依赖/缺设
+    备的 SKIP 从退出码 0 改为可区分的非零 2（verify 按退出码判定），并在
+    PPU 上重跑、附实际执行到断言的日志
+    （results/preflight_repro_run.log）。'
+  - '证据口径（按审阅要求区分）：本机 driver 1.5.1 已验证的是“超限配置
+    永不发起 launch”的保护本身（before/after 日志、run 级回归、mm/attention
+    冒烟）；原始旧驱动 HGGC illegal memory access 的复现与修复前后对比
+    仍未完成（无法重建该容器环境），属未验证项。'
   commands:
   - name: autotune-shared-memory-preflight-guard
     script: tests/test_preflight_guard.py

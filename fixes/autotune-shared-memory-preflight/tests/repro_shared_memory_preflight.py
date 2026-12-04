@@ -64,8 +64,10 @@ def main() -> int:
     import torch
 
     if not torch.cuda.is_available():
+        # Distinguishable nonzero exit: the repository `verify` judges by
+        # exit code, so a missing device must not look like a pass.
         print("SKIP: no CUDA/PPU device available")
-        return 0
+        return 2
 
     import flag_gems
 
