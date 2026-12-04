@@ -1,0 +1,267 @@
+# 2026-12-02 重建环境后的 issue #9 复核：固定权重 / optimizer replay / 六步轨迹
+
+**状态：未完成。Issue #9 保持 open；本目录不是部署验收，也不是 problem29 已解决的声明。**
+
+本批在重建的真实对象上重跑数值拆分。它与 2026-11-17 批次**不可直接混算**：旧批的数据集是按
+THUIR/T2Ranking 发布件重建的 200,372 行制品，本批使用公开
+`sentence-transformers/t2ranking` 的 `triplet-15`（11 个 parquet shard，1,155.74 MB），
+且旧批使用卡 1/2，本批使用卡 5。绝对毫秒数、旧批的 -16.8% 组合收益都不能搬到本批。
+
+## 0. 对象、环境与设备
+
+- 模型：`/flagos-retrieval-models/bge-m3/bge-m3`，`pytorch_model.bin` sha256
+  `b5e0ce3470abf5ef3831aa1bd5553b486803e83251590ab7ff35a117cf6aad38`（与历史记录一致）；
+  567.8M 参数、391 个可训练张量（本批 capture 中 389 个有梯度）。
+- 数据：`/flagos-retrieval-datasets/t2ranking/t2ranking/triplet-15`，11 个 shard，
+  1,155.74 MB；shard 0 sha256 `4d92878e…`。`bge_m3.yaml` 的 batch 10 × accum 4。
+- 源码：`FlagScale-stock` = `729ae45` tarball（`train_retrieval.py` `53a5b8a8…`、
+  `flaggems.py` `cff9890b…`）；`FlagScale` = stock + selective-enable + adamw-fused
+  （`7444a914…`、`725d26f9…`）；`FlagGems` = `4e08b44e`（`gelu.py` `6c53c738…`）；
+  `FlagGems-fixed` = + `gelu-kunlunxin-pow`（`gelu.py` `e9c72e11…`）。
+- 环境：Python 3.10.18、torch 2.9.0+cu129、flag_gems 5.0.0、transformers 4.57.6、
+  datasets 4.0.0、triton 3.0.0+f69a5406、flagcx 0.13.0、P800 103.08 GB；
+  完整记录见 `round-2026-12-02/env_record.json`。
+- 设备：8 张卡中仅 3、4、5、6 可用。2026-12-02 的 tiny matmul 健康检查（300 次
+  2048×2048 bf16 matmul，`timeout -k 5 45`）中，卡 0、1 在 `device GPU initialised` 后
+  无进展，卡 2 报 `free(): corrupted unsorted chunks` 后挂起，卡 7 通过分配与首次 sync
+  但在 matmul 循环内挂起；四张卡均以 SIGKILL 结束（exit 137，日志
+  `logs/numerics-2026-12-02/health-card{0,1,2,7}.log`）。dmesg 同时记录
+  `KL_XID_KERNEL_EXCEPTION`。本批全部单卡运行在卡 5（`CUDA_VISIBLE_DEVICES=5`）；
+  双卡 collective 探针使用卡 3、4，并固定 `XPU_EVENT_KL3_ENABLE=0`（见 §5）。
+
+## 1. 固定权重、固定输入：G/M/O 隔离（`numerics_fixed_step.py`）
+
+同一 checkpoint、同一 token 流、同一 dropout seed（42000+batch），只做一次 forward+backward，
+不更新。比较 loss、logits、三类 embedding 和 391 个参数的 clip 前/后梯度。判据
+`criteria_fixed_v1.json` 在运行前固定（owner 尚未签收；下表的 PASS/FAIL 是对 v1 的判定，
+不是正式验收）。7 个 micro-batch：0、1、2、3、5、23、56（覆盖短/中/满长度）。
+
+| 配置 | loss max rel | logits l2 rel | anchors | positives | negatives | grad_pre max l2_rel | grad cos min | grad_post max l2_rel | v1 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| N native | — | — | — | — | — | — | — | — | 参考 |
+| M gemm | 0.019783 | 0.002970 | 0.000000 | 0.011686 | 0.011896 | 2.245704 | 0.653920 | 1.990684 | **FAIL** |
+| O opt | 0.000000 | 0.000000 | 0.000000 | 0.000000 | 0.000000 | 0.000000 | 1.000000 | 0.000000 | **PASS** |
+| G gelu | 0.015482 | 0.003204 | 0.007719 | 0.012485 | 0.010086 | 3.375646 | 0.794582 | 2.324216 | **FAIL** |
+| A all | 0.011988 | 0.003118 | 0.007719 | 0.012393 | 0.010841 | 6.432929 | 0.190956 | 3.073208 | **FAIL** |
+| G+M gelu_gemm | 0.011988 | 0.003118 | 0.007719 | 0.012393 | 0.010841 | 6.432929 | 0.190956 | 3.073208 | **FAIL** |
+
+读数：
+
+- **O 逐位一致**：loss、logits、embedding、clip 前后梯度全部 0.000000，cosine 1.000000。
+  固定权重阶段不执行 optimizer.step，所以这只证明 fused 开关没有改变前向/反向；optimizer
+  自身的误差必须由 §2 的 replay 回答。
+- **G/M/A/G+M 的前向在判据内**（loss 最大 1.9783%，logits 最大 0.3204%，embedding 最大
+  1.2485%），但**梯度判据全部失败**：`grad_tensor_l2_rel_max` 上限 0.10，实测 2.245704–
+  6.432929；flattened cosine 下限 0.99，实测 0.190956–0.794582。每个失败配置有 30 个
+  batch-rule 失败：4 条梯度规则 × 7 个 batch（28）+ clip 后 small-abs 规则 × 2 个 batch（2）。
+- **A 与 G+M 逐位相同**：两者都不执行 optimizer.step，fused 开关不应影响结果；两个独立
+  进程给出相同数值，说明固定权重链路是确定性的，差异来自 GELU/GEMM 内核而不是随机性。
+- clip 前 `grad_pre_small_abs_norm_max` 全部通过（最大 0.001551 < 0.01），所以相对误差失败
+  不是小范数张量的放大；失败发生在 ||g|| ≥ 0.01 的张量上。clip 后
+  `grad_post_small_abs_norm_max` 在 2 个 batch 超限（最大 0.019292 > 0.01），即裁剪后仍有
+  小范数张量的绝对误差超限。
+
+判据在 `scripts/criteria_fixed_v1.json`。仓库内 `results/numerics-2026-12-02/compare/native_vs_*.json`
+是**紧凑判定件**（逐 batch 规则值 + verdicts；`"compact"` 字段注明逐张量行已省略，单个文件
+60–72 KB）。验收清单声明预期 batch 集合 `{0,1,2,3,5,23,56}` 与 14 条冻结规则，并要求
+`batches`/`verdicts` 一一对应、每个 batch 规则完整；缺 batch、空规则、重复索引或 batch 与
+顶层规则不一致都不会判 PASS。逐张量原始张量在 `fixed/<配置>/batch_*.pt`，每个配置约
+15 GiB，**没有入库**。
+两条复现路径分开写：
+
+```bash
+# 1) CPU、只用仓库归档的紧凑 JSON，复算总判定（不需要原始张量）
+cd validation/kunlunxin-p800-real-bge-m3
+python3 scripts/numerics_accept.py --manifest results/numerics-2026-12-02/acceptance_manifest.json \
+  --out /tmp/verdict.json
+# exit 1 = 固定权重梯度判定 FAIL；具体 batch/rule 在 verdict 的 notes 里
+```
+
+```bash
+# 2) P800：原始张量在运行机 /workspace/evidence/results-clean/numerics-2026-12-02/fixed/<配置>/batch_*.pt；
+#    若已丢失，用同配置重跑（卡 5，每配置约 82–168 s）后再做逐张量比较
+cd /workspace/evidence
+bash run_numerics_v3.sh fixed 5 native gemm
+python3 numerics_compare_fixed.py --ref results-clean/numerics-2026-12-02/fixed/native \
+  --tgt results-clean/numerics-2026-12-02/fixed/gemm --criteria criteria_fixed_v1.json \
+  --out /tmp/full.json          # 省略 --compact 保留逐张量行
+# comparison_complete=true 且 exit 1 -> 比较已完成，梯度确实超限
+# comparison_complete=false 且 exit 2 -> batch_*.pt 缺失/不可读，errors 里是 FileNotFoundError，
+#                                        表示比较没有完成，不能读成“梯度超限”
+```
+
+## 2. 固定梯度 optimizer replay（`optimizer_replay.py`）
+
+从 native 训练的前 6 步抓取**真实 clip 后梯度**、每步 lr 和 native 自己的参数/一阶/二阶矩/
+step counter；把同一梯度序列交给设备上的 stock 与 fused AdamW，再与两个 CPU fp64 参考比较：
+R1 = 纯 fp64 recurrence；R2 = fp64 运算、每步后把 p/m/v 舍入到 bf16（理想 bf16 存储）。
+输入都先转成设备实际消费的 bf16 值。判据 `criteria_replay_v1.json` 在运行前固定。
+本节数字是用修正后的差值公式重算的：分母统一取 R2 参考范数，设备与参考两侧都检查 NaN/Inf；
+上一版分母取设备范数且只检查参考侧，已作废。
+
+抓取：6 步、389/391 个张量有梯度（`backbone.pooler.dense.weight/bias` 无梯度），
+capture 15.8 GiB；六步 loss 与 native 轨迹的 step mean 完全一致（1.257288、0.919495、
+0.656982、0.590765、0.715167、0.812805）。设备 replay 的 stock 实现在**每一步**都与
+capture 的参数摘要逐位相同（faithfulness）。
+
+| 步 | lr | stock==capture | stock vs R2 l2_rel max | fused vs R2 l2_rel max | R2 vs R1 l2_rel max | update norm R1 / R2 |
+|---:|---:|---|---:|---:|---:|---:|
+| 1 | 1e-7 | true | 5.664e-09 | 2.012e-11 | 1.064e-05 | 1.736e-03 / 5.182e-05 |
+| 2 | 2e-7 | true | 1.629e-07 | 5.611e-09 | 2.287e-05 | 2.477e-03 / 1.080e-04 |
+| 3 | 3e-7 | true | 1.629e-07 | 2.450e-08 | 3.808e-05 | 3.064e-03 / 1.815e-04 |
+| 4 | 4e-7 | true | 3.597e-07 | 2.450e-08 | 5.652e-05 | 3.580e-03 / 2.164e-04 |
+| 5 | 5e-7 | true | 1.138e-06 | 3.235e-08 | 7.777e-05 | 4.083e-03 / 2.506e-04 |
+| 6 | 6e-7 | true | 1.877e-06 | 4.476e-08 | 9.901e-05 | 4.561e-03 / 3.205e-04 |
+
+读数：
+
+- 差值统一用 **R2 参考范数**作分母；设备与参考两侧的参数、一阶矩、二阶矩都检查非有限值，
+  任一 NaN/Inf 计入 `nonfinite` 并置数值字段为空；参考范数为零的张量按绝对差单独判定
+  （`zero_ref_mismatch`），不会被丢弃。验收同时检查 `stock_replay_equals_capture`、逐步
+  `step_counters_equal`、无梯度参数的 `state_present_param0=[False,False,True,True,True]`、
+  以及非零动量续跑每一步是否复现 capture 的参数摘要。
+- 判据上限 `param_l2_rel_vs_reference_max = 0.01`；stock 最大 1.877e-06、fused 最大
+  4.476e-08，均远低于上限。`step_counters_equal` 六步全 true，无非有限项。
+- **R2 vs R1 的 1e-5–1e-4 是 bf16 存储效应，不是实现误差**：R1 的理想更新范数到第 6 步为
+  4.561e-03，而 R2 只保留 3.205e-04——绝大多数逐元素更新小于 bf16 ULP，被舍入掉。设备
+  实现与 R2（实际 bf16 训练的参考）比较，因此这个差距没有被算进 stock/fused 的误差。
+- fused vs R2 比 stock vs R2 更小（2e-11–4.5e-8），与 fused 内核保留 fp32 中间量、最后
+  一次舍入的实现一致；两者都通过判据。
+- 无梯度参数用例：stock 与 fused 都在前两步保持参数不变，第 3 步首次更新，step counter
+  为 3/5，状态只在首次有梯度时创建——`no_grad_param_untouched` 通过。
+- 非零动量续跑：从 capture 的第 3 步后 m/v 重启，跑第 4–6 步，stock vs fused 最大
+  1.877e-06，且每一步的参数摘要都与 capture 相同（`stock_params_equal_capture` 3/3）；
+  capture 只在第 3 步后保存 m/v，后续步的 native m 未抓取，因此
+  `captured_native_m_equals_stock_m` 记为“未抓取”（None），不是 false。
+- `optimizer_replay.py --selftest`：fp64 参考与 torch fp64 AdamW 的 param/m/v 相对差
+  1.85e-18 / 1.15e-16 / 8.56e-17；None-grad 跳过语义与 torch 一致（param 2.17e-19）。
+
+按 `criteria_replay_v1.json`：**PASS**（owner 未签收，不是正式验收）。
+
+## 3. 六步自由训练轨迹（`numerics_trajectory.py`）
+
+同一初始权重、同一 seed、同一 loader；每个 micro-batch 在**实际消费时**记录 query/positive/
+negative 的 token ids、attention mask、顺序与 padded length 的指纹。六配置的初始参数
+`74fb309b3eeac427`、24 个 micro-batch 的总指纹 `dcedb664106e6b4b` 完全一致；`optimizer_impl`
+记录的是实际执行的 `fused`，不是 `auto` 字符串。同 seed 的 native 复跑（`native_r2`，独立
+进程、卡 3）在 6 步上的 loss、param、grad、optimizer state 摘要与 native **逐项相同**
+（噪声底为 0），最终参数逐张量比较也为 0（`trajectory/final_compare.json`）。
+
+| 配置 | fused 实际 | loss max rel | final param l2_rel | final max_abs | 输入指纹 |
+|---|---|---:|---:|---:|---|
+| N native | false | — | — | — | dcedb664106e6b4b |
+| M gemm | false | 0.006073 | 0.000011 | 0.000004 | 同 |
+| O opt | true | 0.005214 | 0.000009 | 0.000003 | 同 |
+| G gelu | false | 0.006300 | 0.000008 | 0.000004 | 同 |
+| A all | true | 0.006983 | 0.000012 | 0.000004 | 同 |
+| G+M gelu_gemm | false | 0.005309 | 0.000009 | 0.000004 | 同 |
+
+**不要把 final param 的 1e-5 当作强证据**：6 步的 lr 还在 warmup（1e-7…6e-7），bf16 参数
+只有约 0.04% 的元素发生变化（native step 0：208,268/567M），末步参数主要由共享初值决定。
+这组数据能说明的是：六步内 loss 最大相对差 0.6983%，没有非有限项，输入完全对齐；它**不能**
+说明收敛、任务质量或长期稳定性。30 步筛选、100–300 步 × 3 个配对 seed、固定验证集的
+检索质量（MRR/nDCG/Recall@K）仍是 **PENDING**。
+
+## 4. 性能（本批不构成正式整步性能验收）
+
+固定权重与轨迹的 wall 时间只用于发现回归，不是 issue #9 要求的 3 独立进程、预热/稳态分开、
+p50/p95、texts/s、tokens/s、峰值显存和 kernel 归因的正式计时。
+
+| 配置 | fixed 7 batch 总耗时 | 轨迹 6 步总耗时 | 轨迹单步 wall |
+|---|---:|---:|---|
+| native | 91.6 s | 87.4 s | 3.3–4.2 s |
+| gemm | 101.7 s | 88.2 s | 3.4–4.0 s |
+| opt | 88.2 s | 83.7 s | 3.2–4.0 s |
+| gelu | 167.8 s | **208.2 s** | step 1–4 为 **31–35 s**，step 0/5 为 3.9/8.4 s |
+| all | 84.3 s | 90.0 s | 3.3–4.3 s |
+| gelu_gemm | 82.6 s | 94.6 s | 3.3–4.5 s |
+
+GELU 在本批出现明显的 shape 相关回归（固定权重 b0/b2/b56 为 12.9/12.4/11.0 s，native 同批
+0.6–0.9 s；轨迹中段 31–35 s/步）。这不是“优化生效”的证据，而是候选被本批性能证据**质疑**的
+证据。正式 benchmark 与是否保留 GELU 的结论仍 **PENDING**；在完成前不把旧批的 -14.1% /
+-16.8% 搬到本批。
+
+## 5. FSDP2 / 多卡：BLOCKED（F-P800-1）
+
+`probe_xccl_collectives.py` 做 2-rank all_reduce/all_gather/reduce_scatter，
+6.3M/132.7M 元素 × bf16/fp32 × 10 次迭代。2026-12-02 在卡 3、4 上、固定
+`XPU_EVENT_KL3_ENABLE=0`：**120/120 per rank 完成，0 mismatch，exit 0**，97.2 s
+（`results/numerics-2026-12-02/fsdp2/probe-kl3off-rank{0,1}.json`、`logs/.../probe_kl3off.log`）。
+上一轮在卡 5、6 上同样 120/120；不设该开关时，卡 5、6 两次完成、0 mismatch，而卡 3、5
+组合在 180 s 超时挂起——间歇性，说明开关是规避手段而不是根因修复。
+
+设备本身也未恢复：卡 0、1、2、7 的 tiny matmul 均挂起（见 §0）。因此 FSDP2 真实训练未在
+本批完成，多卡行是 **BLOCKED**，不是 PASS。
+
+`run_fsdp2.sh` 与 `run_clean_pass.sh` 已改为立即保存并
+传播真实返回码，只有日志中出现已识别平台签名（`KL_XID_KERNEL_EXCEPTION`、BKCL/XCCL
+timeout/hang、F-P800-1 等）才判 BLOCKED，配置错误/缺文件/普通异常一律 FAIL。训练阶段现在
+显式把 `TRAIN_CARD` 传给 trainer（`CUDA_VISIBLE_DEVICES` 不再缺失）、把 `SAMPLE_CARD` 传给
+`xpu-smi`，并把真实训练日志作为 `CLASSIFY_LOG` 与包装日志一起分类。CPU 替身用例
+`test_clean_pass.sh` 13/13、`run_clean_pass.sh --selftest` 6/6（真实日志中的 XCCL timeout ->
+BLOCKED，配置错误 -> FAIL，配置错误优先于平台标签）通过。
+
+## 6. 正式验收入口与退出码
+
+`numerics_accept.py` 读取 `results/numerics-2026-12-02/acceptance_manifest.json`，对固定权重、
+replay、轨迹逐项给出 PASS/FAIL/PENDING/BLOCKED，并在非 PASS 时非零退出；缺失证据、未对齐、
+非有限或冻结判据不满足都不会被转成成功。当前 verdict 见
+`results/numerics-2026-12-02/acceptance_verdict.json`（criteria sign-off 仍为 pending；
+owner 未签收前不把任何 PASS 当作正式验收）。
+
+本批 verdict 从**归档证据**（紧凑 compare JSON、`replay/replay.json`、`trajectory/final_compare.json`、
+冻结判据）重新生成，不依赖 4.2 GiB 的 `final.pt` 或逐张量原始行：
+
+| check | verdict | 说明 |
+|---|---|---|
+| `fixed:opt` | PASS | 7 batch，判据 fixed-step-v1；全部 0.000000 |
+| `fixed:gemm` | FAIL | 梯度规则失败（batch 0 起） |
+| `fixed:gelu` | FAIL | 梯度规则失败 |
+| `fixed:all` | FAIL | 梯度规则失败 |
+| `fixed:gelu_gemm` | FAIL | 梯度规则失败 |
+| `replay` | PASS | 6 步；stock replay 逐步等于 capture；stock/fused vs R2 最大 1.877e-06 / 4.476e-08 |
+| `trajectory` | PASS | 同 seed native 复跑摘要逐项一致；输入指纹对齐；loss 判据内 |
+
+`overall FAIL`，`exit 1`；`criteria_signoff` 仍为 pending，因此即使全 PASS 也只到 PENDING，
+不会被转成正式验收。`numerics_accept.py --selftest` 28/28（含缺失证据、未对齐、非有限、
+缺 batch/空规则/重复索引/规则不一致、空/缺候选 final 记录、错误终态哈希、NaN 终态误差、
+replay NaN、无 native 复跑等反例）；
+`test_accept_counterexamples.py` 在归档证据的临时副本上逐项复现同样的四类终态输入。
+
+## 7. 复现
+
+```bash
+# 单卡数值矩阵（卡 5；每配置独立进程，sidecar 绑定源码/环境/退出码）
+cd /workspace/evidence
+bash run_numerics_v3.sh fixed 5 native gemm opt gelu all gelu_gemm
+bash run_numerics_v3.sh trajectory 5 native gemm opt gelu all gelu_gemm
+bash run_numerics_v3.sh trajectory 3 native_r2          # 同 seed native 复跑（噪声底）
+bash run_numerics_v3.sh replay-capture 5 native
+python3 optimizer_replay.py replay \
+  --capture results-clean/numerics-2026-12-02/replay-capture/native/capture.pt \
+  --out results-clean/numerics-2026-12-02/replay/replay.json --compact
+python3 make_acceptance_manifest.py --batch results-clean/numerics-2026-12-02
+```
+
+`run_clean_pass.sh` 的 CPU 替身规则测试不依赖设备；`--selftest` 走的是正式 pass 的同一个
+`run_stage` 入口，并验证“平台签名只在真实训练日志里”仍判 BLOCKED：
+
+```bash
+bash test_clean_pass.sh          # 13 cases: pass / missing artefact / stale / config / ordinary / known block
+bash run_clean_pass.sh --selftest  # 6 cases through run_stage: real-log XCCL -> BLOCKED, config -> FAIL, ...
+```
+
+## 8. 本批结论（不等同于 issue 完成）
+
+- O（fused AdamW）在固定权重阶段逐位一致；固定梯度 replay 中 stock 逐步等于 capture，
+  stock/fused 对 R2 的最大相对差 1.877e-06 / 4.476e-08（上限 0.01），无梯度参数与非零动量
+  续跑用例通过。按 replay-v1 为 PASS（判据待签收）。
+- G/M/A/G+M 的前向在 v1 判据内，但梯度判据失败（`l2_rel_max` 2.245704–6.432929、
+  cosine 0.190956–0.794582）；这是本批最重要的未通过项，不能用六步 loss 的 0.7% 掩盖。
+- 六步轨迹输入完全对齐、无非有限项、loss 最大差 0.6983%；同 seed native 复跑摘要逐项相同
+  （噪声底 0），但 6 步不是收敛/质量验收。
+- GELU 在本批出现 31–35 s/步的 shape 相关回归，旧批的 GELU 收益不能沿用；正式性能
+  benchmark 与最终配置选择仍 PENDING。
+- FSDP2 仍被 F-P800-1 阻断；collective 在固定开关下 120/120 通过，但真实 FSDP2 未完成。
+- **Issue #9 保持 open。** 下一步：30 步筛选 → 100–300 步 × 3 seed + 固定验证集质量；
+  3 进程同批性能；卡恢复后的 FSDP2 最小复现到真实 BGE-M3。

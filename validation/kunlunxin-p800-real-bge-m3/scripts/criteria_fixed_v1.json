@@ -1,0 +1,17 @@
+{
+ "version": "fixed-step-v1 (declared 2026-12-02, before the first fixed-step run; proposed by the AI agent, pending owner sign-off)",
+ "scope": "numerics_fixed_step.py runs: fixed checkpoint, fixed tokens, identical dropout seed, one forward + backward, no update. Reference = native configuration N (vendor kernels, stock FlagScale). Targets = G (GELU via FlagGems), M (GEMM FAST env), A (all), G+M.",
+ "dtype": "bf16 weights, bf16 autocast; gradients in bf16 as the trainer keeps them. bf16 carries 8 significand bits, so one rounding is 2^-9..2^-8 relative; a 24-layer encoder accumulates a few of these per activation. The rules below allow that scale for activations and a wider band for gradients, whose relative error is largest where the reference norm is small.",
+ "signoff": "PENDING: the issue requires the final configuration's criteria to be signed off by the owner; until then the verdicts are reported against these proposed rules and are not a formal acceptance.",
+ "rules": {
+  "nonfinite": {"max": 0, "desc": "non-finite elements in target loss / embeddings / gradients"},
+  "loss_rel": {"max": 0.02, "abs_if_zero_ref": 1e-6, "desc": "|loss_t - loss_r| / |loss_r| per micro-batch"},
+  "logits_l2_rel": {"max": 0.02, "desc": "||logits_t - logits_r||_2 / ||logits_r||_2"},
+  "anchors_l2_rel": {"max": 0.02, "desc": "L2-normalised anchor embeddings, relative L2 difference"},
+  "positives_l2_rel": {"max": 0.02, "desc": "L2-normalised positive embeddings, relative L2 difference"},
+  "negatives_l2_rel": {"max": 0.02, "desc": "each negative field, relative L2 difference"},
+  "grad_tensor_l2_rel_max": {"max": 0.10, "small_floor": 1e-2, "desc": "max over parameter tensors with ||g_ref||_2 >= small_floor of ||g_t - g_r||_2 / ||g_r||_2 (applied to gradients before and after clipping)"},
+  "grad_small_abs_norm_max": {"max": 1e-2, "desc": "for tensors with ||g_ref||_2 < small_floor the absolute difference norm ||g_t - g_r||_2 must stay below small_floor (a zero reference is judged by absolute error only)"},
+  "grad_flattened_cosine_min": {"min": 0.99, "desc": "cosine between the two full flattened gradient vectors (direction)"}
+ }
+}

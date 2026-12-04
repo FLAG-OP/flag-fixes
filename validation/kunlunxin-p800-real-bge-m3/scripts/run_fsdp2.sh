@@ -16,7 +16,8 @@ export KLX_USE_AUTOTUNE=0 OMP_NUM_THREADS=1
 export HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 TOKENIZERS_PARALLELISM=false
 export FLAGSCALE_DEVICE=cuda FS_PLATFORM=cuda FLAGSCALE_AUTOCAST_DEVICE=cuda
 export XPU_ENABLE_PROFILER_TRACING=1 XPU_CUPTI_ENABLE_DEVICE=0
-export CUDA_VISIBLE_DEVICES=1,2
+export CUDA_VISIBLE_DEVICES=${FSDP2_CARDS:-5,6}
+export XPU_EVENT_KL3_ENABLE=${XPU_EVENT_KL3_ENABLE:-0}
 unset USE_FLAGGEMS
 mkdir -p $EV/logs-clean/fsdp2 $EV/results-clean/fsdp2
 
@@ -28,7 +29,7 @@ case $MODE in
     python3 -m torch.distributed.run --standalone --nproc_per_node=2 \
       -m flagscale.train.train_retrieval --config-file $EV/results-clean/fsdp2/native/config.yaml \
       2>&1 | while IFS= read -r line; do printf '%s %s\n' "$(date +%s.%N)" "$line"; done > "$LOG"
-    echo "rc=$?"; grep -E "optimizer_step|validation_loss" "$LOG" | tail -4 | sed 's/^/    /'
+    RC=${PIPESTATUS[0]}; echo "rc=$RC"; grep -E "optimizer_step|validation_loss" "$LOG" | tail -4 | sed 's/^/    /'
     ;;
   all)
     export PYTHONPATH=$FS:/workspace/FlagGems-fixed/src GEMS_VENDOR=kunlunxin
@@ -39,7 +40,7 @@ case $MODE in
     python3 -m torch.distributed.run --standalone --nproc_per_node=2 \
       -m flagscale.train.train_retrieval --config-file $EV/results-clean/fsdp2/all/config.yaml \
       2>&1 | while IFS= read -r line; do printf '%s %s\n' "$(date +%s.%N)" "$line"; done > "$LOG"
-    echo "rc=$?"; grep -E "optimizer_step|validation_loss" "$LOG" | tail -4 | sed 's/^/    /'
+    RC=${PIPESTATUS[0]}; echo "rc=$RC"; grep -E "optimizer_step|validation_loss" "$LOG" | tail -4 | sed 's/^/    /'
     ;;
   profile-native)
     export PYTHONPATH=/workspace/FlagScale-stock
@@ -47,7 +48,7 @@ case $MODE in
     python3 -m torch.distributed.run --standalone --nproc_per_node=2 \
       $EV/fsdp2_profile_step.py --out-dir $EV/results-clean/fsdp2/profile-native \
       2>&1 | while IFS= read -r line; do printf '%s %s\n' "$(date +%s.%N)" "$line"; done > "$LOG"
-    echo "rc=$?"; grep -E "^rank|saved|warmup" "$LOG" | tail -10 | sed 's/^/    /'
+    RC=${PIPESTATUS[0]}; echo "rc=$RC"; grep -E "^rank|saved|warmup" "$LOG" | tail -10 | sed 's/^/    /'
     ;;
   profile-all)
     export PYTHONPATH=$FS:/workspace/FlagGems-fixed/src GEMS_VENDOR=kunlunxin
@@ -56,6 +57,7 @@ case $MODE in
     python3 -m torch.distributed.run --standalone --nproc_per_node=2 \
       $EV/fsdp2_profile_step.py --out-dir $EV/results-clean/fsdp2/profile-all \
       2>&1 | while IFS= read -r line; do printf '%s %s\n' "$(date +%s.%N)" "$line"; done > "$LOG"
-    echo "rc=$?"; grep -E "^rank|saved|warmup" "$LOG" | tail -10 | sed 's/^/    /'
+    RC=${PIPESTATUS[0]}; echo "rc=$RC"; grep -E "^rank|saved|warmup" "$LOG" | tail -10 | sed 's/^/    /'
     ;;
 esac
+exit ${RC:-1}

@@ -1,5 +1,8 @@
 # 昆仑芯 P800 真实 BGE-M3 入口基线与消融（issue #9，problem29 真实对象验收）
 
+> **后续轮次**：2026-12-02 在重建环境（公开 triplet-15、卡 5）上的复核见
+> [`round-2026-12-02/README.md`](round-2026-12-02/README.md)。两批对象与设备不同，数字不可混算。
+
 日期：2026-11-17 · 平台：昆仑芯 P800 OAM（8 卡节点；本轮单卡跑可见卡 1，双卡 FSDP2 用卡 1、2）·
 目标树：FlagGems `4e08b44e9b9ad68c2c27b4d25d04c6b76c30ff7a`（v5.0.0，目标文件 hash 与
 `gelu-kunlunxin-pow` before/after 逐一核对）+ FlagScale `wxj630/FlagScale@729ae45`

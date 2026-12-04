@@ -1,0 +1,69 @@
+{
+ "name": "issue9-2026-12-02 fixed-step + optimizer replay + 6-step trajectory",
+ "criteria_signoff": "pending",
+ "checks": [
+  {
+   "id": "fixed",
+   "kind": "fixed",
+   "criteria": "criteria_fixed_v1.json",
+   "expected_batches": [
+    0,
+    1,
+    2,
+    3,
+    5,
+    23,
+    56
+   ],
+   "expected_rules": [
+    "nonfinite",
+    "loss_rel",
+    "logits_l2_rel",
+    "anchors_l2_rel",
+    "positives_l2_rel",
+    "negatives0_l2_rel",
+    "negatives1_l2_rel",
+    "negatives2_l2_rel",
+    "grad_pre_tensor_l2_rel_max",
+    "grad_pre_small_abs_norm_max",
+    "grad_pre_flattened_cosine",
+    "grad_post_tensor_l2_rel_max",
+    "grad_post_small_abs_norm_max",
+    "grad_post_flattened_cosine"
+   ],
+   "evidence": {
+    "gemm": "compare/native_vs_gemm.json",
+    "opt": "compare/native_vs_opt.json",
+    "gelu": "compare/native_vs_gelu.json",
+    "all": "compare/native_vs_all.json",
+    "gelu_gemm": "compare/native_vs_gelu_gemm.json"
+   }
+  },
+  {
+   "id": "replay",
+   "kind": "replay",
+   "criteria": "criteria_replay_v1.json",
+   "evidence": {
+    "replay": "replay/replay.json"
+   }
+  },
+  {
+   "id": "trajectory",
+   "kind": "trajectory",
+   "criteria": "criteria_trajectory_v1.json",
+   "evidence": {
+    "runs": {
+     "native": "trajectory/native/summary.json",
+     "native_r2": "trajectory/native_r2/summary.json",
+     "gemm": "trajectory/gemm/summary.json",
+     "opt": "trajectory/opt/summary.json",
+     "gelu": "trajectory/gelu/summary.json",
+     "all": "trajectory/all/summary.json",
+     "gelu_gemm": "trajectory/gelu_gemm/summary.json"
+    },
+    "final": {},
+    "final_compare": "trajectory/final_compare.json"
+   }
+  }
+ ]
+}
