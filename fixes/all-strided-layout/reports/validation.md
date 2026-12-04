@@ -38,6 +38,25 @@ PYTHONPATH="$TARGET_FIXED/src" python3 tests/test_all_strided_layout.py  # exit 
 | `repro_all_strided.py` | exit 1，`REPRO FAILED`（col .all()=False，strided any()=False） | exit 0，`REPRO OK` | `results/repro-baseline-2026-12-03.log` / `results/repro-fixed-2026-12-03.log` |
 | `test_all_strided_layout.py` | exit 1，7 passed / 5 failed | exit 0，12 passed / 0 failed | `results/regression-baseline-2026-12-03.log` / `results/regression-fixed-2026-12-03.log` |
 
+## 三方对照（审阅轮补充，2026-12-04）
+
+按审阅意见用步长切片构造"逻辑视图结果 ≠ 按连续内存读结果"的输入，相同输入
+分别跑三方（`tests/threeway_all_any.py`；native 臂为子进程、不导入 flag_gems，
+走 aten CUDA kernel）：
+
+| 用例 | 原生 PyTorch | 未打补丁 FlagGems | 打补丁 FlagGems |
+| --- | --- | --- | --- |
+| col-slice all（problem19） | True | **False** | True |
+| stride-2 column any | True | **False** | True |
+| stride-2 all-ones column all | True | True（存储内容巧合） | True |
+| expand stride-0 all | True | **False** | True |
+| transposed 2-D any | True | True（存储内容巧合） | True |
+
+- 未打补丁树运行：exit 1，3 MISMATCH —— `results/threeway-baseline-2026-12-04.log`
+- 打补丁树运行：exit 0，ALL MATCH —— `results/threeway-fixed-2026-12-04.log`
+- 两份日志含同一 native 参照；"碰巧一致"的两个用例正是"错误数据相关"的佐证，
+  不能作为未打补丁树正确的证据。
+
 ### 逐用例对照（来自上述日志）
 
 | 用例 | 修复前 | 修复后 |
@@ -72,8 +91,11 @@ cd /opt/FlagGems && PYTHONPATH="$TARGET_FIXED/src" \
 - `results/verify-2026-12-03.json` 与 `results/verify-2026-12-03-clean.json`
   是在本地暂存管理树（source_commit `59b956082` / `e4aa22f78`）上跑出的工具
   原始输出，先 dirty 后干净各一份，按 linear-5379 的审阅惯例原样保留、不改写
-  其中 SHA；两份的 target hash 判定与两个硬件命令结果完全一致。PR 分支自身的
-  verify 复跑属后续维护者操作，本目录不预写未跑过的结果。
+  其中 SHA；两份的 target hash 判定与两个硬件命令结果完全一致。
+- 审阅轮（2026-12-04）：新增 `tests/threeway_all_any.py` 后在同一暂存管理树
+  重跑 validate 与 verify，`results/verify-2026-12-04.json` /
+  `verify-2026-12-04-clean.json` 三个命令（repro/regression/threeway）全部
+  rc=0；分支提交历史见 PR 评论。
 
 ## not-run 清单
 
