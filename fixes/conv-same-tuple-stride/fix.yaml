@@ -58,11 +58,16 @@ validation:
   - 边界：只改 conv1d.py/conv2d.py 的字符串 padding 分支包装逻辑，不改 Triton
     kernel、dispatch 注册和 autograd。'valid' 分支与数值 padding 路径不变。
   - 本地回归：tests/test_conv_same_padding.py，PPU-ZW810E（cuda dispatch key，
-    torch 2.11.0 + triton 3.6.0）22/22 通过：奇/偶/1x1 核、奇数输入尺寸、
-    int/元组/列表 stride 与 dilation、groups=2、bias 有无、fp32/bf16/fp16、
-    conv1d 元组 stride，以及 stride=2/(2,2)/(1,2) 在 'same' 模式下仍被拒绝
-    （与 torch 一致）。全部输出与原生 torch 逐元素比较。见
-    results/regression-postfix-2026-12-03.log。
+    torch 2.11.0 + triton 3.6.0）23/23 通过。oracle 在 flag_gems.enable() 之前
+    计算并保存，同权重同输入重跑后逐用例比较并输出形状与最大绝对误差：fp32 用例
+    （奇/偶核 k=2/k=4、非方形 7x9、dilation (2,2)/(3)、groups=2、bias 有无、
+    int/元组/列表 stride、conv1d）为 0.0（k=1 为 1.19e-7）；bf16/fp16 最大差异
+    为各自 dtype 的 1 ulp（1.56e-2 / 1.95e-3，累加顺序舍入），容差按 dtype 设为
+    2 ulp。stride=2/(2,2)/(1,2) 与 conv1d stride=2 在 'same' 模式下的拒绝行为
+    在原生与 flag_gems 两侧分别记录，保持一致。见
+    results/regression-postfix-2026-12-04.log。第一版回归脚本（2026-12-03）的
+    参照在 enable() 之后计算、两侧都经 flag_gems，不构成对照证据（PR19 审阅
+    意见）；旧日志原样保留并标记 superseded。
   - Caller 级 e2e：tests/test_conv_callers.py 用 AlignVisionConfig 随机初始化
     AlignVisionModel（即 kakaobrain/align-base 的视觉塔，无需下载权重），前向
     输出与原生 torch 相比 max_diff=5.78e-23。见 results/callers-postfix-2026-12-03.log。
@@ -96,7 +101,8 @@ notes:
 - 不支持 same+stride>1 是有意保留：torch 原生（nn.Conv2d 的 Python 检查和 C++
   convolution）同样拒绝，本修复不对齐 TF 语义、不引入无 GPU 基线可验证的新行为。
 - 已知既有局限（未改动，与本断言缺陷无关）：'same' 分支对偶数尺寸核的尾部裁剪
-  方向沿用原实现；修复后偶数核用例与原生 torch 一致（回归含 k=2 用例）。
+  方向沿用原实现；真实对照下偶数核用例（k=2 8x8、k=4 9x9）输出与原生 torch
+  完全一致（max_abs_err=0.0），回归已覆盖。
 - deployable=false、owner=null：未完成平台验收与维护者审核，不具备部署资格。
 - 普通 CI（无设备 runner）只做 flag-fixes validate、pytest 与本地 fix 脚本语法
   检查（compileall），不执行三个硬件脚本；语法检查通过不等于硬件验证通过。

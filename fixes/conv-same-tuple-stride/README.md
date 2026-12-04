@@ -49,17 +49,23 @@ torch baseline to match for TF-style strided 'same' behavior.
 ## Verification
 
 All on PPU-ZW810E (torch 2.11.0, triton 3.6.0), native torch as the oracle
-computed before `flag_gems.enable()`:
+computed and stored before `flag_gems.enable()`:
 
 | Script | Pre-fix | Post-fix |
 | --- | --- | --- |
 | `tests/repro_conv2d_same_stride.py` | exit 1, AssertionError (`results/repro-prefix-2026-12-03.log`) | exit 0, max_diff=0.0 (`results/repro-postfix-2026-12-03.log`) |
-| `tests/test_conv_same_padding.py` | — | 22/22 passed (`results/regression-postfix-2026-12-03.log`) |
+| `tests/test_conv_same_padding.py` | — | 23/23 passed (`results/regression-postfix-2026-12-04.log`) |
 | `tests/test_conv_callers.py` (AlignVisionModel forward) | — | exit 0, max_diff=5.78e-23 (`results/callers-postfix-2026-12-03.log`) |
 
-The regression covers odd/even/1x1 kernels, odd input sizes, int/tuple/list
-stride and dilation, groups, bias on/off, fp32/bf16/fp16, conv1d, and the
-parity requirement that stride=2 (or mixed (1,2)) with 'same' still raises.
+The regression compares every case against a pre-enable native reference on
+identical weights and inputs and reports per-case shape and max abs error:
+fp32 cases are 0.0 (k=1: 1.19e-7) — including even kernels k=2/k=4,
+non-square inputs, dilation 2/3 and groups; bf16/fp16 deviations are one
+ulp of the dtype (rounding order). Rejection parity is recorded on both
+sides: stride>1 with 'same' raises under native torch and still raises
+under flag_gems. The first regression revision (2026-12-03) compared
+flag_gems against itself after `enable()` — a reviewer finding on PR #19;
+that log is kept superseded in `results/` and is not parity evidence.
 
 ## Limits
 
