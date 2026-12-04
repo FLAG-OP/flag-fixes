@@ -1,0 +1,34 @@
+{
+  "fix": "mul-mixed-device",
+  "passed": true,
+  "scope": "declared commands only; does not promote catalog hardware status",
+  "target": "/opt/FlagGems",
+  "source_commit": "d5632196b1d573c070cb7660fb06ce179303cb11",
+  "source_dirty": false,
+  "results": [
+    {
+      "name": "mul-mixed-device-repro",
+      "level": "repro",
+      "argv": [
+        "/usr/local/bin/python3",
+        "/root/ff-obj/fixes/mul-mixed-device/tests/repro_mul_mixed_device.py"
+      ],
+      "returncode": 0,
+      "passed": true,
+      "stdout": "PASS cpu(1,8) * cuda(4,8) -> device=cuda:0\nPASS operator cpu * cuda -> device=cuda:0\nPASS operator cuda * cpu -> device=cuda:0\nPASS _select_device(cpu, cuda) = cuda:0\nrepro did not fire: mixed-device mul handled on the accelerator\n",
+      "stderr": "/opt/FlagGems/src/flag_gems/config.py:171: UserWarning: resolve_user_setting: no exclude ops found; returning empty list\n  warnings.warn(\n/usr/local/lib/python3.12/site-packages/torch/library.py:363: UserWarning: Warning only once for all operators,  other operators may also be overridden.\n  Overriding a previously registered kernel for the same operator and the same dispatch key\n  operator: aten::__ilshift__.Tensor(Tensor(a!) self, Tensor other) -> Tensor(a!)\n    registered at aten/src/ATen/RegisterSchema.cpp:6\n  dispatch key: CUDA\n  previous kernel: registered at aten/src/ATen/RegisterCPU_3.cpp:7150\n       new kernel: registered at /opt/FlagGems/src/flag_gems/__init__.py:63 (Triggered internally at ../aten/src/ATen/core/dispatch/OperatorEntry.cpp:208.)\n  self.m.impl(\nWARNING:root:Skipped registering operator: This is not allowed since there's already a kernel registered from python overriding ne_.Scalar's behavior for CUDA dispatch key and aten namespace.\nWARNING:root:Skipped registering operator: This is not allowed since there's already a kernel registered from python overriding ne_.Tensor's behavior for CUDA dispatch key and aten namespace.\nWARNING:root:Skipped registering operator: This is not allowed since there's already a kernel registered from python overriding unbind_copy.int's behavior for CUDA dispatch key and aten namespace.\nWARNING:flag_gems.flagtune.cost_model:FlagTune AUTO Cost Model disabled for operator flaggems/mul on all devices and variants in this process; failed identity=ModelIdentity(platform_key='thead-zw810e', op_id='flaggems/mul', variant='broadcast_2d', dtype_key='f32-f32-f32'); falling back to default tuning; phase=preload; reason=ModelSourceError: FlagTuneDependencyError: FlagTune model loading requires optional dependency 'xgboost' (failed to import 'xgboost'); install FlagTree with the 'flagtune' extra\n"
+    },
+    {
+      "name": "mul-mixed-device-boundary",
+      "level": "regression",
+      "argv": [
+        "/usr/local/bin/python3",
+        "/root/ff-obj/fixes/mul-mixed-device/tests/validate_mul_mixed_device.py"
+      ],
+      "returncode": 0,
+      "passed": true,
+      "stdout": "PASS cpu(1,8) * cuda(4,8) on cuda, values+device\nPASS cuda(4,8) * cpu(1,8) values+device\nPASS cpu 0-dim * cuda vs native\nPASS cuda * cpu 0-dim vs native\nPASS cpu * cpu stays cpu\nPASS number * cpu tensor vs native\nPASS cpu tensor * number vs native\nPASS mixed out= rejected (same as stock aten)\nPASS inplace cuda.mul_(cpu (1,8)) values+device\nPASS inplace cpu self + cuda other still errors\nPASS complex cpu * cuda vs native\nPASS int cpu * int cuda vs native\nPASS bool cpu * bool cuda vs native\nPASS fp16 cpu * fp16 cuda vs native\nPASS bf16 cpu * bf16 cuda vs native\nPASS cpu (1,1) * cuda (4,768) values+device\nALL OK\n",
+      "stderr": "/opt/FlagGems/src/flag_gems/config.py:171: UserWarning: resolve_user_setting: no exclude ops found; returning empty list\n  warnings.warn(\n/usr/local/lib/python3.12/site-packages/torch/library.py:363: UserWarning: Warning only once for all operators,  other operators may also be overridden.\n  Overriding a previously registered kernel for the same operator and the same dispatch key\n  operator: aten::__ilshift__.Tensor(Tensor(a!) self, Tensor other) -> Tensor(a!)\n    registered at aten/src/ATen/RegisterSchema.cpp:6\n  dispatch key: CUDA\n  previous kernel: registered at aten/src/ATen/RegisterCPU_3.cpp:7150\n       new kernel: registered at /opt/FlagGems/src/flag_gems/__init__.py:63 (Triggered internally at ../aten/src/ATen/core/dispatch/OperatorEntry.cpp:208.)\n  self.m.impl(\nWARNING:root:Skipped registering operator: This is not allowed since there's already a kernel registered from python overriding ne_.Scalar's behavior for CUDA dispatch key and aten namespace.\nWARNING:root:Skipped registering operator: This is not allowed since there's already a kernel registered from python overriding ne_.Tensor's behavior for CUDA dispatch key and aten namespace.\nWARNING:root:Skipped registering operator: This is not allowed since there's already a kernel registered from python overriding unbind_copy.int's behavior for CUDA dispatch key and aten namespace.\nWARNING:flag_gems.flagtune.cost_model:FlagTune AUTO Cost Model disabled for operator flaggems/mul on all devices and variants in this process; failed identity=ModelIdentity(platform_key='thead-zw810e', op_id='flaggems/mul', variant='broadcast_2d', dtype_key='f32-f32-f32'); falling back to default tuning; phase=preload; reason=ModelSourceError: FlagTuneDependencyError: FlagTune model loading requires optional dependency 'xgboost' (failed to import 'xgboost'); install FlagTree with the 'flagtune' extra\n"
+    }
+  ]
+}
