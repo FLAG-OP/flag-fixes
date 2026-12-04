@@ -68,6 +68,9 @@ def main():
         d["global_ranks"] = ranks
         json.dump(d, open(p43, "w"), indent=1)
         expect("ranks changed, archived metrics unchanged", Q.judge(work, CRIT, SEEDS, ["gemm", "gelu", "all"], "300")["overall"], "FAIL")
+        d["global_metrics"] = Q.metrics_from_ranks(ranks)
+        json.dump(d, open(p43, "w"), indent=1)
+        expect("ranks changed, metrics updated from ranks", Q.judge(work, CRIT, SEEDS, ["gemm", "gelu", "all"], "300")["overall"], "FAIL")
         shutil.copy(os.path.join(src, "s43_300_all.json"), work)
 
         shutil.copy(os.path.join(work, "s43_300_native.json"), os.path.join(work, "s43_300_all.json"))
