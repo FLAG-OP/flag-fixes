@@ -25,7 +25,7 @@
 修复前: ValueError: Pointer argument (at 0) cannot be accessed from Triton (cpu tensor?)
         -> transformers/modeling_attn_mask_utils.py:196 _expand_mask
         -> flag_gems/ops/sub.py:99 sub -> pointwise_dynamic -> triton ppu driver:660
-修复后: 与原生 torch 逐位一致（div/pow 为预存 1ulp 舍入差），三件套 22/22 通过
+修复后: 与原生 torch 逐位一致（div/pow 为预存 1ulp 舍入差），三件套 24/24 通过
 ```
 
 ## 问题是怎么回事
@@ -76,11 +76,11 @@ X.device.type == device`）是同类缺口，但属响亮失败且不在问题�
 | --- | --- | --- | --- |
 | `tests/repro_cpu_scalar.py` | repro | exit 1（sub/div/sub_ 三例 ValueError） | exit 0，与原生逐位一致 |
 | `tests/test_expand_mask_chain.py` | e2e 链路 | exit 1（transformers `_expand_mask` 同错） | exit 0，3 seed 逐位一致 |
-| `tests/test_pointwise_cpu_scalar.py` | regression | exit 1（14/22 失败） | exit 0（22/22） |
+| `tests/test_pointwise_cpu_scalar.py` | regression | exit 1（15/24 失败） | exit 0（24/24） |
 
 运行方式：`PYTHONPATH=<FlagGems 源码根>/src python3 tests/<script>`（需设备）。
 缺 flag_gems/transformers 或无设备退出码 2。上游官方回归：受影响面 26 个
-测试文件 6728 passed / 120 skipped，另 18 个文件 1125 passed / 73 skipped，
+pointwise 相关 42 个测试文件 7619 passed / 193 skipped（r3 轮，前轮 6728+1125），
 无失败（`results/flaggems-regression.log`）。
 
 ## 当前结论与证据入口

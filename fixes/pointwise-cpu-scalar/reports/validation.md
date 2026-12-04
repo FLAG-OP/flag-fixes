@@ -18,30 +18,49 @@
 | --- | --- | --- |
 | tests/repro_cpu_scalar.py | exit 1，3/3 FAIL，ValueError Pointer argument (at 0/1)（results/repro-baseline.log） | exit 0，3/3 PASS 与原生逐位一致（results/repro-fixed.log） |
 | tests/test_expand_mask_chain.py | exit 1，3/3 seed FAIL 同错（results/expandmask-baseline.log） | exit 0，3 seed 与原生逐位一致（results/expandmask-fixed.log） |
-| tests/test_pointwise_cpu_scalar.py | exit 1，14/22 FAIL（results/regression-baseline.log） | exit 0，22/22 PASS（results/regression-fixed.log） |
+| tests/test_pointwise_cpu_scalar.py | exit 1，15/24 FAIL（results/regression-baseline-r3.log） | exit 0，24/24 PASS（results/regression-fixed-r3.log） |
 
-回归 22 用例覆盖：sub/div/add/mul 的 CPU 标量在左/右、out= 变体、inplace
-（sub_/div_/mul_）、dtype 提升（int64/float16/bool 标量 × float 设备张量，
-含结果 dtype 一致）、rsub.Tensor、clamp/where/pow、CPU 0 维 requires_grad
-标量、非 0 维 CPU 张量保持报错边界。div/pow 按预存 1ulp 口径用
-rtol=1e-5/atol=1e-6 比较，其余逐位（torch.equal）。minimum 设备守卫缺口以
-NOTE 报告（AssertionError，预存）。
+回归 24 用例覆盖：sub/div/add/mul 的 CPU 标量在左/右、out= 变体、inplace
+（sub_/div_/mul_/add_）、dtype 提升（int64/float16/bool 标量 × float 设备
+张量，含结果 dtype 一致）、rsub.Tensor、clamp/where/pow、CPU 0 维
+requires_grad 标量、非 0 维 CPU 张量保持报错边界。div/pow 按预存 1ulp 口径
+用 rtol=1e-5/atol=1e-6 比较，其余逐位（torch.equal）。minimum 设备守卫缺口
+及 sub_/mul_/div_ 的 CPU 0 维 self 原地方向（预存响亮失败）以 NOTE 报告。
 
 ## FlagGems 官方回归（仅修复树运行）
 
-- 受影响面 26 个测试文件（sub/rsub/div/true_divide/add/mul/minimum/maximum/
-  clamp*/pow/eq/ne/ge/gt/le/lt/less/less_equal/subtract_/gt_scalar_/le_/lt_/
-  ne_）：**6728 passed / 120 skipped**。
-- 另 18 个 pointwise 相关文件（abs/exp/log/sqrt/reciprocal/sigmoid/tanh/
-  relu/silu/gelu/where_self_out/clamp_tensor/lerp/addcdiv/addcmul/add_relu/
-  rsub/subtract_）：**1125 passed / 73 skipped**。
-- 合并输出：results/flaggems-regression.log。
+- 首轮 26+18 个测试文件：**6728+1125 passed / 120+73 skipped**
+  （results/flaggems-regression.log）。
+- add_ 修正轮复跑 42 个 pointwise 相关测试文件（sub/rsub/div/divide/
+  true_divide/add/mul/minimum/maximum/clamp*/pow/eq/eq_/ne/ne_/ge/gt/
+  gt_scalar_/le/le_/lt/lt_/less/less_equal/subtract_/abs/exp/log/sqrt/
+  reciprocal/sigmoid/tanh/relu/silu/gelu/where_self_out/lerp/addcdiv/
+  addcmul/add_relu）：**7619 passed / 193 skipped，无失败**
+  （results/flaggems-regression-r3.log）。
 
 ## patch/快照一致性
 
 - `git apply --check`（基线）干净；`git apply --check --reverse`（修复树）干净。
 - patch 应用后两个文件 sha256 与 fix.yaml targets[].after_sha256 及 `src/`
-  快照一致（9528cfab…、f0383acd…）。
+  快照一致（9528cfab…、454a7168…）。
+
+## 审阅第二轮：add_ 原地写回修正（2026-12-04）
+
+- 原生实测（stock torch，同一 PPU 环境）：`CPU 0 维 self + 设备 0 维 other`
+  的原地 add_/sub_/mul_/div_ 全部抛 `RuntimeError: Expected all tensors to
+  be on the same device, ...`，self 保持原值；支持方向（设备 self + CPU 0 维
+  other）原地更新 self，out-of-place `cpu0 + dev` 在设备侧出结果。
+- 修正前 flag_gems add_ 把 self 搬到设备计算（out0=搬移副本），而
+  dispatcher 的 ADInplaceOrView 层对 `Tensor(a!)` 原地算子丢弃内核返回值、
+  返回原 self —— 调用方 CPU 张量静默不更新（回归已复现：成功返回、
+  `r is a`、值不变）。
+- 修正：add_ 对该组合抛出与原生同消息的 RuntimeError，self 不动；支持方向
+  与 out-of-place 不变。回归新增 `add_(cpu0, x_dev)` 严格用例（enable 前
+  采集原生行为，enable 后对比异常类型/报错语义/self 值）与 `add_(x, cpu0)`
+  支持方向用例；三件套 24 用例修复后全过、修复前 15 失败。
+- sub_/mul_/div_ 的 CPU 0 维 self 原地方向为预存响亮失败（Triton 指针
+  ValueError / NotImplementedError，self 不被改写，无静默错误），在回归
+  KNOWN_GAPS 报告并登记为后续独立条目，不混入本 patch。
 
 ## 审阅修正轮（2026-12-04）
 
@@ -59,6 +78,28 @@ NOTE 报告（AssertionError，预存）。
   cea980ec 通过，`flag-fixes validate` 在 CI 中完整跑通。
 - 本地 `flag-fixes verify pointwise-cpu-scalar`（目标为仅含本 patch 的
   FlagGems 0d95c2092 独立克隆）结果见 `results/verify-2026-12-04.json`。
+
+## 审阅第二轮：add_ 原地写回修正（2026-12-04）
+
+- 评审指出 add_ 在「A 为 CPU 0 维 self 且 B 在设备」时 `A = A.to(B.device)`
+  只重绑局部变量，`out0=A` 写入搬移副本，调用方 CPU 张量不更新；实测确认
+  dispatcher 的 ADInplaceOrView 层对 `Tensor(a!)` 原地算子丢弃内核返回值、
+  返回原 self，调用表现为静默成功但值不变。
+- 原生实测（stock torch，同一环境）：该组合的原地 add_/sub_/mul_/div_ 均
+  RuntimeError（Expected all tensors to be on the same device ...），self
+  保持原值；支持方向（设备 self + CPU 0 维 other）原地更新 self，
+  out-of-place `cpu0 + dev` 在设备侧出结果。
+- 修正：add_ 对该组合抛出与原生同消息的 RuntimeError，self 不动；支持方向
+  与 out-of-place 不变。回归扩至 24 用例（新增 `add_(cpu0, x_dev)` 严格对齐
+  —— enable 前采集原生行为、enable 后对比异常类型/报错语义/self 值 ——
+  及 `add_(x, cpu0)` 支持方向），`results/*-r3.log` 成对记录：baseline
+  exit 1（15 FAIL，add_ 为指针崩溃 ≠ 原生 RuntimeError）/ fixed exit 0
+  （24 PASS）。官方回归 42 文件 7619 passed / 193 skipped
+  （results/flaggems-regression-r3.log）。verify 结果
+  results/verify-2026-12-04-r3.json（passed=true，三条命令 rc=0）。
+- sub_/mul_/div_ 的 CPU 0 维 self 原地方向为预存响亮失败（指针
+  ValueError / NotImplementedError，self 不被改写、无静默错误），回归
+  KNOWN_GAPS 报告，登记为后续独立条目，不混入本 patch。
 
 ## 未完成事项（不作为通过记录）
 

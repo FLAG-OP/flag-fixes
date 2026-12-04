@@ -16,7 +16,7 @@ target:
   baseline_commit: 0d95c20928ae2002d7d51f6d2df3307eb11bd8a3
 patches:
 - path: patches/pointwise-cpu-scalar.patch
-  sha256: 24d1b4c52210880011e13d998019aab14071bb2324a4a559c6098c31f6b1677d
+  sha256: aeeef3f8fe9be760f503d6f4a56733153841b62d3112ef48a2df9e8301e2bc5f
 targets:
 - path: src/flag_gems/utils/pointwise_dynamic.py
   before_sha256: e2c630c9f0f4dc10885a997513a1a9ddbf9b46e88ebf00a81cac3335ada2939f
@@ -24,7 +24,7 @@ targets:
   after_source: src/flag_gems/utils/pointwise_dynamic.py
 - path: src/flag_gems/ops/add.py
   before_sha256: fb8c3c3b146e209e8ec330a18e4fbe83fa345fed94f659dfa294e4f287dc2bb9
-  after_sha256: f0383acd4c379f650ca956f8b83db05da06a54087bba1137b721a8667213f4c2
+  after_sha256: 454a71685d989a3c0531c2e854b43cf3464adc6ab52a3b61d8197ad6babd34f4
   after_source: src/flag_gems/ops/add.py
 backends:
 - cuda
@@ -50,9 +50,11 @@ validation:
     非 CPU tensor 操作数混合时，把 CPU 0 维标量搬到非 CPU 侧设备（等价于已
     验证的 0 维设备张量成功路径），一次覆盖所有 pointwise_dynamic 算子
     （sub/sub_/rsub/div/div_/true_divide/pow/clamp/where 等）；(2) ops/add.py
-    的 add()/add_() 原有 `B.to(A.device)` 在 A 为 CPU 0 维标量时把设备张量
-    拉回主机、反而抵消基础设施规则，改为该情形下把 A 搬到 B 的设备，其余
-    设备不匹配行为不变。
+    的 add() 原有 `B.to(A.device)` 在 A 为 CPU 0 维标量时把设备张量拉回
+    主机、反而抵消基础设施规则，改为该情形下把 A 搬到 B 的设备，其余设备
+    不匹配行为不变；(3) add_() 对「CPU 0 维 self + 设备 other」不再搬移
+    self，而是抛出与原生一致的 RuntimeError（原生 TensorIterator 同设备
+    检查拒绝该组合，self 保持原值）。
   - |-
     边界：只搬 0 维 CPU tensor（与原生 cpu-scalar 规则一致）；非 0 维 CPU
     张量混合设备仍按原行为报错，不静默搬移；全 CPU 输入不进 flag_gems
@@ -71,22 +73,32 @@ validation:
     修复后退出码 0（results/expandmask-fixed.log）。未加载 splade-mini 权重
     （HF 限流），链路级验证不等价于容器 xbench e2e。
   - |-
-    回归：tests/test_pointwise_cpu_scalar.py 22 用例（位置矩阵左右/inplace/
+    回归：tests/test_pointwise_cpu_scalar.py 24 用例（位置矩阵左右/inplace/
     out、dtype 提升 int64/float16/bool、requires_grad 标量、非 0 维报错边界、
-    与原生对齐），修复前 14/22 失败（results/regression-baseline.log），修复后
-    22/22 通过（results/regression-fixed.log）。div/pow 与原生存在 1ulp 级
-    舍入差（预存），用例按 rtol=1e-5 容差比较，其余逐位比较。
+    与原生对齐；含 add_ 对 CPU 0 维 self 的原生拒绝对齐），修复前 15/24
+    失败（results/regression-baseline-r3.log），修复后 24/24 通过
+    （results/regression-fixed-r3.log）。div/pow 与原生存在 1ulp 级舍入差
+    （预存），用例按 rtol=1e-5 容差比较，其余逐位比较。
   - |-
-    上游回归：修复后 FlagGems 自带测试 test_sub/test_rsub/test_div/
-    test_true_divide/test_add/test_mul/test_minimum/test_maximum/test_clamp*/
-    test_pow/test_eq/test_ne/test_ge/test_gt/test_le/test_lt/test_less/
-    test_less_equal/test_subtract_/test_gt_scalar_/test_le_/test_lt_/test_ne_
-    共 6728 passed / 120 skipped；另 test_abs/test_exp/test_log/test_sqrt/
-    test_reciprocal/test_sigmoid/test_tanh/test_relu/test_silu/test_gelu/
-    test_where_self_out/test_clamp_tensor/test_lerp/test_addcdiv/test_addcmul/
-    test_add_relu 等 1125 passed / 73 skipped。无失败
-    （results/flaggems-regression.log）。修复前对照仅用于三件套，全套官方
-    回归只在修复树运行一次。
+    审阅第二轮（add_ 原地修正）：原生实测「CPU 0 维 self + 设备 0 维
+    other」的原地 add_/sub_/mul_/div_ 均抛 RuntimeError（Expected all
+    tensors to be on the same device ...）且 self 保持原值；修正前 flag_gems
+    的 add_ 把 self 搬到设备计算，而 dispatcher 的 ADInplaceOrView 层对
+    Tensor(a!) 原地算子丢弃内核返回值、返回原 self，调用方 CPU 张量静默
+    不更新。修正后 add_ 与原生一致拒绝（回归用例对比 enable 前采集的原生
+    行为：同异常类型、同语义报错、self 不变）；设备 self + CPU 0 维 other
+    的支持方向与 out-of-place add 不受影响。sub_/mul_/div_ 的同方向为预存
+    响亮失败（指针报错，self 不被改写），在 KNOWN_GAPS 报告，登记为后续
+    独立条目。
+  - |-
+    上游回归：修复后 FlagGems 自带测试 42 个 pointwise 相关测试文件
+    （sub/rsub/div/divide/true_divide/add/mul/minimum/maximum/clamp*/
+    pow/eq/eq_/ne/ne_/ge/gt/gt_scalar_/le/le_/lt/lt_/less/less_equal/
+    subtract_/abs/exp/log/sqrt/reciprocal/sigmoid/tanh/relu/silu/gelu/
+    where_self_out/lerp/addcdiv/addcmul/add_relu）共
+    7619 passed / 193 skipped，无失败（results/flaggems-regression-r3.log，
+    前轮 6728+1125 见 results/flaggems-regression.log）。修复前对照仅用于
+    三件套，全套官方回归只在修复树运行。
   - |-
     基线与一致性：FlagGems 0d95c20928ae2002d7d51f6d2df3307eb11bd8a3
     （git describe v5.4.0-2-g0d95c2092）；patch sha256 与 targets 前后 sha256

@@ -1,0 +1,42 @@
+/tmp/opencode/fix21/FlagGems/src/flag_gems/config.py:171: UserWarning: resolve_user_setting: no exclude ops found; returning empty list
+  warnings.warn(
+/usr/local/lib/python3.12/site-packages/torch/library.py:363: UserWarning: Warning only once for all operators,  other operators may also be overridden.
+  Overriding a previously registered kernel for the same operator and the same dispatch key
+  operator: aten::__ilshift__.Tensor(Tensor(a!) self, Tensor other) -> Tensor(a!)
+    registered at aten/src/ATen/RegisterSchema.cpp:6
+  dispatch key: CUDA
+  previous kernel: registered at aten/src/ATen/RegisterCPU_3.cpp:7150
+       new kernel: registered at /tmp/opencode/fix21/FlagGems/src/flag_gems/__init__.py:63 (Triggered internally at ../aten/src/ATen/core/dispatch/OperatorEntry.cpp:208.)
+  self.m.impl(
+WARNING:root:Skipped registering operator: This is not allowed since there's already a kernel registered from python overriding ne_.Scalar's behavior for CUDA dispatch key and aten namespace.
+WARNING:root:Skipped registering operator: This is not allowed since there's already a kernel registered from python overriding ne_.Tensor's behavior for CUDA dispatch key and aten namespace.
+WARNING:root:Skipped registering operator: This is not allowed since there's already a kernel registered from python overriding unbind_copy.int's behavior for CUDA dispatch key and aten namespace.
+PASS: sub(cpu0, x)
+PASS: sub(x, cpu0)
+PASS: sub(cpu0, x, out=)
+PASS: sub_(x, cpu0)
+PASS: sub cpu int64 scalar
+PASS: sub cpu float16 scalar
+PASS: mul cpu bool scalar
+PASS: rsub(cpu0.__rsub__ x)
+PASS: div(cpu0, x)
+PASS: div(x, cpu0)
+PASS: div_(x, cpu0)
+PASS: div(cpu0, x, out=)
+PASS: true_divide(cpu0, x)
+PASS: add(cpu0, x)
+PASS: add_(x, cpu0)
+PASS: mul(cpu0, x)
+PASS: mul(x, cpu0)
+PASS: mul_(x, cpu0)
+PASS: clamp(x, cpu0_min, cpu0_max)
+PASS: where(cpu0_cond, x, y)
+PASS: pow(x, cpu0)
+NOTE: minimum(x_dev, cpu0) known gap still present: AssertionError
+NOTE: sub_(cpu0, x_dev0) known gap still present: ValueError
+NOTE: mul_(cpu0, x_dev0) known gap still present: NotImplementedError
+NOTE: div_(cpu0, x_dev0) known gap still present: ValueError
+PASS: add_(cpu0, x_dev) (matches native RuntimeError)
+PASS: sub cpu0 requires_grad
+PASS: non-0dim CPU tensor raises (expected error path)
+PASS: 24/24 cases

@@ -44,8 +44,14 @@ FLAG_GEMS_SET_DEFAULT_DEVICE=1 → Success（规避生效，算子未修）
   设备（`item.to(target_device)`，0 维张量成本可忽略）。位于类型提升、输出
   分配与 fast-path 判定之前，因此输出设备、promotion、kernel 指针全部一致。
   非 0 维 CPU 张量不搬：原生对该输入本就报设备错误，保持响亮失败。
-- `ops/add.py::add/add_`：混合设备且 A 为 CPU 0 维时改为 `A.to(B.device)`；
-  其余（含非 0 维、cpu↔cpu 以外的设备号差异）保持原 `B.to(A.device)`。
+- `ops/add.py::add`：混合设备且 A 为 CPU 0 维时改为 `A.to(B.device)`；其余
+  （含非 0 维、cpu↔cpu 以外的设备号差异）保持原 `B.to(A.device)`。
+- `ops/add.py::add_`（审阅第二轮新增）：对「A 为 CPU 0 维 self 且 B 在设备」
+  不再搬移 self，改为抛出与原生一致的 RuntimeError。原因：原生 TensorIterator
+  同设备检查拒绝该组合；且 dispatcher 的 ADInplaceOrView 层对 `Tensor(a!)`
+  原地算子丢弃内核返回值、返回原 self —— 把 self 搬到设备计算（out0=搬移
+  副本）会静默丢写，调用方 CPU 张量不更新（已实测复现）。原地语义下该组合
+  唯一正确的行为是与原生一致响亮失败。
 
 覆盖：所有 pointwise_dynamic 算子（无自带调和逻辑的 sub/sub_/rsub/div/
 div_/true_divide/pow/clamp/where/... 全部生效）+ add/add_。纯设备路径只新增
@@ -58,6 +64,10 @@ div_/true_divide/pow/clamp/where/... 全部生效）+ add/add_。纯设备路径
   标量输入下响亮失败（AssertionError），不在 problem21 链路上。这类守卫
   分布在十余个文件（含 upsample 族），统一按同一规则处理属独立条目；
   `tests/test_pointwise_cpu_scalar.py` 以 NOTE 报告现状、不判失败。
+- **不入本 patch（审阅第二轮登记）**：sub_/mul_/div_ 的「CPU 0 维 self +
+  设备 other」原地方向仍响亮失败（Triton 指针 ValueError / NotImplementedError，
+  self 不被改写、无静默错误），但异常类型与原生的同设备 RuntimeError 不同；
+  如需统一可按 add_ 同一规则在后续条目处理。
 - **预存舍入差**：flag_gems 的 div/pow 与原生存在 1ulp 级浮点舍入差
   （回归用例中实测 24 元素差 2 个 1ulp），与本修复无关，按容差比较。
 - **直接调用 kernel 不等于 dispatch 层通过**：三件套全部走 torch dispatch

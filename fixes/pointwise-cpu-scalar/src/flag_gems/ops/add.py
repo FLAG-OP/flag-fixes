@@ -123,13 +123,19 @@ def add_(A, B, *, alpha=1):
     logger.debug("GEMS ADD_")
     if isinstance(A, torch.Tensor) and isinstance(B, torch.Tensor):
         if B.device != A.device:
-            # Native torch treats a 0-dim CPU tensor operand like a scalar
-            # and computes on the device; do not pull device operands back
-            # to the host in that case.
+            # Native torch refuses in-place ops whose self is a CPU tensor
+            # while another operand is on the device (TensorIterator
+            # same-device check), and leaves the caller's self untouched.
+            # Match that instead of moving self: for `Tensor(a!)` ops the
+            # dispatcher layer (ADInplaceOrView) returns the original self
+            # and discards the kernel result, so writing into a moved copy
+            # would silently drop the in-place update.
             if A.is_cpu and A.ndim == 0:
-                A = A.to(B.device)
-            else:
-                B = B.to(A.device)
+                raise RuntimeError(
+                    "Expected all tensors to be on the same device, but "
+                    f"found at least two devices, {B.device} and cpu!"
+                )
+            B = B.to(A.device)
         return add_func(A, B, alpha, out0=A)
     elif isinstance(A, torch.Tensor):
         return add_func_tensor_scalar(A, B, alpha, out0=A)
