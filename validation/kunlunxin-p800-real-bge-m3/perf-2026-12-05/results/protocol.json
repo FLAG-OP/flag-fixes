@@ -1,0 +1,20 @@
+{
+ "single_card": {
+  "script": "scripts/perf_step_bench.py",
+  "warmup_steps": 6,
+  "measured_steps": 6,
+  "reset_loader_after_warmup": true,
+  "fresh_cache_per_run": true,
+  "flaggems_path": "/workspace/FlagGems-fixed/src",
+  "note": "--flaggems-root only feeds source_hashes; PYTHONPATH selects the imported flag_gems"
+ },
+ "three_card": {
+  "script": "scripts/fsdp2_profile_step.py",
+  "world_size": 3,
+  "warmup_steps": 6,
+  "measured_steps": 6,
+  "reset_loader_after_warmup": true,
+  "fresh_cache_per_run": true,
+  "note": "--reset-loader restarts the train loader after warmup so measured steps reuse warmed shapes"
+ }
+}

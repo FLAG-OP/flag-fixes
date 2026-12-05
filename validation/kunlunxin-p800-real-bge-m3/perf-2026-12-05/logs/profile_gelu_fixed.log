@@ -1,0 +1,19 @@
+XCCL /root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch_xmlir/libbkcl.so loaded
+[35mSYMBOL_REWRITE [0m[32mtorch success[0m
+/root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch/library.py:364: UserWarning: Warning only once for all operators,  other operators may also be overridden.
+  Overriding a previously registered kernel for the same operator and the same dispatch key
+  operator: aten::gelu_backward(Tensor grad_output, Tensor self, *, str approximate="none") -> Tensor
+    registered at /pytorch/build/aten/src/ATen/RegisterSchema.cpp:6
+  dispatch key: CUDA
+  previous kernel: registered at /pytorch/aten/src/ATen/functorch/BatchRulesBinaryOps.cpp:352
+       new kernel: registered at /workspace/FlagGems-fixed/src/flag_gems/__init__.py:20 (Triggered internally at /pytorch/aten/src/ATen/core/dispatch/OperatorEntry.cpp:218.)
+  self.m.impl(
+[flaggems] enabled vendor=kunlunxin version=5.0.0 mode=include ops=['gelu', 'gelu_backward'] (FLAGGEMS_CACHE_DIR=/tmp/opencode/perf-profile/gelu_fixed/flaggems, TRITON_CACHE_DIR=/tmp/opencode/perf-profile/gelu_fixed/triton, TORCH_EXTENSIONS_DIR=/tmp/opencode/perf-profile/gelu_fixed/ext)
+`torch_dtype` is deprecated! Use `dtype` instead!
+prewarm 0: 45829.9 ms
+prewarm 1: 43415.9 ms
+prewarm 2: 42199.4 ms
+prewarm 3: 26430.3 ms
+prewarm 4: 29224.9 ms
+prewarm 5: 15812.2 ms
+gelu_fixed: wall 2742.4 ms device 1943.1 ms cpu 2715.7 ms calls 476675 fused=False gems=True -> results-clean/perf-2026-12-05/profile/gelu_fixed.json
