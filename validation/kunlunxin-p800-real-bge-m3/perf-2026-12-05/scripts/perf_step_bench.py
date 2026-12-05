@@ -19,7 +19,7 @@ def pct(values, q):
 
 
 def main():
-    from bge_numerics_common import build, env_snapshot, optimizer_impl, setup, source_hashes
+    from bge_numerics_common import build, env_snapshot, flaggems_actual, optimizer_impl, setup, source_hashes
     from flagscale.train.losses.retrieval import loss_for_batch
     from flagscale.train.train_retrieval import autocast_context
 
@@ -90,7 +90,8 @@ def main():
               "losses": losses, "optimizer_impl": optimizer_impl(optimizer),
               "gems_enabled": bool(gems), "flaggems_include": a.flaggems_include,
               "env_snapshot": env_snapshot(),
-              "source_hashes": source_hashes(a.flagscale_root, a.flaggems_root)}
+              "source_hashes": source_hashes(a.flagscale_root, a.flaggems_root),
+              "flaggems_actual": flaggems_actual()}
     os.makedirs(a.out, exist_ok=True)
     path = os.path.join(a.out, f"{a.label}.json")
     json.dump(result, open(path, "w"), indent=1)

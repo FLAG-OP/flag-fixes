@@ -27,7 +27,7 @@ def rows_from(prof, group_by_shape=False):
 
 
 def main():
-    from bge_numerics_common import build, env_snapshot, optimizer_impl, setup
+    from bge_numerics_common import build, env_snapshot, flaggems_actual, optimizer_impl, setup
     from flagscale.train.losses.retrieval import loss_for_batch
     from flagscale.train.train_retrieval import autocast_context
     ap = argparse.ArgumentParser()
@@ -78,6 +78,7 @@ def main():
     out = {"label": a.label, "wall_ms": round(wall, 1), "gems": bool(gems),
            "flaggems_include": a.flaggems_include, "prewarm_ms": [round(x, 1) for x in prewarm_ms],
            "optimizer_impl": optimizer_impl(opt), "env_snapshot": env_snapshot(),
+           "flaggems_actual": flaggems_actual(),
            "device_us_total": round(sum(r["device_us"] for r in rows), 1),
            "cpu_us_total": round(sum(r["cpu_us"] for r in rows), 1),
            "kernel_calls": sum(r["calls"] for r in rows),

@@ -74,6 +74,13 @@ canonical 的 `ablation_configs.sh` 对 `config_gelu` / `config_all` 的定义�
 `PYTHONPATH=$FS:$FG`（`FG=/workspace/FlagGems-fixed/src`），初版 perf runner
 没有照这个定义设置。corrected runner 已改为显式把 fixed 树放在 `PYTHONPATH`。
 
+- **元数据陷阱**：初版 stock JSON 的 `source_hashes.flaggems_gelu` 也是 fixed 哈希
+  （`e9c72e...`），因为 runner 把 `--flaggems-root` 指向了 fixed；这个字段只记录
+  “请求的”树，**不证明 import**。实际 import 以
+  `results/flaggems_import_provenance.json` 里的 `registered at` 为准：stock 是
+  `site-packages/flag_gems`，fixed 是 `/workspace/FlagGems-fixed/src/flag_gems`。
+  corrected 脚本已新增 `flaggems_actual` 字段，直接记录真实 import 路径。
+
 ## 2. 修正后的单卡完整 step（3 次独立运行）
 
 每个配置 3 个独立进程，每次 fresh `TRITON_CACHE_DIR` / `FLAGGEMS_CACHE_DIR` /

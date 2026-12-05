@@ -83,6 +83,23 @@ def sha256_file(path) -> str:
     return h.hexdigest()
 
 
+def flaggems_actual() -> dict:
+    """Record the flag_gems module that Python actually imported.
+
+    ``--flaggems-root`` only feeds ``source_hashes``; it does not change
+    ``sys.path``.  This function closes that gap so a result file cannot claim
+    the fixed tree while the process imported site-packages (or vice versa).
+    """
+    try:
+        import flag_gems
+    except Exception:
+        return {}
+    path = os.path.realpath(flag_gems.__file__)
+    gelu = os.path.join(os.path.dirname(path), "runtime/backend/_kunlunxin/ops/gelu.py")
+    return {"module": path,
+            "gelu_sha256": sha256_file(gelu) if os.path.exists(gelu) else None}
+
+
 def source_hashes(flagscale_root: str, flaggems_root: str | None) -> dict:
     files = ["flagscale/train/train_retrieval.py", "flagscale/train/utils/flaggems.py",
              "flagscale/train/losses/retrieval.py", "flagscale/train/datasets/retrieval.py",
