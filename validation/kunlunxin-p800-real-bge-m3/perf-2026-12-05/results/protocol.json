@@ -16,5 +16,27 @@
   "reset_loader_after_warmup": true,
   "fresh_cache_per_run": true,
   "note": "--reset-loader restarts the train loader after warmup so measured steps reuse warmed shapes"
+ },
+ "runner_failure_propagation": {
+  "clear_before_run": true,
+  "fresh_mtime_check": true,
+  "non_zero_on_any_failure": true,
+  "batch_isolation": "BATCH env var; target run dir/file removed before each run",
+  "acceptance": "scripts/test_runner_failure.sh (logs/runner_failure_test.log)"
+ },
+ "aggregation": {
+  "single_card": {
+   "total_samples": 720,
+   "throughput": "720 / total measured wall",
+   "p50_p95": "all 18 measured step walls"
+  },
+  "three_card_fsdp2": {
+   "total_samples": 2160,
+   "step_wall": "max over the three ranks",
+   "throughput": "2160 / total max-rank wall (each distributed step counted once)",
+   "p50_p95": "all 18 max-rank step walls"
+  },
+  "headline": "median of the three per-run medians",
+  "missing_data": "perf_summarize.py exits non-zero on a missing run/rank/step"
  }
 }

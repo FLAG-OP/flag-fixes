@@ -13,8 +13,8 @@
 >   6 步稳定在 4.53–4.77 s。
 >
 > **修正后的结论**：final `all`（fixed FlagGems GELU + FAST GEMM + fused AdamW）
-> 单卡 **2431.5 ms vs native 2653.9 ms（-8.4% 时间，+9.2% 吞吐）**；
-> 三卡 **4809.1 ms vs native 4827.2 ms（-0.4% 时间，-0.7% 吞吐，中性）**。
+> 单卡 **2431.5 ms vs native 2653.9 ms（-8.4% 时间，+10.9% 整窗口吞吐）**；
+> 三卡 **4809.1 ms vs native 4828.5 ms（-0.4% 时间，约 -0.05% 整窗口吞吐，中性）**。
 > 严格数值判据仍 FAIL，quality-v1 点估计 PASS。Issue #9 保持 open。
 
 ## 1. 单卡 kernel 归因：为什么 stock FlagGems 会 +130.7%
@@ -88,17 +88,19 @@ canonical 的 `ablation_configs.sh` 对 `config_gelu` / `config_all` 的定义�
 steps；完整 step 含 4 个 micro-batch 的前向/反向、clip、`optimizer.step()` 和
 `torch.cuda.synchronize()`；无 profiler。
 
-| 配置 | 三次 median (ms) | 汇总 median | p95 | samples/s | 时间 vs native | 吞吐 vs native | fused AdamW |
+| 配置 | 三次 median (ms) | 汇总 median | p95 | 整窗口 samples/s | 时间 vs native | 整窗口吞吐 vs native | fused AdamW |
 |---|---|---:|---:|---:|---:|---:|---|
-| native | 2648.8 / 2664.3 / 2653.9 | 2653.9 | 2898.4 | 15.07 | — | — | no |
-| gemm | 2623.3 / 2612.8 / 2618.5 | 2618.5 | 2843.7 | 15.28 | -1.3% | +1.4% | no |
-| glue | 2564.1 / 2577.9 / 2580.9 | 2577.9 | 2902.0 | 15.52 | -2.9% | +3.0% | no |
-| opt | 2648.7 / 2635.1 / 2637.4 | 2637.4 | 2890.1 | 15.17 | -0.6% | +0.7% | yes |
-| gelu_fixed | 2425.5 / 2483.5 / 2478.1 | 2478.1 | 2601.0 | 16.14 | **-6.6%** | **+7.1%** | no |
-| **all_fixed (final)** | **2383.7 / 2431.5 / 2433.3** | **2431.5** | **2539.6** | **16.45** | **-8.4%** | **+9.2%** | **yes** |
+| native | 2648.8 / 2664.3 / 2653.9 | 2653.9 | 2898.4 | 14.99 | — | — | no |
+| gemm | 2623.3 / 2612.8 / 2618.5 | 2618.5 | 2843.7 | 15.23 | -1.3% | +1.6% | no |
+| glue | 2564.1 / 2577.9 / 2580.9 | 2577.9 | 2902.0 | 15.29 | -2.9% | +1.9% | no |
+| opt | 2648.7 / 2635.1 / 2637.4 | 2637.4 | 2890.1 | 15.10 | -0.6% | +0.7% | yes |
+| gelu_fixed | 2425.5 / 2483.5 / 2478.1 | 2478.1 | 2601.0 | 16.40 | **-6.6%** | **+9.4%** | no |
+| **all_fixed (final)** | **2383.7 / 2431.5 / 2433.3** | **2431.5** | **2539.6** | **16.63** | **-8.4%** | **+10.9%** | **yes** |
 
 - `all_fixed` 相对 `gelu_fixed` 再省 1.9%：FAST GEMM（-1.3%）+ fused AdamW（-0.6%）
-  的小收益叠加。
+  的小收益叠加；整窗口吞吐 16.40 → 16.63（+1.4%）。
+- `samples/s` 是**整窗口**口径：3 次 × 6 个 measured steps × 40 samples = 720 samples，
+  除以 18 个 step 的总 wall；不是中位步折算。
 - 三次运行波动：native 2648.8–2664.3 ms（0.6%）；`all_fixed`
   2383.7–2433.3 ms（2.1%）。-8.4% 的收益大于运行间波动。
 - cold step：fixed GELU 仍约 45–47 s（每个新 shape 的 Triton 编译/首次执行）。
@@ -107,10 +109,10 @@ steps；完整 step 含 4 个 micro-batch 的前向/反向、clip、`optimizer.s
 
 ### 2.1 初版 stock 结果（保留作为 harness 错误证据，不是 final 配置）
 
-| 配置 | 三次 median (ms) | 汇总 median | samples/s | 时间 vs native | 说明 |
+| 配置 | 三次 median (ms) | 汇总 median | 整窗口 samples/s | 时间 vs native | 说明 |
 |---|---|---:|---:|---:|---|
-| gelu (stock) | 6073.7 / 6179.4 / 6082.6 | 6082.6 | 6.58 | +129.2% | 加载了 site-packages stock |
-| all (stock) | 6344.8 / 6088.9 / 6122.4 | 6122.4 | 6.53 | +130.7% | 加载了 site-packages stock |
+| gelu (stock) | 6073.7 / 6179.4 / 6082.6 | 6082.6 | 6.41 | +129.2% | 加载了 site-packages stock |
+| all (stock) | 6344.8 / 6088.9 / 6122.4 | 6122.4 | 6.37 | +130.7% | 加载了 site-packages stock |
 
 这两行**不能**用来评价 final 配置；它们量化的是 stock `pow` backward 的代价。
 
@@ -121,15 +123,17 @@ steps；完整 step 含 4 个 micro-batch 的前向/反向、clip、`optimizer.s
 steps。`--reset-loader` 是本轮新增的修正：warmup 已经覆盖 batches 0–23 的全部
 shape，measured 必须复用这些 shape，不能继续消费 batches 24–47 触发新的 JIT。
 
-| 配置 | 三次 median (ms) | 汇总 median | p95 | samples/s | 时间 vs native | 吞吐 vs native | fused AdamW |
+| 配置 | 三次 median (ms) | 汇总 median | p95 | 整窗口 samples/s | 时间 vs native | 整窗口吞吐 vs native | fused AdamW |
 |---|---|---:|---:|---:|---:|---:|---|
-| native_reset | 5335.2 / 4659.8 / 4827.2 | 4827.2 | 5494.3 | 24.37 | — | — | no |
-| **all_reset (final)** | **5411.7 / 4706.2 / 4809.1** | **4809.1** | **5444.1** | **24.21** | **-0.4%** | **-0.7%** | no（DTensor guard） |
+| native_reset | 5335.4 / 4661.1 / 4828.5 | 4828.5 | 5494.3 | 24.22 | — | — | no |
+| **all_reset (final)** | **5412.2 / 4706.1 / 4809.1** | **4809.1** | **5445.5** | **24.21** | **-0.4%** | **约 -0.05%** | no（DTensor guard） |
 
 - 配对差异（同一轮的 all vs native）：`+1.4% / +1.0% / -0.4%`，中位数 **+1.0%**；
   汇总 median 差 -0.4%。两个方向都有，差异小于运行间波动，结论是**中性**：
   没有 +463.7% 的回退，也没有可宣称的多卡收益。
-- 三次运行波动很大：native 4659.8–5335.2 ms（约 14%），all 4706.2–5411.7 ms
+- 整窗口吞吐 24.224 → 24.213 samples/s（约 -0.05%）；每个 distributed step 只计
+  一次 120 global samples，步 wall 取三个 rank 的最大值。
+- 三次运行波动很大：native 4661.1–5335.4 ms（约 14%），all 4706.1–5412.2 ms
   （约 15%）。同一轮的 native/all 差异（≤1.4%）远小于轮间波动，所以只能用
   配对比较，不能拿不同轮的绝对值比。
 - 三卡 `all` 的 fused AdamW 仍因 DTensor guard 未启用；`all_reset` 的
@@ -167,14 +171,43 @@ Triton/FAST kernel，这些编译发生在**计时区间内**；native 用厂商
   单卡完整 step 上是 -6.6%（gelu_fixed）/-8.4%（all_fixed）；三卡被 FSDP2/PCIe
   XCCL 摊薄到中性。
 
+### 4.1 quality-v1 证据复用（PR #17）
+
+本轮 `all_fixed` 与 PR #17 的 300 步 `all` 是同一组 kernel/优化器配置：
+
+| 项 | PR #17 `all` | 本轮 `all_fixed` |
+|---|---|---|
+| FlagScale `train_retrieval.py` | `7444a914…` | `7444a914…` |
+| `flagscale/train/utils/flaggems.py` | `725d26f9…` | `725d26f9…` |
+| fixed GELU source | `e9c72e11…` | `e9c72e11…` |
+| `FLAGGEMS_INCLUDE` | `gelu,gelu_backward` | `gelu,gelu_backward` |
+| `XMLIR_MATMUL_FAST_MODE/TUNE` | `1 / 1` | `1 / 1` |
+| `FLAGSCALE_ADAMW_FUSED` | `auto → fused=True` | `auto → fused=True`（单卡） |
+
+- PR #17 的 quality-v1 是 **300 步 × 3 seed、9 组点估计全部 PASS**；严格逐步数值
+  轨迹仍 **FAIL**。判据 owner-approved（2026-12-04），证据：
+  [quality_verdict.json](https://github.com/FLAG-OP/flag-fixes/blob/main/validation/kunlunxin-p800-real-bge-m3/results/numerics-2026-12-03-quality-300step/quality_verdict.json)、
+  [PR #17](https://github.com/FLAG-OP/flag-fixes/pull/17)、
+  [round-2026-12-02/README.md](https://github.com/FLAG-OP/flag-fixes/blob/main/validation/kunlunxin-p800-real-bge-m3/round-2026-12-02/README.md)。
+- 质量实验使用 `bge_m3.yaml` 的 cosine schedule + 200 warmup steps；性能窗口用固定
+  学习率（不建 scheduler），只测 step 成本。两者共享模型/数据/loss/optimizer 配置，
+  差异只在 schedule/eval/checkpoint 这些不测的环节。
+- 三卡 `all_reset` 的 fused AdamW 因 DTensor guard 为 `false`，因此上面的质量证据
+  只对应单卡 `all_fixed`；三卡只报告性能，不外推质量。
+- 计时程序复用 trainer 的 `init_distributed`、`build_retrieval_model`、
+  `build_split_loaders`、`loss_for_batch`/`embedding_loss`、`build_optimizer`、
+  `autocast_context` 和（三卡）`parallel.apply_fsdp2`；它不跑 `train_retrieval.py`
+  的 main loop。因此这是**等价训练路径的 step-level benchmark**，不是端到端
+  trainer 跑分。
+
 ## 5. 结论与建议
 
 1. **撤回**初版“final `all` 没有收益、显著回退”的结论。两个回退数分别是
    stock-vs-fixed FlagGems 和 no-reset-JIT 的 harness 错误。
 2. final `all`（fixed FlagGems GELU + FAST GEMM + fused AdamW）在单卡是明确的
-   小收益：**-8.4% 时间 / +9.2% 吞吐**（3 次独立运行）。
-3. 三卡 FSDP2 是**中性**：-0.4% 时间 / -0.7% 吞吐，配对差异中位数 +1.0%，
-   小于 14% 的轮间波动。不能宣称多卡收益；XCCL 仍是
+   小收益：**-8.4% 时间 / +10.9% 整窗口吞吐**（3 次独立运行）。
+3. 三卡 FSDP2 是**中性**：-0.4% 时间 / 约 -0.05% 整窗口吞吐，配对差异中位数
+   +1.0%，小于 14% 的轮间波动。不能宣称多卡收益；XCCL 仍是
    `no XPULINK ring found -> PCIE fallback`。
 4. 严格数值判据仍 **FAIL**；quality-v1 点估计仍 **PASS**（见 #17）。
    fixed FlagGems 是性能 workaround，严格 kernel 数值修复仍归 vendor/FlagGems；
@@ -186,26 +219,76 @@ Triton/FAST kernel，这些编译发生在**计时区间内**；native 用厂商
      算进稳态；
    - 单卡/三卡都用同一份数据窗口做配对比较，不能拿不同轮的绝对值比。
 
-## 6. 复现
+## 6. 汇总口径与失败传播
+
+### 6.1 三卡按 rank 最大值、整窗口吞吐
+
+- 每个 3-card 配置 3 次独立运行；每次 6 个 measured steps。
+- 对第 i 步，取 `max(rank0.wall[i], rank1.wall[i], rank2.wall[i])` 作为该 step 的
+  wall；不只用 rank0。p50/p95 在 18 个 max-rank step wall 上计算。
+- headline = 3 次运行的 per-run median 的中位数。
+- 整窗口吞吐 = `3 × 6 × 120 = 2160` global samples / 18 个 max-rank step wall 的
+  总和；每个 distributed step 只计一次 120 samples，不按 rank 重复计。
+- 单卡同理：`3 × 6 × 40 = 720` samples / 18 个 step wall 的总和。
+
+参考核对（已归档数据）：
+
+| 完整训练步 | native → 优化，三轮步耗时中位数的中位数 | native → 优化，整窗口吞吐 |
+|---|---:|---:|
+| 单卡 | 2653.9 → 2431.5 ms（-8.4%） | 14.99 → 16.63 samples/s（+10.9%） |
+| 三卡 FSDP2 | 4828.5 → 4809.1 ms（-0.4%） | 24.22 → 24.21 samples/s（约 -0.05%） |
+
+生成命令：
+
+```bash
+python3 scripts/perf_summarize.py --root results --out results/summary.json
+```
+
+脚本默认读 `results/single` 和 `results/fsdp2-reset3`；缺少任一 run/rank/step 会
+非零退出（`--allow-incomplete` 仅用于诊断），不会静默使用旧文件。
+
+### 6.2 runner 失败传播
+
+三个 runner 都：
+
+- 每次运行前删除目标 `run*.json` / `r*/` 目录；
+- 运行后检查文件存在且 mtime 不早于本次启动时间；
+- 子任务失败/超时/文件陈旧时记录到统一 `FAILED_RUNS`，最后以非零退出；
+- 支持 `BATCH=...` 按实验批次隔离输出。
+
+CPU 验收用例 `scripts/test_runner_failure.sh`：预置旧 JSON，让第一次
+`gelu_fixed/run1`（单卡）或 `all_reset/r1`（三卡）返回 23，确认整套返回非零、
+旧文件不被复用、后续 run 仍产生新文件。日志：`logs/runner_failure_test.log`。
+
+汇总脚本也有守卫：缺少 run 时报 `found N runs, expected 3`，缺少 rank 时报
+`missing rankN.json`，均非零退出。日志：
+`logs/summarizer_missing_run.log`、`logs/summarizer_missing_rank.log`。
+
+## 7. 复现
 
 > `scripts/` 是 as-run 副本；`perf_step_bench.py` / `perf_profile_step.py` /
 > `bge_numerics_common.py` 仍按实验环境从 `/workspace/evidence`、`/workspace/FlagScale*`、
 > `/workspace/FlagGems-fixed/src` 读取，便于与运行日志逐行对应。
 
 ```bash
-# 单卡：native 3 次 + corrected gelu_fixed/all_fixed 各 3 次
-bash scripts/run_perf_single.sh
-bash scripts/run_perf_single_fixed.sh
+# 单卡：native/gemm/glue/opt + corrected gelu_fixed/all_fixed。
+# run_perf_single.sh 的 gelu/all 故意用 stock 树复现 harness 错误，最终配置用 fixed runner。
+BATCH=results/single bash scripts/run_perf_single.sh
+BATCH=results/single bash scripts/run_perf_single_fixed.sh
 
 # 三卡：native_reset/all_reset 各 3 次（warmup 6 + measured 6 + reset loader）
-bash scripts/run_perf_3proc_reset3.sh
+BATCH=results/fsdp2-reset3 bash scripts/run_perf_3proc_reset3.sh
+
+# 失败传播 CPU 验收（预置旧 JSON + 第一次子任务返回 23）
+bash scripts/test_runner_failure.sh
 
 # kernel 归因：native / stock / fixed 各一次（CUPTI）
 XPU_ENABLE_PROFILER_TRACING=1 XPU_CUPTI_ENABLE_DEVICE=0 \
   python3 scripts/perf_profile_step.py --label all_fixed --out results/profile \
   --flagscale-root /workspace/FlagScale --flaggems-include gelu,gelu_backward --prewarm 6
 
-# 汇总
+# 汇总：默认读 results/single 与 results/fsdp2-reset3；
+# 缺少 run/rank/step 时非零退出，不会静默复用旧文件。
 python3 scripts/perf_summarize.py --root results --out results/summary.json
 ```
 

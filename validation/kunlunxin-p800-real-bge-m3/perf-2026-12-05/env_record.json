@@ -116,5 +116,34 @@
   "three_card_reset": "results/fsdp2_reset3_summary.json",
   "old_invalid_single_card": "results/single/{gelu,all}/run*.json",
   "old_invalid_three_card": "results/fsdp2-3proc/*/r*/rank*.json"
+ },
+ "review_round": {
+  "date": "2026-12-06",
+  "pr": 24,
+  "fixes": [
+   "runners clear the target artifact/run dir before each run, require a fresh file, track failures, and exit non-zero on any failed sub-run",
+   "perf_summarize.py reads fsdp2-reset3, takes the max wall over the three ranks for each step, checks equal step counts, computes p50/p95 over max-rank steps, and uses whole-window throughput (2160 global samples / total wall)",
+   "perf_summarize.py exits non-zero on missing runs/ranks/steps instead of silently summarizing old files",
+   "quality-v1 evidence linked to PR #17 with matching source hashes, fixed GELU hash, FAST GEMM flags, and single-card fused AdamW",
+   "the report marks the harness as an equivalent training-path step-level benchmark, not the train_retrieval.py main loop"
+  ],
+  "runner_failure_test": "logs/runner_failure_test.log",
+  "summarizer_guards": [
+   "logs/summarizer_missing_run.log",
+   "logs/summarizer_missing_rank.log"
+  ],
+  "aggregation": {
+   "single_card": {
+    "total_samples": 720,
+    "throughput": "720 / total measured wall",
+    "p50_p95": "18 step walls"
+   },
+   "three_card_fsdp2": {
+    "total_samples": 2160,
+    "step_wall": "max over the three ranks",
+    "throughput": "2160 / total max-rank wall",
+    "p50_p95": "18 max-rank step walls"
+   }
+  }
  }
 }
