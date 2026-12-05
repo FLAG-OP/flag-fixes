@@ -29,15 +29,15 @@ ModernBERT（sliding_window=128 + 右 padding 的 batch）即可复现，路径�
 转 0/-inf 加性 bias（torch convert_boolean_attn_mask 语义），整行遮蔽行
 fp32/fp16/bf16 均输出精确 0；有限浮点 bias 与 QK 同一指数尺度进入
 softmax（与 native 逐元素一致）；2D/3D mask 可用且广播维 expand 到真实
-网格、不可广播维度前置拒绝（B/H>1 无越界）。无 mask / causal 路径数值
-不变。
+网格、不可广播维度及超过 4 维的 mask 前置拒绝（B/H>1 无越界）。无 mask /
+causal 路径数值不变。
 
 ## 验证摘要（本机 PPU-ZW810E，draft，未做平台验收）
 
 | 命令 | 基线 | 修复后 |
 |---|---|---|
 | `tests/repro_masked_tile_nan.py`（repro） | exit 1：A NaN 4096/4096、A2 NaN、B maxdiff 1.466、B2 maxdiff 1.131、C 0.666667≠0.731059 | exit 0 |
-| `tests/test_sdpa_regression.py`（regression） | — | 32/32 PASS（fp32/fp16/bf16 × bool/float、4 种布局、全 mask 行精确 0、B2H3 广播、±bias 尺度、拒绝不可广播、causal/无 mask 回归） |
+| `tests/test_sdpa_regression.py`（regression） | — | 33/33 PASS（fp32/fp16/bf16 × bool/float、4 种布局、全 mask 行精确 0、B2H3 广播、±bias 尺度、拒绝不可广播、拒绝 5D mask、causal/无 mask 回归） |
 | `tests/review_broadcast_and_rowmask.py`（评审回复） | PR f427be9d 版本 exit 1（广播 maxdiff 2.48 / 整行遮蔽行 1.0） | exit 0：11/11 PASS，广播 maxdiff ≤2.15e-06，全遮蔽行精确 0 |
 | `tests/test_modernbert_e2e.py`（e2e） | 特征 921600/921600 NaN | NaN 0/3072，on/off maxdiff 5.96e-07 |
 

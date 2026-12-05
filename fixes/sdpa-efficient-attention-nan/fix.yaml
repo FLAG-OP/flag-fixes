@@ -16,11 +16,11 @@ target:
   baseline_commit: 6ed2f39071ef85db26b7e64f0652a162f434959c
 patches:
 - path: patches/sdpa-efficient-attention-nan.patch
-  sha256: 5a1d7d12c542baed8d5067abf954e1d037f8c441d765d5ba579285c832cf8f8d
+  sha256: c4576e75693eb2d6744e0ea253358eadc5cb40aa80ea74414ec33b6d6a02e986
 targets:
 - path: src/flag_gems/ops/attention.py
   before_sha256: 483ad9e880f223b4341ff6f427fe7504501dace5405efa07bffd4cb59af2eda9
-  after_sha256: b26d8a62abc01703df480981800c470fa633779a6920f5d5958deea5841c8e1a
+  after_sha256: 187b0e8ab861063ac9b36303fa18ce3b127fb898796c287ba2f0e8c20b727fe8
   after_source: src/flag_gems/ops/attention.py
 backends:
 - thead
@@ -75,26 +75,32 @@ validation:
     按 torch convert_boolean_attn_mask 语义转 0/-inf 加性 bias（整行遮蔽
     行为精确 0，对齐 native），dim<4 的 mask 逐维 unsqueeze 后把 size-1 的
     batch/head/seq 维 expand 到真实网格范围（广播维 stride 置 0，消除
-    B/H>1 时的越界读取），非 1 且不等于真实范围的维度在进入内核前以
-    ValueError 拒绝。④epilogue 的 l_i==0 保护。⑤非因果分支的加性 bias
+    B/H>1 时的越界读取），非 1 且不等于真实范围的维度、以及超过 4 维的
+    mask（torch SDPA 只接受 2D/3D/4D，评审第四轮指出 5D mask 原实现会
+    静默放行、丢弃多余维度进入内核）在进入内核前以 ValueError 拒绝。
+    ④epilogue 的 l_i==0 保护。⑤非因果分支的加性 bias
     在自然分数尺度上先加、再与 QK 一起乘 LOG2E（与因果 STAGE-2 分支结构
     一致），有限 bias 与 native 逐元素一致。无 mask / causal 路径数值
     不变（回归矩阵通过）。
-  - 评审三轮复验（2026-12-04/05）：评审构造（2 keys、Q=K=0、V=[0,1]、
+  - 评审四轮复验（2026-12-04/05）：评审构造（2 keys、Q=K=0、V=[0,1]、
     bias=[0,1]）修复后输出 0.7310586 精确对齐 native；随机 ±有限 bias
-    2D 广播 B2H3 逐元素 maxdiff 1.67e-06；不可广播维度进入内核前被
-    ValueError 拒绝。repro 在原始基线 v5.4.0 上 5/5 用例失败（A/A2/B/
-    B2/C），PR b38ce829 版本上 C 用例失败（0.666667），修复后全部通过。
+    2D 广播 B2H3 逐元素 maxdiff 1.67e-06；不可广播维度与超过 4 维的
+    mask（评审第四轮构造 (1,1,2,2,2) vs (1,1,2,2)，native RuntimeError
+    拒绝、a1c23a6f 静默接受）均进入内核前被 ValueError 拒绝（见
+    results/review5d_pr_version.log）。repro 在原始基线 v5.4.0 上 5/5
+    用例失败（A/A2/B/B2/C），PR b38ce829 版本上 C 用例失败（0.666667），
+    修复后全部通过。
   - 基线复现（tests/repro_masked_tile_nan.py，baseline exit 1）：A 用例
     NaN 4096/4096；A2 bool 用例 NaN；B maxdiff 1.466e+00；B2 maxdiff
     1.131e+00。修复后 exit 0。results/repro_baseline.log、repro_fixed.log。
-  - 回归矩阵（tests/test_sdpa_regression.py，32/32 PASS，exit 0）：fp32/
+  - 回归矩阵（tests/test_sdpa_regression.py，33/33 PASS，exit 0）：fp32/
     fp16/bf16 × float/bool mask（生产 4D bool → torch 转 0/-inf、含 pad
     query 行全 mask）、4 种 K/V 布局组合、全 mask 行精确 0（Q=K=0、V=1
     构造，fp32/fp16/bf16）、wrapper 直接调用的 B=2/H=3 共享 2D bool/float
     与按 head 广播 3D bool mask（maxdiff ≤5.96e-07）、±有限 bias 2D 广播
-    （maxdiff 1.67e-06）、不可广播维度拒绝、2D/3D mask 与 2D bool 直接
-    调用 wrapper、causal / 无 mask 不回归。详见 results/regression_fixed.log。
+    （maxdiff 1.67e-06）、不可广播维度拒绝、5D mask 拒绝、2D/3D mask 与
+    2D bool 直接调用 wrapper、causal / 无 mask 不回归。详见
+    results/regression_fixed.log。
   - 评审回复验证（tests/review_broadcast_and_rowmask.py）：PR f427be9d
     版本上评审两问全部复现（共享 2D bool maxdiff 2.483、按 head 3D
     maxdiff 0.980、整行遮蔽行输出 1.0 非 0，另暴露 fp16 整行遮蔽 NaN 与
@@ -109,8 +115,9 @@ validation:
     全 NaN——problem20 症状），on/off 特征 maxdiff 5.960e-07。详见
     results/e2e_modernbert_fixed.log。
   - patch 一致性：`git apply --check` 干净；apply 结果与 after_source 快照
-    逐字节一致（sha256 8457a4e5adb29e5bb5f4ec95f5f86e9f13df4eab45648c0441
-    7838574b55d731）。目标文件基线取 upstream tag v5.4.0
+    逐字节一致（after sha256 187b0e8ab861063ac9b36303fa18ce3b127fb898796c
+    287ba2f0e8c20b727fe8，patch sha256 c4576e75693eb2d6744e0ea253358eadc5
+    cb40aa80ea74414ec33b6d6a02e986）。目标文件基线取 upstream tag v5.4.0
     （commit 6ed2f3907...）：本机 wheel 版本字符串为 5.4.0+g0d95c2092，但
     src/flag_gems/ops/attention.py 与 tag v5.4.0 逐字节相同（sha256 一致）。
   - 阻断：真实 deepvk/USER2-base 权重因 HF 镜像不稳定未下载成功，端到端
@@ -157,6 +164,12 @@ notes:
   预存 bug，有限 bias（alibi/T5 类）偏离 native；改为 bias 在自然尺度
   先加再统一乘 LOG2E。wrapper 增加不可广播维度的前置拒绝。repro 增加
   用例 C（评审构造，基线与 PR b38ce829 均失败）。
+- 评审修订（第四轮，2026-12-05）：wrapper 预检只遍历前四维，超过 4 维
+  的 mask（torch SDPA 本身拒绝）被静默放行——expand 目标取自 mask 自身
+  shape、多余维度被保留，而内核只消费四个 stride，实测 a1c23a6f 上
+  (1,1,2,2,2) mask 对 (1,1,2,2) 注意力静默进入内核。修复为进入内核前
+  拒绝 dim>4 的 mask（ValueError）。test_sdpa_regression.py 增至 33
+  用例，新增 results/review5d_pr_version.log 留档评审前/后对比。
 - 三个内核改动相互独立、各自有独立复现用例（repro A/A2、B/B2），合为一个
   fix 是因为它们都落在同一文件、同一算子、且 problem20 需要三者同时修复
   才能消除 NaN（A 修掉后 B 继续产生错值，D 修掉前 pad 行仍 NaN）。

@@ -951,6 +951,14 @@ def scaled_dot_product_attention_forward(
 
     if attn_mask is not None:
         HAS_ATTN_MASK = True
+        if attn_mask.dim() > 4:
+            # torch SDPA only accepts 2D (L,S), 3D (N,L,S) or 4D (B,H,L,S)
+            # masks; anything beyond 4D cannot be broadcast onto attention
+            # shapes, and the kernel only consumes four strides.
+            raise ValueError(
+                f"attn_mask must be at most 4-dimensional, got "
+                f"{attn_mask.dim()}D (mask shape {tuple(attn_mask.shape)})"
+            )
         # torch broadcasts 2D (L, S) and 3D (N, L, S) masks to 4D; the kernel
         # below indexes strides for all four dims, so lift lower-rank masks.
         while attn_mask.dim() < 4:

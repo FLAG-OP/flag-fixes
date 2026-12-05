@@ -9,8 +9,8 @@
 | 3 复现 | done | 最小脚本 tests/repro_masked_tile_nan.py（内核级 A/A2/B/B2 四用例）+ problem20 级 ModernBERT e2e；基线 exit 1：A NaN 4096/4096、B maxdiff 1.466 | results/repro_baseline.log |
 | 4 诊断 | done | 四个根因（全 -inf tile / V 偏移复用 K stride / bool 语义反转+低维 mask / 全 mask 行 0/0），含"batch 0 侥幸正确"等关键观察的解释 | reports/diagnosis.md |
 | 5 实现 | done | 单文件 patch（5 hunk），git apply --check 干净，apply 结果与 after_source 快照逐字节一致 | results/summary.json patch_verification |
-| 6 验证 | done（本机） | 原 repro exit 0（基线 5/5 用例失败含评审构造 C）；回归矩阵 32/32 PASS；评审三轮集中用例逐版 exit 1 → 修复后 exit 0；e2e ModernBERT NaN 0/3072、on/off maxdiff 5.96e-07（每轮修订后重跑） | results/*.log |
-| 7 接入 | done | fix.yaml 按 schema v1 填写（installation_status: source-checked）；安装/回滚走管理仓库统一工具，本目录无独立安装器；PR 提交本条目，三轮评审意见均已回复并推送修订 commit | fix.yaml、PR21 |
+| 6 验证 | done（本机） | 原 repro exit 0（基线 5/5 用例失败含评审构造 C）；回归矩阵 33/33 PASS；评审四轮集中用例逐版 exit 1 → 修复后 exit 0；e2e ModernBERT NaN 0/3072、on/off maxdiff 5.81e-07（每轮修订后重跑） | results/*.log |
+| 7 接入 | done | fix.yaml 按 schema v1 填写（installation_status: source-checked）；安装/回滚走管理仓库统一工具，本目录无独立安装器；PR 提交本条目，四轮评审意见均已回复并推送修订 commit | fix.yaml、PR21 |
 | 8 上游 | not-run | 尚未向 flagos-ai/FlagGems 贡献上游 PR；先以本仓库 draft 评审根因与修法，上游 PR 在评审后单独提交 | not-applicable at this stage |
 
 性能对照不适用（正确性修复）：无 mask / causal 路径的 kernel 代码与基线

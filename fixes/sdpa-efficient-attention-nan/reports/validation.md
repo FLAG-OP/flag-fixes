@@ -18,12 +18,13 @@ hardware_status。**
 | `git apply --check`（基线 = tag v5.4.0 的 attention.py） | pass |
 | apply 后与 after_source 快照逐字节比较 | pass（cmp 一致） |
 | before sha256 | `483ad9e880f223b4341ff6f427fe7504501dace5405efa07bffd4cb59af2eda9` |
-| after sha256 | `b26d8a62abc01703df480981800c470fa633779a6920f5d5958deea5841c8e1a` |
-| patch sha256 | `5a1d7d12c542baed8d5067abf954e1d037f8c441d765d5ba579285c832cf8f8d` |
+| after sha256 | `187b0e8ab861063ac9b36303fa18ce3b127fb898796c287ba2f0e8c20b727fe8` |
+| patch sha256 | `c4576e75693eb2d6744e0ea253358eadc5cb40aa80ea74414ec33b6d6a02e986` |
 
 > 评审修订（2026-12-04/05）后重新生成：第一版 after sha256 为
 > `634367d4…`、patch `1a0cc2ba…`（PR f427be9d）；第二轮 after
-> `8457a4e5…`、patch `b54fa11b…`（b38ce829）。
+> `8457a4e5…`、patch `b54fa11b…`（b38ce829）；第三轮 after `b26d8a62…`、
+> patch `5a1d7d12…`（a1c23a6f）。
 
 ## 2. 复现（level: repro）
 
@@ -41,7 +42,7 @@ padding mask，batch 4）。
 
 ## 3. 回归矩阵（level: regression）
 
-`tests/test_sdpa_regression.py`，修复后 32/32 PASS（exit 0，
+`tests/test_sdpa_regression.py`，修复后 33/33 PASS（exit 0，
 `results/regression_fixed.log`）：
 
 - fp32/fp16/bf16 × float/bool mask，生产式 4D bool（含 pad query 行全
@@ -56,6 +57,8 @@ padding mask，batch 4）。
 - ±有限 bias 2D 广播 B2H3：与 native 语义逐元素 maxdiff 1.67e-06；
   评审构造（Q=K=0、V=[0,1]、bias=[0,1]）输出 0.7310586 精确对齐 native；
 - 不可广播维度（如 mask batch=5 vs B=2）进入内核前 ValueError 拒绝；
+- 超过 4 维的 mask（评审第四轮构造 (1,1,2,2,2) vs (1,1,2,2)）：进入内核
+  前 ValueError 拒绝（native 亦 RuntimeError 拒绝）；
 - 2D float / 3D float / 2D bool mask 直接调用 wrapper：不再 IndexError，
   与参考一致；
 - causal、无 mask：与参考一致（路径行为不变）。
@@ -100,6 +103,24 @@ V=[0,1]、bias=[0,1]）：
 > exp2(±inf) 两种尺度等价而完全掩盖；有限 bias（alibi、T5/相对位置 bias
 > 类）均受影响。
 
+## 3d. 评审第四轮复验（超过四维的 mask，level: regression）
+
+评审指出 wrapper 预检只遍历前四个维度：5D mask 的预检通过、expand 目标
+取自 mask 自身 shape 使多余维度被保留，而内核只消费四个 stride——
+a1c23a6f 上评审构造 (1,1,2,2,2) mask 对 (B,H,L,S)=(1,1,2,2) **静默进入
+内核**（native 为 RuntimeError 拒绝）。修复：进入内核前拒绝 dim>4 的
+mask（ValueError，含 mask shape 信息）。
+
+| 目标 | 行为 |
+|---|---|
+| native torch（CPU/PPU） | RuntimeError 拒绝 |
+| PR a1c23a6f（评审前） | **静默接受**，直接进入内核编译/启动 |
+| 修复后 | **ValueError**（内核启动前） |
+
+5D/6D 拒绝、2D/3D/4D 正常路径不受影响；原始输出：
+`results/review5d_pr_version.log`。`tests/test_sdpa_regression.py` 新增
+用例 4e 后 33/33 PASS（`results/regression_fixed.log`）。
+
 ## 4. 端到端（level: e2e）
 
 `tests/test_modernbert_e2e.py`（随机权重 ModernBERT：hidden 768、4 层、
@@ -109,7 +130,7 @@ padding，与 problem20 复现脚本同构）：
 | 指标 | 基线 | 修复后 |
 |---|---|---|
 | 特征 NaN（flag_gems on） | 921600/921600（problem20 症状） | **0/3072** |
-| 特征 on/off maxdiff | — | 5.960e-07 |
+| 特征 on/off maxdiff | — | 5.811e-07 |
 
 原始输出：`results/e2e_modernbert_fixed.log`。逐层 hooks 追踪（诊断过程）
 显示修复前 NaN 从 layer0 的 pad 行开始随残差流扩散；修复后 hidden 有效位

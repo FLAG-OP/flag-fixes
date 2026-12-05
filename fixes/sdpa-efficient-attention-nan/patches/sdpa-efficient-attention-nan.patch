@@ -1,8 +1,6 @@
-diff --git a/src/flag_gems/ops/attention.py b/src/flag_gems/ops/attention.py
-index 59159ef..b78e8b0 100644
 --- a/src/flag_gems/ops/attention.py
 +++ b/src/flag_gems/ops/attention.py
-@@ -115,18 +115,33 @@ def _attn_fwd_inner(
+@@ -115,18 +115,33 @@
                  qk = qk * qk_scale * LOG2E + tl.where(mask, 0, -1.0e6)
  
              m_ij = tl.maximum(m_i, tl.max(qk, 1))
@@ -40,7 +38,7 @@ index 59159ef..b78e8b0 100644
          l_i = l_i * alpha + l_ij
          # -- update output accumulator --
          acc = acc * alpha[:, None]
-@@ -229,9 +244,14 @@ def _attn_fwd(
+@@ -229,9 +244,14 @@
      o_offset = (
          batch_id.to(tl.int64) * stride_o_batch + head_id.to(tl.int64) * stride_o_head
      )
@@ -56,7 +54,7 @@ index 59159ef..b78e8b0 100644
  
      offs_headsize = tl.arange(0, HEAD_DIM)
  
-@@ -248,13 +268,13 @@ def _attn_fwd(
+@@ -248,13 +268,13 @@
      )
      K_block_ptr = (
          K
@@ -72,7 +70,7 @@ index 59159ef..b78e8b0 100644
          + offs_n[:, None] * stride_v_seqlen
          + offs_headsize[None, :] * stride_v_headsize
      )
-@@ -354,6 +374,12 @@ def _attn_fwd(
+@@ -354,6 +374,12 @@
              HEAD_DIM_ACTUAL,
          )
      # epilogue
@@ -85,10 +83,18 @@ index 59159ef..b78e8b0 100644
      m_i += tl.math.log2(l_i)
      acc = acc / l_i[:, None]
      m_ptrs = M + off_hz * Q_CTX + offs_m
-@@ -925,8 +951,43 @@ def scaled_dot_product_attention_forward(
+@@ -925,8 +951,51 @@
  
      if attn_mask is not None:
          HAS_ATTN_MASK = True
++        if attn_mask.dim() > 4:
++            # torch SDPA only accepts 2D (L,S), 3D (N,L,S) or 4D (B,H,L,S)
++            # masks; anything beyond 4D cannot be broadcast onto attention
++            # shapes, and the kernel only consumes four strides.
++            raise ValueError(
++                f"attn_mask must be at most 4-dimensional, got "
++                f"{attn_mask.dim()}D (mask shape {tuple(attn_mask.shape)})"
++            )
 +        # torch broadcasts 2D (L, S) and 3D (N, L, S) masks to 4D; the kernel
 +        # below indexes strides for all four dims, so lift lower-rank masks.
 +        while attn_mask.dim() < 4:

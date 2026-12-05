@@ -171,6 +171,16 @@ def main():
     except ValueError:
         check("non-broadcastable mask rejected", True)
 
+    # 4e: masks with more than 4 dims are rejected before the kernel
+    # (reviewer round 4: (1,1,2,2,2) 5D mask against (1,1,2,2) attention —
+    # torch native rejects it; the wrapper must too, before kernel launch)
+    m5 = torch.ones(1, 1, Lb, Sb, Sb, dtype=torch.bool, device="cuda:0")
+    try:
+        fw(qb, kb, vb, attn_mask=m5)
+        check("5D mask rejected", False, "no error raised")
+    except ValueError:
+        check("5D mask rejected", True)
+
 
     # 5: 2D/3D masks through the flag_gems wrapper directly
     m2d = torch.zeros(64, 64, device="cuda:0")
