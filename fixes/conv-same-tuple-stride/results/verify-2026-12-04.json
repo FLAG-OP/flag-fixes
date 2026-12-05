@@ -1,0 +1,46 @@
+{
+  "fix": "conv-same-tuple-stride",
+  "passed": true,
+  "scope": "declared commands only; does not promote catalog hardware status",
+  "target": "/tmp/opencode/plan-target",
+  "source_commit": "c98ea46115b2dd81ceea7a85f78b0c5d2d4cda95",
+  "source_dirty": false,
+  "results": [
+    {
+      "name": "conv-same-tuple-stride-repro",
+      "level": "repro",
+      "argv": [
+        "/usr/local/bin/python3",
+        "/root/flag-fixes-work/fixes/conv-same-tuple-stride/tests/repro_conv2d_same_stride.py"
+      ],
+      "returncode": 0,
+      "passed": true,
+      "stdout": "flag_gems from: /tmp/opencode/plan-target/src/flag_gems/__init__.py\nout (1, 4, 8, 8) max_diff=0.000e+00\nOK: nn.Conv2d(padding='same') with tuple stride (1, 1) runs under flag_gems\n",
+      "stderr": "/tmp/opencode/plan-target/src/flag_gems/config.py:171: UserWarning: resolve_user_setting: no exclude ops found; returning empty list\n  warnings.warn(\n/usr/local/lib/python3.12/site-packages/torch/library.py:363: UserWarning: Warning only once for all operators,  other operators may also be overridden.\n  Overriding a previously registered kernel for the same operator and the same dispatch key\n  operator: aten::__ilshift__.Tensor(Tensor(a!) self, Tensor other) -> Tensor(a!)\n    registered at aten/src/ATen/RegisterSchema.cpp:6\n  dispatch key: CUDA\n  previous kernel: registered at aten/src/ATen/RegisterCPU_3.cpp:7150\n       new kernel: registered at /tmp/opencode/plan-target/src/flag_gems/__init__.py:63 (Triggered internally at ../aten/src/ATen/core/dispatch/OperatorEntry.cpp:208.)\n  self.m.impl(\nWARNING:root:Skipped registering operator: This is not allowed since there's already a kernel registered from python overriding ne_.Scalar's behavior for CUDA dispatch key and aten namespace.\nWARNING:root:Skipped registering operator: This is not allowed since there's already a kernel registered from python overriding ne_.Tensor's behavior for CUDA dispatch key and aten namespace.\nWARNING:root:Skipped registering operator: This is not allowed since there's already a kernel registered from python overriding unbind_copy.int's behavior for CUDA dispatch key and aten namespace.\n"
+    },
+    {
+      "name": "conv-same-tuple-stride-regression",
+      "level": "regression",
+      "argv": [
+        "/usr/local/bin/python3",
+        "/root/flag-fixes-work/fixes/conv-same-tuple-stride/tests/test_conv_same_padding.py"
+      ],
+      "returncode": 0,
+      "passed": true,
+      "stdout": "flag_gems from: /tmp/opencode/plan-target/src/flag_gems/__init__.py\nPASS conv2d tuple-stride k3 8x8 (reported) shape (2, 4, 8, 8) vs (2, 4, 8, 8) max_abs_err=0.000e+00 tol=(0.001, 0.001)\nPASS conv2d nonsquare k3 7x9 shape (2, 4, 7, 9) vs (2, 4, 7, 9) max_abs_err=0.000e+00 tol=(0.001, 0.001)\nPASS conv2d kernel1 shape (2, 4, 8, 8) vs (2, 4, 8, 8) max_abs_err=1.192e-07 tol=(0.001, 0.001)\nPASS conv2d kernel5 shape (2, 4, 8, 8) vs (2, 4, 8, 8) max_abs_err=0.000e+00 tol=(0.001, 0.001)\nPASS conv2d even-kernel k2 shape (2, 4, 8, 8) vs (2, 4, 8, 8) max_abs_err=0.000e+00 tol=(0.001, 0.001)\nPASS conv2d even-kernel k4 9x9 shape (2, 4, 9, 9) vs (2, 4, 9, 9) max_abs_err=0.000e+00 tol=(0.001, 0.001)\nPASS conv2d dilation-tuple (2,2) shape (2, 4, 8, 8) vs (2, 4, 8, 8) max_abs_err=0.000e+00 tol=(0.001, 0.001)\nPASS conv2d dilation-int 3 shape (2, 4, 8, 8) vs (2, 4, 8, 8) max_abs_err=0.000e+00 tol=(0.001, 0.001)\nPASS conv2d groups 2 shape (2, 4, 8, 8) vs (2, 4, 8, 8) max_abs_err=0.000e+00 tol=(0.001, 0.001)\nPASS conv2d no-bias shape (2, 4, 8, 8) vs (2, 4, 8, 8) max_abs_err=0.000e+00 tol=(0.001, 0.001)\nPASS conv2d bfloat16 224x224 shape (2, 4, 224, 224) vs (2, 4, 224, 224) max_abs_err=1.562e-02 tol=(0.04, 0.04)\nPASS conv2d float16 16x16 shape (2, 4, 16, 16) vs (2, 4, 16, 16) max_abs_err=1.953e-03 tol=(0.004, 0.004)\nPASS F.conv2d stride=1 dilation=1 shape (2, 4, 8, 8) vs (2, 4, 8, 8) max_abs_err=0.000e+00 tol=(0.001, 0.001)\nPASS F.conv2d stride=(1, 1) dilation=1 shape (2, 4, 8, 8) vs (2, 4, 8, 8) max_abs_err=0.000e+00 tol=(0.001, 0.001)\nPASS F.conv2d stride=[1, 1] dilation=1 shape (2, 4, 8, 8) vs (2, 4, 8, 8) max_abs_err=0.000e+00 tol=(0.001, 0.001)\nPASS F.conv2d stride=1 dilation=(2, 2) shape (2, 4, 8, 8) vs (2, 4, 8, 8) max_abs_err=0.000e+00 tol=(0.001, 0.001)\nPASS conv1d tuple-stride k3 shape (2, 4, 8) vs (2, 4, 8) max_abs_err=0.000e+00 tol=(0.001, 0.001)\nPASS conv1d dilation-tuple shape (2, 4, 8) vs (2, 4, 8) max_abs_err=0.000e+00 tol=(0.001, 0.001)\nPASS conv1d bfloat16 shape (2, 4, 16) vs (2, 4, 16) max_abs_err=7.812e-03 tol=(0.04, 0.04)\nPASS conv2d stride=2 native raises RuntimeError; flag_gems rejected=True\nPASS conv2d stride=(2,2) native raises RuntimeError; flag_gems rejected=True\nPASS conv2d stride=(1,2) native raises RuntimeError; flag_gems rejected=True\nPASS conv1d stride=2 native raises RuntimeError; flag_gems rejected=True\n23/23 passed\nOK: all padding='same' cases match the pre-enable native torch reference\n",
+      "stderr": "/usr/local/lib/python3.12/site-packages/torch/nn/modules/conv.py:548: UserWarning: Using padding='same' with even kernel lengths and odd dilation may require a zero-padded copy of the input be created (Triggered internally at ../aten/src/ATen/native/Convolution.cpp:1024.)\n  return F.conv2d(\n/tmp/opencode/plan-target/src/flag_gems/config.py:171: UserWarning: resolve_user_setting: no exclude ops found; returning empty list\n  warnings.warn(\n/usr/local/lib/python3.12/site-packages/torch/library.py:363: UserWarning: Warning only once for all operators,  other operators may also be overridden.\n  Overriding a previously registered kernel for the same operator and the same dispatch key\n  operator: aten::__ilshift__.Tensor(Tensor(a!) self, Tensor other) -> Tensor(a!)\n    registered at aten/src/ATen/RegisterSchema.cpp:6\n  dispatch key: CUDA\n  previous kernel: registered at aten/src/ATen/RegisterCPU_3.cpp:7150\n       new kernel: registered at /tmp/opencode/plan-target/src/flag_gems/__init__.py:63 (Triggered internally at ../aten/src/ATen/core/dispatch/OperatorEntry.cpp:208.)\n  self.m.impl(\nWARNING:root:Skipped registering operator: This is not allowed since there's already a kernel registered from python overriding ne_.Scalar's behavior for CUDA dispatch key and aten namespace.\nWARNING:root:Skipped registering operator: This is not allowed since there's already a kernel registered from python overriding ne_.Tensor's behavior for CUDA dispatch key and aten namespace.\nWARNING:root:Skipped registering operator: This is not allowed since there's already a kernel registered from python overriding unbind_copy.int's behavior for CUDA dispatch key and aten namespace.\n"
+    },
+    {
+      "name": "conv-same-tuple-stride-callers",
+      "level": "e2e",
+      "argv": [
+        "/usr/local/bin/python3",
+        "/root/flag-fixes-work/fixes/conv-same-tuple-stride/tests/test_conv_callers.py"
+      ],
+      "returncode": 0,
+      "passed": true,
+      "stdout": "flag_gems from: /tmp/opencode/plan-target/src/flag_gems/__init__.py\npooler_output (2, 640) max_diff=5.784e-23 rel=1.000e+00\nOK: AlignVisionModel (align-base vision tower) forward matches native torch\n",
+      "stderr": "/tmp/opencode/plan-target/src/flag_gems/config.py:171: UserWarning: resolve_user_setting: no exclude ops found; returning empty list\n  warnings.warn(\n/usr/local/lib/python3.12/site-packages/torch/library.py:363: UserWarning: Warning only once for all operators,  other operators may also be overridden.\n  Overriding a previously registered kernel for the same operator and the same dispatch key\n  operator: aten::__ilshift__.Tensor(Tensor(a!) self, Tensor other) -> Tensor(a!)\n    registered at aten/src/ATen/RegisterSchema.cpp:6\n  dispatch key: CUDA\n  previous kernel: registered at aten/src/ATen/RegisterCPU_3.cpp:7150\n       new kernel: registered at /tmp/opencode/plan-target/src/flag_gems/__init__.py:63 (Triggered internally at ../aten/src/ATen/core/dispatch/OperatorEntry.cpp:208.)\n  self.m.impl(\nWARNING:root:Skipped registering operator: This is not allowed since there's already a kernel registered from python overriding ne_.Scalar's behavior for CUDA dispatch key and aten namespace.\nWARNING:root:Skipped registering operator: This is not allowed since there's already a kernel registered from python overriding ne_.Tensor's behavior for CUDA dispatch key and aten namespace.\nWARNING:root:Skipped registering operator: This is not allowed since there's already a kernel registered from python overriding unbind_copy.int's behavior for CUDA dispatch key and aten namespace.\n"
+    }
+  ]
+}
