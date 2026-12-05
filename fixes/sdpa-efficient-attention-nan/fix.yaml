@@ -120,9 +120,12 @@ validation:
     padding=300，三版本独立进程对照：native 0/3072 NaN（16.9 ms）；
     未打补丁 v5.4.0 + enable **3072/3072 全 NaN**（84.3 ms，problem20
     症状在真实权重上完整复现）；修复后 + enable **0/3072 NaN、Inf
-    0/3072**（85.2 ms），vs native maxdiff 9.032e-05（特征范围 ±4.89，
+    0/3072**（89.5 ms），vs native maxdiff 9.032e-05（特征范围 ±4.89，
     flag_gems 整栈替换算子经全模型放大的综合结果）、逐行 cosine
-    ≥ 0.99999994。详见 results/user2_real_weights_e2e.log。
+    ≥ 0.99999994。详见 results/user2_real_weights_e2e.log。脚本含自动
+    断言（评审第六轮收紧）：gems 模式断言 shape/NaN/Inf，--ref 另断言
+    逐行 cosine ≥ 0.9999999 与 maxdiff ≤ 5e-4，任一不满足 exit 1
+    （负向自测见日志末尾）；基线留档用 --expect all-nan。
   - patch 一致性：`git apply --check` 干净；apply 结果与 after_source 快照
     逐字节一致（after sha256 187b0e8ab861063ac9b36303fa18ce3b127fb898796c
     287ba2f0e8c20b727fe8，patch sha256 c4576e75693eb2d6744e0ea253358eadc5
@@ -159,6 +162,7 @@ validation:
       PYTHONPATH: '{target}'
   - name: sdpa-user2-real-weights-e2e
     script: tests/test_user2_real_weights_e2e.py
+    args: ["gems"]
     level: e2e
     timeout_seconds: 1800
     env:
@@ -191,7 +195,15 @@ notes:
   0.99999994，tests/test_user2_real_weights_e2e.py）；②README 写明
   mask 支持维度（2D/3D/4D）、5D/6D 与不可广播维度的预期异常
   （ValueError，内核启动前）、原始复现结果与 unverified 状态；③保留
-  "先维度检查再进内核"的实现与既有回归。
+  "先维度检查再进内核"的实现与既有回归。真实权重端到端对照被评审采纳为
+  当前 PPU 新驱动下的基线/修复验收口径。
+- 评审收紧（第六轮，2026-12-05）：test_user2_real_weights_e2e.py 从
+  "只打印、恒 exit 0" 改为自动断言——gems 模式断言 shape=(4,768)、
+  NaN=0、Inf=0，--ref 另断言逐行 cosine ≥ 0.9999999、maxdiff ≤ 5e-4，
+  任一不满足 exit 1；基线留档用 --expect all-nan（断言 100% NaN）。
+  顺带修复：--ref 对照在 flag_gems.enable() 下进行，参考张量须搬运到
+  同设备（CPU 张量无法进入 Triton 内核）。fix.yaml commands 的验证命令
+  增加运行参数 gems（即验证命令为脚本 + gems 模式）。
 - 三个内核改动相互独立、各自有独立复现用例（repro A/A2、B/B2），合为一个
   fix 是因为它们都落在同一文件、同一算子、且 problem20 需要三者同时修复
   才能消除 NaN（A 修掉后 B 继续产生错值，D 修掉前 pad 行仍 NaN）。

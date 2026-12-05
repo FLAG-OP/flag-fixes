@@ -33,7 +33,7 @@
       "e2e_fixed": {"log": "e2e_modernbert_fixed.log", "exit": 0,
         "detail": "ModernBERT (4,300) padded：features NaN 0/3072，flag_gems on/off maxdiff 5.811e-07（评审修订后重跑）"},
       "user2_real_weights_e2e": {"log": "user2_real_weights_e2e.log",
-        "detail": "真实权重 deepvk/USER2-base（596MB，2026-12-05 下载成功）+ 俄语文本 padding=300，三版本独立进程：native 0/3072 NaN（16.9ms）；baseline v5.4.0 3072/3072 全 NaN（problem20 症状完整复现，84.3ms）；fixed 0/3072 NaN（85.2ms），vs native maxdiff 9.032e-05、逐行 cosine ≥0.99999994"},
+        "detail": "真实权重 deepvk/USER2-base（596MB，2026-12-05 下载成功）+ 俄语文本 padding=300，三版本独立进程：native 0/3072 NaN（16.7ms）；baseline v5.4.0 3072/3072 全 NaN（problem20 症状完整复现，85.1ms）；fixed 0/3072 NaN（89.5ms），vs native maxdiff 9.032e-05、逐行 cosine ≥0.99999994。脚本含自动断言（shape/NaN/Inf/ref 误差，回归即 exit 1；负向自测见日志末尾）"},
       "review5d_pr_version": {"log": "review5d_pr_version.log",
         "detail": "评审第四轮构造：5D mask (1,1,2,2,2) vs (1,1,2,2)。native RuntimeError 拒绝；a1c23a6f 静默接受进入内核；修复后 ValueError（内核启动前）"}
     }

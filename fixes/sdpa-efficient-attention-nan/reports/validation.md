@@ -1,6 +1,6 @@
 # Validation
 
-日期：2026-12-03（首轮）；评审修订复验：2026-12-04/05（共五轮）。设备：PPU-ZW810E 单
+日期：2026-12-03（首轮）；评审修订复验：2026-12-04/05（共六轮）。设备：PPU-ZW810E 单
 卡。环境：python 3.12、torch 2.11.0+v0.1.0.ppu、flag_gems
 5.4.0+g0d95c2092（attention.py 与上游 tag v5.4.0 = commit 6ed2f3907… 逐
 字节相同）、transformers 5.19.0、triton ppu (flagtree) 后端。
@@ -158,6 +158,13 @@ model.safetensors 596,070,136 字节，ModernBertModel）+ 4 条长度不一的
 flag_gems 整栈替换（SDPA + layernorm/gelu/addmm 等）经全模型多层放大的
 综合结果，嵌入逐行余弦相似度 ≥ 0.99999994；随机权重 ModernBERT 同构
 对照（4 层）为 5.811e-07（见第 4 节）。
+
+**脚本含自动断言（评审第六轮要求收紧）**：`gems` 模式（验证命令默认）
+断言 shape=(4,768)、NaN=0、Inf=0；`--ref` 另断言逐行 cosine ≥
+0.9999999、maxdiff ≤ 5e-4；任一不满足即打印 FAIL 并 **exit 1**（负向
+自测：`--max-diff 1e-9` 时 exit 1，见日志末尾）。基线留档用
+`--expect all-nan`（断言 100% NaN，基线若意外变干净也会失败）。
+三版本对照日志（native / 基线 / 修复）完整保留在同一文件。
 
 ## 5. 未做 / 阻断（保持 draft 的原因）
 

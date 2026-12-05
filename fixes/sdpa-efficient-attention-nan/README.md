@@ -40,7 +40,7 @@ causal 路径数值不变。
 | `tests/test_sdpa_regression.py`（regression） | — | 33/33 PASS（fp32/fp16/bf16 × bool/float、4 种布局、全 mask 行精确 0、B2H3 广播、±bias 尺度、拒绝不可广播、拒绝 5D mask、causal/无 mask 回归） |
 | `tests/review_broadcast_and_rowmask.py`（评审回复） | PR f427be9d 版本 exit 1（广播 maxdiff 2.48 / 整行遮蔽行 1.0） | exit 0：11/11 PASS，广播 maxdiff ≤2.15e-06，全遮蔽行精确 0 |
 | `tests/test_modernbert_e2e.py`（e2e，随机权重同构） | 特征 921600/921600 NaN | NaN 0/3072，on/off maxdiff 5.81e-07 |
-| `tests/test_user2_real_weights_e2e.py`（e2e，真实权重） | **NaN 3072/3072（problem20 症状完整复现）** | NaN **0/3072**，vs native maxdiff 9.0e-05，cosine ≥ 0.99999994 |
+| `tests/test_user2_real_weights_e2e.py`（e2e，真实权重，含自动断言） | **NaN 3072/3072（problem20 症状完整复现，`--expect all-nan` 留档）** | NaN **0/3072**，vs native maxdiff 9.0e-05、cosine ≥ 0.9999999（断言，回归即 exit 1） |
 
 原始输出在 `results/`，根因分析在 `reports/diagnosis.md`，逐条证据在
 `reports/validation.md` 与 `fix.yaml`。
