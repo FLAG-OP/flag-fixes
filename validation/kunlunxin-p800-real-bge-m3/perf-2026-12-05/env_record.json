@@ -80,5 +80,41 @@
   "FlagScale/train_retrieval.py": "7444a914ab39239e24be38dff69ac49854cc5fff1b3b7e4d1b1673f9577c2e7c",
   "FlagGems-fixed/gelu.py": "e9c72e110834d1f040b82541e6f50b3793eb809a5db3af06e3d11b0e3f286048",
   "bge_m3.py": "fe220b489287a30f6b301ed780dfcd1634acfafe9c9423b133a03cf2089a59f4"
+ },
+ "corrected": {
+  "single_card_runner": "scripts/run_perf_single_fixed.sh",
+  "flaggems_pythonpath": "/workspace/FlagScale:/workspace/FlagGems-fixed/src",
+  "three_card_runner": "scripts/run_perf_3proc_reset3.sh",
+  "three_card_reset_loader": true,
+  "note": "--flaggems-root only feeds source_hashes; it does not change sys.path"
+ },
+ "harness_bugs": [
+  {
+   "id": "stock_flag_gems",
+   "scope": "single-card gelu/all in the first run",
+   "symptom": "PYTHONPATH omitted /workspace/FlagGems-fixed/src; import resolved to site-packages flag_gems 5.0.0; gelu_backward_none uses pow(x,2.0) (libdevice pow on XPU3)",
+   "impact": "+130.7% wall for all; GELU backward 3919.0 ms vs native 483.3 ms",
+   "fix": "explicitly put /workspace/FlagGems-fixed/src on PYTHONPATH (matching ablation_configs.sh)"
+  },
+  {
+   "id": "no_loader_reset",
+   "scope": "3-card FSDP2 measured window in the first run",
+   "symptom": "fsdp2_profile_step.py did not restart the loader after warmup; measured steps consumed new shapes and paid Triton/FAST JIT inside the timed region",
+   "impact": "+463.7% wall for all; first measured step 38.5 s vs 4.77 s after reset",
+   "fix": "--reset-loader; stream = iter(loaders[0]) after warmup"
+  }
+ ],
+ "flaggems": {
+  "stock": "/root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/flag_gems",
+  "fixed": "/workspace/FlagGems-fixed/src/flag_gems",
+  "stock_gelu_sha256": "6c53c738d15695ab974489f98ac703dbb9e0908e3364969055185f6c5c8b762c",
+  "fixed_gelu_sha256": "e9c72e110834d1f040b82541e6f50b3793eb809a5db3af06e3d11b0e3f286048"
+ },
+ "corrected_results": {
+  "single_card": "results/summary.json",
+  "single_card_profile": "results/profile/{native,gelu,gelu_fixed}.json",
+  "three_card_reset": "results/fsdp2_reset3_summary.json",
+  "old_invalid_single_card": "results/single/{gelu,all}/run*.json",
+  "old_invalid_three_card": "results/fsdp2-3proc/*/r*/rank*.json"
  }
 }

@@ -23,6 +23,8 @@ def main():
     ap.add_argument("--profile-rank", type=int, default=-1, help="enable CUPTI only on this rank (-1 = all)")
     ap.add_argument("--warmup-steps", type=int, default=2)
     ap.add_argument("--flaggems-include", default=None)
+    ap.add_argument("--reset-loader", action="store_true",
+                    help="restart the train loader after warmup so measured steps reuse warmed shapes")
     args = ap.parse_args()
 
     sys.path.insert(0, args.flagscale_root)
@@ -81,6 +83,10 @@ def main():
         torch.cuda.synchronize()
         warmup_walls.append((time.perf_counter() - t0) * 1000)
     torch.cuda.synchronize()
+    if args.reset_loader:
+        stream = iter(loaders[0])
+        if rank == 0:
+            print("loader reset after warmup", flush=True)
     if rank == 0:
         print("warmup done, entering profiled steps", flush=True)
 
@@ -122,6 +128,7 @@ def main():
     out = {
         "rank": rank, "world": world, "master_dtype": str(master_dtype),
         "steps": args.steps, "warmup_steps": args.warmup_steps,
+        "reset_loader": bool(args.reset_loader),
         "warmup_ms": [round(x, 1) for x in warmup_walls],
         "cold_ms": round(warmup_walls[0], 1) if warmup_walls else None,
         "wall_ms_per_step": [round(w * 1000, 1) for w in walls],

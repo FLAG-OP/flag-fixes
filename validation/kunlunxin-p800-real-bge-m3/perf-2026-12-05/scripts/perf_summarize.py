@@ -12,7 +12,7 @@ def main():
     ap=argparse.ArgumentParser(); ap.add_argument("--root",required=True); ap.add_argument("--out",required=True)
     a=ap.parse_args()
     single={}; three={}
-    for cfg in ("native","gemm","gelu","glue","opt","all"):
+    for cfg in ("native","gemm","gelu","glue","opt","all","gelu_fixed","all_fixed"):
         runs=[]
         for p in sorted(glob.glob(f"{a.root}/single/{cfg}/run*.json")):
             d=load(p); runs.append(d)
