@@ -1,7 +1,7 @@
 {
  "script": "tests/repro_shared_memory_preflight.py",
  "device": "cuda:0 (PPU ZW810E, max_shared_mem 262144)",
- "flaggems": "5.4.0+g0d95c2092 + autotune-shared-memory-preflight patch (rev3: verdict cache keyed on compiled-kernel identity)",
+ "flaggems": "5.4.0+g0d95c2092 + autotune-shared-memory-preflight patch (rev4: verdict recomputed from live artifact, only device limit cached)",
  "shape": [
   1,
   16,
@@ -13,10 +13,11 @@
  "non_contiguous_views": true,
  "forward_ok": true,
  "max_diff_vs_cpu": "4.768e-07",
- "preflight_skip_warnings": 8,
+ "preflight_skip_warnings": 2,
  "launch_time_out_of_resource": 0,
  "illegal_memory_access": 0,
  "exit_code": 0,
  "verdict": "PASSED",
- "note": "rerun after review follow-up 3 (verdict cache semantics); TRITON_CACHE_DIR warm, FLAGGEMS_CACHE_DIR cold"
+ "note": "rerun after review follow-up 4 (no per-artifact verdict cache); TRITON_CACHE_DIR warm, FLAGGEMS_CACHE_DIR cold",
+ "skip_warning_note": "rev4 dedupes skip warnings per (shared_bytes, device) per tuner; each over-limit config is still skipped in every autotune round (2 distinct over-limit shared sizes: 393216 and 524288)"
 }

@@ -94,16 +94,15 @@ Triton 3.6.0（flagtree ppu fork）、transformers 5.19.0。命令与环境见
   mm 冒烟 `SMOKE OK`（mm diff 2.6e-04，4 个 294912 字节 mm 配置预检跳
   过，无 illegal access）。
 
-修订 3 —— 判定缓存键改为编译产物同一性：
+修订 3 —— 判定缓存键改为编译产物同一性（后被修订 4 取代）：
 
 - 初版判定键是 (config, 参数 dtype/shape) 签名。复审指出：同一 config
   下 call 时传入的 constexpr（如 seq len）会改变编译特化与共享内存需
   求，旧键会把"可运行"结论错误复用到超限特化上。
-- 现在 `_exceeds_device_shared_memory` 按**实际编译产物**缓存判定：warmup
-  编译返回的 `CompiledKernel` 对象（`id(kernel)`, device）即键。同一编译
-  特化必然返回同一对象（复用判定）；任何改变特化的因素 —— call 时
-  constexpr、标量特化、可除性 —— 都编译出不同对象，判定重新计算。无法
-  识别编译产物时不缓存、每次重新预检（保守但正确）。
+- 当时改为按 warmup 编译返回的 `CompiledKernel` 对象
+  （`(id(kernel), device)`）缓存判定。该方案正确处理了特化切换，但引
+  入了对象地址复用漏洞，最终方案见修订 4（只缓存设备上限、判定现场
+  重算）；修订 3 要求的"合法→超限 / 超限→合法"特化切换回归保留至今。
 - run 级回归（真实 `LibTuner.run` + 真实 `_exceeds_device_shared_memory` +
   桩驱动 + 模拟 triton kernel_cache 的"每特化一个稳定产物"）：同一
   tuner、同一 config、仅 call 时 constexpr（TILE）变化：
@@ -113,7 +112,32 @@ Triton 3.6.0（flagtree ppu fork）、transformers 5.19.0。命令与环境见
     launch。
   - 单元级：同一编译产物重复预检只做一次判定（缓存命中）；不同产物各
     自判定，不复用。
-- CPU 回归更新后 9/9 PASS（exit 0）。
+修订 4 —— 判定不再按对象身份缓存（地址复用防护）：
+
+- 复审反例：按 `(id(kernel), device)` 缓存判定时，产物被释放后新编译
+  的超限产物可能复用同一对象地址，旧"放行"判定被错误套用，预检与
+  launch 前的门都被绕过。
+- 现在只缓存**每设备的共享内存上限**（稳定硬件属性，
+  `_device_shared_limits[device]`），每次预检都 warmup 编译并现场读取
+  当前产物的 `metadata.shared` 与上限比较 —— 判定永远反映即将运行的
+  二进制本身，任何特化变化或地址复用都不可能携带陈旧结论。无法识别
+  产物时整个检查重跑（保守但正确）。跳过告警按 `(shared, device)` 去重
+  （判定是这两个数的纯函数，去重不引入陈旧判定）。
+- 新增回归：
+  - 单元级：同一对象地址（模拟"释放后重分配"）的产物 shared 从
+    131072（放行）变为 524288 后必须被重新拦截；设备上限每设备只查询
+    一次（缓存），判定随 live metadata 重算。
+  - run 级（真实 `LibTuner.run`）：首个合法产物正常 launch 后，清理编
+    译缓存、产物释放、同址新产物超限 —— 第二次调用被拦（明确
+    RuntimeError），最终 launch 次数不再增加（零次）。
+  - 既有"合法→超限 / 超限→合法"（不同 constexpr 特化）、全超限拒绝
+    launch、单合法候选三条 run 级回归原样保留。
+- CPU 回归更新后 12/12 PASS（exit 0）。
+- PPU 重跑（修订后代码，暖编译缓存）：`PREFLIGHT REPRO PASSED`
+  （exit 0，前向有限、CPU 参照偏差 4.8e-07、无 illegal access）。跳过
+  告警从 8 条变为 2 条，是本轮告警去重（按 shared 字节数 + 设备，每个
+  不同超限 shared 值一条）的预期结果：超限配置在每轮 autotune 中仍全
+  部被跳过（best config 选中的是合法的 BLOCK_M=64 配置）。
 
 证据口径（按审阅要求区分）：
 

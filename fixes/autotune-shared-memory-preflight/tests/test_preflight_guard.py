@@ -176,14 +176,17 @@ def test_precompile_failure_falls_back():
     print("PASS pre-compile failure falls back to normal benchmark path")
 
 
-def test_verdict_cached_per_compiled_kernel():
-    """Verdicts key on compiled-kernel identity (review follow-up 3).
+def test_address_reuse_artifact_is_rechecked():
+    """A freed artifact's address must not carry a stale verdict (follow-up 4).
 
-    The warmup lookup runs per check (it is what identifies the compiled
-    artifact), but the skip decision is made and cached once per artifact:
-    the same compiled artifact (same compile specialization) logs the skip
-    once and reuses its verdict; a different artifact — e.g. produced by
-    different call-time constexpr values — is decided fresh.
+    Review counterexample: a fitting artifact is preflighted, freed, and a
+    new over-limit artifact is compiled reusing the same object address.
+    An id-keyed verdict cache would let the new artifact inherit the old
+    "fits" decision.  The implementation must therefore never key verdicts
+    on object identity: only the per-device limit is cached, and every
+    preflight re-reads the live artifact's ``metadata.shared``.
+    Deterministically simulated by mutating one artifact's ``shared``
+    (identical object address, different binary).
     """
     import logging as _logging
 
@@ -196,14 +199,10 @@ def test_verdict_cached_per_compiled_kernel():
     collector = _Collector()
     _logging.getLogger().addHandler(collector)
     try:
-        artifact = _FakeKernel(shared=524288)
-        compile_calls = []
+        # One object, reused address; the "binary" behind it changes.
+        artifact = _FakeKernel(shared=131072)  # fits at first
 
-        def same_behavior():
-            compile_calls.append(1)
-            return artifact  # kernel cache: same specialization -> same object
-
-        stub = _fake_self(same_behavior)
+        stub = _fake_self(lambda: artifact)
         x = types.SimpleNamespace(dtype="float32", shape=(4, 8))
 
         def check():
@@ -215,37 +214,61 @@ def test_verdict_cached_per_compiled_kernel():
             )
 
         first = check()
+        assert first is False, "fitting artifact must pass preflight"
+
+        # Free the old artifact and compile a new one at the same address
+        # (same object) that now needs 512 KiB shared memory.
+        artifact.metadata.shared = 524288
         second = check()
-        assert first is True and second is True
+        assert second is True, (
+            "a new over-limit artifact reusing a freed artifact's address "
+            "must be rechecked and blocked, not inherit the stale verdict"
+        )
+
+        # The device limit (a stable property) is queried once per device;
+        # the verdict itself is recomputed from live metadata each time.
+        assert getattr(stub, "_device_shared_limits", {}).get(0) == 262144
+        assert not hasattr(stub, "_preflight_verdicts"), (
+            "verdicts must not be cached per compiled artifact identity"
+        )
+        # Log dedupe keys on (shared, device), never on artifact identity.
         skips = [m for m in records if "Skip autotuning config" in m]
-        assert len(skips) == 1, (
-            f"same compiled artifact must decide once, got {len(skips)} decisions"
-        )
-        assert len(stub._preflight_verdicts) == 1, "one artifact, one verdict entry"
-
-        def fresh_behavior():
-            # A different specialization compiles to a different object.
-            return _FakeKernel(shared=524288)
-
-        stub2 = _fake_self(fresh_behavior)
-
-        def check2():
-            return _with_fake_driver(
-                262144,
-                lambda: LibTuner._exceeds_device_shared_memory(
-                    stub2, (x,), _config(128), _META
-                ),
-            )
-
-        check2()
-        check2()
-        assert len(stub2._preflight_verdicts) == 2, (
-            "different compiled artifacts must be decided fresh, one verdict each "
-            f"(got {len(stub2._preflight_verdicts)})"
-        )
-        print("PASS verdict cached per compiled-kernel identity, fresh per new artifact")
+        assert len(skips) == 1, f"one warning per distinct shared size, got {len(skips)}"
+        print("PASS freed artifact's address reused: new over-limit artifact rechecked and blocked")
     finally:
         _logging.getLogger().removeHandler(collector)
+
+
+def test_device_limit_queried_once_per_device():
+    """The per-device limit is cached; verdicts are not."""
+    calls = []
+
+    class _CountingActive(_FakeActive):
+        def get_device_properties(self, device):
+            calls.append(1)
+            return super().get_device_properties(device)
+
+    from triton.runtime import driver as triton_driver
+
+    saved = triton_driver.active
+    triton_driver.set_active(_CountingActive(262144))
+    try:
+        artifact = _FakeKernel(shared=131072)
+        stub = _fake_self(lambda: artifact)
+        x = types.SimpleNamespace(dtype="float32", shape=(4, 8))
+        check = lambda: LibTuner._exceeds_device_shared_memory(
+            stub, (x,), _config(128), _META
+        )
+        assert check() is False and check() is False
+        assert len(calls) == 1, (
+            f"device limit must be cached per device, queried {len(calls)} times"
+        )
+        artifact.metadata.shared = 524288
+        assert check() is True, "verdict must track the live artifact's metadata"
+        assert len(calls) == 1, "limit must not be re-queried for the same device"
+        print("PASS device limit cached per device, verdict recomputed per artifact")
+    finally:
+        triton_driver.set_active(saved)
 
 
 def test_bench_returns_inf_for_over_limit():
@@ -513,16 +536,89 @@ def test_legal_then_over_limit_second_call_is_blocked():
     print("PASS over-limit->legal on one tuner/config: second call runs")
 
 
+# ---------------------------------------------------------------------------
+# Review follow-up 4: after the kernel cache is cleared and the old artifact
+# freed, a freshly compiled over-limit artifact can reuse the freed object's
+# address.  The run-level flow must recheck it and block the final launch.
+# Simulated deterministically: the probe's compile returns one artifact that
+# fits, then (after "cache cleared / freed") the SAME object with an
+# over-limit binary — identical id, different shared-memory requirement.
+# ---------------------------------------------------------------------------
+
+
+def test_freed_artifact_address_reused_run_level_blocked():
+    try:
+        import torch  # noqa: F401
+    except Exception as exc:
+        print(f"SKIP: torch unavailable: {exc}")
+        sys.exit(2)
+    x = _tensor()
+    probe = _specialization_probe()
+    launches = []
+    # One artifact object: the "freed then reallocated at the same address"
+    # scenario.  Its binary starts fitting (128 KiB), then goes over limit.
+    artifact = _FakeKernel(shared=131072)
+
+    def compile_then_launch(*args, **kwargs):
+        if kwargs.get("warmup"):
+            return artifact
+        launches.append(kwargs["TILE"])
+        return None
+
+    probe.run = compile_then_launch
+
+    tuner = LibTuner.get("default")(
+        probe,
+        probe.arg_names,
+        [_config(64)],  # single config: run() takes the non-benchmark path
+        ["x_ptr"],
+        None,
+        None,
+        strategy="default",
+    )
+
+    def run():
+        return _with_fake_driver(
+            262144, lambda: tuner.run(x, grid=(1,), warmup=False, TILE=1)
+        )
+
+    # First call: fitting artifact -> normal launch.
+    run()
+    assert launches == [1], f"fitting artifact must launch, got {launches}"
+
+    # Kernel cache cleared, old artifact freed; the new over-limit artifact
+    # is compiled into the same object address.
+    artifact.metadata.shared = 524288
+
+    # Second call: stale id-keyed caching would pass; the live recheck must
+    # block before launch.
+    raised = None
+    try:
+        run()
+    except RuntimeError as exc:
+        raised = exc
+    assert raised is not None and "shared-memory preflight" in str(raised), (
+        f"reallocated over-limit artifact must be blocked, got {raised!r}"
+    )
+    assert launches == [1], (
+        f"second call must not launch after the artifact became over-limit, "
+        f"got {launches}"
+    )
+    print("PASS freed artifact address reused at run level: new over-limit artifact blocked, zero launches")
+
+
 def main() -> int:
     test_over_limit_config_is_skipped()
     test_fitting_config_passes()
     test_missing_shared_metadata_passes()
     test_precompile_failure_falls_back()
-    test_verdict_cached_per_compiled_kernel()
+    test_address_reuse_artifact_is_rechecked()
+    test_device_limit_queried_once_per_device()
     test_bench_returns_inf_for_over_limit()
     test_all_candidates_over_limit_never_launches_or_caches()
     test_legal_candidate_among_over_limit_is_used_for_final_launch()
     test_legal_then_over_limit_second_call_is_blocked()
+    test_freed_artifact_address_reused_run_level_blocked()
     print("ALL PREFLIGHT GUARD TESTS PASSED")
     return 0
 

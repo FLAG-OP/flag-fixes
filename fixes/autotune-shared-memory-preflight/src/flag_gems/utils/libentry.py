@@ -528,16 +528,17 @@ class LibTuner(triton.runtime.Autotuner):
         after a ``warmup`` compile keeps that decision off the device
         entirely, so an over-limit configuration is never launched.
 
-        Verdicts are cached per compiled-kernel identity and device: the
-        object returned by the warmup compile is the artifact of exactly one
-        compile specialization (``JITFunction`` reuses the same
-        ``CompiledKernel`` object for the same signature, constexpr values
-        and argument specialization), and shared memory is a property of
-        that binary.  Anything that changes the specialization — call-time
-        constexpr values, scalar specializations, divisibility — compiles to
-        a different object, so its verdict is computed fresh instead of
-        being reused.  When the compiled artifact cannot be identified, no
-        verdict is cached and the check simply reruns.
+        Pre-compiled artifact identity is deliberately NOT used as a cache
+        key.  A freed ``CompiledKernel`` can be replaced by a freshly
+        compiled one reusing the same object address, so an id-keyed
+        verdict could let a new over-limit artifact inherit the previous
+        artifact's "fits" decision.  Instead only the device limit — a
+        stable device property — is cached, and every preflight reads the
+        current artifact's ``metadata.shared`` and compares it against the
+        limit, so the verdict always reflects the binary that is about to
+        run.  Nothing that changes the specialization — call-time constexpr
+        values, scalar specializations, divisibility — can smuggle in a
+        stale verdict: a different binary is re-checked in full.
         """
         from triton.runtime import driver as triton_driver
 
@@ -558,21 +559,30 @@ class LibTuner(triton.runtime.Autotuner):
             if hasattr(kernel, "result"):
                 kernel = kernel.result()
             device = triton_driver.active.get_current_device()
-            verdicts = getattr(self, "_preflight_verdicts", None)
-            if verdicts is None:
-                verdicts = self._preflight_verdicts = {}
-            verdict_key = (id(kernel), device)
-            cached = verdicts.get(verdict_key)
-            if cached is not None:
-                return cached
-            shared = getattr(kernel.metadata, "shared", 0) or 0
-            verdict = False
-            if shared > 0:
+            # The device limit is a stable hardware property; cache it per
+            # device only.  The verdict itself is recomputed from the live
+            # artifact's metadata on every preflight (see docstring).
+            limits = getattr(self, "_device_shared_limits", None)
+            if limits is None:
+                limits = self._device_shared_limits = {}
+            max_shared = limits.get(device)
+            if max_shared is None:
                 max_shared = triton_driver.active.utils.get_device_properties(
                     device
                 ).get("max_shared_mem", 0)
-                verdict = bool(max_shared and shared > max_shared)
-                if verdict:
+                limits[device] = max_shared
+            shared = getattr(kernel.metadata, "shared", 0) or 0
+            verdict = bool(max_shared and shared > max_shared)
+            if verdict:
+                # Deduplicate only the log line: the verdict depends solely
+                # on (shared, max_shared), so this set can never turn a
+                # changed artifact into a stale decision.
+                warned = getattr(self, "_preflight_warned", None)
+                if warned is None:
+                    warned = self._preflight_warned = set()
+                warn_key = (shared, device)
+                if warn_key not in warned:
+                    warned.add(warn_key)
                     logging.warning(
                         "Skip autotuning config %s for %s: kernel requires %d "
                         "bytes of shared memory but the device only provides "
@@ -582,7 +592,6 @@ class LibTuner(triton.runtime.Autotuner):
                         shared,
                         max_shared,
                     )
-            verdicts[verdict_key] = verdict
             return verdict
         except Exception:
             # The candidate cannot even be pre-compiled here; fall through
