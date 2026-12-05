@@ -1,6 +1,6 @@
 # Validation
 
-日期：2026-12-03（首轮）；评审修订复验：2026-12-04。设备：PPU-ZW810E 单
+日期：2026-12-03（首轮）；评审修订复验：2026-12-04/05（共五轮）。设备：PPU-ZW810E 单
 卡。环境：python 3.12、torch 2.11.0+v0.1.0.ppu、flag_gems
 5.4.0+g0d95c2092（attention.py 与上游 tag v5.4.0 = commit 6ed2f3907… 逐
 字节相同）、transformers 5.19.0、triton ppu (flagtree) 后端。
@@ -136,11 +136,37 @@ padding，与 problem20 复现脚本同构）：
 显示修复前 NaN 从 layer0 的 pad 行开始随残差流扩散；修复后 hidden 有效位
 置 on/off maxdiff 5.13e-06。
 
+## 4b. 真实权重 deepvk/USER2-base 端到端（level: e2e，problem20 原始 workload）
+
+`tests/test_user2_real_weights_e2e.py`：真实权重（HF 缓存
+model.safetensors 596,070,136 字节，ModernBertModel）+ 4 条长度不一的
+俄语文本，padding=max_length 300（pad 比例 0.877–0.983），mean-pooling
+特征提取——problem20 的原始 workload。三版本各自独立进程
+（flag_gems 无 disable()）：native 不启用；baseline 为未打补丁 v5.4.0
+源码树 + enable；fixed 为本 PR 修复后 + enable。
+
+| 指标 | native | baseline v5.4.0 + flag_gems | fixed（本 PR）+ flag_gems |
+|---|---|---|---|
+| 特征 shape | (4, 768) | (4, 768) | (4, 768) |
+| NaN | 0/3072 | **3072/3072（problem20 症状完整复现）** | **0/3072** |
+| Inf | 0/3072 | 0/3072 | 0/3072 |
+| vs native maxdiff | — | 全 NaN（cosine=nan） | **9.032e-05**（特征范围 ±4.89，mean \|diff\| 7.79e-06） |
+| cosine（逐行） | 1 | nan | **≥ 0.99999994** |
+| 单次前向耗时 | 16.9 ms | 84.3 ms | 85.2 ms |
+
+原始输出：`results/user2_real_weights_e2e.log`。maxdiff 9.0e-05 为
+flag_gems 整栈替换（SDPA + layernorm/gelu/addmm 等）经全模型多层放大的
+综合结果，嵌入逐行余弦相似度 ≥ 0.99999994；随机权重 ModernBERT 同构
+对照（4 层）为 5.811e-07（见第 4 节）。
+
 ## 5. 未做 / 阻断（保持 draft 的原因）
 
-- 真实 deepvk/USER2-base 权重下载失败（HF 镜像 503/超时），e2e 用随机权重
-  同构复现；两者触发同一 SDPA 路径与 mask 构造，但严格说不是同一模型
-  数值验收。
+- **真实权重已补齐**（评审第五轮建议 1）：deepvk/USER2-base 真实权重
+  于 2026-12-05 下载成功（此前 HF 镜像 503/超时阻塞，见 git 历史），原始
+  workload 三版本对照见第 4b 节：基线 3072/3072 全 NaN（症状复现）、修复
+  后 0/3072 且与 native cosine ≥ 0.99999994。
+- **平台部署验收未做**：本报告全部为 PPU-ZW810E 单卡本地验证，
+  `hardware_status=unverified` 不因此提升；多卡、更大 batch 未测。
 - 平台整模型训练/推理验收、多卡、更大 batch 未做。
 - backward kernel（`scaled_dot_product_efficient_attention_backward`）不支持
   attn_mask 为预存限制，本修复不触及；含 mask 的训练反向仍走 native。

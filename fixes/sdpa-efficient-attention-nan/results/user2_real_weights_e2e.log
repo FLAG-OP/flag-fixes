@@ -1,0 +1,35 @@
+== 真实权重 deepvk/USER2-base 端到端对照（problem20 原始 workload）==
+权重：HF 缓存 model.safetensors 596,070,136 字节（deepvk/USER2-base, ModernBertModel）；
+输入：4 条长度不一的俄语文本，padding=max_length 300（pad 比例 0.877-0.983），mean-pooling 特征；
+三版本各自独立进程（flag_gems 无 disable）：native=不启用；baseline=PYTHONPATH 指向未打补丁 v5.4.0 源码树 + enable；fixed=本 PR 修复后 + enable。
+
+-- 运行输出 --
+[native]
+pad ratio per row: [0.913, 0.983, 0.877, 0.983]
+mode          : native
+feature shape : (4, 768)
+NaN           : 0/3072
+Inf           : 0/3072
+forward time  : 16.9 ms
+[baseline v5.4.0 + flag_gems]
+pad ratio per row: [0.913, 0.983, 0.877, 0.983]
+mode          : gems
+feature shape : (4, 768)
+NaN           : 3072/3072
+Inf           : 0/3072
+forward time  : 84.3 ms
+[fixed (this PR) + flag_gems]
+pad ratio per row: [0.913, 0.983, 0.877, 0.983]
+mode          : gems
+feature shape : (4, 768)
+NaN           : 0/3072
+Inf           : 0/3072
+forward time  : 85.2 ms
+
+-- 跨进程对照 --
+baseline vs native : NaN 3072/3072（problem20 症状在真实权重+真实文本上完整复现，cosine=nan）
+fixed vs native    : maxdiff 9.032e-05（特征范围 ±4.89），mean |diff| 7.788e-06
+cosine(fixed, native) per row: [0.99999994, 1.0, 1.0, 0.99999994]
+
+结论：修复后真实 workload 特征 0/3072 NaN、Inf 0/3072，与 native 余弦相似度 ≥0.99999994；
+单次前向（batch 4×300，含 SDPA 与其余被替换算子）：native 16.9 ms，flag_gems on 84-85 ms。

@@ -112,18 +112,26 @@ validation:
   - 端到端（tests/test_modernbert_e2e.py，exit 0）：随机权重 ModernBERT
     （hidden 768、4 层、sliding_window 128、batch (4,300) 右 padding），
     flag_gems on：mean-pooling 特征 NaN 0/3072（基线为 921600/921600
-    全 NaN——problem20 症状），on/off 特征 maxdiff 5.960e-07。详见
+    全 NaN——problem20 症状），on/off 特征 maxdiff 5.811e-07。详见
     results/e2e_modernbert_fixed.log。
+  - 真实权重端到端（tests/test_user2_real_weights_e2e.py，problem20 原始
+    workload）：deepvk/USER2-base 真实权重（model.safetensors 596MB，
+    2026-12-05 下载成功，此前 HF 镜像 503 阻塞）+ 4 条俄语文本
+    padding=300，三版本独立进程对照：native 0/3072 NaN（16.9 ms）；
+    未打补丁 v5.4.0 + enable **3072/3072 全 NaN**（84.3 ms，problem20
+    症状在真实权重上完整复现）；修复后 + enable **0/3072 NaN、Inf
+    0/3072**（85.2 ms），vs native maxdiff 9.032e-05（特征范围 ±4.89，
+    flag_gems 整栈替换算子经全模型放大的综合结果）、逐行 cosine
+    ≥ 0.99999994。详见 results/user2_real_weights_e2e.log。
   - patch 一致性：`git apply --check` 干净；apply 结果与 after_source 快照
     逐字节一致（after sha256 187b0e8ab861063ac9b36303fa18ce3b127fb898796c
     287ba2f0e8c20b727fe8，patch sha256 c4576e75693eb2d6744e0ea253358eadc5
     cb40aa80ea74414ec33b6d6a02e986）。目标文件基线取 upstream tag v5.4.0
     （commit 6ed2f3907...）：本机 wheel 版本字符串为 5.4.0+g0d95c2092，但
     src/flag_gems/ops/attention.py 与 tag v5.4.0 逐字节相同（sha256 一致）。
-  - 阻断：真实 deepvk/USER2-base 权重因 HF 镜像不稳定未下载成功，端到端
-    用随机权重同构复现（同一注意力路径、同一 mask 构造）；多卡、更大
-    batch、fp8 路径未测。保持 draft / deployable=false /
-    hardware_status=unverified。
+  - 阻断：平台整模型部署/训练验收、多卡、更大 batch、fp8 路径未测——
+    这是保持 draft / deployable=false / hardware_status=unverified 的
+    原因（真实权重端到端已完成，见上）。
   commands:
   - name: sdpa-masked-tile-repro
     script: tests/repro_masked_tile_nan.py
@@ -149,6 +157,13 @@ validation:
     timeout_seconds: 1800
     env:
       PYTHONPATH: '{target}'
+  - name: sdpa-user2-real-weights-e2e
+    script: tests/test_user2_real_weights_e2e.py
+    level: e2e
+    timeout_seconds: 1800
+    env:
+      HF_HOME: /root/.cache/huggingface
+      PYTHONPATH: '{target}'
 notes:
 - 目标包是 flag_gems（源码根 src/flag_gems）。本修复只改
   src/flag_gems/ops/attention.py 一个文件的前向 kernel 与 wrapper；
@@ -170,6 +185,13 @@ notes:
   (1,1,2,2,2) mask 对 (1,1,2,2) 注意力静默进入内核。修复为进入内核前
   拒绝 dim>4 的 mask（ValueError）。test_sdpa_regression.py 增至 33
   用例，新增 results/review5d_pr_version.log 留档评审前/后对比。
+- 评审收敛（第五轮，2026-12-05）：评审结论为代码完成、可按草稿合入；
+  收敛项：①真实 deepvk/USER2-base 权重下载成功（此前镜像 503），补原始
+  workload 三版本对照（基线全 NaN 复现、修复后 0 NaN、cosine ≥
+  0.99999994，tests/test_user2_real_weights_e2e.py）；②README 写明
+  mask 支持维度（2D/3D/4D）、5D/6D 与不可广播维度的预期异常
+  （ValueError，内核启动前）、原始复现结果与 unverified 状态；③保留
+  "先维度检查再进内核"的实现与既有回归。
 - 三个内核改动相互独立、各自有独立复现用例（repro A/A2、B/B2），合为一个
   fix 是因为它们都落在同一文件、同一算子、且 problem20 需要三者同时修复
   才能消除 NaN（A 修掉后 B 继续产生错值，D 修掉前 pad 行仍 NaN）。

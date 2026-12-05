@@ -39,10 +39,31 @@ causal 路径数值不变。
 | `tests/repro_masked_tile_nan.py`（repro） | exit 1：A NaN 4096/4096、A2 NaN、B maxdiff 1.466、B2 maxdiff 1.131、C 0.666667≠0.731059 | exit 0 |
 | `tests/test_sdpa_regression.py`（regression） | — | 33/33 PASS（fp32/fp16/bf16 × bool/float、4 种布局、全 mask 行精确 0、B2H3 广播、±bias 尺度、拒绝不可广播、拒绝 5D mask、causal/无 mask 回归） |
 | `tests/review_broadcast_and_rowmask.py`（评审回复） | PR f427be9d 版本 exit 1（广播 maxdiff 2.48 / 整行遮蔽行 1.0） | exit 0：11/11 PASS，广播 maxdiff ≤2.15e-06，全遮蔽行精确 0 |
-| `tests/test_modernbert_e2e.py`（e2e） | 特征 921600/921600 NaN | NaN 0/3072，on/off maxdiff 5.96e-07 |
+| `tests/test_modernbert_e2e.py`（e2e，随机权重同构） | 特征 921600/921600 NaN | NaN 0/3072，on/off maxdiff 5.81e-07 |
+| `tests/test_user2_real_weights_e2e.py`（e2e，真实权重） | **NaN 3072/3072（problem20 症状完整复现）** | NaN **0/3072**，vs native maxdiff 9.0e-05，cosine ≥ 0.99999994 |
 
 原始输出在 `results/`，根因分析在 `reports/diagnosis.md`，逐条证据在
 `reports/validation.md` 与 `fix.yaml`。
+
+## mask 维度支持与预期异常（wrapper 行为，与 torch SDPA 对齐）
+
+- **支持维度**：2D `(L, S)`、3D `(N, L, S)`、4D `(B, H, L, S)`；低维 mask
+  逐维 unsqueeze 后把 size-1 的 batch/head/seq 维 expand 到真实网格
+  （广播维 stride 置 0），bool mask 按 torch `convert_boolean_attn_mask`
+  语义转 0/-inf 加性 bias。
+- **预期异常（均在内核启动前抛出）**：超过 4 维（5D/6D…）→ `ValueError`
+  （torch SDPA 本身拒绝此类输入）；某维非 1 且与真实 `(B,H,L,S)` 范围
+  不匹配（不可广播，如 mask batch=5 vs B=2）→ `ValueError`。
+- **原始问题复现结果**：未修复的 v5.4.0 上，随机权重同构 ModernBERT 与
+  真实 deepvk/USER2-base 的 mean-pooling 特征均为 **100% NaN**
+  （921600/921600 与 3072/3072）；修复后两者均为 0 NaN，真实权重对照
+  native 余弦相似度 ≥ 0.99999994。
+
+## 状态声明
+
+`status=draft`、`deployable=false`、`hardware_status=unverified`：本条目
+全部验证为 PPU-ZW810E 单卡本地验证，平台整模型部署验收未做；真实权重
+端到端（原始 workload）已完成（见上表），提升状态需平台验收。
 
 ## 边界与已知限制
 

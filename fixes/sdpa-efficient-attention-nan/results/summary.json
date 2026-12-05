@@ -32,6 +32,8 @@
         "detail": "11/11 PASS：广播用例 maxdiff ≤2.146e-06；全遮蔽行 fp32/fp16/bf16 精确 0.0（PPU native bool 对照一致：0.0/其余行 1.0）；混合遮蔽非全遮蔽行 maxdiff 1.669e-06"},
       "e2e_fixed": {"log": "e2e_modernbert_fixed.log", "exit": 0,
         "detail": "ModernBERT (4,300) padded：features NaN 0/3072，flag_gems on/off maxdiff 5.811e-07（评审修订后重跑）"},
+      "user2_real_weights_e2e": {"log": "user2_real_weights_e2e.log",
+        "detail": "真实权重 deepvk/USER2-base（596MB，2026-12-05 下载成功）+ 俄语文本 padding=300，三版本独立进程：native 0/3072 NaN（16.9ms）；baseline v5.4.0 3072/3072 全 NaN（problem20 症状完整复现，84.3ms）；fixed 0/3072 NaN（85.2ms），vs native maxdiff 9.032e-05、逐行 cosine ≥0.99999994"},
       "review5d_pr_version": {"log": "review5d_pr_version.log",
         "detail": "评审第四轮构造：5D mask (1,1,2,2,2) vs (1,1,2,2)。native RuntimeError 拒绝；a1c23a6f 静默接受进入内核；修复后 ValueError（内核启动前）"}
     }
@@ -47,6 +49,6 @@
     " backward kernel（scaled_dot_product_efficient_attention_backward）不支持 attn_mask 为非 None：属预存限制，本修复不触及，含 mask 的训练反向仍需 native 路径",
     "全 mask query 行修复后输出有限值（对齐 native 的 0 向量），但 native 精确行为（0 向量 + LSE -inf）仅在 fp32 验证；低精度下未逐位对比",
     "math / cudnn / flash 后端未修改：_scaled_dot_product_attention_math 对 bool mask 本就拒绝，flash/cudnn 路径未在本机出现",
-    "真实 deepvk/USER2-base 权重未下载成功（HF 镜像不稳定），e2e 用随机权重 ModernBERT 同构复现，根因路径一致"
+    "真实权重端到端已完成（2026-12-05，见 user2_real_weights_e2e.log）；平台整模型部署验收、多卡、更大 batch 未做——保持 draft / deployable=false / hardware_status=unverified"
   ]
 }
