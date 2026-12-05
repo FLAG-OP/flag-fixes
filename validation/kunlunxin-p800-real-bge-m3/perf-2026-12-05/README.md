@@ -181,6 +181,10 @@ Triton/FAST kernel，这些编译发生在**计时区间内**；native 用厂商
 
 ## 6. 复现
 
+> `scripts/` 是 as-run 副本；`perf_step_bench.py` / `perf_profile_step.py` /
+> `bge_numerics_common.py` 仍按实验环境从 `/workspace/evidence`、`/workspace/FlagScale*`、
+> `/workspace/FlagGems-fixed/src` 读取，便于与运行日志逐行对应。
+
 ```bash
 # 单卡：native 3 次 + corrected gelu_fixed/all_fixed 各 3 次
 bash scripts/run_perf_single.sh
