@@ -1,0 +1,26 @@
+/opt/FlagGems/src/flag_gems/config.py:171: UserWarning: resolve_user_setting: no exclude ops found; returning empty list
+  warnings.warn(
+/usr/local/lib/python3.12/site-packages/torch/library.py:363: UserWarning: Warning only once for all operators,  other operators may also be overridden.
+  Overriding a previously registered kernel for the same operator and the same dispatch key
+  operator: aten::__ilshift__.Tensor(Tensor(a!) self, Tensor other) -> Tensor(a!)
+    registered at aten/src/ATen/RegisterSchema.cpp:6
+  dispatch key: CUDA
+  previous kernel: registered at aten/src/ATen/RegisterCPU_3.cpp:7150
+       new kernel: registered at /opt/FlagGems/src/flag_gems/__init__.py:63 (Triggered internally at ../aten/src/ATen/core/dispatch/OperatorEntry.cpp:208.)
+  self.m.impl(
+WARNING:root:Skipped registering operator: This is not allowed since there's already a kernel registered from python overriding ne_.Scalar's behavior for CUDA dispatch key and aten namespace.
+WARNING:root:Skipped registering operator: This is not allowed since there's already a kernel registered from python overriding ne_.Tensor's behavior for CUDA dispatch key and aten namespace.
+WARNING:root:Skipped registering operator: This is not allowed since there's already a kernel registered from python overriding unbind_copy.int's behavior for CUDA dispatch key and aten namespace.
+FAIL col-slice all (problem19): all=False (want True), any=True (want True)
+FAIL stride-2 column: all=False (want False), any=False (want True)
+PASS stride-2 all-ones column: all=True (want True), any=True (want True)
+FAIL expand stride-0: all=False (want True), any=True (want True)
+PASS transposed 2-D: all=False (want False), any=True (want True)
+FAIL float16 stride-2 column: all=False (want False), any=False (want True)
+FAIL int32 stride-2 column: all=False (want False), any=False (want True)
+PASS dim=0 on column slice: all=True (want True), any=True (want True)
+PASS dim=1 on contiguous rows: all(dim=1)=[False, False] (want [False, False])
+PASS contiguous 2-D: all=False (want False), any=False (want False)
+PASS contiguous with zero: all=False (want False), any=True (want True)
+PASS empty: all=True (want True), any=False (want False)
+5 mismatch(es)

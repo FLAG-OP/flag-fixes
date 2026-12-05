@@ -1,0 +1,100 @@
+schema_version: 1
+template_version: 1
+id: all-strided-layout
+title: all/any 无 dim 归约按线性内存读、忽略 stride 的布局修复
+owner: null
+status: draft
+deployable: false
+source:
+  kind: local
+  path: fixes/all-strided-layout
+  commit: null
+  repository: null
+target:
+  package: flag_gems
+  baseline_version: v5.4.0-2-g0d95c2092
+  baseline_commit: 0d95c20928ae2002d7d51f6d2df3307eb11bd8a3
+patches:
+- path: patches/all-strided-layout.patch
+  sha256: 5c74c7790e0f3c16d861c6de87edbbabb6d2e25d930b3ef24d5a9473ce8fac01
+targets:
+- path: src/flag_gems/ops/all.py
+  before_sha256: d015b94c112bcc9f66bdc3e4268f02b4e7ca9d5b6b407314e9f90c42ef71794a
+  after_sha256: cb0597a1b44ad882ce35e4535a11973a879605263ff051a267535117601d23b6
+  after_source: src/flag_gems/ops/all.py
+- path: src/flag_gems/ops/any.py
+  before_sha256: 39ac481b02d54a3aafd4d21f258c86ad7d98946b04c39373bb78e616260d0237
+  after_sha256: d6490dae69dea3a5e104f8b9a77346cfb8d15bb43754fed2cff9e3e091d48c6b
+  after_source: src/flag_gems/ops/any.py
+backends:
+- cuda
+requires: []
+conflicts: []
+validation:
+  hardware_status: unverified
+  evidence:
+  - 审阅轮 2（2026-12-05）：统一 `tests/test_all_strided_layout.py` 的跳过分支
+    退出码——缺 flag_gems（以桩模块模拟 ImportError）与缺设备
+    （CUDA_VISIBLE_DEVICES=）均打印 MISSING 并退出码 2，正常通过退出码 0，
+    基线 mismatch 退出码 1；与 repro/threeway 两脚本约定一致，调用方不会再把
+    未执行的测试计为通过。实测输出 results/skip-dep-2026-12-05.log、
+    results/skip-device-2026-12-05.log（均为 exit 2）。
+  - 审阅轮（2026-12-04）：按审阅意见补充三方对照 tests/threeway_all_any.py，
+    相同步长切片输入分别跑原生 PyTorch（子进程不导入 flag_gems，走 aten CUDA
+    kernel）、未打补丁 FlagGems、打补丁 FlagGems：native 五个用例全部 True；
+    未打补丁 3 个 MISMATCH（col-slice all、stride-2 column any、expand all），
+    其中 stride-2 all-ones column 与 transposed 2-D 因存储内容巧合碰巧一致；
+    打补丁后五用例全部与 native 一致（ALL MATCH）。原始输出
+    results/threeway-baseline-2026-12-04.log、results/threeway-fixed-2026-12-04.log。
+  - 基线 FlagGems 0d95c20928ae2002d7d51f6d2df3307eb11bd8a3（git describe
+    v5.4.0-2-g0d95c2092）的 src/flag_gems/ops/all.py sha256=d015b94c112bcc9f66bdc3e4268f02b4e7ca9d5b6b407314e9f90c42ef71794a、
+    src/flag_gems/ops/any.py sha256=39ac481b02d54a3aafd4d21f258c86ad7d98946b04c39373bb78e616260d0237；
+    problem.md 记录的容器路径 /data/ppu-benchmark/FlagGems/src 与本机 /opt/FlagGems/src
+    是同一份通用算子文件，all.py 在最近一次改动（b023ab878 Fix all and any zero div
+    error）之后到基线 commit 内容未变。
+  - 2026-12-03 本地 PPU 设备（PPU-ZW810E，driver 1.5.1-1d747a，torch 2.11.0 +
+    triton 3.6.0，python 3.12.3）实测：修复前 tests/repro_all_strided.py 退出码 1，
+    m[:, -1].all()=False（CPU/连续参照为 True），孪生 no-dim any 同样错
+    （t[:, 0].any()=False，应为 True）；修复前 tests/test_all_strided_layout.py
+    7 passed / 5 failed。修复后两个脚本全部退出码 0（repro OK、回归 12/12）。
+    原始输出见 results/repro-baseline-2026-12-03.log、
+    results/regression-baseline-2026-12-03.log、results/repro-fixed-2026-12-03.log、
+    results/regression-fixed-2026-12-03.log。
+  - 带显式 dim 的 all_dim/all_dims 走 dim_compress（内部 permute 后 .contiguous()），
+    基线上就正确，本 patch 不改这些路径；回归矩阵包含 dim 路径防回归用例。
+  - 上游回归：在应用本 patch 的工作树上运行 FlagGems 自带
+    tests/test_all.py、tests/test_any.py、tests/test_is_all_true.py，
+    pytest 报告 332 passed（42s），连续路径行为不变。
+  - patch 为两个文件各插入一段连续化守卫（非连续时才拷贝，连续路径零拷贝零行为变化），
+    与同仓库 max/mean/prod/argmax 的既有 `inp.contiguous()` 模式一致；
+    `git apply --check` 干净，应用后内容与 src/ 快照逐字节一致。
+  - 容器侧 xbench-ppu（problem.md 的 /data/ppu-benchmark 环境）整 benchmark 回归
+    未在本环境执行；"At least one sample ends in a padding token" 的 harness
+    判定依赖 m[:, -1].all() 这类非连续列归约，修复前会误判为 False。
+  commands:
+  - name: all-strided-repro
+    script: tests/repro_all_strided.py
+    level: repro
+    timeout_seconds: 900
+  - name: all-strided-regression
+    script: tests/test_all_strided_layout.py
+    level: regression
+    timeout_seconds: 900
+  - name: all-strided-threeway
+    script: tests/threeway_all_any.py
+    level: regression
+    timeout_seconds: 900
+notes:
+- 目标是厂商无关的 src/flag_gems/ops/all.py 与 src/flag_gems/ops/any.py，本机以
+  cuda dispatch key 运行（FlagGems vendor 解析为 thead / ppu-smi）；cuda 是本
+  PPU 环境的设备/dispatch 标识，不代表已验证所有 CUDA 厂商后端。
+- 同源线性读模式存在于 runtime/backend/_hygon、_ascend、_cambricon、_arm、
+  _kunlunxin、_enflame、_mthreads、_tsingmicro 等后端覆写的 all/any 中，按
+  "不同后端分条" 的约定未包含在本 patch 内，待各后端单独适配。
+- hardware_status 保持 unverified：本地设备两个脚本已跑通，但 problem.md 要求的
+  xbench-ppu 容器侧整 benchmark 回归与平台验收未在本环境执行。
+- deployable=false、owner=null：未完成平台验收与维护者审核，flag-fixes apply
+  会按设计拒绝。
+- 普通 CI（无设备 runner）只做 flag-fixes validate、pytest 与本地 fix 脚本语法
+  检查（compileall），不执行两个硬件脚本；语法检查通过不等于硬件验证通过。
+installation_status: source-checked
