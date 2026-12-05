@@ -1,0 +1,22 @@
+BASELINE patched=True
+BASELINE flaggems=5.4.0+g0d95c2092
+BASELINE device=PPU-ZW810E max_shared_mem=262144
+BASELINE shape=(1, 16, 77, 80) dtype=float32 causal=True
+/opt/FlagGems/src/flag_gems/config.py:171: UserWarning: resolve_user_setting: no exclude ops found; returning empty list
+  warnings.warn(
+/usr/local/lib/python3.12/site-packages/torch/library.py:363: UserWarning: Warning only once for all operators,  other operators may also be overridden.
+  Overriding a previously registered kernel for the same operator and the same dispatch key
+  operator: aten::__ilshift__.Tensor(Tensor(a!) self, Tensor other) -> Tensor(a!)
+    registered at aten/src/ATen/RegisterSchema.cpp:6
+  dispatch key: CUDA
+  previous kernel: registered at aten/src/ATen/RegisterCPU_3.cpp:7150
+       new kernel: registered at /opt/FlagGems/src/flag_gems/__init__.py:63 (Triggered internally at ../aten/src/ATen/core/dispatch/OperatorEntry.cpp:208.)
+  self.m.impl(
+WARNING:root:Skipped registering operator: This is not allowed since there's already a kernel registered from python overriding ne_.Scalar's behavior for CUDA dispatch key and aten namespace.
+WARNING:root:Skipped registering operator: This is not allowed since there's already a kernel registered from python overriding ne_.Tensor's behavior for CUDA dispatch key and aten namespace.
+WARNING:root:Skipped registering operator: This is not allowed since there's already a kernel registered from python overriding unbind_copy.int's behavior for CUDA dispatch key and aten namespace.
+WARNING:flag_gems.flagtune.cost_model:FlagTune AUTO Cost Model disabled for operator flaggems/mul on all devices and variants in this process; failed identity=ModelIdentity(platform_key='thead-zw810e', op_id='flaggems/mul', variant='scalar', dtype_key='f32-f32'); falling back to default tuning; phase=preload; reason=ModelSourceError: FlagTuneDependencyError: FlagTune model loading requires optional dependency 'xgboost' (failed to import 'xgboost'); install FlagTree with the 'flagtune' extra
+Triton autotuning for function mul_scalar_kernel finished after 16.74s; config key: (1248, 'float32', 'torch.float32', 'torch.float32'), benchmark key: (1232, 'float32', 'torch.float32', 'torch.float32', 'custom_do_bench', -1, -1), best config selected: BLOCK_SIZE: 1024, num_warps: 4, num_ctas: 1, num_stages: 3, maxnreg: None;
+BASELINE attn forward_ok=True max_diff_vs_cpu=4.768e-07
+BASELINE mm forward_ok=True max_diff_vs_cpu=2.670e-04
+BASELINE DONE

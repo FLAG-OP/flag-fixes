@@ -1,10 +1,27 @@
 # 验证入口
 
-- `test_preflight_guard.py` — CPU 回归（无需设备；退出码：0 通过 / 1 断言失败 / 2 缺依赖 SKIP，非零以便 `verify` 正确判定）。用 stub `JITFunction.run`
-  与 `triton.runtime.driver.active` 验证 `LibTuner` 预检逻辑的五个分支：
-  超限配置被判定为跳过、未超限不跳过、无 shared 元数据不跳过、预编译失
-  败回退原路径、`_bench` 对超限配置返回 `[inf, inf, inf]` 且不进入父类
-  benchmark。运行：`python3 tests/test_preflight_guard.py`（或 pytest），
+- `before_after_baseline.py` — before/after 基线对照（需要一块 PPU/CUDA
+  设备）。以同一故障形状（1, 16, 77, 80 fp32 causal attention）与 mm
+  （257×1280×3840 fp32）各跑一次，打印 `BASELINE` 标记行；由调用方把
+  stdout/stderr 落盘并用解析器生成结构化对照摘要：
+  - before（未 patch 基线 `0d95c209`，不设 `PYTHONPATH`）：候选全部
+    benchmark，超限配置被 launch、由驱动在 launch 期拒绝
+    （`Autotuning failed with out of resource: shared memory, Required:
+    N, Hardware limit: M`，当前 driver 1.5.1 行为 = 正式软件基线，非旧
+    驱动 HGGC 复现）；
+  - after（patched）：超限配置 launch 前被预检跳过，合法候选正常
+    benchmark 并用于最终 launch。
+  自动探测是否 patched（`hasattr(LibTuner, "_exceeds_device_shared_
+  memory")`）并写入标记；退出码 0/1/2 语义同上。
+- `test_preflight_guard.py` — CPU 回归（无需设备；退出码：0 通过 / 1 断
+  言失败 / 2 缺依赖 SKIP，非零以便 `verify` 正确判定）。14 个用例，用
+  stub `JITFunction.run` 与 `triton.runtime.driver.active` 验证
+  `LibTuner` 预检逻辑的各分支：超限配置被判定为跳过、未超限不跳过、
+  无 shared 元数据不跳过、预编译失败回退原路径、`_bench` 对超限配置返
+  回 `[inf, inf, inf]` 且不进入父类 benchmark；以及 run 级场景：全超限
+  拒绝 launch、部分合法候选、同址释放后重用、不同设备上限差异、
+  legal→over-limit / over-limit→legal 特化切换。运行：
+  `python3 tests/test_preflight_guard.py`（或 pytest），
   需要可导入的 flag_gems + triton，无需 GPU。
 - `repro_shared_memory_preflight.py` — PPU 复现/回归（需要一块 PPU/CUDA
   设备）。以故障形状（B=1,H=16,S=77,D=80、fp32、非连续 view、causal）跑

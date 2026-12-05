@@ -113,6 +113,19 @@ validation:
     永不发起 launch”的保护本身（before/after 日志、run 级回归、mm/attention
     冒烟）；原始旧驱动 HGGC illegal memory access 的复现与修复前后对比
     仍未完成（无法重建该容器环境），属未验证项。'
+  - '当前驱动 before/after 正式软件基线（driver 1.5.1，同一 shape
+    (1,16,77,80) fp32 causal + mm 257×1280×3840、同一候选配置集、同一设
+    备上限 262144，tests/before_after_baseline.py）：before（未 patch
+    基线 0d95c209）中 4 个超限 _attn_fwd 配置与 4 个超限
+    mm_kernel_general 配置被 launch、由驱动在 launch 期拒绝（8 次
+    OutOfResources，Required 524288/393216/294912）；after 中同样 8 个
+    配置在 launch 前被预检跳过（0 次 launch），候选 launch 数
+    attention 33→29、mm 22→18，launch 期 OutOfResources 8→0，最佳配置
+    与前向结果（attn 4.768e-07、mm 2.670e-04）完全一致。缓存命中复跑：
+    0 次 benchmark、best config 恢复后直接 launch、前向有限。该基线是
+    当前驱动的干净失败记录，不是旧驱动 HGGC illegal memory access 的
+    复现；before/after 明细见 results/before_after_baseline.{md,json}
+    与 results/baseline_*_run.log。'
   commands:
   - name: autotune-shared-memory-preflight-guard
     script: tests/test_preflight_guard.py
@@ -122,6 +135,10 @@ validation:
     script: tests/repro_shared_memory_preflight.py
     level: repro
     timeout_seconds: 10800
+  - name: autotune-shared-memory-preflight-baseline
+    script: tests/before_after_baseline.py
+    level: repro
+    timeout_seconds: 3600
 notes:
 - 修复只影响 autotune 基准阶段；配置缓存命中路径与非 autotune 单配置路径
   完全不变。

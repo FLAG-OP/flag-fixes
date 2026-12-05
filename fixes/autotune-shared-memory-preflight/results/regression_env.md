@@ -43,3 +43,30 @@ CUDA_VISIBLE_DEVICES=7 CUDA_LAUNCH_BLOCKING=1 \
 - `fixtest_before_excerpt.log` / `fixtest_after_excerpt.log`：修复前/
   后同形状 autotune 行为摘录。
 - `preflight_repro_summary.json`：PPU 回归脚本输出摘要。
+
+## 5) 当前驱动 before/after 基线对照（复审完成目标 1-3）
+
+```bash
+# before（未 patch 基线；确认 site-packages libentry sha256 = before_sha256）
+sha256sum /usr/local/lib/python3.12/site-packages/flag_gems/utils/libentry.py
+env -u PYTHONPATH CUDA_VISIBLE_DEVICES=7 FLAGGEMS_CACHE_DIR=$(mktemp -d) \
+  TRITON_CACHE_DIR=/path/to/warm_cache TRITON_PRINT_AUTOTUNING=1 \
+  timeout 3500 python3 tests/before_after_baseline.py > baseline_before.log 2>&1
+
+# after（patched）
+PYTHONPATH=/opt/FlagGems/src CUDA_VISIBLE_DEVICES=7 FLAGGEMS_CACHE_DIR=$(mktemp -d) \
+  TRITON_CACHE_DIR=/path/to/warm_cache TRITON_PRINT_AUTOTUNING=1 \
+  timeout 3500 python3 tests/before_after_baseline.py > baseline_after.log 2>&1
+
+# after 缓存命中复跑（同一 FLAGGEMS_CACHE_DIR）
+PYTHONPATH=/opt/FlagGems/src CUDA_VISIBLE_DEVICES=7 FLAGGEMS_CACHE_DIR=<同 after> \
+  TRITON_CACHE_DIR=/path/to/warm_cache TRITON_PRINT_AUTOTUNING=1 \
+  timeout 3500 python3 tests/before_after_baseline.py > baseline_cachehit.log 2>&1
+```
+
+2026-12-05 实测（GPU7→11）：before 8 次 launch 期 OutOfResources 拒绝 /
+0 预检跳过；after 0 次 / 预检跳过（告警去重 3 条）；缓存命中复跑 0 次
+benchmark、前向有限；三次运行均无 illegal access。明细见
+`before_after_baseline.{md,json}` 与 `baseline_*_run.log`。
+注意：fp32 大 artifact 的 ppu-llc 编译可达数分钟/个，运行前脚本内置
+3300s faulthandler 自保护（超时 dump 全线程栈并退出）。
