@@ -1,0 +1,50 @@
+== 真实权重 deepvk/USER2-base 端到端三版本对照（problem20 原始 workload，脚本含自动断言）==
+权重：HF 缓存 model.safetensors 596,070,136 字节（deepvk/USER2-base, ModernBertModel）；
+输入：4 条俄语文本 padding=max_length 300（pad 比例 0.877-0.983），mean-pooling 特征；
+三版本各自独立进程（flag_gems 无 disable）。断言：shape=(4,768)；gems 模式 NaN/Inf=0；
+--ref 时逐行 cosine >= 0.9999999 且 maxdiff <= 5e-4；基线留档 --expect all-nan。任一不满足 exit 1。
+
+[1/3 native（不启用 flag_gems，保存参考特征）]
+pad ratio per row: [0.913, 0.983, 0.877, 0.983]
+mode          : native (expect clean)
+feature shape : (4, 768)
+NaN           : 0/3072
+Inf           : 0/3072
+forward time  : 16.7 ms
+features saved: /tmp/opencode/u2_native.pt
+E2E PASS
+[exit=0]
+
+[2/3 fixed（本 PR + enable，clean 断言 + --ref 对照）]
+pad ratio per row: [0.913, 0.983, 0.877, 0.983]
+mode          : gems (expect clean)
+feature shape : (4, 768)
+NaN           : 0/3072
+Inf           : 0/3072
+forward time  : 89.5 ms
+vs ref maxdiff: 9.032e-05
+vs ref cosine : min 1.00000000
+features saved: /tmp/opencode/u2_fixed.pt
+E2E PASS
+[exit=0]
+
+[3/3 baseline（未打补丁 v5.4.0 + enable，--expect all-nan 留档）]
+pad ratio per row: [0.913, 0.983, 0.877, 0.983]
+mode          : gems (expect all-nan)
+feature shape : (4, 768)
+NaN           : 3072/3072
+Inf           : 0/3072
+forward time  : 85.1 ms
+features saved: /tmp/opencode/u2_baseline.pt
+E2E PASS
+[exit=0]
+
+结论：基线 3072/3072 全 NaN（problem20 症状复现，all-nan 断言通过）；修复后 0 NaN/0 Inf，
+vs native 逐行 cosine 与 maxdiff 断言通过；任一回归（NaN/Inf/shape/误差越界）都会令验证命令非零退出。
+
+-- 断言负向自测（证明回归会使验证命令失败）--
+$ python3 tests/test_user2_real_weights_e2e.py gems --ref u2_native.pt --max-diff 1e-9
+vs ref maxdiff: 9.032e-05
+FAIL: maxdiff 9.032e-05 > tol 1.0e-09
+E2E FAIL
+[exit=1]

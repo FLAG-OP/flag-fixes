@@ -1,0 +1,221 @@
+schema_version: 1
+template_version: 1
+id: sdpa-efficient-attention-nan
+title: FlagGems SDPA（efficient attention）掩码下 NaN 与错值修复（全 -inf tile、V 偏移、bool mask 语义、bias 指数尺度）
+owner: null
+status: draft
+deployable: false
+source:
+  kind: local
+  path: fixes/sdpa-efficient-attention-nan
+  commit: null
+  repository: null
+target:
+  package: flag_gems
+  baseline_version: 5.4.0
+  baseline_commit: 6ed2f39071ef85db26b7e64f0652a162f434959c
+patches:
+- path: patches/sdpa-efficient-attention-nan.patch
+  sha256: c4576e75693eb2d6744e0ea253358eadc5cb40aa80ea74414ec33b6d6a02e986
+targets:
+- path: src/flag_gems/ops/attention.py
+  before_sha256: 483ad9e880f223b4341ff6f427fe7504501dace5405efa07bffd4cb59af2eda9
+  after_sha256: 187b0e8ab861063ac9b36303fa18ce3b127fb898796c287ba2f0e8c20b727fe8
+  after_source: src/flag_gems/ops/attention.py
+backends:
+- thead
+requires: []
+conflicts: []
+validation:
+  hardware_status: unverified
+  evidence:
+  - 根因 A（全 -inf tile → NaN）：`_attn_fwd_inner` 把行最大值 m_i 初始化为
+    -inf。 ModernBERT sliding window + padding 生成的加性 bias（torch 把 bool
+    mask 转成 0/-inf）在首个 KV tile 整块被 mask 时，`qk - m_ij` 出现
+    -inf - (-inf) = NaN，经 exp2/p/acc 永久污染该 query 行——后续 tile 的
+    alpha = exp2(m_i - m_ij) 无法清洗已写入的 NaN。最小复现：N=64 仅列
+    54-63 可见 → 全 NaN；仅列 0-9 可见（无全 mask 前缀 tile）→ 正确。
+  - 根因 B（V 偏移复用 K stride → 错值）：`_attn_fwd` 用
+    `kv_offset = batch_id*stride_k_batch + kv_head_id*stride_k_head` 同时给
+    K_block_ptr 和 V_block_ptr 用。transformers ModernBERT 的 qkv 是
+    `Wqkv(h).view(B,L,3,H,D).unbind` 出的非连续视图，一旦其中 k 或 v 被
+    materialize 而另一个保持 strided，两者 batch/head stride 不同，V 读取
+    错位内存（batch 0 偏移恰为 0 所以侥幸正确，这解释了无 padding 批次
+    正常、padding 批次错值的现象）。实测 k cont/v strided maxdiff 1.466、
+    k strided/v cont maxdiff 1.131。
+  - 根因 C（bool mask 语义反转 + 低维 mask）：wrapper 里
+    `attn_mask.to(query.dtype) * -1.0e6` 把 True=attend 的位置变成大负值，
+    语义与 torch 相反；2D/3D mask 直接取 stride(3) 会 IndexError。torch
+    生产路径（convert_boolean_attn_mask + preprocess_mask）先转 0/-inf 再
+    expand 到 4D，因此经 F.scaled_dot_product_attention 的 bool 用例实际
+    触发的是根因 A 而非 C，但直接调用 flag_gems wrapper（第三方嵌入、
+    sentence-transformers remote code 等）会同时吃到 C。评审补充确认两处
+    派生问题：只 unsqueeze 补维时广播维保留内层 stride，B/H>1 时内核按
+    batch/head 编号乘 stride 越界读错（B=2、H=3 共享 2D mask maxdiff
+    2.483）；有限值 -1.0e6 使整行 False 的行 softmax 退化为对 V 的均匀
+    平均（Q=K=0、V=1 构造下输出 1.0，native 为精确 0）。
+  - 根因 D（全 mask 行 epilogue 0/0）：transformers 会把 pad query 行整行
+    mask 成 -inf，此时 l_i 停留在 0，`log2(0)` 与 `acc / l_i` 产生 NaN。
+    native mem-efficient 对全 mask 行输出 0 向量、LSE -inf。修复在 epilogue
+    用 l_i==0 → 1 的替身：m_i 保持 -inf（LSE 一致）、零累加器保持零。
+  - 根因 E（有限 bias 指数尺度错位，评审第三轮发现，预存于上游非因果
+    路径）：内核把 QK 乘 `qk_scale*LOG2E` 转入 exp2 域后，非因果分支直接
+    加自然尺度的浮点 bias（`qk = qk*qk_scale*LOG2E + attn_mask`），两种
+    指数尺度错位。0/-inf bias 因 exp2(±inf) 两种尺度下结果相同而完全
+    掩盖该 bug；任何有限 bias（alibi、T5/相对位置 bias 类）都会偏离
+    native。评审构造：2 keys、Q=K=0、V=[0,1]、bias=[0,1] → native
+    0.731059，原公式 0.666667。修法：bias 在自然分数尺度上先加
+    （`qk = qk*qk_scale + attn_mask`），再与 QK 一起乘 LOG2E，与因果
+    STAGE-2 分支的结构一致。STAGE-2 中 -1.0e6 是因果带外哨兵值
+    （exp2(-1e6)=0 与尺度无关），不受影响。
+  - 修复：①两个 STAGE 分支都引入 `m_shift = where(m_ij == -inf, 0, m_ij)`，
+    用 `qk - m_shift`、`alpha = exp2(m_i - m_shift)`；全 mask tile 时
+    exp2(-inf-0)=0 使 p/l_ij/acc 不动，m_i 保持 -inf 等真正有可见列的 tile
+    再归一。②V 偏移独立用 stride_v_batch/stride_v_head 计算。③bool mask
+    按 torch convert_boolean_attn_mask 语义转 0/-inf 加性 bias（整行遮蔽
+    行为精确 0，对齐 native），dim<4 的 mask 逐维 unsqueeze 后把 size-1 的
+    batch/head/seq 维 expand 到真实网格范围（广播维 stride 置 0，消除
+    B/H>1 时的越界读取），非 1 且不等于真实范围的维度、以及超过 4 维的
+    mask（torch SDPA 只接受 2D/3D/4D，评审第四轮指出 5D mask 原实现会
+    静默放行、丢弃多余维度进入内核）在进入内核前以 ValueError 拒绝。
+    ④epilogue 的 l_i==0 保护。⑤非因果分支的加性 bias
+    在自然分数尺度上先加、再与 QK 一起乘 LOG2E（与因果 STAGE-2 分支结构
+    一致），有限 bias 与 native 逐元素一致。无 mask / causal 路径数值
+    不变（回归矩阵通过）。
+  - 评审四轮复验（2026-12-04/05）：评审构造（2 keys、Q=K=0、V=[0,1]、
+    bias=[0,1]）修复后输出 0.7310586 精确对齐 native；随机 ±有限 bias
+    2D 广播 B2H3 逐元素 maxdiff 1.67e-06；不可广播维度与超过 4 维的
+    mask（评审第四轮构造 (1,1,2,2,2) vs (1,1,2,2)，native RuntimeError
+    拒绝、a1c23a6f 静默接受）均进入内核前被 ValueError 拒绝（见
+    results/review5d_pr_version.log）。repro 在原始基线 v5.4.0 上 5/5
+    用例失败（A/A2/B/B2/C），PR b38ce829 版本上 C 用例失败（0.666667），
+    修复后全部通过。
+  - 基线复现（tests/repro_masked_tile_nan.py，baseline exit 1）：A 用例
+    NaN 4096/4096；A2 bool 用例 NaN；B maxdiff 1.466e+00；B2 maxdiff
+    1.131e+00。修复后 exit 0。results/repro_baseline.log、repro_fixed.log。
+  - 回归矩阵（tests/test_sdpa_regression.py，33/33 PASS，exit 0）：fp32/
+    fp16/bf16 × float/bool mask（生产 4D bool → torch 转 0/-inf、含 pad
+    query 行全 mask）、4 种 K/V 布局组合、全 mask 行精确 0（Q=K=0、V=1
+    构造，fp32/fp16/bf16）、wrapper 直接调用的 B=2/H=3 共享 2D bool/float
+    与按 head 广播 3D bool mask（maxdiff ≤5.96e-07）、±有限 bias 2D 广播
+    （maxdiff 1.67e-06）、不可广播维度拒绝、5D mask 拒绝、2D/3D mask 与
+    2D bool 直接调用 wrapper、causal / 无 mask 不回归。详见
+    results/regression_fixed.log。
+  - 评审回复验证（tests/review_broadcast_and_rowmask.py）：PR f427be9d
+    版本上评审两问全部复现（共享 2D bool maxdiff 2.483、按 head 3D
+    maxdiff 0.980、整行遮蔽行输出 1.0 非 0，另暴露 fp16 整行遮蔽 NaN 与
+    混合遮蔽 NaN）；修复后 11/11 PASS，广播用例相对 native 语义 maxdiff
+    ≤2.15e-06，全遮蔽行在 fp32/fp16/bf16 输出精确 0.0，混合遮蔽有限且
+    非全遮蔽行 maxdiff 1.79e-06。PPU 原生 bool 对照（Q=K=0、V=1）：全
+    遮蔽行 0.0、其余行 1.0，与修复后 wrapper 一致。见
+    results/review_cases_pr_version.log、review_cases_fixed.log。
+  - 端到端（tests/test_modernbert_e2e.py，exit 0）：随机权重 ModernBERT
+    （hidden 768、4 层、sliding_window 128、batch (4,300) 右 padding），
+    flag_gems on：mean-pooling 特征 NaN 0/3072（基线为 921600/921600
+    全 NaN——problem20 症状），on/off 特征 maxdiff 5.811e-07。详见
+    results/e2e_modernbert_fixed.log。
+  - 真实权重端到端（tests/test_user2_real_weights_e2e.py，problem20 原始
+    workload）：deepvk/USER2-base 真实权重（model.safetensors 596MB，
+    2026-12-05 下载成功，此前 HF 镜像 503 阻塞）+ 4 条俄语文本
+    padding=300，三版本独立进程对照：native 0/3072 NaN（16.9 ms）；
+    未打补丁 v5.4.0 + enable **3072/3072 全 NaN**（84.3 ms，problem20
+    症状在真实权重上完整复现）；修复后 + enable **0/3072 NaN、Inf
+    0/3072**（89.5 ms），vs native maxdiff 9.032e-05（特征范围 ±4.89，
+    flag_gems 整栈替换算子经全模型放大的综合结果）、逐行 cosine
+    ≥ 0.99999994。详见 results/user2_real_weights_e2e.log。脚本含自动
+    断言（评审第六轮收紧）：gems 模式断言 shape/NaN/Inf，--ref 另断言
+    逐行 cosine ≥ 0.9999999 与 maxdiff ≤ 5e-4，任一不满足 exit 1
+    （负向自测见日志末尾）；基线留档用 --expect all-nan。
+  - patch 一致性：`git apply --check` 干净；apply 结果与 after_source 快照
+    逐字节一致（after sha256 187b0e8ab861063ac9b36303fa18ce3b127fb898796c
+    287ba2f0e8c20b727fe8，patch sha256 c4576e75693eb2d6744e0ea253358eadc5
+    cb40aa80ea74414ec33b6d6a02e986）。目标文件基线取 upstream tag v5.4.0
+    （commit 6ed2f3907...）：本机 wheel 版本字符串为 5.4.0+g0d95c2092，但
+    src/flag_gems/ops/attention.py 与 tag v5.4.0 逐字节相同（sha256 一致）。
+  - 阻断：平台整模型部署/训练验收、多卡、更大 batch、fp8 路径未测——
+    这是保持 draft / deployable=false / hardware_status=unverified 的
+    原因（真实权重端到端已完成，见上）。
+  commands:
+  - name: sdpa-masked-tile-repro
+    script: tests/repro_masked_tile_nan.py
+    level: repro
+    timeout_seconds: 600
+    env:
+      PYTHONPATH: '{target}'
+  - name: sdpa-regression-matrix
+    script: tests/test_sdpa_regression.py
+    level: regression
+    timeout_seconds: 900
+    env:
+      PYTHONPATH: '{target}'
+  - name: sdpa-review-broadcast-rowmask
+    script: tests/review_broadcast_and_rowmask.py
+    level: regression
+    timeout_seconds: 600
+    env:
+      PYTHONPATH: '{target}'
+  - name: sdpa-modernbert-e2e
+    script: tests/test_modernbert_e2e.py
+    level: e2e
+    timeout_seconds: 1800
+    env:
+      PYTHONPATH: '{target}'
+  - name: sdpa-user2-real-weights-e2e
+    script: tests/test_user2_real_weights_e2e.py
+    args: ["gems"]
+    level: e2e
+    timeout_seconds: 1800
+    env:
+      HF_HOME: /root/.cache/huggingface
+      PYTHONPATH: '{target}'
+notes:
+- 目标包是 flag_gems（源码根 src/flag_gems）。本修复只改
+  src/flag_gems/ops/attention.py 一个文件的前向 kernel 与 wrapper；
+  backward kernel 不支持 attn_mask 是预存限制，未触及。
+- 评审修订（PR21 评审，2026-12-04）：wrapper 的 bool 转换从
+  `logical_not().to(dtype) * -1.0e6` 改为 torch convert_boolean_attn_mask
+  语义的 0/-inf（整行遮蔽行从均匀平均 1.0 修正为精确 0，与 PPU native
+  bool 行为一致）；低维 mask 在 unsqueeze 后增加 expand——只补维时广播维
+  保留内层 stride，B/H>1 会越界读取（评审第 1 条）。新增
+  tests/review_broadcast_and_rowmask.py 固化两类用例。
+- 评审修订（第三轮，2026-12-05）：非因果分支的有限浮点 bias 指数尺度
+  错位（QK 已转 exp2 域后加自然尺度 bias）——0/-inf mask 完全掩盖该
+  预存 bug，有限 bias（alibi/T5 类）偏离 native；改为 bias 在自然尺度
+  先加再统一乘 LOG2E。wrapper 增加不可广播维度的前置拒绝。repro 增加
+  用例 C（评审构造，基线与 PR b38ce829 均失败）。
+- 评审修订（第四轮，2026-12-05）：wrapper 预检只遍历前四维，超过 4 维
+  的 mask（torch SDPA 本身拒绝）被静默放行——expand 目标取自 mask 自身
+  shape、多余维度被保留，而内核只消费四个 stride，实测 a1c23a6f 上
+  (1,1,2,2,2) mask 对 (1,1,2,2) 注意力静默进入内核。修复为进入内核前
+  拒绝 dim>4 的 mask（ValueError）。test_sdpa_regression.py 增至 33
+  用例，新增 results/review5d_pr_version.log 留档评审前/后对比。
+- 评审收敛（第五轮，2026-12-05）：评审结论为代码完成、可按草稿合入；
+  收敛项：①真实 deepvk/USER2-base 权重下载成功（此前镜像 503），补原始
+  workload 三版本对照（基线全 NaN 复现、修复后 0 NaN、cosine ≥
+  0.99999994，tests/test_user2_real_weights_e2e.py）；②README 写明
+  mask 支持维度（2D/3D/4D）、5D/6D 与不可广播维度的预期异常
+  （ValueError，内核启动前）、原始复现结果与 unverified 状态；③保留
+  "先维度检查再进内核"的实现与既有回归。真实权重端到端对照被评审采纳为
+  当前 PPU 新驱动下的基线/修复验收口径。
+- 评审收紧（第六轮，2026-12-05）：test_user2_real_weights_e2e.py 从
+  "只打印、恒 exit 0" 改为自动断言——gems 模式断言 shape=(4,768)、
+  NaN=0、Inf=0，--ref 另断言逐行 cosine ≥ 0.9999999、maxdiff ≤ 5e-4，
+  任一不满足 exit 1；基线留档用 --expect all-nan（断言 100% NaN）。
+  顺带修复：--ref 对照在 flag_gems.enable() 下进行，参考张量须搬运到
+  同设备（CPU 张量无法进入 Triton 内核）。fix.yaml commands 的验证命令
+  增加运行参数 gems（即验证命令为脚本 + gems 模式）。
+- 三个内核改动相互独立、各自有独立复现用例（repro A/A2、B/B2），合为一个
+  fix 是因为它们都落在同一文件、同一算子、且 problem20 需要三者同时修复
+  才能消除 NaN（A 修掉后 B 继续产生错值，D 修掉前 pad 行仍 NaN）。
+- wrapper 的 bool mask 转换与 torch convert_boolean_attn_mask 一致
+  （True→0、False→-inf）；内核非因果分支的加性 bias 在自然分数尺度上
+  参与运算后再统一转 exp2 域（评审第三轮修订），有限 bias（alibi、
+  T5/相对位置 bias 类）与 native 逐元素一致。
+- 相关上游 issue：flagos-ai/FlagGems#6959（PPU 上 jina-embeddings-v5 批量
+  编码 40.6% NaN，同样落在 scaled_dot_product_attention_forward）。症状
+  同类，但该 issue 未定位到本修复的根因；本修复可能覆盖其部分场景，
+  未在该 issue 环境验证。
+- 本机验证环境：PPU-ZW810E 单卡，torch 2.11.0+v0.1.0.ppu，triton ppu
+  (flagtree) 后端，transformers 5.19.0。
+installation_status: source-checked
+upstream_issue: flagos-ai/FlagGems#6959
