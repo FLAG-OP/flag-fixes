@@ -1,0 +1,75 @@
+{
+ "purpose": "Formal before/after software baseline on the CURRENT driver (PPU ZW810E, HGGC 13.0, driver 1.5.1, max_shared_mem=262144). Same shape, same candidate configs, same device limit. NOT an old-driver HGGC illegal-memory-access reproduction.",
+ "script": "tests/before_after_baseline.py",
+ "workload": {
+  "attention": {"shape": [1, 16, 77, 80], "dtype": "float32", "causal": true, "origin": "MetaCLIP-2 Huge text tower (fault shape)"},
+  "mm": {"shape": [257, 1280, 3840], "dtype": "float32", "origin": "flagos-ai/FlagGems#9402 cold-autotune scenario"}
+ },
+ "device": "PPU ZW810E, driver 1.5.1, max_shared_mem 262144 bytes",
+ "flags": "TRITON_PRINT_AUTOTUNING=1, cold FLAGGEMS_CACHE_DIR per run (except cachehit), warm TRITON_CACHE_DIR",
+ "before": {
+  "patched": false,
+  "flaggems": "5.4.0+g0d95c2092 (site-packages, libentry sha256 a6bcda6d... = fix.yaml before_sha256)",
+  "log": "results/baseline_before_run.log",
+  "exit_code": 0,
+  "over_limit_configs_launched_and_rejected_by_driver": {
+   "_attn_fwd": [
+    "BLOCK_M:128, BLOCK_N:128, PRE_LOAD_V:False, warps:8, stages:4 -> Required 524288",
+    "BLOCK_M:128, BLOCK_N:128, PRE_LOAD_V:False, warps:8, stages:3 -> Required 393216",
+    "BLOCK_M:128, BLOCK_N:128, PRE_LOAD_V:True,  warps:8, stages:4 -> Required 524288",
+    "BLOCK_M:128, BLOCK_N:128, PRE_LOAD_V:True,  warps:8, stages:3 -> Required 393216"
+   ],
+   "mm_kernel_general": [
+    "BLOCK_M:64, BLOCK_N:128, BLOCK_K:128, warps:8, stages:4 -> Required 294912",
+    "BLOCK_M:64, BLOCK_N:128, BLOCK_K:128, warps:8, stages:3 -> Required 294912",
+    "(+ 2 more variants of the same family) -> Required 294912"
+   ]
+  },
+  "counters": {
+   "launch_stage_out_of_resource_rejections": 8,
+   "preflight_skips": 0,
+   "attn_candidate_launches": 33,
+   "mm_candidate_launches": 22,
+   "illegal_memory_access": 0
+  },
+  "behavior": "Over-limit candidates are benchmarked, LAUNCHED, and rejected by the driver at launch stage (clean OutOfResources on driver 1.5.1). Behaviour depends on the driver version: on the original old-driver container the same over-limit launch surfaces as HGGC illegal memory access (not reproduced here; tracked separately).",
+  "forward": {"attn_ok": true, "attn_max_diff_vs_cpu": "4.768e-07", "mm_ok": true, "mm_max_diff_vs_cpu": "2.670e-04"},
+  "best_configs": {
+   "_attn_fwd": "BLOCK_M:64, BLOCK_N:32, PRE_LOAD_V:False, warps:8, stages:3",
+   "mm_kernel_general": "BLOCK_M:128, BLOCK_N:128, BLOCK_K:32, warps:8, stages:4"
+  }
+ },
+ "after": {
+  "patched": true,
+  "log": "results/baseline_after_run.log",
+  "exit_code": 0,
+  "counters": {
+   "launch_stage_out_of_resource_rejections": 0,
+   "preflight_skip_warnings": 3,
+   "preflight_skips_note": "warnings are deduplicated per (shared_bytes, device) per tuner: 4 over-limit _attn_fwd configs -> 2 warnings (524288, 393216); 4 over-limit mm configs -> 1 warning (294912); all skipped BEFORE launch",
+   "attn_candidate_launches": 29,
+   "mm_candidate_launches": 18,
+   "illegal_memory_access": 0
+  },
+  "behavior": "All over-limit candidates skipped before launch; only legal candidates benchmarked. No launch-stage OutOfResources.",
+  "forward": {"attn_ok": true, "attn_max_diff_vs_cpu": "4.768e-07", "mm_ok": true, "mm_max_diff_vs_cpu": "2.670e-04"},
+  "best_configs": {
+   "_attn_fwd": "BLOCK_M:64, BLOCK_N:32, PRE_LOAD_V:False, warps:8, stages:3 (identical to before)",
+   "mm_kernel_general": "BLOCK_M:128, BLOCK_N:128, BLOCK_K:32, warps:8, stages:4 (identical to before)"
+  }
+ },
+ "after_cachehit": {
+  "patched": true,
+  "log": "results/baseline_after_cachehit_run.log",
+  "exit_code": 0,
+  "setup": "same FLAGGEMS_CACHE_DIR as the after run (persistent best-config cache hit)",
+  "counters": {
+   "autotune_benchmarks": 0,
+   "launch_stage_out_of_resource_rejections": 0,
+   "illegal_memory_access": 0
+  },
+  "behavior": "No re-benchmark: best configs restored from the persistent config cache and launched directly; forward finite for both attention and mm.",
+  "forward": {"attn_ok": true, "attn_max_diff_vs_cpu": "4.768e-07", "mm_ok": true, "mm_max_diff_vs_cpu": "2.670e-04"}
+ },
+ "conclusion": "Same shape / candidates / device limit: before = launch-then-reject (current driver, formal software baseline), after = skip-before-launch with identical best configs and identical forward results. Old-driver HGGC illegal-memory reproduction remains a separate cross-driver verification item."
+}

@@ -1,0 +1,139 @@
+diff --git a/src/flag_gems/utils/libentry.py b/src/flag_gems/utils/libentry.py
+index 2ce6a1642..3a3526ccd 100755
+--- a/src/flag_gems/utils/libentry.py
++++ b/src/flag_gems/utils/libentry.py
+@@ -497,6 +497,112 @@ class LibTuner(triton.runtime.Autotuner):
+         )
+         self.cache: ConfigCache = libcache[self.config_table_name]
+ 
++    def _assert_config_launchable(self, args, config, meta) -> None:
++        """Refuse to persist or launch a configuration that cannot run.
++
++        When every candidate is skipped by the shared-memory preflight, the
++        default policy would still pick one (``min`` over equal ``inf``
++        timings) and the final launch would repeat exactly the over-limit
++        launch this fix exists to prevent.  Fail with a clear error instead,
++        before the best-config cache is written and before the kernel is
++        launched.  This also covers best configs restored from the
++        persistent config cache and single-config (non-benchmarked) paths.
++        """
++        if self._exceeds_device_shared_memory(args, config, meta):
++            raise RuntimeError(
++                f"No launchable autotune config for {self.base_fn.__name__}: "
++                f"selected config {config} requires more shared memory than "
++                f"the device provides (shared-memory preflight); refusing to "
++                f"cache or launch it."
++            )
++
++    def _exceeds_device_shared_memory(self, args, config, meta) -> bool:
++        """Pre-compile ``config`` without launching it and report whether the
++        compiled kernel needs more shared memory than the device provides.
++
++        Launching a kernel that exceeds the device shared-memory limit is
++        supposed to fail with ``OutOfResources`` before the kernel runs, but
++        on some PPU driver/runtime combinations such a launch is rejected by
++        the backend runtime as ``Triton Error [HGGC]: an illegal memory
++        access was encountered`` instead.  Checking ``kernel.metadata.shared``
++        after a ``warmup`` compile keeps that decision off the device
++        entirely, so an over-limit configuration is never launched.
++
++        Pre-compiled artifact identity is deliberately NOT used as a cache
++        key.  A freed ``CompiledKernel`` can be replaced by a freshly
++        compiled one reusing the same object address, so an id-keyed
++        verdict could let a new over-limit artifact inherit the previous
++        artifact's "fits" decision.  Instead only the device limit — a
++        stable device property — is cached, and every preflight reads the
++        current artifact's ``metadata.shared`` and compares it against the
++        limit, so the verdict always reflects the binary that is about to
++        run.  Nothing that changes the specialization — call-time constexpr
++        values, scalar specializations, divisibility — can smuggle in a
++        stale verdict: a different binary is re-checked in full.
++        """
++        from triton.runtime import driver as triton_driver
++
++        try:
++            fn = self.fn
++            while fn is not None and not isinstance(
++                fn, triton.runtime.JITFunction
++            ):
++                fn = getattr(fn, "fn", None)
++            if fn is None:
++                return False
++            current = dict(meta, **config.all_kwargs())
++            grid = current.pop("grid", None)
++            current.pop("warmup", None)
++            kernel = fn.run(*args, grid=grid, warmup=True, **current)
++            if kernel is None:
++                return False
++            if hasattr(kernel, "result"):
++                kernel = kernel.result()
++            device = triton_driver.active.get_current_device()
++            # The device limit is a stable hardware property; cache it per
++            # device only.  The verdict itself is recomputed from the live
++            # artifact's metadata on every preflight (see docstring).
++            limits = getattr(self, "_device_shared_limits", None)
++            if limits is None:
++                limits = self._device_shared_limits = {}
++            max_shared = limits.get(device)
++            if max_shared is None:
++                max_shared = triton_driver.active.utils.get_device_properties(
++                    device
++                ).get("max_shared_mem", 0)
++                limits[device] = max_shared
++            shared = getattr(kernel.metadata, "shared", 0) or 0
++            verdict = bool(max_shared and shared > max_shared)
++            if verdict:
++                # Deduplicate only the log line: the verdict depends solely
++                # on (shared, max_shared), so this set can never turn a
++                # changed artifact into a stale decision.
++                warned = getattr(self, "_preflight_warned", None)
++                if warned is None:
++                    warned = self._preflight_warned = set()
++                warn_key = (shared, device)
++                if warn_key not in warned:
++                    warned.add(warn_key)
++                    logging.warning(
++                        "Skip autotuning config %s for %s: kernel requires %d "
++                        "bytes of shared memory but the device only provides "
++                        "%d bytes.",
++                        config,
++                        self.base_fn.__name__,
++                        shared,
++                        max_shared,
++                    )
++            return verdict
++        except Exception:
++            # The candidate cannot even be pre-compiled here; fall through
++            # and let the regular benchmark path handle it the usual way.
++            return False
++
++    def _bench(self, *args, config, **meta):
++        if self._exceeds_device_shared_memory(args, config, meta):
++            return [float("inf"), float("inf"), float("inf")]
++        return super()._bench(*args, config=config, **meta)
++
+     def _make_config_table_name(self) -> str:
+         """Namespace best configs by selection mode and timing protocol."""
+         base = f"{self.__name__}_{self.kernel_hash}"
+@@ -1069,6 +1175,10 @@ class LibTuner(triton.runtime.Autotuner):
+                 bench_end = time.time()
+                 self.bench_time = bench_end - bench_start
+                 config = best_config
++                # Refuse an all-skipped selection *before* the best-config
++                # cache is written: with every candidate over-limit, the
++                # policy's min() would otherwise persist and launch one.
++                self._assert_config_launchable(args, config, kwargs)
+                 if not bypass_config_cache:
+                     if self._flagtune_fallback_cache is None:
+                         self.cache[config_key] = best_config
+@@ -1126,6 +1236,10 @@ class LibTuner(triton.runtime.Autotuner):
+                         _entry[0].clear()  # kernel_cache
+                         _entry[1].clear()  # kernel_key_cache
+ 
++        # Last gate before launch: also covers best configs restored from
++        # the persistent config cache and the single-config path, where no
++        # benchmark ran in this process.
++        self._assert_config_launchable(args, config, kwargs)
+         ret = self.fn.run(
+             *args,
+             **kwargs,
