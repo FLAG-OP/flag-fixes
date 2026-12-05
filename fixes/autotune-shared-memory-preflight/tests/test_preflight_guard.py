@@ -271,6 +271,110 @@ def test_device_limit_queried_once_per_device():
         triton_driver.set_active(saved)
 
 
+def test_different_device_limits_same_artifact():
+    """Same artifact, devices with different limits (review follow-up 5).
+
+    The verdict must follow the CURRENT device's limit: one device with
+    256 KiB rejects the artifact while another with 1 MiB accepts it, and
+    the per-device cached limits never bleed into each other.
+    """
+    from triton.runtime import driver as triton_driver
+
+    class _DeviceActive:
+        def __init__(self, index, max_shared):
+            self._index = index
+            self._max_shared = max_shared
+            self.utils = self
+
+        def get_current_device(self):
+            return self._index
+
+        def get_device_properties(self, device):
+            return {"max_shared_mem": self._max_shared}
+
+    saved = triton_driver.active
+    try:
+        artifact = _FakeKernel(shared=524288)  # 512 KiB
+        stub = _fake_self(lambda: artifact)
+        x = types.SimpleNamespace(dtype="float32", shape=(4, 8))
+        check = lambda: LibTuner._exceeds_device_shared_memory(
+            stub, (x,), _config(128), _META
+        )
+
+        triton_driver.set_active(_DeviceActive(0, 262144))
+        assert check() is True, "artifact over device 0's 256 KiB limit must be blocked"
+        triton_driver.set_active(_DeviceActive(1, 1048576))
+        assert check() is False, "same artifact fits device 1's 1 MiB limit"
+        triton_driver.set_active(_DeviceActive(0, 262144))
+        assert check() is True, "back on device 0 the artifact must be blocked again"
+
+        limits = getattr(stub, "_device_shared_limits", {})
+        assert limits.get(0) == 262144 and limits.get(1) == 1048576, (
+            f"limits must be cached per device separately, got {limits}"
+        )
+        assert not hasattr(stub, "_preflight_verdicts"), (
+            "verdicts must not be cached across devices"
+        )
+        print("PASS same artifact judged per current device limit (0: blocked, 1: fits)")
+    finally:
+        triton_driver.set_active(saved)
+
+
+def test_multi_artifact_mixed_candidates_run_level():
+    """Mixed multi-artifact candidates at run level (review follow-up 5).
+
+    Three candidate configs, three distinct compiled artifacts (over-limit,
+    legal, over-limit): only the legal one is benchmarked and used for the
+    final launch; the over-limit ones are skipped before any launch.
+    Uses the REAL preflight with per-config fake artifacts.
+    """
+    try:
+        import torch  # noqa: F401
+    except Exception as exc:
+        print(f"SKIP: torch unavailable: {exc}")
+        sys.exit(2)
+    x = _tensor()
+    probe = getattr(_build_tuner, "_run_probe_kernel", None)
+    if probe is None:
+
+        @triton.jit
+        def _mixed_probe_kernel(x_ptr, BLOCK: tl.constexpr):
+            pass
+
+        _build_tuner._run_probe_kernel = probe = _mixed_probe_kernel
+    launches = []
+    artifacts = {
+        128: _FakeKernel(shared=524288),  # over-limit
+        64: _FakeKernel(shared=131072),   # legal
+        96: _FakeKernel(shared=393216),   # over-limit
+    }
+
+    def compile_then_launch(*args, **kwargs):
+        if kwargs.get("warmup"):
+            return artifacts[kwargs["BLOCK"]]
+        launches.append(kwargs["BLOCK"])
+        return None
+
+    probe.run = compile_then_launch
+
+    def do_bench(kernel_call, quantiles):
+        kernel_call()
+        return 1.0
+
+    tuner = _build_tuner(
+        [_config(128), _config(64), _config(96)], do_bench=do_bench
+    )
+
+    _with_fake_driver(262144, lambda: tuner.run(x, grid=(1,), warmup=False))
+    assert launches == [64, 64], (
+        f"only the legal config may be benchmarked and finally launched, "
+        f"got {launches}"
+    )
+    config_key = _config_key_of(tuner, x)
+    assert config_key in tuner.cache, "legal config must be persisted as best config"
+    print("PASS mixed multi-artifact candidates: over-limit skipped pre-launch, legal one used")
+
+
 def test_bench_returns_inf_for_over_limit():
     def behavior():
         return _FakeKernel(shared=393216)
@@ -614,6 +718,8 @@ def main() -> int:
     test_precompile_failure_falls_back()
     test_address_reuse_artifact_is_rechecked()
     test_device_limit_queried_once_per_device()
+    test_different_device_limits_same_artifact()
+    test_multi_artifact_mixed_candidates_run_level()
     test_bench_returns_inf_for_over_limit()
     test_all_candidates_over_limit_never_launches_or_caches()
     test_legal_candidate_among_over_limit_is_used_for_final_launch()

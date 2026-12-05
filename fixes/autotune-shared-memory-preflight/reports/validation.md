@@ -110,8 +110,7 @@ Triton 3.6.0（flagtree ppu fork）、transformers 5.19.0。命令与环境见
     RuntimeError，零 launch；
   - over-limit(TILE=2) → legal(TILE=1)（新 tuner）：第二次调用正常
     launch。
-  - 单元级：同一编译产物重复预检只做一次判定（缓存命中）；不同产物各
-    自判定，不复用。
+
 修订 4 —— 判定不再按对象身份缓存（地址复用防护）：
 
 - 复审反例：按 `(id(kernel), device)` 缓存判定时，产物被释放后新编译
@@ -133,11 +132,6 @@ Triton 3.6.0（flagtree ppu fork）、transformers 5.19.0。命令与环境见
   - 既有"合法→超限 / 超限→合法"（不同 constexpr 特化）、全超限拒绝
     launch、单合法候选三条 run 级回归原样保留。
 - CPU 回归更新后 12/12 PASS（exit 0）。
-- PPU 重跑（修订后代码，暖编译缓存）：`PREFLIGHT REPRO PASSED`
-  （exit 0，前向有限、CPU 参照偏差 4.8e-07、无 illegal access）。跳过
-  告警从 8 条变为 2 条，是本轮告警去重（按 shared 字节数 + 设备，每个
-  不同超限 shared 值一条）的预期结果：超限配置在每轮 autotune 中仍全
-  部被跳过（best config 选中的是合法的 BLOCK_M=64 配置）。
 
 证据口径（按审阅要求区分）：
 
@@ -147,3 +141,33 @@ Triton 3.6.0（flagtree ppu fork）、transformers 5.19.0。命令与环境见
 - 未验证：原始旧驱动（故障容器）上 HGGC illegal memory access 的复现与
   修复前后对比 —— 该环境无法在本机逐位重建，维持
   hardware_status=unverified、deployable=false。
+
+## 5. 复审结论（2026-12-05，PR#23 评论 7431442767）与收敛项
+
+复审结论：stale `id(kernel)` 预检缓存问题已正确修复，代码与定向验证
+达到"代码完成、可按草稿合入"的程度。PPU 重跑 forward 有限、CPU 对照
+最大偏差 4.8e-07、无 illegal access，verify 与 CI 通过。
+
+按复审建议补齐的场景覆盖（`tests/test_preflight_guard.py`，14/14
+PASS，`results/guard_regression_rev5.log`）：
+
+- legal → over-limit、over-limit → legal（constexpr 特化切换，run 级）；
+- 同地址释放后重用（单元级 + run 级，同址新超限产物被拦、launch 为
+  零）；
+- 不同设备上限差异（同一产物在 256KiB 设备被拦、1MiB 设备放行，判定
+  跟随当前设备，按设备缓存上限互不串扰）；
+- 多 artifact 混合（run 级：3 个候选 3 个不同产物，仅合法候选被
+  benchmark 并用于最终 launch）；
+- 全超限拒绝 launch、单合法候选最终 launch（既有）。
+
+命令固化在 `fix.yaml` validation.commands：guard 回归（无设备可跑）+
+PPU 复现脚本。本轮仅补测试与文档，修复代码未改动，PPU 复现结论
+（`PREFLIGHT REPRO PASSED`，告警去重后每不同 shared 值一条）不变。
+
+遗留收敛项（复审确认，不阻塞草稿合入）：
+
+1. 原始故障容器/旧驱动可用时，复现同址重编译与元数据变化场景，保存
+   修复前后 preflight/launch/错误日志形成 before/after 对照；
+2. 平台部署验收。
+3. 边界保持：能力值缓存、判定实时计算；超限时 launch 前返回清晰错
+   误；软件防护结果不表述为旧驱动硬件故障已复现。
