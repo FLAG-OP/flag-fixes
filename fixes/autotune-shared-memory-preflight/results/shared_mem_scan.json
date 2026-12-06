@@ -1,0 +1,84 @@
+{
+ "device_max_shared_mem_bytes": 262144,
+ "scanned_caches": [
+  "/root/.triton",
+  "/tmp/opencode/cold_triton2",
+  "/tmp/opencode/cold_triton3"
+ ],
+ "kernels_with_shared_metadata": 4416,
+ "over_limit_count": 42,
+ "over_limit_all_attn_fwd": true,
+ "over_limit_shared_values": [
+  720896,
+  524288,
+  393216,
+  327680
+ ],
+ "over_limit_kernels_sample": [
+  {
+   "shared": 720896,
+   "name": "_attn_fwd",
+   "num_warps": 8,
+   "num_stages": 4,
+   "backend": "ppu",
+   "cache": ".triton"
+  },
+  {
+   "shared": 720896,
+   "name": "_attn_fwd",
+   "num_warps": 8,
+   "num_stages": 4,
+   "backend": "ppu",
+   "cache": ".triton"
+  },
+  {
+   "shared": 524288,
+   "name": "_attn_fwd",
+   "num_warps": 8,
+   "num_stages": 4,
+   "backend": "ppu",
+   "cache": "cold_triton2"
+  },
+  {
+   "shared": 524288,
+   "name": "_attn_fwd",
+   "num_warps": 8,
+   "num_stages": 4,
+   "backend": "ppu",
+   "cache": "cold_triton2"
+  },
+  {
+   "shared": 524288,
+   "name": "_attn_fwd",
+   "num_warps": 8,
+   "num_stages": 4,
+   "backend": "ppu",
+   "cache": "cold_triton2"
+  },
+  {
+   "shared": 524288,
+   "name": "_attn_fwd",
+   "num_warps": 8,
+   "num_stages": 4,
+   "backend": "ppu",
+   "cache": "cold_triton2"
+  },
+  {
+   "shared": 524288,
+   "name": "_attn_fwd",
+   "num_warps": 8,
+   "num_stages": 4,
+   "backend": "ppu",
+   "cache": "cold_triton2"
+  },
+  {
+   "shared": 524288,
+   "name": "_attn_fwd",
+   "num_warps": 8,
+   "num_stages": 4,
+   "backend": "ppu",
+   "cache": "cold_triton2"
+  }
+ ],
+ "note": "All over-limit compiled kernels are _attn_fwd (FlagGems efficient attention), ppu backend sm_80; produced by metaclip-2-huge shapes (head_dim 80 -> HEAD_DIM padded 128, text KV seq 77 / vision 257 -> BLOCK 128 tiles)."
+}

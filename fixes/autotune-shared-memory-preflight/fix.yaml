@@ -1,0 +1,165 @@
+schema_version: 1
+template_version: 1
+id: autotune-shared-memory-preflight
+title: LibTuner 基准前预检编译产物共享内存上限，避免在 PPU 上 launch 超限 kernel 触发 HGGC illegal memory access
+owner: null
+status: draft
+deployable: false
+source:
+  kind: local
+  path: fixes/autotune-shared-memory-preflight
+  commit: null
+  repository: null
+target:
+  package: flag_gems
+  baseline_version: 5.4.0+g0d95c2092
+  baseline_commit: 0d95c20928ae2002d7d51f6d2df3307eb11bd8a3
+patches:
+- path: patches/autotune-shared-memory-preflight.patch
+  sha256: 68f147128fc9f4b6aa52178ab0e8cc6d29cae30ec2480b934dad19a3840e40f4
+targets:
+- path: src/flag_gems/utils/libentry.py
+  before_sha256: a6bcda6d615748d4ec1be4119f245e62002d5347a4b5e983a21cb6dff933d720
+  after_sha256: 69733624cdffa77f73c7b5018d8fa633960c06ae7e747c08852db878719296ff
+  before_source: src/flag_gems/utils/libentry.py.before
+  after_source: src/flag_gems/utils/libentry.py
+backends:
+- thead
+requires: []
+conflicts: []
+validation:
+  hardware_status: unverified
+  evidence:
+  - '症状：x-benchmark 跑 facebook/metaclip-2-worldwide-huge-quickgelu 时，PPU
+    (ZW810E, HGGC 13.0) 上报 `RuntimeError: Triton Error [HGGC]: an illegal
+    memory access was encountered`，栈定位于
+    triton/backends/ppu/driver.py:660 `__call__ -> self.launch(...)`，即 HGGC
+    运行时在 kernel launch 处失败，且 `CUDA_LAUNCH_BLOCKING=1` 下崩溃点即
+    当时启动的 kernel。'
+  - '根因：MetaCLIP-2 Huge 的 ViT-H/14 是 head_dim=80（1280/16），不在 flash
+    sdpa 支持列表内，dispatch 走 FlagGems `_scaled_dot_product_efficient_attention`
+    的 `_attn_fwd`（HEAD_DIM pad 到 128）。`_attn_fwd` 的 autotune 配置集
+    （BLOCK_M=128, BLOCK_N=128, num_warps=8, num_stages>=2，含 PRE_LOAD_V
+    变体）在该 shape/fp32 特化下编译产物共享内存达 393216/524288/720896
+    字节，超过设备上限 262144（256KB）。PPU 的 ppu-llc 编译期不拒绝超限配
+    置，超限与否只体现在编译 metadata `shared` 字段。'
+  - '直接证据（本机 /root/.triton 与冷启动复现的 Triton 缓存扫描，共 4416
+    个带 shared 字段的编译产物）：42 个超限编译产物全部是 `_attn_fwd`，
+    shared = 393216/524288/720896 字节；target=ppu backend，与
+    metaclip-huge text 塔 S=77（KV pad BLOCK_N=128）、vision 塔 S=257 的
+    特化一致。见 results/shared_mem_scan.json。'
+  - '两种驱动行为差异：本机 driver 1.5.1 上，超限配置在首次 launch 的
+    `_init_handles` 检查处干净抛 `OutOfResources`（TRITON_PRINT_AUTOTUNING
+    日志：`Autotuning failed with out of resource: shared memory, Required:
+    524288, Hardware limit: 262144`），autotuner 把该配置记为 inf 跳过，不
+    崩溃；而故障容器（同款 PPU，见上游 flagos-ai/FlagGems#9402 环境表
+    HGGC 13.0）对同类超限 launch 的表现是 HGGC 运行时报 illegal memory
+    access，即在旧驱动/运行时组合上超限 launch 不是干净失败而是内存破坏。
+    因此“是否安全”取决于驱动版本，属防御缺口。'
+  - '修复：在 `flag_gems/utils/libentry.py` 的 `LibTuner` 覆写 `_bench`：
+    benchmark 每个候选配置前，先用 `JITFunction.run(..., warmup=True)` 仅
+    编译不 launch，读取编译产物 `metadata.shared` 并与
+    `driver.active.utils.get_device_properties(device)["max_shared_mem"]`
+    比较，超限配置直接记 `[inf, inf, inf]` 跳过，从不发起 launch；预编译
+    本身失败则回退原路径（行为不变）。该挂点同时覆盖默认 autotune 与
+    FlagTune 两条基准路径（两者都经 `LibTuner._bench`），对所有 LibTuner
+    算子生效（含 #9402 报告的 mm/mm_out 冷启动 autotune 场景）。'
+  - '修复后验证（PPU ZW810E，GPU7，暖 Triton 编译缓存 + 全新 FlagGems 配置
+    缓存强制完整 autotune）：4 个超限配置改为预检跳过，日志出现
+    `Skip autotuning config BLOCK_M: 128, BLOCK_N: 128 ... kernel requires
+    524288/393216 bytes of shared memory but the device only provides
+    262144 bytes`，无 launch 期 OutOfResources/illegal access，sdpa 输出
+    与 CPU 参照偏差 4.8e-07；修复前对照（未 patch、同形状同缓存）同组 4
+    个配置被发起 launch、由驱动在 launch 期拒绝。见
+    results/fixtest_before_excerpt.log 与 results/fixtest_after_excerpt.log。
+    回归脚本 results/preflight_repro_summary.json PASSED。'
+  - '回归覆盖：metaclip-huge 形状冷启动 GEMM autotune 5 形状（fp32）全部通
+    过；完整 MetaClip2Model（ViT-H/14 vision+text、随机权重、全冷
+    FLAGGEMS_CACHE_DIR/TRITON_CACHE_DIR）fp32/B=32 与 bf16/B=32 前向各 2 轮
+    全部通过且输出有限；attention 分步变体（连续/非连续 view × causal/
+    attn_mask × fp32/bf16）与 CPU 参照最大偏差 fp32 6e-07、bf16 9.5e-03，
+    bool/-inf mask 均 4.8e-07。'
+  - '边界：预检只依据编译 metadata 与设备属性查询，不 launch、不改变计时
+    语义；配置缓存命中（`check_disk_cache`/ConfigCache 命中）时不进入
+    benchmark，行为不变；预编译结果落 Triton kernel 缓存，后续正式
+    benchmark 命中缓存，额外开销近似为零。CPU 单元回归
+    tests/test_preflight_guard.py 不需要设备（stub JITFunction.run 与
+    driver.active），PPU 复现 tests/repro_shared_memory_preflight.py 需要
+    一块 PPU 设备。'
+  - '限制：故障容器使用独立 FlagGems checkout
+    （PYTHONPATH=/data/ppu-benchmark/FlagGems/src）与旧版驱动，无法在本机
+    逐位重建该环境，故未能直接观测修复前后差异；本机 driver 1.5.1 下修复
+    前后均不崩溃（差别是超限配置“launch 后被拒”变为“launch 前跳过”），
+    因此 hardware_status 维持 unverified、deployable=false。'
+  - '审阅修订（PR#23 评论）：1) 所有候选都超限时，默认策略的 min() 仍会
+    选中并 launch 第一个候选 —— 现于 best-config 缓存写入前与最终 launch
+    前各加一道 `_assert_config_launchable` 门，全超限时抛出明确
+    RuntimeError，不写缓存、不 launch；同时覆盖配置缓存命中与单配置路
+    径恢复的超限 best config。run 级回归：两个全超限候选 → 报错、
+    fn.run 调用 0 次、best-config 不写入；一个合法候选 → 仅该候选被
+    benchmark 且用于最终 launch（tests/test_preflight_guard.py）。2) 验
+    证脚本缺依赖/缺设备的 SKIP 从退出码 0 改为可区分的非零 2（verify
+    按退出码判定），并在 PPU 上重跑、附实际执行到断言的日志
+    （results/preflight_repro_run.log）。3) 判定不按编译产物对象身份缓
+    存（freed 产物地址可被新产物复用，id 键会套用陈旧判定）：只按设备
+    缓存共享内存上限能力值，每次预检都 warmup 编译并现场读取当前产物
+    `metadata.shared` 与上限比较，判定永远反映即将运行的二进制；跳过
+    告警按 (shared, device) 去重。回归覆盖：同址释放后重用（单元级 +
+    run 级）、不同设备上限差异（同一产物 256KiB 设备被拦、1MiB 放
+    行）、多 artifact 混合候选、legal→over-limit 与 over-limit→legal
+    特化切换、全超限拒绝 launch、单合法候选最终 launch，共 14/14
+    PASS（results/guard_regression_rev5.log）。'
+  - '证据口径（按审阅要求区分）：本机 driver 1.5.1 已验证的是“超限配置
+    永不发起 launch”的保护本身（before/after 日志、run 级回归、mm/attention
+    冒烟）；原始旧驱动 HGGC illegal memory access 的复现与修复前后对比
+    仍未完成（无法重建该容器环境），属未验证项。'
+  - '当前驱动 before/after 正式软件基线（driver 1.5.1，同一 shape
+    (1,16,77,80) fp32 causal + mm 257×1280×3840、同一候选配置集、同一设
+    备上限 262144，tests/before_after_baseline.py）：before（未 patch
+    基线 0d95c209）中 4 个超限 _attn_fwd 配置与 4 个超限
+    mm_kernel_general 配置（均 num_stages=4：BLOCK_M/N/K =
+    64/128/128、32/64/256、128/256/64、256/128/64）被 launch、由驱动
+    在 launch 期拒绝（8 次 OutOfResources，Required
+    524288/393216/294912）；after 中同样 8 个配置在 launch 前被预检跳
+    过（0 次 launch），进入 benchmark 的候选配置数 attention 33→29、
+    mm 22→18，launch 期 OutOfResources 8→0，最佳配置与前向结果（attn
+    4.768e-07、mm 2.670e-04）完全一致。缓存命中复跑：两个目标算子
+    （_attn_fwd、mm_kernel_general）0 次重 benchmark、best config 恢
+    复后直接 launch、前向有限（同次运行 mul_scalar_kernel 仍调优 1
+    次，非目标算子）。脚本支持 --expect before|after|cachehit 按日志
+    证据自动判定（before：两目标算子各 ≥1 次 OOR 且 0 预检跳过；
+    after：0 OOR 且各 ≥1 预检跳过；cachehit：两目标算子 0 次重
+    benchmark；前向超容差 attn 1e-5 / mm 1e-3 判失败），判定函数含
+    math.isfinite 误差检查（nan/inf FAIL）与 patched 状态检查
+    （after/cachehit 须 True、before 须 False、缺失 FAIL），离线
+    --judge-from-log 复核与实时运行同结论。判据 CPU 验证
+    tests/test_baseline_judge.py 9/9（归档 before 日志 = after 判据负
+    例；另有 nan 误差与 patched 标记篡改反例各须退出 1）。该基线是当前驱动的干净失败记录，不是旧驱动 HGGC illegal
+    memory access 的复现；before/after 明细见
+    results/before_after_baseline.{md,json} 与
+    results/baseline_*_run.log。'
+  commands:
+  - name: autotune-shared-memory-preflight-guard
+    script: tests/test_preflight_guard.py
+    level: regression
+    timeout_seconds: 600
+  - name: autotune-shared-memory-preflight-ppu
+    script: tests/repro_shared_memory_preflight.py
+    level: repro
+    timeout_seconds: 10800
+  - name: autotune-shared-memory-preflight-baseline
+    script: tests/before_after_baseline.py
+    level: repro
+    timeout_seconds: 3600
+  - name: autotune-shared-memory-preflight-baseline-judge
+    script: tests/test_baseline_judge.py
+    level: regression
+    timeout_seconds: 600
+notes:
+- 修复只影响 autotune 基准阶段；配置缓存命中路径与非 autotune 单配置路径
+  完全不变。
+- 上游同类证据：flagos-ai/FlagGems#9402（PPU ZW810E/HGGC 13.0，mm_out 与
+  冷启动 autotune 间歇 illegal memory access）、#7138（非连续输入多算子
+  illegal access）。
+- 本机验证环境：FlagGems 5.4.0+g0d95c2092、torch 2.11.0、Triton 3.6.0
+  (flagtree ppu fork)、transformers 5.19.0、ZW810E/HGGC 13.0、driver 1.5.1。
