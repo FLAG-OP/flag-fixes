@@ -1,0 +1,9 @@
+== 5D mask (1,1,2,2,2) vs (B,H,L,S)=(1,1,2,2), reviewer round-4 construction ==
+torch native: RuntimeError (mask dim > 4 rejected by expand)
+
+-- prereview a1c23a6f --
+native: rejected, RuntimeError
+wrapper: ACCEPTED before kernel, out finite: True
+-- fixed (this round) --
+native: rejected, RuntimeError
+wrapper: ValueError before kernel launch: attn_mask must be at most 4-dimensional, got 5D (mask shape (1, 1, 2, 
