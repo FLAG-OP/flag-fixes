@@ -125,7 +125,12 @@
    "perf_summarize.py reads fsdp2-reset3, takes the max wall over the three ranks for each step, checks equal step counts, computes p50/p95 over max-rank steps, and uses whole-window throughput (2160 global samples / total wall)",
    "perf_summarize.py exits non-zero on missing runs/ranks/steps instead of silently summarizing old files",
    "quality-v1 evidence linked to PR #17 with matching source hashes, fixed GELU hash, FAST GEMM flags, and single-card fused AdamW",
-   "the report marks the harness as an equivalent training-path step-level benchmark, not the train_retrieval.py main loop"
+   "the report marks the harness as an equivalent training-path step-level benchmark, not the train_retrieval.py main loop",
+   "runners stage artifacts under .staging/<cfg>/runN (or rN) and publish only after exit 0 + fresh + JSON completeness validation; failed runs cannot leave a complete-looking official artifact",
+   "perf_summarize.py enumerates run1..runN / r1..rN exactly, ignores backups, and exits non-zero on a missing numbered input",
+   "test_runner_failure.sh covers fail-before-write, write-complete-then-exit-23, 3-card write-complete-then-fail, missing run3 + run2.backup, and complete-batch rebuild",
+   "test_tempdir_guard.sh makes mktemp fail and verifies the test exits before registering cleanup or writing files",
+   "README profiler command now uses the archived gelu_fixed config: explicit fixed FlagGems PYTHONPATH, GELU-only include, FLAGSCALE_ADAMW_FUSED=0, and the log check for the actual registered module"
   ],
   "runner_failure_test": "logs/runner_failure_test.log",
   "summarizer_guards": [
@@ -144,6 +149,8 @@
     "throughput": "2160 / total max-rank wall",
     "p50_p95": "18 max-rank step walls"
    }
-  }
+  },
+  "round": "post-d6e7f7cb",
+  "tempdir_guard_test": "logs/tempdir_guard_test.log"
  }
 }

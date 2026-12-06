@@ -56,14 +56,20 @@ def validate_single(d, path, expected_steps):
     return walls
 
 
-def summarize_single(root, cfgs, runs_expected, steps_expected, allow_incomplete, single_dir="single"):
+def summarize_single(root, cfgs, runs_expected, steps_expected, allow_incomplete, single_dir="single", optional=False):
     out = {}
     for cfg in cfgs:
-        paths = sorted(glob.glob(os.path.join(root, single_dir, cfg, "run*.json")))
-        if not paths:
+        cfg_dir = os.path.join(root, single_dir, cfg)
+        if optional and not os.path.isdir(cfg_dir):
             continue
-        need(allow_incomplete or len(paths) == runs_expected,
-             f"single/{cfg}: found {len(paths)} runs, expected {runs_expected}")
+        paths = [os.path.join(cfg_dir, f"run{i}.json") for i in range(1, runs_expected + 1)]
+        if allow_incomplete:
+            paths = [p for p in paths if os.path.exists(p)]
+            if not paths:
+                continue
+        else:
+            missing = [p for p in paths if not os.path.exists(p)]
+            need(not missing, f"single/{cfg}: missing expected file(s): {missing}")
         per_run, all_steps, colds, fused, gems, actual, median_sps = [], [], [], None, None, None, []
         total_samples = 0
         for path in paths:
@@ -102,11 +108,14 @@ def summarize_single(root, cfgs, runs_expected, steps_expected, allow_incomplete
 def summarize_three(root, cfgs, runs_expected, steps_expected, allow_incomplete, three_dir="fsdp2-reset3"):
     out = {}
     for cfg in cfgs:
-        run_dirs = sorted(glob.glob(os.path.join(root, three_dir, cfg, "r*")))
-        if not run_dirs:
-            continue
-        need(allow_incomplete or len(run_dirs) == runs_expected,
-             f"fsdp2-reset3/{cfg}: found {len(run_dirs)} runs, expected {runs_expected}")
+        run_dirs = [os.path.join(root, three_dir, cfg, f"r{i}") for i in range(1, runs_expected + 1)]
+        if allow_incomplete:
+            run_dirs = [d for d in run_dirs if os.path.isdir(d)]
+            if not run_dirs:
+                continue
+        else:
+            missing = [d for d in run_dirs if not os.path.isdir(d)]
+            need(not missing, f"fsdp2-reset3/{cfg}: missing expected run dir(s): {missing}")
         per_run, all_steps, colds, fused, rank_medians_all = [], [], [], None, []
         total_samples, total_ms = 0, 0.0
         expected_rank_files = [f"rank{i}.json" for i in range(3)]
@@ -177,7 +186,7 @@ def main():
     a = ap.parse_args()
 
     single = summarize_single(a.root, SINGLE_CONFIGS, a.runs, a.steps, a.allow_incomplete, a.single_dir)
-    stock = summarize_single(a.root, STOCK_CONFIGS, a.runs, a.steps, a.allow_incomplete, a.single_dir)
+    stock = summarize_single(a.root, STOCK_CONFIGS, a.runs, a.steps, a.allow_incomplete, a.single_dir, optional=True)
     three = summarize_three(a.root, THREE_CONFIGS, a.runs, a.steps, a.allow_incomplete, a.three_dir)
     if not a.allow_incomplete:
         missing_single = [c for c in SINGLE_CONFIGS if c not in single]

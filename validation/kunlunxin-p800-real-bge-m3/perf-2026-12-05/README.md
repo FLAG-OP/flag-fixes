@@ -251,17 +251,30 @@ python3 scripts/perf_summarize.py --root results --out results/summary.json
 
 三个 runner 都：
 
-- 每次运行前删除目标 `run*.json` / `r*/` 目录；
-- 运行后检查文件存在且 mtime 不早于本次启动时间；
-- 子任务失败/超时/文件陈旧时记录到统一 `FAILED_RUNS`，最后以非零退出；
+- 子任务先写到 `.staging/<cfg>/runN`（单卡）或 `.staging/<cfg>/rN`（三卡）；
+- 只有子任务退出 0、文件 mtime 不早于本次启动、且 JSON 完整性检查通过后，才
+  发布到正式 `runN.json` / `rN/`；
+- 失败/超时/不完整时删除 staging，正式路径保持缺失；旧文件在运行前已删除；
+- 子任务失败记录到统一 `FAILED_RUNS`，最后非零退出；
 - 支持 `BATCH=...` 按实验批次隔离输出。
 
-CPU 验收用例 `scripts/test_runner_failure.sh`：预置旧 JSON，让第一次
-`gelu_fixed/run1`（单卡）或 `all_reset/r1`（三卡）返回 23，确认整套返回非零、
-旧文件不被复用、后续 run 仍产生新文件。日志：`logs/runner_failure_test.log`。
+汇总脚本按编号精确枚举 `run1..runN` / `r1..rN`，忽略 `run2.backup.json` 之类的
+备份；缺号时报 `missing expected file(s): [.../run3.json]` 并非零退出，不会用
+backup 凑满轮次。
 
-汇总脚本也有守卫：缺少 run 时报 `found N runs, expected 3`，缺少 rank 时报
-`missing rankN.json`，均非零退出。日志：
+CPU 验收用例：
+
+- `scripts/test_runner_failure.sh`：
+  1. 失败前不写：旧 JSON 被删、整套非零、后续 run 仍产生新文件；
+  2. **先写完整 JSON 再退出 23**：staging 不发布，正式 `gelu_fixed/run1.json`
+     缺失，单独跑汇总也非零；
+  3. 三卡同样覆盖“先写完整 rank 再退出 23”；
+  4. 删除 `native/run3.json`、保留 `run2.backup.json`：汇总报缺少 `run3.json`；
+  5. 完整批次仍能重建归档值（`all_fixed` 2431.5 ms、三卡 4828.45 ms）。
+- `scripts/test_tempdir_guard.sh`：让 `mktemp` 返回非零，脚本在注册清理/写测试
+  文件之前立即失败。
+
+日志：`logs/runner_failure_test.log`、`logs/tempdir_guard_test.log`、
 `logs/summarizer_missing_run.log`、`logs/summarizer_missing_rank.log`。
 
 ## 7. 复现
@@ -282,15 +295,28 @@ BATCH=results/fsdp2-reset3 bash scripts/run_perf_3proc_reset3.sh
 # 失败传播 CPU 验收（预置旧 JSON + 第一次子任务返回 23）
 bash scripts/test_runner_failure.sh
 
-# kernel 归因：native / stock / fixed 各一次（CUPTI）
+# kernel 归因：归档的 gelu_fixed（fixed FlagGems，GELU-only，无 FAST/fused）
 XPU_ENABLE_PROFILER_TRACING=1 XPU_CUPTI_ENABLE_DEVICE=0 \
-  python3 scripts/perf_profile_step.py --label all_fixed --out results/profile \
+PYTHONPATH=/tmp/opencode/pydeps:/workspace/FlagScale:/workspace/FlagGems-fixed/src \
+GEMS_VENDOR=kunlunxin FLAGSCALE_ADAMW_FUSED=0 CUDA_VISIBLE_DEVICES=6 \
+python3 scripts/perf_profile_step.py --label gelu_fixed --out results/profile \
   --flagscale-root /workspace/FlagScale --flaggems-include gelu,gelu_backward --prewarm 6
 
 # 汇总：默认读 results/single 与 results/fsdp2-reset3；
 # 缺少 run/rank/step 时非零退出，不会静默复用旧文件。
 python3 scripts/perf_summarize.py --root results --out results/summary.json
 ```
+
+- 归档日志 `logs/profile_gelu_fixed.log` 的 `new kernel: registered at
+  /workspace/FlagGems-fixed/src/flag_gems/__init__.py` 是实际加载 fixed 树的证据；
+  `results/flaggems_import_provenance.json` 汇总了 stock/fixed 的 `registered at`。
+- 归档的 `results/profile/gelu_fixed.json` 生成于 `flaggems_actual` 字段加入之前，
+  该轮以日志为准；新跑的 profile JSON 会直接带 `flaggems_actual.module` 和
+  `gelu_sha256`。
+- 如果要复现 `all_fixed` profile，改成 `--label all_fixed`、
+  `FLAGSCALE_ADAMW_FUSED=auto`、`XMLIR_MATMUL_FAST_MODE=1 XMLIR_MATMUL_FAST_TUNE=1`，
+  并检查 JSON 的 `optimizer_impl.fused`；归档的 `gelu_fixed` 是 GELU-only，用来
+  隔离 GELU kernel。
 
 配置/版本/设备/缓存策略见 `env_record.json`；单卡/三卡的 warmup、measured、reset-loader 协议见 `results/protocol.json`。原始逐步 wall：
 
