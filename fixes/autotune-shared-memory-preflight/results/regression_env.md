@@ -70,3 +70,16 @@ benchmark、前向有限；三次运行均无 illegal access。明细见
 `before_after_baseline.{md,json}` 与 `baseline_*_run.log`。
 注意：fp32 大 artifact 的 ppu-llc 编译可达数分钟/个，运行前脚本内置
 3300s faulthandler 自保护（超时 dump 全线程栈并退出）。
+
+判据自动判定（复审 2026-12-06）：基线脚本带 `--expect before|after|cachehit`
+运行时按日志证据判定退出码（before：两目标算子各 ≥1 次 launch 期
+OutOfResources 且 0 预检跳过；after：0 次 OOR 且各 ≥1 次预检跳过；
+cachehit：两目标算子 0 次重 benchmark；前向超容差 attn 1e-5 / mm
+1e-3 判失败）。判据已用本目录归档日志在 CPU 验证（无需设备）：
+
+```bash
+python3 tests/test_baseline_judge.py   # 5/5 PASS（before 日志 = after 判据负例）
+```
+
+上表三次运行若以判定模式重放：before 采集满足 before 判据、after 满足
+after 判据、cachehit 满足 cachehit 判据（`--judge-from-log` 重放验证）。

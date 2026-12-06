@@ -1,18 +1,23 @@
 # 验证入口
 
-- `before_after_baseline.py` — before/after 基线对照（需要一块 PPU/CUDA
-  设备）。以同一故障形状（1, 16, 77, 80 fp32 causal attention）与 mm
-  （257×1280×3840 fp32）各跑一次，打印 `BASELINE` 标记行；由调用方把
-  stdout/stderr 落盘并用解析器生成结构化对照摘要：
-  - before（未 patch 基线 `0d95c209`，不设 `PYTHONPATH`）：候选全部
-    benchmark，超限配置被 launch、由驱动在 launch 期拒绝
-    （`Autotuning failed with out of resource: shared memory, Required:
-    N, Hardware limit: M`，当前 driver 1.5.1 行为 = 正式软件基线，非旧
-    驱动 HGGC 复现）；
-  - after（patched）：超限配置 launch 前被预检跳过，合法候选正常
-    benchmark 并用于最终 launch。
-  自动探测是否 patched（`hasattr(LibTuner, "_exceeds_device_shared_
-  memory")`）并写入标记；退出码 0/1/2 语义同上。
+- `before_after_baseline.py` — before/after 基线对照 + 判据自动判定
+  （需要一块 PPU/CUDA 设备）。以同一故障形状（1, 16, 77, 80 fp32
+  causal attention）与 mm（257×1280×3840 fp32）各跑一次，打印
+  `BASELINE` 标记行；`--expect before|after|cachehit` 时按日志证据判
+  定并决定退出码：
+  - before：两个目标算子各 ≥1 次 launch 期 OutOfResources 且 0 预检
+    跳过（未 patch 基线 `0d95c209`，不设 `PYTHONPATH`）；
+  - after：0 次 OutOfResources 且两个目标算子各 ≥1 次预检跳过；
+  - cachehit：两个目标算子 0 次重 benchmark（其他算子如
+    mul_scalar_kernel 可正常调优）；
+  - 前向误差超容差（attn 1e-5 / mm 1e-3）一律判失败；不带 `--expect`
+    仅采集基线（打印说明，不作判定）。
+  判据在 CPU 上用归档日志验证（见 `test_baseline_judge.py`）。
+- `test_baseline_judge.py` — 判据 CPU 验证（无需设备）：用
+  `results/baseline_*_run.log` 归档日志做正/负例 —— before 日志必须
+  未通过 after 判据（负例，证明防护失效不会被误判为通过）、after 日
+  志必须通过 after 判据、cachehit 日志通过 cachehit 判据、after 日志
+  未通过 cachehit 判据（负例）。5/5 PASS。
 - `test_preflight_guard.py` — CPU 回归（无需设备；退出码：0 通过 / 1 断
   言失败 / 2 缺依赖 SKIP，非零以便 `verify` 正确判定）。14 个用例，用
   stub `JITFunction.run` 与 `triton.runtime.driver.active` 验证

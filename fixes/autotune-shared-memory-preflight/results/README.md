@@ -4,9 +4,14 @@
   （driver 1.5.1）before/after 正式软件基线对照**（同一 shape、同一候选
   配置集、同一设备上限）：before=超限配置 launch 后被驱动拒绝（8 次
   OutOfResources），after=launch 前预检跳过（0 次），best config 与前
-  向结果完全一致；含缓存命中路径复跑。原始日志见
+  向结果完全一致；含缓存命中路径复跑（两个目标算子 0 次重
+  benchmark；mul_scalar 调优 1 次非目标算子）。脚本带
+  `--expect before|after|cachehit` 日志判据，负例/正例 CPU 验证见
+  `tests/test_baseline_judge.py`（5/5）。原始日志见
   `baseline_before_run.log` / `baseline_after_run.log` /
-  `baseline_after_cachehit_run.log`。
+  `baseline_after_cachehit_run.log`；带 `--expect cachehit` 判定模式
+  的实跑（JUDGE VERDICT: PASS，exit 0）见
+  `baseline_after_cachehit_judged.log`。
 - `shared_mem_scan.json` — 全部本地 Triton 编译缓存的 shared 内存扫描摘
   要：超设备上限（262144 字节）的编译产物清单，全部为 `_attn_fwd`。
 - `fixtest_after_excerpt.log` — 修复后（patched）`_attn_fwd` autotune 全

@@ -1,12 +1,14 @@
 {
  "purpose": "Formal before/after software baseline on the CURRENT driver (PPU ZW810E, HGGC 13.0, driver 1.5.1, max_shared_mem=262144). Same shape, same candidate configs, same device limit. NOT an old-driver HGGC illegal-memory-access reproduction.",
  "script": "tests/before_after_baseline.py",
+ "script_verdict": "the script is a mode-aware judge (--expect before|after|cachehit): a run exits non-zero unless the logged preflight/OOR/benchmark evidence matches the expected mode and forward results are within tolerance; criteria validated on CPU against these archived logs by tests/test_baseline_judge.py (5/5, before log = negative example)",
  "workload": {
   "attention": {"shape": [1, 16, 77, 80], "dtype": "float32", "causal": true, "origin": "MetaCLIP-2 Huge text tower (fault shape)"},
   "mm": {"shape": [257, 1280, 3840], "dtype": "float32", "origin": "flagos-ai/FlagGems#9402 cold-autotune scenario"}
  },
  "device": "PPU ZW810E, driver 1.5.1, max_shared_mem 262144 bytes",
  "flags": "TRITON_PRINT_AUTOTUNING=1, cold FLAGGEMS_CACHE_DIR per run (except cachehit), warm TRITON_CACHE_DIR",
+ "counter_semantics": "candidate counts = number of candidate configs that entered benchmark (each benchmarked config launches; 'Autotuning kernel <op>' log lines)",
  "before": {
   "patched": false,
   "flaggems": "5.4.0+g0d95c2092 (site-packages, libentry sha256 a6bcda6d... = fix.yaml before_sha256)",
@@ -20,16 +22,17 @@
     "BLOCK_M:128, BLOCK_N:128, PRE_LOAD_V:True,  warps:8, stages:3 -> Required 393216"
    ],
    "mm_kernel_general": [
-    "BLOCK_M:64, BLOCK_N:128, BLOCK_K:128, warps:8, stages:4 -> Required 294912",
-    "BLOCK_M:64, BLOCK_N:128, BLOCK_K:128, warps:8, stages:3 -> Required 294912",
-    "(+ 2 more variants of the same family) -> Required 294912"
+    "BLOCK_M:64,  BLOCK_N:128, BLOCK_K:128, warps:8, stages:4 -> Required 294912",
+    "BLOCK_M:32,  BLOCK_N:64,  BLOCK_K:256, warps:4, stages:4 -> Required 294912",
+    "BLOCK_M:128, BLOCK_N:256, BLOCK_K:64,  warps:8, stages:4 -> Required 294912",
+    "BLOCK_M:256, BLOCK_N:128, BLOCK_K:64,  warps:8, stages:4 -> Required 294912"
    ]
   },
   "counters": {
    "launch_stage_out_of_resource_rejections": 8,
    "preflight_skips": 0,
-   "attn_candidate_launches": 33,
-   "mm_candidate_launches": 22,
+   "attn_benchmarked_candidates": 33,
+   "mm_benchmarked_candidates": 22,
    "illegal_memory_access": 0
   },
   "behavior": "Over-limit candidates are benchmarked, LAUNCHED, and rejected by the driver at launch stage (clean OutOfResources on driver 1.5.1). Behaviour depends on the driver version: on the original old-driver container the same over-limit launch surfaces as HGGC illegal memory access (not reproduced here; tracked separately).",
@@ -47,8 +50,8 @@
    "launch_stage_out_of_resource_rejections": 0,
    "preflight_skip_warnings": 3,
    "preflight_skips_note": "warnings are deduplicated per (shared_bytes, device) per tuner: 4 over-limit _attn_fwd configs -> 2 warnings (524288, 393216); 4 over-limit mm configs -> 1 warning (294912); all skipped BEFORE launch",
-   "attn_candidate_launches": 29,
-   "mm_candidate_launches": 18,
+   "attn_benchmarked_candidates": 29,
+   "mm_benchmarked_candidates": 18,
    "illegal_memory_access": 0
   },
   "behavior": "All over-limit candidates skipped before launch; only legal candidates benchmarked. No launch-stage OutOfResources.",
@@ -64,11 +67,13 @@
   "exit_code": 0,
   "setup": "same FLAGGEMS_CACHE_DIR as the after run (persistent best-config cache hit)",
   "counters": {
-   "autotune_benchmarks": 0,
+   "target_op_rebenchmarks": 0,
+   "target_op_rebenchmarks_scope": "_attn_fwd and mm_kernel_general: 0 'autotuning ... finished' lines each — best configs restored from the persistent config cache and launched directly",
+   "other_ops_still_tuned": {"mul_scalar_kernel": 1},
    "launch_stage_out_of_resource_rejections": 0,
    "illegal_memory_access": 0
   },
-  "behavior": "No re-benchmark: best configs restored from the persistent config cache and launched directly; forward finite for both attention and mm.",
+  "behavior": "No re-benchmark of the target ops; forward finite for both attention and mm.",
   "forward": {"attn_ok": true, "attn_max_diff_vs_cpu": "4.768e-07", "mm_ok": true, "mm_max_diff_vs_cpu": "2.670e-04"}
  },
  "conclusion": "Same shape / candidates / device limit: before = launch-then-reject (current driver, formal software baseline), after = skip-before-launch with identical best configs and identical forward results. Old-driver HGGC illegal-memory reproduction remains a separate cross-driver verification item."

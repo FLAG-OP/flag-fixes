@@ -183,18 +183,39 @@ PPU 复现脚本。本轮仅补测试与文档，修复代码未改动，PPU 复
   超限 `_attn_fwd` 配置（BLOCK_M=128/BLOCK_N=128, stages 3/4,
   PRE_LOAD_V 两变体）被 launch、由驱动在 launch 期拒绝（4 次
   `OutOfResources: Required 524288/393216`）；after 中同样 4 个配置在
-  launch 前被预检跳过（0 次 launch），候选 launch 数 33→29。最佳配置
-  （BLOCK_M:64, BLOCK_N:32, stages:3）与前向结果（偏差 4.768e-07）两
-  者完全一致。
+  launch 前被预检跳过（0 次 launch），进入 benchmark 的候选配置数
+  33→29。最佳配置（BLOCK_M:64, BLOCK_N:32, stages:3）与前向结果
+  （偏差 4.768e-07）两者完全一致。
 - **mm**（257×1280×3840 fp32，#9402 场景）：before 中 4 个超限
-  `mm_kernel_general` 配置 launch 后被拒（4 次 `Required 294912`）；
-  after 中 launch 前跳过，候选 launch 数 22→18。最佳配置与前向结果
-  （偏差 2.670e-04）完全一致。
-- **缓存命中路径**：after 用同一 `FLAGGEMS_CACHE_DIR` 复跑 —— 0 次
-  benchmark，best config 从持久配置缓存恢复后直接 launch，前向有限，
-  无 OutOfResources/illegal access（恢复配置同样受 launch 前的门保
-  护，见 guard 回归 run 级用例）。
+  `mm_kernel_general` 配置 launch 后被拒（4 次 `Required 294912`，
+  **均为 num_stages=4**：BLOCK_M/N/K = 64/128/128、32/64/256、
+  128/256/64、256/128/64，逐项见
+  `results/before_after_baseline.md`）；after 中 launch 前跳过，进入
+  benchmark 的候选配置数 22→18。最佳配置与前向结果（偏差 2.670e-04）
+  完全一致。
+- **缓存命中路径**：after 用同一 `FLAGGEMS_CACHE_DIR` 复跑 —— 两个目
+  标算子（`_attn_fwd`、`mm_kernel_general`）0 次 autotune benchmark，
+  best config 从持久配置缓存恢复后直接 launch（同次运行中非目标算子
+  `mul_scalar_kernel` 仍有 1 次调优，与本防护无关），前向有限，无
+  OutOfResources/illegal access（恢复配置同样受 launch 前的门保护，
+  见 guard 回归 run 级用例）。
 - 汇总：launch 期 OutOfResources 8→0；illegal access 三次运行均为 0。
+
+**复审修订（2026-12-06，PR#23 评论 7450455857）**：
+
+- `tests/before_after_baseline.py` 升级为模式感知判定工具
+  （`--expect before|after|cachehit`）：按日志证据判定 —— before 两
+  目标算子各 ≥1 次 launch 期 OutOfResources 且 0 预检跳过；after 0 次
+  OutOfResources 且两目标算子各 ≥1 次预检跳过；cachehit 两目标算子 0
+  次重 benchmark；前向误差超容差（attn 1e-5 / mm 1e-3）判失败。防护
+  失效不再可能返回 0。判据在 CPU 上用归档日志验证
+  （`tests/test_baseline_judge.py` 5/5：before 日志 = after 判据负
+  例，after 日志 = cachehit 判据负例，正向例全部通过）。
+- 摘要数字从原始日志重新核对（JSON 计数与日志交叉校验通过）：候选数
+  标注为"进入 benchmark 的候选配置数"；mm 4 个超限配置逐项列出（均
+  stages=4，修正此前 stages=3 的错误归纳）；缓存命中"0 次 autotune"
+  明确限定 `_attn_fwd` + `mm_kernel_general`（mul_scalar_kernel 同次
+  运行调优 1 次）。
 
 **口径**：before 的"launch 后 OutOfResources"是当前驱动的干净失败，
 作为正式软件基线记录；它不是旧驱动 HGGC illegal memory access 的复

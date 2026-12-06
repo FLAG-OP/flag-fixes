@@ -117,15 +117,24 @@ validation:
     (1,16,77,80) fp32 causal + mm 257×1280×3840、同一候选配置集、同一设
     备上限 262144，tests/before_after_baseline.py）：before（未 patch
     基线 0d95c209）中 4 个超限 _attn_fwd 配置与 4 个超限
-    mm_kernel_general 配置被 launch、由驱动在 launch 期拒绝（8 次
-    OutOfResources，Required 524288/393216/294912）；after 中同样 8 个
-    配置在 launch 前被预检跳过（0 次 launch），候选 launch 数
-    attention 33→29、mm 22→18，launch 期 OutOfResources 8→0，最佳配置
-    与前向结果（attn 4.768e-07、mm 2.670e-04）完全一致。缓存命中复跑：
-    0 次 benchmark、best config 恢复后直接 launch、前向有限。该基线是
-    当前驱动的干净失败记录，不是旧驱动 HGGC illegal memory access 的
-    复现；before/after 明细见 results/before_after_baseline.{md,json}
-    与 results/baseline_*_run.log。'
+    mm_kernel_general 配置（均 num_stages=4：BLOCK_M/N/K =
+    64/128/128、32/64/256、128/256/64、256/128/64）被 launch、由驱动
+    在 launch 期拒绝（8 次 OutOfResources，Required
+    524288/393216/294912）；after 中同样 8 个配置在 launch 前被预检跳
+    过（0 次 launch），进入 benchmark 的候选配置数 attention 33→29、
+    mm 22→18，launch 期 OutOfResources 8→0，最佳配置与前向结果（attn
+    4.768e-07、mm 2.670e-04）完全一致。缓存命中复跑：两个目标算子
+    （_attn_fwd、mm_kernel_general）0 次重 benchmark、best config 恢
+    复后直接 launch、前向有限（同次运行 mul_scalar_kernel 仍调优 1
+    次，非目标算子）。脚本支持 --expect before|after|cachehit 按日志
+    证据自动判定（before：两目标算子各 ≥1 次 OOR 且 0 预检跳过；
+    after：0 OOR 且各 ≥1 预检跳过；cachehit：两目标算子 0 次重
+    benchmark；前向超容差 attn 1e-5 / mm 1e-3 判失败），判据 CPU 验证
+    tests/test_baseline_judge.py 5/5（归档 before 日志 = after 判据负
+    例）。该基线是当前驱动的干净失败记录，不是旧驱动 HGGC illegal
+    memory access 的复现；before/after 明细见
+    results/before_after_baseline.{md,json} 与
+    results/baseline_*_run.log。'
   commands:
   - name: autotune-shared-memory-preflight-guard
     script: tests/test_preflight_guard.py
@@ -139,6 +148,10 @@ validation:
     script: tests/before_after_baseline.py
     level: repro
     timeout_seconds: 3600
+  - name: autotune-shared-memory-preflight-baseline-judge
+    script: tests/test_baseline_judge.py
+    level: regression
+    timeout_seconds: 600
 notes:
 - 修复只影响 autotune 基准阶段；配置缓存命中路径与非 autotune 单配置路径
   完全不变。
