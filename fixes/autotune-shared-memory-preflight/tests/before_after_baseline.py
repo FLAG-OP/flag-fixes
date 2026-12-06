@@ -86,6 +86,18 @@ class _LogCollector(logging.Handler):
 def judge(log_text, mode, patched, attn_diff, mm_diff):
     """Return (ok, reasons) for an archived/collected run log."""
     reasons = []
+    # Patched status is part of the verdict, not just a live-run check:
+    # offline replays must reach the same conclusion.
+    if mode in ("after", "cachehit") and patched is not True:
+        reasons.append(
+            f"{mode}-mode requires an explicit 'BASELINE patched=True' "
+            f"marker, got {patched!r}"
+        )
+    if mode == "before" and patched is not False:
+        reasons.append(
+            f"before-mode requires an explicit 'BASELINE patched=False' "
+            f"marker, got {patched!r}"
+        )
     # Attribute each launch-stage OutOfResources line to the op being
     # benchmarked (the op name is on the preceding "Autotuning kernel
     # <op> with config ..." line, not on the OOR line itself).
@@ -147,10 +159,22 @@ def judge(log_text, mode, patched, attn_diff, mm_diff):
     if attn_diff is None or mm_diff is None:
         reasons.append("forward results missing (workload did not complete)")
     else:
-        if attn_diff > TOLERANCE["attn"]:
-            reasons.append(f"attention diff {attn_diff:.3e} > tolerance {TOLERANCE['attn']:.0e}")
-        if mm_diff > TOLERANCE["mm"]:
-            reasons.append(f"mm diff {mm_diff:.3e} > tolerance {TOLERANCE['mm']:.0e}")
+        # NaN/inf "errors" must fail explicitly, not compare against a
+        # tolerance (a nan silently passed before this check).
+        import math
+
+        for name, diff, tol in (
+            ("attention", attn_diff, TOLERANCE["attn"]),
+            ("mm", mm_diff, TOLERANCE["mm"]),
+        ):
+            if not math.isfinite(diff):
+                reasons.append(
+                    f"{name} diff must be a finite number, got {diff!r}"
+                )
+            elif diff > tol:
+                reasons.append(
+                    f"{name} diff {diff:.3e} > tolerance {tol:.0e}"
+                )
     return (not reasons), reasons
 
 

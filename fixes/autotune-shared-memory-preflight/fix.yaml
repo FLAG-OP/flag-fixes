@@ -129,9 +129,12 @@ validation:
     次，非目标算子）。脚本支持 --expect before|after|cachehit 按日志
     证据自动判定（before：两目标算子各 ≥1 次 OOR 且 0 预检跳过；
     after：0 OOR 且各 ≥1 预检跳过；cachehit：两目标算子 0 次重
-    benchmark；前向超容差 attn 1e-5 / mm 1e-3 判失败），判据 CPU 验证
-    tests/test_baseline_judge.py 5/5（归档 before 日志 = after 判据负
-    例）。该基线是当前驱动的干净失败记录，不是旧驱动 HGGC illegal
+    benchmark；前向超容差 attn 1e-5 / mm 1e-3 判失败），判定函数含
+    math.isfinite 误差检查（nan/inf FAIL）与 patched 状态检查
+    （after/cachehit 须 True、before 须 False、缺失 FAIL），离线
+    --judge-from-log 复核与实时运行同结论。判据 CPU 验证
+    tests/test_baseline_judge.py 9/9（归档 before 日志 = after 判据负
+    例；另有 nan 误差与 patched 标记篡改反例各须退出 1）。该基线是当前驱动的干净失败记录，不是旧驱动 HGGC illegal
     memory access 的复现；before/after 明细见
     results/before_after_baseline.{md,json} 与
     results/baseline_*_run.log。'

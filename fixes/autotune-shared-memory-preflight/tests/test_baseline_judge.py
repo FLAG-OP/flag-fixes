@@ -70,6 +70,57 @@ def main() -> int:
     assert "no re-benchmark" in out
     print("PASS negative example: after (full-autotune) log fails cachehit-mode criteria")
 
+    # ------------------------------------------------------------------
+    # Review follow-up: tampered-log counterexamples (both must exit 1).
+    # ------------------------------------------------------------------
+    import shutil
+    import tempfile
+
+    tmp = tempfile.mkdtemp()
+
+    def tamper(src, replacements):
+        text = open(src).read()
+        for old, new in replacements:
+            assert old in text, f"marker {old!r} not in {src}"
+            text = text.replace(old, new)
+        dst = os.path.join(tmp, os.path.basename(src))
+        with open(dst, "w") as f:
+            f.write(text)
+        return dst
+
+    # Class 1: a non-finite error (nan with forward_ok=True) must fail the
+    # tolerance check instead of comparing nan > tol (which is False).
+    nan_log = tamper(
+        LOGS["after"],
+        [("BASELINE attn forward_ok=True max_diff_vs_cpu=4.768e-07",
+          "BASELINE attn forward_ok=True max_diff_vs_cpu=nan")],
+    )
+    code, out = run("after", nan_log)
+    assert code == 1, f"nan attention diff must FAIL, exit={code}\n{out}"
+    assert "must be a finite number" in out, f"must name the isfinite criterion\n{out}"
+    print("PASS negative example: nan attention diff fails after-mode criteria")
+
+    # Class 2: the patched marker is part of the verdict. A cachehit replay
+    # with patched=False — or with the marker deleted — must fail; so must
+    # a before replay claiming patched=True.
+    fake_log = tamper(LOGS["cachehit"], [("BASELINE patched=True", "BASELINE patched=False")])
+    code, out = run("cachehit", fake_log)
+    assert code == 1, f"cachehit replay with patched=False must FAIL, exit={code}\n{out}"
+    assert "patched=True" in out
+    print("PASS negative example: cachehit replay claiming patched=False fails")
+
+    stripped_log = tamper(LOGS["cachehit"], [("BASELINE patched=True\n", "")])
+    code, out = run("cachehit", stripped_log)
+    assert code == 1, f"cachehit replay without a patched marker must FAIL, exit={code}\n{out}"
+    assert "patched=True" in out
+    print("PASS negative example: cachehit replay missing the patched marker fails")
+
+    fake_before = tamper(LOGS["before"], [("BASELINE patched=False", "BASELINE patched=True")])
+    code, out = run("before", fake_before)
+    assert code == 1, f"before replay claiming patched=True must FAIL, exit={code}\n{out}"
+    assert "patched=False" in out
+    print("PASS negative example: before replay claiming patched=True fails")
+
     print("ALL BASELINE JUDGE TESTS PASSED")
     return 0
 

@@ -217,6 +217,14 @@ PPU 复现脚本。本轮仅补测试与文档，修复代码未改动，PPU 复
   明确限定 `_attn_fwd` + `mm_kernel_general`（mul_scalar_kernel 同次
   运行调优 1 次）。
 
+- 复审第二轮（评论 7454203320）：共用判定函数收紧 —— attention/mm
+  误差先做 `math.isfinite` 检查再比容差（nan/inf 明确 FAIL）；patched
+  状态进入判定（after/cachehit 须显式 True、before 须显式 False、缺
+  失 FAIL），离线 `--judge-from-log` 复核与实时运行同结论。新增篡改
+  日志反例 4 项（nan 误差、cachehit 声称 patched=False、删除 patched
+  标记、before 声称 patched=True），全部退出 1；既有正/负例保持通过。
+  `test_baseline_judge.py` 9/9 PASS。
+
 **口径**：before 的"launch 后 OutOfResources"是当前驱动的干净失败，
 作为正式软件基线记录；它不是旧驱动 HGGC illegal memory access 的复
 现。修复语义 = 把"是否安全取决于驱动版本"的超限 launch 变为与驱动无

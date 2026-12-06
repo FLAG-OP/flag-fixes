@@ -78,7 +78,7 @@ cachehit：两目标算子 0 次重 benchmark；前向超容差 attn 1e-5 / mm
 1e-3 判失败）。判据已用本目录归档日志在 CPU 验证（无需设备）：
 
 ```bash
-python3 tests/test_baseline_judge.py   # 5/5 PASS（before 日志 = after 判据负例）
+python3 tests/test_baseline_judge.py   # 9/9 PASS（含 nan 误差与 patched 标记篡改反例）
 ```
 
 上表三次运行若以判定模式重放：before 采集满足 before 判据、after 满足

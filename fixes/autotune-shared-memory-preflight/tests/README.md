@@ -17,7 +17,11 @@
   `results/baseline_*_run.log` 归档日志做正/负例 —— before 日志必须
   未通过 after 判据（负例，证明防护失效不会被误判为通过）、after 日
   志必须通过 after 判据、cachehit 日志通过 cachehit 判据、after 日志
-  未通过 cachehit 判据（负例）。5/5 PASS。
+  未通过 cachehit 判据（负例）。另含篡改日志反例：误差为 nan（forward
+  标记仍为 True）必须 FAIL、cachehit 回放声称 patched=False 或删除标
+  记必须 FAIL、before 回放声称 patched=True 必须 FAIL（patched 状态与
+  有限误差检查在共用判定函数内，离线复核与实时运行同结论）。9/9
+  PASS。
 - `test_preflight_guard.py` — CPU 回归（无需设备；退出码：0 通过 / 1 断
   言失败 / 2 缺依赖 SKIP，非零以便 `verify` 正确判定）。14 个用例，用
   stub `JITFunction.run` 与 `triton.runtime.driver.active` 验证
