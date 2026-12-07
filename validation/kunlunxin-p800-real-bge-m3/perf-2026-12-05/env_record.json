@@ -152,5 +152,71 @@
   },
   "round": "post-d6e7f7cb",
   "tempdir_guard_test": "logs/tempdir_guard_test.log"
+ },
+ "status": {
+  "draft": true,
+  "deployable": false,
+  "hardware_status": "unverified"
+ },
+ "issue9_acceptance": {
+  "1_original_entry": "PASS: results/trainer-entry/summary.json; native 2772.4 ms / stock_selective 6516.4 / gelu_fixed 2439.4 / all_fixed 2402.8; 3 runs; input fingerprints native==all_fixed",
+  "2_hotspot": "PASS: results/profile-card5/categories.json; GELU -353.8 ms (81.2% of device delta), GEMM -68.4 ms, cast +10.8 ms",
+  "3_all_fixes_stability_quality": "PASS performance (original entry -13.3% time/+11.3% throughput, 3 runs; benchmark -8.4%/+10.9%); quality-v1 9/9 PASS; strict 300-step numeric FAIL; no non-finite",
+  "4_limits": "cast/transpose/attention/layernorm not fused; strict kernel FAIL; 3-card PCIe neutral; 3-card final trainer XCCL all-gather timeout; card 6 error 299 profile, card 5 succeeds; cards 0/1/2/7 faulty"
+ },
+ "original_entry": {
+  "entry": "flagscale.train.train_retrieval",
+  "results": "results/trainer-entry/summary.json",
+  "logs": "logs/trainer-entry/",
+  "configs": "results/trainer-entry/configs/",
+  "run_envs": "results/trainer-entry/run_envs/",
+  "input_fingerprint": {
+   "native": "results/trainer-entry/input-fingerprint-native.json",
+   "all_fixed": "results/trainer-entry/input-fingerprint-all_fixed.json",
+   "match_steps": [
+    "1",
+    "6"
+   ]
+  },
+  "optimizer_probe": "results/trainer-entry/optimizer-probe.json",
+  "cold_step_fresh_cache_s": {
+   "stock_selective": 48.19,
+   "gelu_fixed": 45.58,
+   "all_fixed": 44.91
+  },
+  "eval_test_s": {
+   "native": 12.94,
+   "stock_selective": 12.44,
+   "gelu_fixed": 12.46,
+   "all_fixed": 12.93
+  },
+  "final_save_s": {
+   "native": 1.09,
+   "stock_selective": 0.85,
+   "gelu_fixed": 1.06,
+   "all_fixed": 1.1
+  }
+ },
+ "three_card_boundary": {
+  "native_3card_metrics": "results/trainer-entry-3card/native_3card_metrics.json",
+  "native_3card_loss": {
+   "train": 0.755804,
+   "validation": 1.27206,
+   "test": 1.276933
+  },
+  "input_split": "results/trainer-entry-3card/input_split.json",
+  "final_blocker": "results/trainer-entry-3card/final_3card_blocker.json",
+  "final_blocker_log": "logs/trainer-entry-3card/all_reset_3card_r1.log",
+  "final_blocker_error": "XCCL WorkXCCL(SeqNum=26, OpType=_ALLGATHER_BASE) watchdog timeout 600 s",
+  "fused_adamw": false
+ },
+ "profile": {
+  "card5_same_card": {
+   "native": "results/profile-card5/native.json",
+   "all_fixed": "results/profile-card5/all_fixed.json",
+   "categories": "results/profile-card5/categories.json"
+  },
+  "card6_error299": "logs/profile_all_fixed_2026-12-07.log",
+  "card6_working_profiles": "results/profile/{native,gelu,gelu_fixed}.json"
  }
 }

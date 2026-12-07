@@ -13,9 +13,37 @@
 >   6 步稳定在 4.53–4.77 s。
 >
 > **修正后的结论**：final `all`（fixed FlagGems GELU + FAST GEMM + fused AdamW）
-> 单卡 **2431.5 ms vs native 2653.9 ms（-8.4% 时间，+10.9% 整窗口吞吐）**；
+> 单卡 benchmark **2431.5 ms vs native 2653.9 ms（-8.4% 时间，+10.9% 整窗口吞吐）**；
+> 原始入口 **2402.8 ms vs native 2772.4 ms（-13.3% 时间，+11.3% 整窗口吞吐）**；
 > 三卡 **4809.1 ms vs native 4828.5 ms（-0.4% 时间，约 -0.05% 整窗口吞吐，中性）**。
 > 严格数值判据仍 FAIL，quality-v1 点估计 PASS。Issue #9 保持 open。
+
+> **Status**: `draft / deployable=false / hardware_status=unverified`。单卡 final 配置有
+> 稳定的原始入口收益；3 卡 PCIe 下性能中性；final 3 卡原始入口受 XCCL all-gather
+> 600 s watchdog 阻断；严格 kernel 数值判据仍 FAIL。
+
+## 0. Issue #9 整体验收摘要
+
+| Issue #9 完成标准 | 判定 | 证据 |
+|---|---|---|
+| 1. 原始 BGE-M3 入口、配置、版本、命令可复现 | **PASS** | §8 原始入口表、源码哈希、输入指纹、`scripts/run_trainer_entry.sh` |
+| 2. GELU/cast/GEMM 优化前后同批耗时与占差距比例 | **PASS（归因）** | §9 分类表：GELU -353.8 ms、GEMM -68.4 ms、cast +10.8 ms；GELU 占 device 降幅 81.2% |
+| 3. all-fixes 3 次独立运行稳定改善且正确性门槛通过 | **PASS（性能/quality-v1 点估计）**；严格数值 **FAIL** | 单卡原始入口 -13.3% 时间/+11.3% 吞吐（3 次）；quality-v1 9/9 PASS；严格 300 步 FAIL |
+| 4. 未优化项、回退、适用 shape/dtype、多卡限制 | **PASS（边界已写明）** | §9 cast/transpose/attention 未融合；§4.2/4.3 3 卡中性 + trainer 阻断 + error 299 |
+
+**A–E 范围**：
+
+| 项 | 状态 | 证据 |
+|---|---|---|
+| A 真实对象/基线 | PASS | 原始入口 native/stock/fixed/all 3 次 + 输入指纹；batch 10、accum 4、600 samples/rank |
+| B GELU | 性能 PASS；严格数值 FAIL | 原始入口 -12.0%；fixed GELU backward 232 ms vs native 483 ms；stock `pow` +135% |
+| C cast/transpose | 已测量、未融合 | 255.6→266.4 ms/step，约占 device 14%；本 PR 未改 kernel |
+| D GEMM | 小收益；严格数值 FAIL | FAST 1/1 device -68.4 ms；原始入口 gemm-only -0.7%；quality-v1 PASS |
+| E 组合/多卡 | 单卡 PASS；3 卡中性/阻断 | 单卡 all -13.3%；3 卡 24.22→24.21 samples/s；3 卡 trainer XCCL timeout |
+
+**剩余阻断/协调**：严格 kernel 数值修复归 vendor/FlagGems；3 卡 final 原始入口的
+XCCL `_ALLGATHER_BASE` timeout 需 XCCL/XPULINK owner；卡 6 在 final profile 的
+error 299（卡 5 同配置成功，见 §9）；卡 0/1/2/7 仍故障。
 
 ## 1. 单卡 kernel 归因：为什么 stock FlagGems 会 +130.7%
 
@@ -200,15 +228,67 @@ Triton/FAST kernel，这些编译发生在**计时区间内**；native 用厂商
   的 main loop。因此这是**等价训练路径的 step-level benchmark**，不是端到端
   trainer 跑分。
 
+### 4.2 严格 300 步轨迹与 3 卡质量边界
+
+**严格轨迹（kernel 诊断，FAIL）**：同 seed native 复跑（native_r2）的 300 步
+loss/param/grad 摘要逐项相同，噪声底为 0。
+
+| seed | loss max rel (gemm/gelu/all) | final param l2_rel (gemm/gelu/all) | max_abs (gemm/gelu/all) |
+|---|---|---|---|
+| 42 | 10.63% / 9.19% / 11.08% | 1.54% / 1.42% / 1.72% | 1.65e-3 / 1.55e-3 / 1.71e-3 |
+| 43 | 7.19% / 5.41% / 8.73% | 1.50% / 1.53% / 1.55% | 1.51e-3 / 1.49e-3 / 1.45e-3 |
+| 44 | 17.43% / 2.87% / 5.42% | 1.34% / 1.36% / 1.44% | 1.61e-3 / 1.57e-3 / 1.56e-3 |
+
+- 判据：loss 相对差 ≤2%，final param l2_rel ≤1%，max_abs ≤1e-3；三 seed 的 G/M/A
+  全部 FAIL。运行中 `grad_nonfinite=0`、`params_nonfinite=0`、
+  `optimizer_state_nonfinite=0`；没有非有限值。严格 FAIL 是 kernel 级数值偏差，
+  不是任务质量或训练稳定性失败。
+- quality-v1 点估计 PASS（9/9，见 §4.1）与严格轨迹 FAIL 并存；quality-v1 用于
+  端到端任务质量，严格轨迹保留为 GELU/GEMM kernel 的数值诊断。
+
+**3 卡训练/验证结果与输入划分**：
+
+- native 3 卡原始入口（FSDP2，600 samples/epoch，batch 10，accum 4）完成 15 个
+  optimizer steps：`train_loss=0.755804`、`validation_loss=1.272060`、
+  `test_loss=1.276933`，`world_size=3`（`results/trainer-entry-3card/native_3card_metrics.json`）。
+- `data.max_samples=600` 是**每 rank**的上限：rank 各 600 行、60 micro-batches、
+  15 optimizer steps；全局训练 1800 行，每 optimizer step 120 global samples；
+  validation/test 各 256 行/rank（全局 768）。rank0/1/2 的 step6 输入指纹分别为
+  `c4559eb3…` / `db6335c9…` / `3cd7ea41…`（`results/trainer-entry-3card/input_split.json`、
+  `input-fingerprint-rank{0,1,2}.json`）。
+- **final 3 卡原始入口被阻断**：fixed GELU + FAST GEMM + fused AdamW=auto（DTensor
+  guard 下实际 `fused=false`）在第一个 optimizer step 触发 XCCL
+  `_ALLGATHER_BASE` 600 s watchdog（`SeqNum=26`）；native 同入口 97.7 s 完成，
+  step-level `fsdp2_profile_step.py all_reset` 也能完成 6 warmup + 6 measured steps
+  且 loss 有限。日志：`logs/trainer-entry-3card/all_reset_3card_r1.log`。这是需要
+  XCCL/XPULINK owner 协调的 trainer + gradient-accumulation 路径问题，不是静默失败。
+- 因此 3 卡只报告性能中性（§3）和上述训练边界，**不宣称 3 卡质量**；quality-v1
+  证据只对应单卡最终配置。3 卡 fused AdamW 实际关闭，XCCL 为 PCIe fallback。
+
+### 4.3 多卡边界与回退
+
+- 3 卡逐 rank wall 的 max spread 为 1.7 ms（native_reset）到 28.4 ms
+  （all_reset r3），小于 0.6%；argmax rank 在 0/1/2 之间轮换，没有固定慢 rank。
+- 3 卡 max-rank 汇总吞吐 24.22 → 24.21 samples/s（约 -0.05%），结论是中性；
+  不能宣称多卡加速。
+- 实际可用卡：3/4/5/6；卡 0/1/2/7 仍故障（health 探针见 #16）。PCIe fallback
+  `no XPULINK ring found` 是当前通信上限；若 XPULINK 正常，需要重新测通信重叠。
+- 回退：native 厂商 kernel 路径始终可跑（单卡 3 次；3 卡 native 3 次 + 3 卡
+  trainer 97.7 s）；fixed GELU/FAST 不可用时回退到 native，不影响功能；严格 kernel
+  数值修复仍归 vendor/FlagGems。
+
 ## 5. 结论与建议
 
 1. **撤回**初版“final `all` 没有收益、显著回退”的结论。两个回退数分别是
    stock-vs-fixed FlagGems 和 no-reset-JIT 的 harness 错误。
-2. final `all`（fixed FlagGems GELU + FAST GEMM + fused AdamW）在单卡是明确的
-   小收益：**-8.4% 时间 / +10.9% 整窗口吞吐**（3 次独立运行）。
-3. 三卡 FSDP2 是**中性**：-0.4% 时间 / 约 -0.05% 整窗口吞吐，配对差异中位数
+2. final `all`（fixed FlagGems GELU + FAST GEMM + fused AdamW）单卡有稳定收益：
+   **benchmark -8.4% 时间 / +10.9% 整窗口吞吐；原始 `train_retrieval.py` 入口
+   -13.3% 时间 / +11.3% 整窗口吞吐**（各 3 次独立运行）。原始入口是最终答复。
+3. 三卡 FSDP2 性能**中性**：-0.4% 时间 / 约 -0.05% 整窗口吞吐，配对差异中位数
    +1.0%，小于 14% 的轮间波动。不能宣称多卡收益；XCCL 仍是
-   `no XPULINK ring found -> PCIE fallback`。
+   `no XPULINK ring found -> PCIE fallback`。**final 3 卡原始入口被 XCCL
+   `_ALLGATHER_BASE` 600 s watchdog 阻断**；native 3 卡同入口 97.7 s 完成，
+   step-level `all_reset` benchmark 可跑。3 卡不宣称质量。
 4. 严格数值判据仍 **FAIL**；quality-v1 点估计仍 **PASS**（见 #17）。
    fixed FlagGems 是性能 workaround，严格 kernel 数值修复仍归 vendor/FlagGems；
    Issue #9 保持 open。
@@ -302,6 +382,11 @@ GEMS_VENDOR=kunlunxin FLAGSCALE_ADAMW_FUSED=0 CUDA_VISIBLE_DEVICES=6 \
 python3 scripts/perf_profile_step.py --label gelu_fixed --out results/profile \
   --flagscale-root /workspace/FlagScale --flaggems-include gelu,gelu_backward --prewarm 6
 
+# 原始训练入口：native / stock selective / fixed GELU / final all 各 3 次
+bash scripts/run_trainer_entry_suite.sh
+# 3 卡 final 原始入口（已知会触发 XCCL all-gather timeout，用于复现阻断）
+bash scripts/run_trainer_entry_3card.sh
+
 # 汇总：默认读 results/single 与 results/fsdp2-reset3；
 # 缺少 run/rank/step 时非零退出，不会静默复用旧文件。
 python3 scripts/perf_summarize.py --root results --out results/summary.json
@@ -327,3 +412,156 @@ python3 scripts/perf_summarize.py --root results --out results/summary.json
 - kernel profile：`results/profile/{native,gelu,gelu_fixed}.json`
 - 三卡 reset 汇总：`results/fsdp2_reset3_summary.json`
 - batch shape 分布：`results/batch_shapes.json`
+- 原始入口：`results/trainer-entry/summary.json`、`run_envs/`、`configs/`、
+  `input-fingerprint-{native,all_fixed}.json`、`optimizer-probe.json`；
+  日志 `logs/trainer-entry/`
+- 3 卡原始入口/边界：`results/trainer-entry-3card/`、`logs/trainer-entry-3card/`
+- final all_fixed profile：`results/profile-card5/{native,all_fixed,categories}.json`
+- 质量：PR #17 的 `results/numerics-2026-12-03-quality-300step/quality_verdict.json`
+  和 `round-2026-12-02/README.md` §26（本报告 §4.1/4.2 引用）
+
+## 8. 原始训练入口（`train_retrieval.py`）验收（2026-12-07）
+
+入口是仓库自己的 `flagscale.train.train_retrieval`，配置由 `compose_train_cfg.py`
+从原始 `bge_m3.yaml` 组合（batch 10、gradient accumulation 4、`max_samples=600`、
+max_length 512、T2Ranking 真实长度分布），不是独立 benchmark 入口。每个配置 3 个
+独立进程（gemm/glue 各 1 个，配合 benchmark 的 3 次消融）；FlagGems 配置先跑一次
+r0 预热 per-config cache，再跑 r1–r3；每一步的 wall 由外部时间戳从 trainer 的
+`optimizer_step=N` 行提取。
+
+```bash
+# 例：final all，卡 6，600 samples，3 次独立运行（suite 会先 r0 预热再 r1-r3）
+MAX_SAMPLES=600 EVAL_MAX_SAMPLES=256 FS_TREE=/workspace/FlagScale \
+  FG_TREE=/workspace/FlagGems-fixed/src USE_FLAGGEMS_CFG=true \
+  FLAGGEMS_INCLUDE=gelu,gelu_backward GEMS_VENDOR=kunlunxin \
+  FLAGSCALE_ADAMW_FUSED=auto XMLIR_MATMUL_FAST_MODE=1 XMLIR_MATMUL_FAST_TUNE=1 \
+  TRAIN_CARD=6 bash scripts/run_trainer_entry.sh all_fixed 1
+# 整套：bash scripts/run_trainer_entry_suite.sh
+```
+
+### 8.1 实际加载的源码/开关
+
+| 配置 | FlagScale 树 | 实际 `flag_gems` | use_flaggems | fused AdamW | FAST | 源码哈希（train_retrieval / flaggems.py / GELU） |
+|---|---|---|---|---|---|---|
+| native | stock | 未启用（site-packages 仅可导入） | false | 0 | — | `53a5b8a8…` / `cff9890b…` / — |
+| stock_selective | patched | **site-packages stock** | true | 0 | — | `7444a914…` / `725d26f9…` / — |
+| gelu_fixed | patched | fixed `/workspace/FlagGems-fixed/src` | true | 0 | — | `7444a914…` / `725d26f9…` / `e9c72e11…` |
+| all_fixed | patched | fixed `/workspace/FlagGems-fixed/src` | true | auto → **true**（单卡） | 1/1 | `7444a914…` / `725d26f9…` / `e9c72e11…` |
+| gemm | stock | 未启用 | false | 0 | 1/1 | `53a5b8a8…` / `cff9890b…` / — |
+| glue | stock | 未启用 | false | 0 | linear_fusion=0 | `53a5b8a8…` / `cff9890b…` / — |
+
+- 每个 run 的 `run_env.json` 记录了实际 `flag_gems.__file__` 和 GELU 哈希；单卡
+  `all_fixed` 的 optimizer probe 为 `fused=true`（`results/trainer-entry/optimizer-probe.json`）。
+- `stock_selective` 是“原始 selective enable + 旧 stock `pow` GELU”；它复现了
+  `gelu_backward_none` 的 libdevice `pow` 回退，不代表 final。
+- `all_fixed` 与 §1–§3 的 benchmark、PR #17 quality-v1 配置一致。
+
+### 8.2 原始入口完整 step 结果（3 次独立运行）
+
+| 配置 | runs | median (ms) | p50/p95 | 整窗口 samples/s | 时间 vs native | 吞吐 vs native | r0 冷启动首步 | warm 首步 | startup | eval+test | final save |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| native | 3 | 2772.4 | 2772.4/3042.8 | 14.74 | — | — | 2.85 s（无编译） | 2.85 s | 13.06 s | 12.94 s | 1.09 s |
+| stock_selective | 3 | 6516.4 | 6516.4/7263.9 | 6.29 | **+135.0%** | **-57.3%** | 48.19 s | 6.85 s | 12.41 s | 12.44 s | 0.85 s |
+| gelu_fixed | 3 | 2439.4 | 2439.4/2651.9 | 16.47 | **-12.0%** | **+11.8%** | 45.58 s | 3.27 s | 12.94 s | 12.46 s | 1.06 s |
+| **all_fixed (final)** | **3** | **2402.8** | **2481.4/2629.0** | **16.41** | **-13.3%** | **+11.3%** | **44.91 s** | **3.37 s** | **12.38 s** | **12.93 s** | **1.10 s** |
+| gemm | 1 | 2751.8 | 2751.8/2988.2 | 14.78 | -0.7% | +0.3% | 2.90 s | 2.90 s | 12.78 s | 13.06 s | 1.16 s |
+| glue | 1 | 2754.0 | 2754.0/3044.7 | 15.00 | -0.7% | +1.8% | 2.76 s | 2.76 s | 12.45 s | 11.25 s | 0.64 s |
+
+- 三次 `all_fixed` 的 per-run median：2402.8 / 2498.0 / 2375.5 ms；native：
+  2770.4 / 2772.4 / 2782.9 ms。**每一次 all_fixed 都低于每一次 native**；波动
+  5.1% 大于 native 0.5%，但方向稳定。整窗口吞吐 16.564 / 15.964 / 16.721 vs
+  native 14.773 / 14.708 / 14.733。
+- `all_fixed` vs `gelu_fixed`：median -1.5%，整窗口吞吐 -0.4%（16.41 vs 16.47），
+  在轮间波动内；最终配置的主要收益来自 fixed GELU，FAST/fused 是小的附加项。
+- 计时窗口是 `optimizer_step=N` 到 N+1：包含 trainer 的数据加载/tokenize、前反向、
+  optimizer 和 trainer 内的同步；**不含** startup、validation/test、final checkpoint
+  save。后三者单独列在上表；eval+test 约 12.4–13.1 s，final save 约 0.6–1.2 s。
+- `r0 冷启动首步` 是 fresh cache 的第一次 `parallelism→step1`；`warm 首步` 是
+  r1–r3（复用 r0 cache）的首步。前者 44.9–48.2 s 是部署时要计入的 shape 编译成本，
+  后者 3.27–6.85 s 是稳态；`stock_selective` 的 6.85 s 仍受 `pow` 影响。
+- 原始入口的 `all_fixed` **-13.3% 时间/+11.3% 吞吐** 比 benchmark 的 -8.4%/+10.9%
+  更大；两者数据顺序不同（trainer 调 `set_epoch(1)`，benchmark 重置 loader）且
+  trainer 包含数据/tokenize。两者都保留，原始入口作为最终答复。
+
+### 8.3 输入指纹
+
+同一份 `bge_m3.yaml`、`max_samples=600`、seed 42、`set_epoch(1)` 下，native 与
+all_fixed 的 step1/step6 micro-batch 指纹完全一致：
+
+| step | native | all_fixed |
+|---|---|---|
+| step1 | `9294b8bf…`, `cfdf507c…`, `e9f13dca…`, `c64320d7…` | 相同 |
+| step6 | `10baf58b…`, `673164a0…`, `ddb1ef5c…`, `418d14cd…` | 相同 |
+
+证据：`results/trainer-entry/input-fingerprint-native.json`、
+`input-fingerprint-all_fixed.json`。3 卡 rank0/1/2 的 step6 指纹分别为
+`c4559eb3…` / `db6335c9…` / `3cd7ea41…`，证明 rank 分片不同（见 §4.2/4.3）。
+
+## 9. 同批热点归因（native vs final）
+
+profile 使用同一完整 step（4 个 micro-batch、含 optimizer、6 步 prewarm 后 reset
+loader）；final 的 profile 在卡 5，native 也在卡 5（卡 6 的 final profile 在模型
+构建时触发 error 299，见 §9.4）。device 时间是 kernel 自身时间，wall 是带 profiler
+的 step wall；两者不能直接相加当收益。
+
+### 9.1 分类耗时
+
+| 类别 | native (ms) | all_fixed (ms) | Δ (ms) | 占 device 降幅 |
+|---|---:|---:|---:|---:|
+| GELU | 760.3 | 406.5 | **-353.8** | **81.2%** |
+| GEMM | 634.7 | 566.3 | -68.4 | 15.7% |
+| cast/transpose | 255.6 | 266.4 | +10.8 | -2.5% |
+| attention | 191.4 | 191.1 | -0.3 | 0.1% |
+| layernorm | 68.8 | 68.8 | 0.0 | 0 |
+| reduce | 94.9 | 95.1 | +0.2 | -0.1% |
+| elementwise（含 fused AdamW） | 237.7 | 208.8 | -28.9 | 6.6% |
+| other | 52.8 | 57.6 | +4.8 | -1.1% |
+| **device 合计** | **2296.1** | **1860.6** | **-435.5** | **100%** |
+
+- GELU 的 353.8 ms 来自 fixed backward：native 483.3 → fixed 232.0 ms；forward
+  174.7 vs native 277.0 ms。stock `pow` backward 3919.0 ms，是 native 的 8.1×。
+- FAST GEMM 省 68.4 ms，但 cast/transpose 增加 10.8 ms（layout 转换），净 57.6 ms；
+  fused AdamW/elementwise 省 28.9 ms。两者合计约 86.5 ms，只占 device 降幅 19.8%。
+- cast/transpose 本身仍是第二大类（255.6–266.4 ms，约 14% device），本 PR **没有**
+  融合；attention/layernorm/reduce 也不是本 PR 的优化项。
+
+### 9.2 wall vs device
+
+| 运行 | wall (ms) | device (ms) | gap (ms) |
+|---|---:|---:|---:|
+| native（profile，卡 5） | 2965.4 | 2296.1 | 669.3（22.6%） |
+| all_fixed（profile，卡 5） | 2712.1 | 1860.6 | 851.5（31.4%） |
+
+- profiler wall 降 253.3 ms，device 降 435.5 ms；device 的降幅没有全部变成 wall，
+  差额在 host launch、数据等待、同步和 profiler overhead。**不能把 kernel 时间相加
+  当作 wall 收益**。
+- 无 profiler 的原始入口主结果是 2772.4→2402.8 ms（-369.6 ms）；benchmark 主结果
+  是 2653.9→2431.5 ms（-222.4 ms）。最终答复使用无 profiler 的运行；profile 只做
+  类别归因。
+
+### 9.3 shape/dtype 覆盖
+
+| 算子 | 代表 shape | dtype | 每 step 调用 |
+|---|---|---|---|
+| GELU fwd/bwd | `[10, L, 4096]`，L 11–499 | bf16 | 480 + 480 |
+| GEMM | M=10L，K=1024/4096，N=1024/4096 | bf16 | `fc_bf16_rn_*` 约 3.8k–4.7k |
+| cast_te | `[10, L, 1024]` | bf16↔fp16/fp32 | 4800 |
+| transpose_021_sdnn | `[10, L, 1024]` / `[10,12,L,64]` | fp16 | 1936–3184 |
+| attention | `[10, 12, L, 64]` | bf16 | 480 |
+
+- real length 分布：anchor 11–18、positive 39–447、negatives 150–499；
+  batch 10 × accum 4。`max_length=512`；实际 padded length 由每字段 batch 内最长决定。
+- fixed GELU 按 `tile_size`/shape 编译；r0 fresh cache 首步 44.9–48.2 s，之后
+  同 shape 复用。常见长度预热/分桶是后续优化项。
+
+### 9.4 设备/阻断
+
+- 卡 6 的 final all_fixed profile 在 `build()` 模型搬到 device 时触发
+  `error 299`（`wait for noc idle timeout` / `cuapiMemFree` 299），没有产生 JSON；
+  `logs/profile_all_fixed_2026-12-07.log`。同一配置在卡 5 成功（本节的 profile），
+  native 也在卡 5 复测；卡 6 随后仍可用于 native/benchmark。该 error 299 是设备
+  上下文/稳定性问题，不是 kernel 结果；按 Issue #9 的“设备恢复”项保留为
+  `hardware_status=unverified`。卡 0/1/2/7 仍故障，健康卡 3/4/5/6。
+- 3 卡 final 原始入口的 XCCL `_ALLGATHER_BASE` timeout 是独立的多卡阻断（§4.2）；
+  step-level benchmark 仍可跑，native 3 卡入口可跑。需要 XCCL/XPULINK owner 一起看
+  trainer 的 gradient-accumulation + fixed GELU/FAST 路径。

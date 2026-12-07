@@ -1,0 +1,162 @@
+{
+ "native": {
+  "wall_ms": 2965.4,
+  "device_ms_total": 2296.1,
+  "top_rows_device_ms": 2296.1,
+  "top_rows_coverage_pct": 100.0,
+  "categories": {
+   "gelu": {
+    "ms": 760.3,
+    "calls": 2880,
+    "examples": [
+     "void xpukernel_xpu3::gelu_bwd_highprecision_nv<bfloat16>(bfloat16 const*, bfloat16 const*, bfloat16*, long)",
+     "void xpukernel_xpu3::gelu_highprecision_nv<bfloat16>(bfloat16 const*, bfloat16*, long)",
+     "aten::gelu"
+    ]
+   },
+   "gemm": {
+    "ms": 634.7,
+    "calls": 8692,
+    "examples": [
+     "void xblas_xpu3::fc_bf16_rn_mn_kmn<ArgsJL1_7478687724941877419>(gemm::algo9::MMArgsBase<ArgsJL1_7478687724941877419>, gemm::algo9::GlobalBlockArgs<ArgsJL1_7478687724941877419>, gemm::algo9::FragmentArgs<ArgsJL1_7478687724941877419>, gemm::algo9::UnisramArgs<ArgsJL1_7478687724941877419>, gemm::algo9::L1inArgs<ArgsJL1_7478687724941877419>)",
+     "void xblas_xpu3::fc_bf16_rn_one_loop<ArgsJL1_7478687724941877419>(gemm::algo9::MMArgsBase<ArgsJL1_7478687724941877419>, gemm::algo9::GlobalBlockArgs<ArgsJL1_7478687724941877419>, gemm::algo9::FragmentArgs<ArgsJL1_7478687724941877419>, gemm::algo9::UnisramArgs<ArgsJL1_7478687724941877419>, gemm::algo9::L1inArgs<ArgsJL1_7478687724941877419>)",
+     "void xblas_xpu3::fc_bf16_rn_one_loop<ArgsJL1_7688372687262396678>(gemm::algo9::MMArgsBase<ArgsJL1_7688372687262396678>, gemm::algo9::GlobalBlockArgs<ArgsJL1_7688372687262396678>, gemm::algo9::FragmentArgs<ArgsJL1_7688372687262396678>, gemm::algo9::UnisramArgs<ArgsJL1_7688372687262396678>, gemm::algo9::L1inArgs<ArgsJL1_7688372687262396678>)"
+    ]
+   },
+   "cast_transpose": {
+    "ms": 255.6,
+    "calls": 68151,
+    "examples": [
+     "void xpukernel_xpu3::transpose_021_sdnn_bsp<float16>(float16 const*, float16*, long, long, long)",
+     "hydra_internal_kernel::cast_te(bfloat16 const*, float const*, float16*, float*, long)",
+     "void xpukernel_xpu3::cluster_cast_kl3<bfloat16, float>(bfloat16 const*, float*, long)"
+    ]
+   },
+   "elementwise": {
+    "ms": 237.7,
+    "calls": 48751,
+    "examples": [
+     "void xpukernel_xpu3::tensor_calc_basic<0, bfloat16, float, bfloat16, bfloat16>(bfloat16 const*, bfloat16 const*, bfloat16*, float, long)",
+     "void xpukernel_xpu3::tensor_calc_basic<0, float, float, float, float>(float const*, float const*, float*, float, long)",
+     "void xpukernel_xpu3::dropout_sdnn<bfloat16>(long, int, float, unsigned int, bfloat16 const*, bfloat16*, unsigned char*)"
+    ]
+   },
+   "attention": {
+    "ms": 191.4,
+    "calls": 4992,
+    "examples": [
+     "void fa_xpu3::flash_attn_bwd_xpu3_radical_v2<bfloat16, bfloat16, bfloat16, bfloat16, bfloat16, float, tfloat32, float, float>(fa_bwd_xpu3::FABwdParams, fa_bwd_xpu3::FABwdCalcConfig, float const*, int, fa_bwd_xpu3::FaBwdUnisramDesc, fa_bwd_xpu3::FaBwdL1DWDesc, float const*, float const*, float const*, float const*, float*, float)",
+     "void fa_xpu3::flash_attention_fwd_2_sdnn_two_layer_loop_in_q_dropout<bfloat16, bfloat16, float, tfloat32, float, float>(bfloat16 const*, bfloat16 const*, bfloat16 const*, float const*, bfloat16*, float, float*, int, int, int, int, int, int, int, int, int, int const*, int const*, int const*, int const*, float const*, int, bool, float, int, bool, bool, long, float*, bool, TwoLayerLoopInQBlockArgs, TwoLayerLoopInQUnisramArgs, TwoLayerLoopInQL1DWArgs, TwoLayerLoopInQLoadStoreConfig, int, float const*, int, float*, float*, float*, int)",
+     "void fa_xpu3::flash_attention_bwd_cluster_reduce_dq_v2<float, bfloat16, int>(long, long, long, long, long, int const*, int const*, float const*, bfloat16*, int, int, bool, bool, long, int, int, int)"
+    ]
+   },
+   "reduce": {
+    "ms": 94.9,
+    "calls": 11980,
+    "examples": [
+     "void xpu3::findmax1d_cluster<bfloat16>(bfloat16 const*, long, float*)",
+     "xpukernel_xpu3::broadcast_mtn_kl3(signed char const*, signed char*, long, long, long)",
+     "void xpukernel_xpu3::reduce_tn<0, bfloat16, float>(bfloat16 const*, float*, long, long, long, ReduceParam)"
+    ]
+   },
+   "layernorm": {
+    "ms": 68.8,
+    "calls": 10780,
+    "examples": [
+     "void xpukernel_xpu3::layernorm_bwd_dx<float, float>(float, long, long, float const*, float const*, float const*, float const*, float const*, float*, bool)",
+     "void xpukernel_xpu3::layer_norm_fwd<float, float>(float, long, long, float const*, float*, float const*, float const*, float*, float*, bool)",
+     "void xpukernel_xpu3::layernorm_bwd_scale_bias_part<float, float>(long, long, long, long, float, long, long, float const*, float const*, float const*, float const*, float*, float*, bool, bool, bool)"
+    ]
+   },
+   "other": {
+    "ms": 52.8,
+    "calls": 319489,
+    "examples": [
+     "void fa_xpu3::flash_bwd_dot_do_o_kernel<bfloat16, float, int>(int, int, int, int, int const*, bfloat16 const*, bfloat16 const*, float*, long)",
+     "void xpukernel_xpu3::nan_to_num<float>(float const*, float*, long, float, float, float)",
+     "void xpukernel_xpu3::sqrt_fwd_kl3<bfloat16>(bfloat16 const*, bfloat16*, long)"
+    ]
+   }
+  }
+ },
+ "all_fixed": {
+  "wall_ms": 2712.1,
+  "device_ms_total": 1860.6,
+  "top_rows_device_ms": 1860.6,
+  "top_rows_coverage_pct": 100.0,
+  "categories": {
+   "gemm": {
+    "ms": 566.3,
+    "calls": 24532,
+    "examples": [
+     "void xblas_xpu3::fc_bf16_rn_mn_kmn<ArgsJL1_1312101569118811963>(gemm::algo8::MMArgsBase<ArgsJL1_1312101569118811963>, gemm::algo8::GlobalBlockArgs<ArgsJL1_1312101569118811963>, gemm::algo8::FragmentArgs<ArgsJL1_1312101569118811963>, gemm::algo8::UnisramArgs<ArgsJL1_1312101569118811963>, gemm::algo8::L1inArgs<ArgsJL1_1312101569118811963>)",
+     "xblas_xpu3::init_te(bfloat16 const*, float const*, xbfloat16*, float*, long)",
+     "void xblas_xpu3::fc_bf16_rn_one_loop<ArgsJL1_1312101569118811963>(gemm::algo8::MMArgsBase<ArgsJL1_1312101569118811963>, gemm::algo8::GlobalBlockArgs<ArgsJL1_1312101569118811963>, gemm::algo8::FragmentArgs<ArgsJL1_1312101569118811963>, gemm::algo8::UnisramArgs<ArgsJL1_1312101569118811963>, gemm::algo8::L1inArgs<ArgsJL1_1312101569118811963>)"
+    ]
+   },
+   "gelu": {
+    "ms": 406.5,
+    "calls": 2880,
+    "examples": [
+     "gelu_backward_none_kernel_rank_1",
+     "gelu_none_kernel_rank_1",
+     "aten::gelu"
+    ]
+   },
+   "cast_transpose": {
+    "ms": 266.4,
+    "calls": 70647,
+    "examples": [
+     "void xpukernel_xpu3::transpose_021_sdnn_bsp<float16>(float16 const*, float16*, long, long, long)",
+     "hydra_internal_kernel::cast_te(bfloat16 const*, float const*, float16*, float*, long)",
+     "void xpukernel_xpu3::cluster_cast_kl3<bfloat16, float>(bfloat16 const*, float*, long)"
+    ]
+   },
+   "elementwise": {
+    "ms": 208.8,
+    "calls": 46411,
+    "examples": [
+     "void xpukernel_xpu3::tensor_calc_basic<0, bfloat16, float, bfloat16, bfloat16>(bfloat16 const*, bfloat16 const*, bfloat16*, float, long)",
+     "void xpukernel_xpu3::tensor_calc_basic<0, float, float, float, float>(float const*, float const*, float*, float, long)",
+     "void xpukernel_xpu3::dropout_sdnn<bfloat16>(long, int, float, unsigned int, bfloat16 const*, bfloat16*, unsigned char*)"
+    ]
+   },
+   "attention": {
+    "ms": 191.1,
+    "calls": 4992,
+    "examples": [
+     "void fa_xpu3::flash_attn_bwd_xpu3_radical_v2<bfloat16, bfloat16, bfloat16, bfloat16, bfloat16, float, tfloat32, float, float>(fa_bwd_xpu3::FABwdParams, fa_bwd_xpu3::FABwdCalcConfig, float const*, int, fa_bwd_xpu3::FaBwdUnisramDesc, fa_bwd_xpu3::FaBwdL1DWDesc, float const*, float const*, float const*, float const*, float*, float)",
+     "void fa_xpu3::flash_attention_fwd_2_sdnn_two_layer_loop_in_q_dropout<bfloat16, bfloat16, float, tfloat32, float, float>(bfloat16 const*, bfloat16 const*, bfloat16 const*, float const*, bfloat16*, float, float*, int, int, int, int, int, int, int, int, int, int const*, int const*, int const*, int const*, float const*, int, bool, float, int, bool, bool, long, float*, bool, TwoLayerLoopInQBlockArgs, TwoLayerLoopInQUnisramArgs, TwoLayerLoopInQL1DWArgs, TwoLayerLoopInQLoadStoreConfig, int, float const*, int, float*, float*, float*, int)",
+     "void fa_xpu3::flash_attention_bwd_cluster_reduce_dq_v2<float, bfloat16, int>(long, long, long, long, long, int const*, int const*, float const*, bfloat16*, int, int, bool, bool, long, int, int, int)"
+    ]
+   },
+   "reduce": {
+    "ms": 95.1,
+    "calls": 11980,
+    "examples": [
+     "void xpu3::findmax1d_cluster<bfloat16>(bfloat16 const*, long, float*)",
+     "xpukernel_xpu3::broadcast_mtn_kl3(signed char const*, signed char*, long, long, long)",
+     "void xpukernel_xpu3::reduce_tn<0, bfloat16, float>(bfloat16 const*, float*, long, long, long, ReduceParam)"
+    ]
+   },
+   "layernorm": {
+    "ms": 68.8,
+    "calls": 10780,
+    "examples": [
+     "void xpukernel_xpu3::layernorm_bwd_dx<float, float>(float, long, long, float const*, float const*, float const*, float const*, float const*, float*, bool)",
+     "void xpukernel_xpu3::layer_norm_fwd<float, float>(float, long, long, float const*, float*, float const*, float const*, float*, float*, bool)",
+     "void xpukernel_xpu3::layernorm_bwd_scale_bias_part<float, float>(long, long, long, long, float, long, long, float const*, float const*, float const*, float const*, float*, float*, bool, bool, bool)"
+    ]
+   },
+   "other": {
+    "ms": 57.6,
+    "calls": 337466,
+    "examples": [
+     "void xpukernel_xpu3::fused_adamw<bfloat16, false, false>(bfloat16 const*, bfloat16 const*, bfloat16 const*, bfloat16 const*, bfloat16 const*, bfloat16*, bfloat16*, bfloat16*, bfloat16*, bfloat16*, float const*, float const*, float const*, long, float, float, float, float, float, float)",
+     "void fa_xpu3::flash_bwd_dot_do_o_kernel<bfloat16, float, int>(int, int, int, int, int const*, bfloat16 const*, bfloat16 const*, float*, long)",
+     "void xpukernel_xpu3::nan_to_num<float>(float const*, float*, long, float, float, float)"
+    ]
+   }
+  }
+ }
+}

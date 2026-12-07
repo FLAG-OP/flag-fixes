@@ -37,6 +37,7 @@ def main():
     ap.add_argument("--prewarm", type=int, default=6)
     ap.add_argument("--max-samples", type=int, default=600)
     ap.add_argument("--conf", default="/workspace/FlagScale/examples/retrieval/conf/train/bge_m3.yaml")
+    ap.add_argument("--full", action="store_true", help="save all kernel rows, not just the top 40")
     a = ap.parse_args()
     dev, _, gems = setup(a.flagscale_root, "cuda", a.flaggems_include, 42)
     B = build(a.conf, dev, a.max_samples)
@@ -82,7 +83,8 @@ def main():
            "device_us_total": round(sum(r["device_us"] for r in rows), 1),
            "cpu_us_total": round(sum(r["cpu_us"] for r in rows), 1),
            "kernel_calls": sum(r["calls"] for r in rows),
-           "kernels_top": rows[:40], "by_input_shape_top": shaped[:40]}
+           "kernels_top": rows[:400] if a.full else rows[:40],
+           "by_input_shape_top": shaped[:400] if a.full else shaped[:40]}
     os.makedirs(a.out, exist_ok=True)
     path = os.path.join(a.out, a.label + ".json")
     json.dump(out, open(path, "w"), indent=1)
