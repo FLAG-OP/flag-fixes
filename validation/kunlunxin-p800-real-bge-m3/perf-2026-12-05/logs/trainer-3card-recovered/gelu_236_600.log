@@ -1,0 +1,91 @@
+1796737445.962382726 XCCL /root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch_xmlir/libbkcl.so loaded
+1796737446.450345479 [35mSYMBOL_REWRITE [0m[32mtorch success[0m
+1796737446.965169263 [rank-map] RANK=None LOCAL_RANK=None CUDA_VISIBLE_DEVICES=2,3,6 current=0 name=GPU
+1796737446.969333210 [faulthandler] /workspace/evidence/results-clean/fix-3card-gelu_only-orig-2026-12-08/gelu_only_236_600_origfix/r1/faulthandler.log
+1796737446.973317505 /root/miniconda/envs/python310_torch29_cuda/lib/python3.10/runpy.py:126: RuntimeWarning: 'torch.distributed.run' found in sys.modules after import of package 'torch.distributed', but prior to execution of 'torch.distributed.run'; this may result in unpredictable behaviour
+1796737446.976502177   warn(RuntimeWarning(msg))
+1796737448.132380706 XCCL /root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch_xmlir/libbkcl.so loaded
+1796737448.136957663 XCCL /root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch_xmlir/libbkcl.so loaded
+1796737448.151687368 XCCL /root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch_xmlir/libbkcl.so loaded
+1796737448.620166935 [35mSYMBOL_REWRITE [0m[32mtorch success[0m
+1796737448.631048553 [35mSYMBOL_REWRITE [0m[32mtorch success[0m
+1796737448.638836939 [35mSYMBOL_REWRITE [0m[32mtorch success[0m
+1796737449.138207038 [rank-map] RANK=0 LOCAL_RANK=0 CUDA_VISIBLE_DEVICES=2,3,6 current=0 name=GPU
+1796737449.142246848 [faulthandler] /workspace/evidence/results-clean/fix-3card-gelu_only-orig-2026-12-08/gelu_only_236_600_origfix/r1/faulthandler.log
+1796737449.146158379 [rank-map] RANK=1 LOCAL_RANK=1 CUDA_VISIBLE_DEVICES=2,3,6 current=0 name=GPU
+1796737449.150056962 [faulthandler] /workspace/evidence/results-clean/fix-3card-gelu_only-orig-2026-12-08/gelu_only_236_600_origfix/r1/faulthandler.log
+1796737449.155373558 [rank-map] RANK=2 LOCAL_RANK=2 CUDA_VISIBLE_DEVICES=2,3,6 current=0 name=GPU
+1796737449.159145573 [faulthandler] /workspace/evidence/results-clean/fix-3card-gelu_only-orig-2026-12-08/gelu_only_236_600_origfix/r1/faulthandler.log
+1796737452.668752731 [pg-timeout] init_process_group kwargs={'backend': 'nccl', 'init_method': 'env://'} TORCH_XCCL_HEARTBEAT_TIMEOUT_SEC=1800 TORCH_XCCL_WAIT_TIMEOUT_DUMP_MILSEC=None
+1796737452.672997071 /root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch/library.py:364: UserWarning: Warning only once for all operators,  other operators may also be overridden.
+1796737452.676912432   Overriding a previously registered kernel for the same operator and the same dispatch key
+1796737452.680806285   operator: aten::gelu_backward(Tensor grad_output, Tensor self, *, str approximate="none") -> Tensor
+1796737452.684101176     registered at /pytorch/build/aten/src/ATen/RegisterSchema.cpp:6
+1796737452.687659192   dispatch key: CUDA
+1796737452.690629915   previous kernel: registered at /pytorch/aten/src/ATen/functorch/BatchRulesBinaryOps.cpp:352
+1796737452.694357594        new kernel: registered at /workspace/FlagGems-fixed/src/flag_gems/__init__.py:20 (Triggered internally at /pytorch/aten/src/ATen/core/dispatch/OperatorEntry.cpp:218.)
+1796737452.697707520   self.m.impl(
+1796737452.701391604 [flaggems] enabled vendor=kunlunxin version=5.0.0 mode=include ops=['gelu', 'gelu_backward'] (FLAGGEMS_CACHE_DIR=/tmp/opencode/fix-3card-gelu-fix-cache/flaggems, TRITON_CACHE_DIR=/tmp/opencode/fix-3card-gelu-fix-cache/triton, TORCH_EXTENSIONS_DIR=/tmp/opencode/fix-3card-gelu-fix-cache/ext)
+1796737452.705103595 [pg-timeout] init_process_group kwargs={'backend': 'nccl', 'init_method': 'env://'} TORCH_XCCL_HEARTBEAT_TIMEOUT_SEC=1800 TORCH_XCCL_WAIT_TIMEOUT_DUMP_MILSEC=None
+1796737452.708400476 /root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch/library.py:364: UserWarning: Warning only once for all operators,  other operators may also be overridden.
+1796737452.712078680   Overriding a previously registered kernel for the same operator and the same dispatch key
+1796737452.715170401   operator: aten::gelu_backward(Tensor grad_output, Tensor self, *, str approximate="none") -> Tensor
+1796737452.718838207     registered at /pytorch/build/aten/src/ATen/RegisterSchema.cpp:6
+1796737452.721899830   dispatch key: CUDA
+1796737452.725760047   previous kernel: registered at /pytorch/aten/src/ATen/functorch/BatchRulesBinaryOps.cpp:352
+1796737452.729053728        new kernel: registered at /workspace/FlagGems-fixed/src/flag_gems/__init__.py:20 (Triggered internally at /pytorch/aten/src/ATen/core/dispatch/OperatorEntry.cpp:218.)
+1796737452.732436131   self.m.impl(
+1796737452.736589600 [flaggems] enabled vendor=kunlunxin version=5.0.0 mode=include ops=['gelu', 'gelu_backward'] (FLAGGEMS_CACHE_DIR=/tmp/opencode/fix-3card-gelu-fix-cache/flaggems, TRITON_CACHE_DIR=/tmp/opencode/fix-3card-gelu-fix-cache/triton, TORCH_EXTENSIONS_DIR=/tmp/opencode/fix-3card-gelu-fix-cache/ext)
+1796737452.740477943 reproducibility: seed=42 per_rank=42 deterministic=False world_size=3 platform=cuda
+1796737452.744282486 [pg-timeout] init_process_group kwargs={'backend': 'nccl', 'init_method': 'env://'} TORCH_XCCL_HEARTBEAT_TIMEOUT_SEC=1800 TORCH_XCCL_WAIT_TIMEOUT_DUMP_MILSEC=None
+1796737452.747976848 /root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch/library.py:364: UserWarning: Warning only once for all operators,  other operators may also be overridden.
+1796737452.751550593   Overriding a previously registered kernel for the same operator and the same dispatch key
+1796737452.754643183   operator: aten::gelu(Tensor self, *, str approximate="none") -> Tensor
+1796737452.758531817     registered at /pytorch/build/aten/src/ATen/RegisterSchema.cpp:6
+1796737452.762199163   dispatch key: CUDA
+1796737452.765817732   previous kernel: registered at /pytorch/aten/src/ATen/functorch/BatchRulesUnaryOps.cpp:64
+1796737452.768977337        new kernel: registered at /workspace/FlagGems-fixed/src/flag_gems/__init__.py:20 (Triggered internally at /pytorch/aten/src/ATen/core/dispatch/OperatorEntry.cpp:218.)
+1796737452.772343611   self.m.impl(
+1796737452.776629807 [flaggems] enabled vendor=kunlunxin version=5.0.0 mode=include ops=['gelu', 'gelu_backward'] (FLAGGEMS_CACHE_DIR=/tmp/opencode/fix-3card-gelu-fix-cache/flaggems, TRITON_CACHE_DIR=/tmp/opencode/fix-3card-gelu-fix-cache/triton, TORCH_EXTENSIONS_DIR=/tmp/opencode/fix-3card-gelu-fix-cache/ext)
+1796737454.421686231 `torch_dtype` is deprecated! Use `dtype` instead!
+1796737454.432453399 `torch_dtype` is deprecated! Use `dtype` instead!
+1796737454.485700339 `torch_dtype` is deprecated! Use `dtype` instead!
+1796737457.126329917 coalesced all-gather shim installed on ProcessGroupXCCL, ProcessGroupGloo: per-tensor _allgather_base fallback
+1796737457.130407313 funcol.all_gather_tensor overridden (per-tensor fallback for this backend)
+1796737457.134374189 FSDP2 single-stream workaround enabled (copy-in/all-gather/reduce-scatter)
+1796737457.436164469 FSDP2 sharded 24 transformer blocks, 0 oversized leaf module(s) and the root over 3 rank(s); compute dtype torch.bfloat16, reduce dtype torch.bfloat16, max param group 1024 MiB
+1796737457.463365828 moved FSDP2 shards to cuda:0 in master dtype bf16
+1796737457.467543603 parallelism=fsdp2 master_dtype=bf16 compute_dtype=bf16
+1796737457.471216418 lr schedule: cosine 2e-05 -> 2e-06 (total_steps=estimated after epoch 1), warmup 200 steps
+1796737457.474325328 WANDB_API_KEY is not set; continuing without W&B logging
+1796737457.511435028 [21:44:17][VM-20-4-ubuntu][3172280:3172280][INFO][XCCL][globals.cpp:346] xccl version: 101c420 [rdma] [[fix] all2allv nranks=1 precision issue] build data: Apr 14 2026 04:43:53
+1796737457.514744588 [21:44:17][VM-20-4-ubuntu][3172281:3172281][INFO][XCCL][globals.cpp:346] xccl version: 101c420 [rdma] [[fix] all2allv nranks=1 precision issue] build data: Apr 14 2026 04:43:53
+1796737457.518383006 [21:44:17][VM-20-4-ubuntu][3172282:3172282][INFO][XCCL][globals.cpp:346] xccl version: 101c420 [rdma] [[fix] all2allv nranks=1 precision issue] build data: Apr 14 2026 04:43:53
+1796737457.602271532 /**************************************************************************************/
+1796737457.606557777 WARNING! Fallback to PCIE, because no XPULINK ring found.
+1796737457.610176277 XCCL performance may be degraded.
+1796737457.613806256 
+1796737457.617324766 For further details, contact KLX XCCL team for help
+1796737457.620928937 /**************************************************************************************/
+1796737464.632529418 epoch=1 optimizer_step=1 running_loss=1.188757 window_loss=1.188757 lr=2.000e-07
+1796737469.312194533 epoch=1 optimizer_step=2 running_loss=1.125461 window_loss=1.062164 lr=3.000e-07
+1796737474.215701427 epoch=1 optimizer_step=3 running_loss=0.980873 window_loss=0.691696 lr=4.000e-07
+1796737479.053905947 epoch=1 optimizer_step=4 running_loss=0.892373 window_loss=0.626874 lr=5.000e-07
+1796737483.764790402 epoch=1 optimizer_step=5 running_loss=0.864711 window_loss=0.754062 lr=6.000e-07
+1796737488.491534183 epoch=1 optimizer_step=6 running_loss=0.828654 window_loss=0.648373 lr=7.000e-07
+1796737494.217520784 epoch=1 optimizer_step=7 running_loss=0.858952 window_loss=1.040735 lr=8.000e-07
+1796737498.900804278 epoch=1 optimizer_step=8 running_loss=0.863021 window_loss=0.891504 lr=9.000e-07
+1796737503.572703534 epoch=1 optimizer_step=9 running_loss=0.860703 window_loss=0.842160 lr=1.000e-06
+1796737508.284721080 epoch=1 optimizer_step=10 running_loss=0.846275 window_loss=0.716421 lr=1.100e-06
+1796737513.056269677 epoch=1 optimizer_step=11 running_loss=0.835622 window_loss=0.729089 lr=1.200e-06
+1796737517.864606906 epoch=1 optimizer_step=12 running_loss=0.814915 window_loss=0.587140 lr=1.300e-06
+1796737522.783336458 epoch=1 optimizer_step=13 running_loss=0.812311 window_loss=0.781070 lr=1.400e-06
+1796737527.463675117 epoch=1 optimizer_step=14 running_loss=0.820441 window_loss=0.926123 lr=1.500e-06
+1796737532.431513949 epoch=1 optimizer_step=15 running_loss=0.810579 window_loss=0.672522 lr=1.600e-06
+1796737532.441360736 lr schedule anchored at epoch 1: 15 steps so far -> total 15 for 1 epochs
+1796737544.299765356 epoch=1/1 train_loss=0.755718 validation_loss=1.271538 device=cuda:0
+1796737544.303882617 /root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch/distributed/distributed_c10d.py:4876: UserWarning: barrier(): using the device under current context. You can specify `device_id` in `init_process_group` to mute this warning.
+1796737544.307480599   warnings.warn(  # warn only once
+1796737546.103280063 saved epoch 1 checkpoint to /workspace/evidence/results-clean/fix-3card-gelu_only-orig-2026-12-08/gelu_only_236_600_origfix/r1/checkpoint-epoch-1
+1796737557.980805393 test_loss=1.277172 epochs=1 elapsed=100.5s
+1796737559.658844416 saved checkpoint to /workspace/evidence/results-clean/fix-3card-gelu_only-orig-2026-12-08/gelu_only_236_600_origfix/r1

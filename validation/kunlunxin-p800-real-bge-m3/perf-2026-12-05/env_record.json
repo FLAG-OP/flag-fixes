@@ -162,7 +162,7 @@
   "1_original_entry": "PASS: results/trainer-entry/summary.json; native 2772.4 ms / stock_selective 6516.4 / gelu_fixed 2439.4 / all_fixed 2402.8; 3 runs; input fingerprints native==all_fixed",
   "2_hotspot": "PASS: results/profile-card5/categories.json; GELU -353.8 ms (81.2% of device delta), GEMM -68.4 ms, cast +10.8 ms",
   "3_all_fixes_stability_quality": "PASS performance (original entry -12.9% time/+11.8% throughput, window steps 6-15, 3 runs; benchmark -8.4%/+10.9%); quality-v1 9/9 PASS; strict 300-step numeric FAIL; no non-finite",
-  "4_limits": "BLOCKED for 3-card trainer: 3/4/5, 3/4/6, 2/3/6 native all timeout at first-step _ALLGATHER_BASE; only cards 3/6 fast; raw all-gather works; trainer/FSDP2 collective path. Single-card PASS. Cast/transpose/attention/layernorm unoptimized; strict kernel FAIL; card6 profile error299 (card5 succeeds); cards 0/1/2/7 faulty."
+  "4_limits": "CONDITIONAL: native 8/8 and FAST 2/2 pass; GELU/combo pass but show intermittent CUDA error: no error / KL_XID_KERNEL_EXCEPTION under FlagGems GELU; combo 3/3 on 6/3/2, 2/3 on 2/3/6. Event+stream workaround required. Strict kernel numeric FAIL; cast/transpose/attention/layernorm not fused."
  },
  "original_entry": {
   "entry": "flagscale.train.train_retrieval",
@@ -250,8 +250,22 @@
   "group_table": "results/trainer-3card-blocked/group_table.json",
   "card_health": "logs/card-health/",
   "healthy_group_attempts": "3/4/5, 3/4/6 (80/600/warm/always-sync), 2/3/6 all fail at first-step all-gather; only cards 3/6 are fast (1.25 s); card2 6 s, card4 50.9 s, card5 32.7 s, card7 timeout, card0/1 faulty",
-  "current_conclusion": "No 3-card group with a working native baseline. Raw all-gather and single-card rank2 input work; trainer/FSDP2 collective path is the blocker. BLOCKED; need XCCL/XPULINK + FSDP2/trainer owner.",
-  "final_provenance": "final_combo_timeout.log SHA256 2b12a43... identical to 2026-12-07 all_reset_3card_r1.log; 600 samples/rank, eval64, not current 80/rank rerun"
+  "current_conclusion": "Native and FAST-only stable; GELU/combo complete but have intermittent vendor kernel exceptions. 3-card final is CONDITIONAL; Issue #9 open pending vendor kernel check.",
+  "final_provenance": "final_combo_timeout.log SHA256 2b12a43... identical to 2026-12-07 all_reset_3card_r1.log; 600 samples/rank, eval64, not current 80/rank rerun",
+  "status": "CONDITIONAL (2026-12-08 recovery)",
+  "recovered_2026_12_08": {
+   "workarounds": [
+    "XPU_EVENT_KL3_ENABLE=0",
+    "FLAGSCALE_FSDP2_SINGLE_COMM_STREAM=1 (parallel.py patch)"
+   ],
+   "native": "8/8 pass: 2/3/6 100.7/99.3/97.2 s; 6/3/2 98.3/96.9/99.4 s; loss 0.755804/1.272060/1.276933",
+   "fast_only": "2/2 pass: 102.2 s (2/3/6), 101.0 s (6/3/2)",
+   "gelu_only": "2/3: 100.5 s pass (2/3/6), 614.7 s cold; step-10 CUDA error on 6/3/2",
+   "combo": "6/7 warm pass: 2/3/6 102.2/103.5 s + one validation failure; 6/3/2 100.8/100.9/99.5 s (3/3); cold 618.1 s",
+   "samples_per_s": "native 18.12 (median 99.35 s), combo 17.86 (median 100.8 s, 6/3/2), -1.4%",
+   "residual": "intermittent CUDA error: no error / dmesg KL_XID_KERNEL_EXCEPTION under GELU/combo; native/FAST stable; vendor check needed",
+   "artifacts": "results/trainer-3card-recovered/, logs/trainer-3card-recovered/, scripts/fsdp2_single_comm_stream.patch"
+  }
  },
  "profile": {
   "card5_same_card": {

@@ -41,7 +41,7 @@ run_variant native \
 if [ "${STATUS[native]:-1}" -ne 0 ]; then
   echo "=== native baseline BLOCKED (rc=${STATUS[native]}); stop switch probe"
   for k in native gelu_only fast_only combo; do echo "  $k rc=${STATUS[$k]:-not-run}"; done
-  exit 0
+  exit "${STATUS[native]:-2}"
 fi
 run_variant gelu_only \
   FS_TREE=/workspace/FlagScale FG_TREE=/workspace/FlagGems-fixed/src \

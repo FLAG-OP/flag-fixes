@@ -1,0 +1,351 @@
+{
+ "status": "CONDITIONAL: native and FAST-only stable; GELU-only/combo complete but show intermittent vendor kernel exceptions",
+ "date": "2026-12-08",
+ "platform": "Kunlunxin P800 OAM, XCCL PCIe fallback (no XPULINK ring), torch 2.9 vendor build",
+ "cards": {
+  "stable_group_2_3_6": {
+   "rank_map": {
+    "0": 2,
+    "1": 3,
+    "2": 6
+   },
+   "smi": "all idle 0 MiB / 0% before runs"
+  },
+  "stable_group_6_3_2": {
+   "rank_map": {
+    "0": 6,
+    "1": 3,
+    "2": 2
+   },
+   "smi": "all idle 0 MiB / 0% before runs"
+  },
+  "unavailable": "cards 0/1 faulty (0: error 299, 1: corrupted/hang); card 7 timeout; cards 4/5 occupied by external/residual load (100% util, 39-51 GiB), timings not clean"
+ },
+ "workaround": {
+  "env_event": "XPU_EVENT_KL3_ENABLE=0",
+  "env_stream": "FLAGSCALE_FSDP2_SINGLE_COMM_STREAM=1",
+  "code": "flagscale/train/utils/parallel.py: install_fsdp2_single_comm_stream() called from apply_fsdp2; sets FSDPCommContext copy-in/all-gather/reduce-scatter to the current stream",
+  "why_both": "event queue on + stream fix -> first-step _ALLGATHER_BASE timeout; event queue off + no stream fix -> native 600 passes but GELU/FAST/combo hang; both -> all configs complete"
+ },
+ "first_divergence": {
+  "run": "combo 600/256, cards 2/3/6, step 8, before kill",
+  "trace": "results/trainer-3card-recovered/first_divergence.json",
+  "finding": "seq 7629: rank0/rank1 enter and complete _ALLGATHER_BASE 4,204,892 -> 12,614,676; rank2 enters at t=...729 but never returns; rank0/1 proceed to seq 7630. Same op, same size, same async_op=False."
+ },
+ "runs": [
+  {
+   "name": "native_no_fix_236",
+   "mode": "native",
+   "cards": "2,3,6",
+   "fix": false,
+   "cache": "warm",
+   "s": 104.1,
+   "train": 0.755804,
+   "val": 1.27206,
+   "test": 1.276933,
+   "rc": 0
+  },
+  {
+   "name": "native_fix_236_r1",
+   "mode": "native",
+   "cards": "2,3,6",
+   "fix": true,
+   "cache": "warm",
+   "s": 100.7,
+   "train": 0.755804,
+   "val": 1.27206,
+   "test": 1.276933,
+   "rc": 0
+  },
+  {
+   "name": "native_fix_236_r2",
+   "mode": "native",
+   "cards": "2,3,6",
+   "fix": true,
+   "cache": "warm",
+   "s": 99.3,
+   "train": 0.755804,
+   "val": 1.27206,
+   "test": 1.276933,
+   "rc": 0
+  },
+  {
+   "name": "native_fix_236_r3",
+   "mode": "native",
+   "cards": "2,3,6",
+   "fix": true,
+   "cache": "warm",
+   "s": 97.2,
+   "train": 0.755804,
+   "val": 1.27206,
+   "test": 1.276933,
+   "rc": 0
+  },
+  {
+   "name": "native_fix_632_r1",
+   "mode": "native",
+   "cards": "6,3,2",
+   "fix": true,
+   "cache": "warm",
+   "s": 98.3,
+   "train": 0.755804,
+   "val": 1.27206,
+   "test": 1.276933,
+   "rc": 0
+  },
+  {
+   "name": "native_fix_632_r2",
+   "mode": "native",
+   "cards": "6,3,2",
+   "fix": true,
+   "cache": "warm",
+   "s": 96.9,
+   "train": 0.755804,
+   "val": 1.27206,
+   "test": 1.276933,
+   "rc": 0
+  },
+  {
+   "name": "native_fix_632_r3",
+   "mode": "native",
+   "cards": "6,3,2",
+   "fix": true,
+   "cache": "warm",
+   "s": 99.4,
+   "train": 0.755804,
+   "val": 1.27206,
+   "test": 1.276933,
+   "rc": 0
+  },
+  {
+   "name": "gelu_fix_236",
+   "mode": "gelu_only",
+   "cards": "2,3,6",
+   "fix": true,
+   "cache": "warm",
+   "s": 100.5,
+   "train": 0.755718,
+   "val": 1.271538,
+   "test": 1.277172,
+   "rc": 0
+  },
+  {
+   "name": "gelu_fix_632",
+   "mode": "gelu_only",
+   "cards": "6,3,2",
+   "fix": true,
+   "cache": "warm",
+   "s": null,
+   "train": null,
+   "val": null,
+   "test": null,
+   "rc": 1,
+   "note": "step 10 rank1 CUDA error: no error; remaining ranks all-gather timeout"
+  },
+  {
+   "name": "fast_fix_236",
+   "mode": "fast_only",
+   "cards": "2,3,6",
+   "fix": true,
+   "cache": "warm",
+   "s": 102.2,
+   "train": 0.75577,
+   "val": 1.271259,
+   "test": 1.27714,
+   "rc": 0
+  },
+  {
+   "name": "fast_fix_632",
+   "mode": "fast_only",
+   "cards": "6,3,2",
+   "fix": true,
+   "cache": "warm",
+   "s": 101.0,
+   "train": 0.755649,
+   "val": 1.271508,
+   "test": 1.276526,
+   "rc": 0
+  },
+  {
+   "name": "combo_fix_236_r1",
+   "mode": "combo",
+   "cards": "2,3,6",
+   "fix": true,
+   "cache": "warm",
+   "s": 102.2,
+   "train": 0.755558,
+   "val": 1.272834,
+   "test": 1.277708,
+   "rc": 0
+  },
+  {
+   "name": "combo_fix_236_r2",
+   "mode": "combo",
+   "cards": "2,3,6",
+   "fix": true,
+   "cache": "warm",
+   "s": 103.5,
+   "train": 0.755852,
+   "val": 1.271576,
+   "test": 1.277353,
+   "rc": 0
+  },
+  {
+   "name": "combo_fix_236_r3",
+   "mode": "combo",
+   "cards": "2,3,6",
+   "fix": true,
+   "cache": "warm",
+   "s": null,
+   "train": null,
+   "val": null,
+   "test": null,
+   "rc": 1,
+   "note": "validation after step 15: rank0 CUDA error: no error; dmesg KL_XID_KERNEL_EXCEPTION"
+  },
+  {
+   "name": "combo_fix_632_r1",
+   "mode": "combo",
+   "cards": "6,3,2",
+   "fix": true,
+   "cache": "warm",
+   "s": 100.8,
+   "train": 0.755687,
+   "val": 1.272967,
+   "test": 1.277146,
+   "rc": 0
+  },
+  {
+   "name": "combo_fix_632_r2",
+   "mode": "combo",
+   "cards": "6,3,2",
+   "fix": true,
+   "cache": "warm",
+   "s": 100.9,
+   "train": 0.75549,
+   "val": 1.270714,
+   "test": 1.275861,
+   "rc": 0
+  },
+  {
+   "name": "combo_fix_632_r3",
+   "mode": "combo",
+   "cards": "6,3,2",
+   "fix": true,
+   "cache": "warm",
+   "s": 99.5,
+   "train": 0.755648,
+   "val": 1.271881,
+   "test": 1.277093,
+   "rc": 0
+  },
+  {
+   "name": "combo_single_stream_cold_236",
+   "mode": "combo",
+   "cards": "2,3,6",
+   "fix": true,
+   "cache": "cold",
+   "s": 618.1,
+   "train": 0.7554,
+   "val": 1.271616,
+   "test": 1.27714,
+   "rc": 0
+  },
+  {
+   "name": "combo_single_stream_warm_236",
+   "mode": "combo",
+   "cards": "2,3,6",
+   "fix": true,
+   "cache": "warm",
+   "s": 105.0,
+   "train": 0.756256,
+   "val": 1.27245,
+   "test": 1.276318,
+   "rc": 0
+  },
+  {
+   "name": "gelu_cold_236",
+   "mode": "gelu_only",
+   "cards": "2,3,6",
+   "fix": true,
+   "cache": "cold",
+   "s": 614.7,
+   "train": 0.755718,
+   "val": 1.271538,
+   "test": 1.277172,
+   "rc": 0
+  },
+  {
+   "name": "combo_event_default_stream_fix",
+   "mode": "combo",
+   "cards": "2,3,6",
+   "fix": true,
+   "event_off": false,
+   "s": null,
+   "rc": 1,
+   "note": "SeqNum=2 _ALLGATHER_BASE timeout; event queue must also be disabled"
+  }
+ ],
+ "performance": {
+  "native_median_s": 99.35,
+  "native_min_s": 96.9,
+  "native_max_s": 104.1,
+  "native_samples_per_s": 18.22,
+  "combo_632_median_s": 100.8,
+  "combo_632_samples_per_s": 17.86,
+  "combo_vs_native_pct": 2.0,
+  "fast_median_s": 101.6,
+  "gelu_pass_s": 100.5,
+  "cold_compile_s": {
+   "gelu": 614.7,
+   "combo": 618.1
+  },
+  "warm_note": "FlagGems GELU/FAST compile per padded length; the first cold run pays ~510-520 s of compilation, the same cache rerun is ~100 s. The 600/256 window is 15 optimizer steps / 1800 samples total."
+ },
+ "allgather": {
+  "3card_236": {
+   "4,204,892": "0.54-0.64 s (first), output_ok=True",
+   "6,298,112": "0.001-0.002 s, output_ok=True",
+   "88,483,842": "0.010 s, output_ok=True",
+   "log": "logs/trainer-3card-recovered/allgather_236_3card.log"
+  },
+  "2card_36": {
+   "6,298,112": "0.335-0.444 s, output_ok=True",
+   "4,204,892": "0.000 s, output_ok=True",
+   "88,483,842": "0.004 s, output_ok=True",
+   "log": "logs/trainer-3card-recovered/allgather_36_2card.log"
+  }
+ },
+ "input_trace": {
+  "run": "native 600/256 with train_with_input_trace_and_stream_fix.py",
+  "per_rank_micro_batches": {
+   "rank0": 60,
+   "rank1": 60,
+   "rank2": 60
+  },
+  "steps": 15,
+  "micro_per_step": 4,
+  "result": "training window complete; wrapper then fails in validation with TypeError in torch.ops.fsdp.all_gather_copy_in (wrapper-only), clean original-entry runs provide val/test",
+  "files": "results/trainer-3card-recovered/input-trace/"
+ },
+ "residual": {
+  "severity": "blocks a fully stable 3-card final claim",
+  "signature": "one rank reports 'CUDA error: no error' / c10::DistBackendError while peers time out in _ALLGATHER_BASE 4,204,892; dmesg shows KL_XID_KERNEL_EXCEPTION on the affected P800",
+  "observed": [
+   "gelu_only 6/3/2 step 10 (rank1/card3)",
+   "combo 2/3/6 validation after step 15 (rank0/card2)"
+  ],
+  "not_observed": [
+   "native 8/8 runs",
+   "FAST-only 2/2 runs"
+  ],
+  "conclusion": "native and FAST-only are stable; FlagGems GELU/combo can complete (combo 3/3 on 6/3/2) but the vendor kernel/runtime still raises intermittent device exceptions. This is a vendor/FlagGems stability issue, not the all-gather ordering fixed here."
+ },
+ "platform_ask": "Check the P800 cards that report KL_XID_KERNEL_EXCEPTION under FlagGems GELU (card2/card3 in the failing runs), and confirm whether the event queue (XPU_EVENT_KL3_ENABLE) can be kept disabled safely. Native and FAST-only do not need the vendor kernel fix to pass.",
+ "artifacts": {
+  "logs": "logs/trainer-3card-recovered/",
+  "first_divergence": "results/trainer-3card-recovered/first_divergence.json",
+  "scripts": "scripts/ (train_with_single_comm_stream.py, train_with_collective_trace.py, train_with_pg_timeout.py, probe_allgather_3rank.py, run_trainer_entry.sh, run_trainer_3card_fallback.sh, test_switch_probe_failure.sh)",
+  "patch": "scripts/fsdp2_single_comm_stream.patch"
+ }
+}

@@ -1,0 +1,74 @@
+{
+ "date": "2026-12-08",
+ "topology": "Kunlunxin P800 OAM; XCCL PCIe fallback, no XPULINK ring",
+ "groups": [
+  {
+   "cards": [
+    2,
+    3,
+    6
+   ],
+   "rank_map": {
+    "0": 2,
+    "1": 3,
+    "2": 6
+   },
+   "smi": "idle 0 MiB / 0%",
+   "native": "3/3 pass (100.7/99.3/97.2 s), loss 0.755804/1.272060/1.276933",
+   "fast_only": "1/1 pass (102.2 s)",
+   "gelu_only": "1/1 pass (100.5 s); cold 614.7 s",
+   "combo": "2/3 pass warm (102.2/103.5 s); 3rd failed in validation with rank0 CUDA error: no error; cold 618.1 s",
+   "first_error": "combo r3: validation after step 15, rank0 card2 CUDA error: no error; peers all-gather timeout; dmesg KL_XID_KERNEL_EXCEPTION"
+  },
+  {
+   "cards": [
+    6,
+    3,
+    2
+   ],
+   "rank_map": {
+    "0": 6,
+    "1": 3,
+    "2": 2
+   },
+   "smi": "idle 0 MiB / 0%",
+   "native": "3/3 pass (98.3/96.9/99.4 s), identical loss",
+   "fast_only": "1/1 pass (101.0 s)",
+   "gelu_only": "0/1: step 10 rank1 card3 CUDA error: no error; peers all-gather timeout",
+   "combo": "3/3 pass (100.8/100.9/99.5 s); losses 0.755687/1.272967/1.277146 etc.",
+   "first_error": "gelu_only step 10 rank1 card3 CUDA error: no error; dmesg KL_XID_KERNEL_EXCEPTION"
+  },
+  {
+   "cards": [
+    3,
+    4,
+    5
+   ],
+   "rank_map": {
+    "0": 3,
+    "1": 4,
+    "2": 5
+   },
+   "smi": "card4/5 occupied 100% util, 39-51 GiB",
+   "native": "blocked before 2026-12-08 workaround; rank2 card5 LayerNorm KL3 702/714 at +271.8 s, rank1/0 watchdog SeqNum=18 at +390.3 s",
+   "note": "historical, before the event+stream workaround; card5 single-card first input 32.7 s under load"
+  },
+  {
+   "cards": [
+    3,
+    4,
+    6
+   ],
+   "rank_map": {
+    "0": 3,
+    "1": 4,
+    "2": 6
+   },
+   "smi": "card4 occupied",
+   "native": "blocked before workaround; all ranks SeqNum=13/28 at 4,204,892/12,614,676",
+   "note": "historical, before the event+stream workaround"
+  }
+ ],
+ "card_load_caveat": "SMI showed cards 4/5 at 100% util and 39-51 GiB; their 50.9/32.7 s single-card timings are not clean device measurements. Card 2 was idle and completed 6.066 s first fwd/bwd, then passed native 8/8; it is not in the 0/1/7 faulty group.",
+ "conclusion": "Native and FAST-only are stable. GELU-only/combo complete, and combo is 3/3 on 6/3/2, but intermittent CUDA error: no error / KL_XID_KERNEL_EXCEPTION remains under FlagGems GELU/combo. 3-card final is CONDITIONAL; Issue #9 stays open pending vendor kernel check."
+}

@@ -1,0 +1,66 @@
+--- a/flagscale/train/utils/parallel.py
++++ b/flagscale/train/utils/parallel.py
+@@ -356,6 +356,55 @@
+             yield block
+ 
+ 
++def install_fsdp2_single_comm_stream(log=lambda msg: None) -> bool:
++    """Serialize FSDP2 collectives onto the current stream on XCCL.
++
++    On the Kunlunxin P800 runtime FSDP2's implicit prefetch copies the sharded
++    inputs on ``all_gather_copy_in_stream`` and then makes the separate
++    ``all_gather_stream`` wait for that copy before the collective.  Trace runs
++    showed one rank entering the same ``_allgather_base`` as its peers but
++    never returning, while the peers completed and moved on.  Running copy-in,
++    all-gather and reduce-scatter on the current stream removes the
++    cross-stream dependency; the collective and its input buffer are ordered
++    by construction.
++
++    Gated by ``FLAGSCALE_FSDP2_SINGLE_COMM_STREAM=1`` so the default behavior
++    (and its overlap) is unchanged.  Remove the gate once the vendor runtime
++    makes the cross-stream event reliable.
++    """
++
++    import os
++
++    if os.environ.get("FLAGSCALE_FSDP2_SINGLE_COMM_STREAM", "0").strip().lower() not in {
++        "1",
++        "true",
++        "yes",
++        "on",
++    }:
++        return False
++    try:
++        from torch.distributed.fsdp._fully_shard import _fsdp_param_group as _pg
++    except Exception as exc:  # pragma: no cover - torch-version dependent
++        log(f"FSDP2 single-stream workaround unavailable: {type(exc).__name__}: {exc}")
++        return False
++    context = _pg.FSDPCommContext
++    if getattr(context, "_flagscale_single_comm_stream", False):
++        return True
++    original_lazy_init = context.lazy_init
++
++    def lazy_init_single_stream(self, device):
++        original_lazy_init(self, device)
++        current = self.device_handle.current_stream()
++        self.all_gather_copy_in_stream = current
++        self.all_gather_stream = current
++        self.reduce_scatter_stream = current
++
++    context.lazy_init = lazy_init_single_stream
++    context._flagscale_single_comm_stream = True
++    log("FSDP2 single-stream workaround enabled (copy-in/all-gather/reduce-scatter)")
++    return True
++
++
+ def apply_fsdp2(
+     model: nn.Module,
+     device_type: str,
+@@ -389,6 +438,7 @@
+     # Some vendor backends expose allgather_coalesced but not the into_tensor
+     # spelling FSDP2 calls; install the equivalent before sharding starts.
+     install_coalesced_allgather_shim(log=log)
++    install_fsdp2_single_comm_stream(log=log)
+ 
+     mesh = init_device_mesh(device_type, (world_size,))
+     mp_policy = MixedPrecisionPolicy(
