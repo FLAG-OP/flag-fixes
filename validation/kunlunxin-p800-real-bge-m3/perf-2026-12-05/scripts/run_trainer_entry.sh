@@ -49,6 +49,9 @@ unset XMLIR_MATMUL_FAST_MODE XMLIR_MATMUL_FAST_TUNE XMLIR_ENABLE_LINEAR_FC_FUSIO
 [ -n "$LINEAR_FUSION" ] && export XMLIR_ENABLE_LINEAR_FC_FUSION="$LINEAR_FUSION"
 [ -n "$GEMS_SAVE" ] && export GEMS_VENDOR="$GEMS_SAVE"
 export FLAGSCALE_SAVE_EVERY_EPOCH=${FLAGSCALE_SAVE_EVERY_EPOCH:-false}
+export FLAGSCALE_FAULT_LOG=${FLAGSCALE_FAULT_LOG:-$CFG/faulthandler.log}
+export FLAGSCALE_FAULT_SEC=${FLAGSCALE_FAULT_SEC:-60}
+export FLAGSCALE_INPUT_TRACE_DIR=${FLAGSCALE_INPUT_TRACE_DIR:-$CFG/input-trace}
 export TRITON_CACHE_DIR=$CACHE_ROOT/triton
 export FLAGGEMS_CACHE_DIR=$CACHE_ROOT/flaggems
 export TORCH_EXTENSIONS_DIR=$CACHE_ROOT/ext
@@ -64,7 +67,11 @@ RC=$?
 if [ $RC -ne 0 ]; then
   echo "compose failed rc=$RC"; tail -20 "$CFG/compose.log"; exit $RC
 fi
-CMD="python3 -m torch.distributed.run --standalone --nproc_per_node=$NPROC -m flagscale.train.train_retrieval --config-file $CFG/config.yaml"
+if [ -n "${TRAIN_SCRIPT:-}" ]; then
+  CMD="python3 -m torch.distributed.run --standalone --nproc_per_node=$NPROC $TRAIN_SCRIPT --config-file $CFG/config.yaml"
+else
+  CMD="python3 -m torch.distributed.run --standalone --nproc_per_node=$NPROC -m flagscale.train.train_retrieval --config-file $CFG/config.yaml"
+fi
 python3 "$EV/record_trainer_env.py" --out "$CFG/run_env.json" --config "$CFG/config.yaml" \
   --fs "$FS" --fg "$FG" --command "$CMD" --card "$CUDA_VISIBLE_DEVICES" \
   --extra "{\"name\":\"$NAME\",\"rep\":$REP,\"nproc\":$NPROC,\"parallel\":\"$PARALLEL\",\"max_samples\":$MAX_SAMPLES,\"eval_max_samples\":$EVAL_MAX_SAMPLES}" \

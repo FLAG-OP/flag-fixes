@@ -22,7 +22,7 @@ run_variant() {
   set +e
   env "$@" \
     OUTROOT="$OUTROOT" LOGDIR="$LOGDIR" CACHE_ROOT="$cache" \
-    NPROC=3 PARALLEL=fsdp2 CARDS=3,4,5 \
+    NPROC=3 PARALLEL=fsdp2 CARDS=${CARDS:-3,4,5} \
     MAX_SAMPLES="$MAX_SAMPLES" EVAL_MAX_SAMPLES="$EVAL_MAX_SAMPLES" \
     TRAIN_SCRIPT="$EV/train_with_input_trace.py" \
     FLAGSCALE_SAVE_EVERY_EPOCH=false FLAGSCALE_FAULT_SEC=60 \
@@ -38,6 +38,11 @@ run_variant() {
 
 run_variant native \
   FS_TREE=/workspace/FlagScale-stock USE_FLAGGEMS_CFG=false FLAGSCALE_ADAMW_FUSED=0
+if [ "${STATUS[native]:-1}" -ne 0 ]; then
+  echo "=== native baseline BLOCKED (rc=${STATUS[native]}); stop switch probe"
+  for k in native gelu_only fast_only combo; do echo "  $k rc=${STATUS[$k]:-not-run}"; done
+  exit 0
+fi
 run_variant gelu_only \
   FS_TREE=/workspace/FlagScale FG_TREE=/workspace/FlagGems-fixed/src \
   USE_FLAGGEMS_CFG=true FLAGGEMS_INCLUDE=gelu,gelu_backward GEMS_VENDOR=kunlunxin \

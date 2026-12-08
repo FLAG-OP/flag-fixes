@@ -19,9 +19,9 @@
 > 严格数值判据仍 FAIL，quality-v1 点估计 PASS。Issue #9 保持 open。
 
 > **Status**: `draft / deployable=false / hardware_status=unverified`。单卡 final 配置有
-> 稳定的原始入口收益；**3 卡整体验收：BLOCKED**（native 与 final 的 3 卡原始入口都在
-> 首步超时；同尺寸 raw all-gather 正常；GELU-only/FAST-only/combo 开关对比未进行）；
-> 严格 kernel 数值判据仍 FAIL。
+> 稳定的原始入口收益；**3 卡整体验收：BLOCKED**（3/4/5、3/4/6、2/3/6 三组 native 均在
+> 首步超时；只有卡 3/6 是快卡；raw all-gather 正常；GELU-only/FAST-only/combo 对比未
+> 进行）；严格 kernel 数值判据仍 FAIL。
 
 ## 0. Issue #9 整体验收摘要
 
@@ -30,7 +30,7 @@
 | 1. 原始 BGE-M3 入口、配置、版本、命令可复现 | **PASS** | §8 原始入口表、源码哈希、输入指纹、`scripts/run_trainer_entry.sh` |
 | 2. GELU/cast/GEMM 优化前后同批耗时与占差距比例 | **PASS（归因）** | §9 分类表：GELU -353.8 ms、GEMM -68.4 ms、cast +10.8 ms；GELU 占 device 降幅 81.2% |
 | 3. all-fixes 3 次独立运行稳定改善且正确性门槛通过 | **PASS（性能/quality-v1 点估计）**；严格数值 **FAIL** | 单卡原始入口 -12.9% 时间/+11.8% 吞吐（3 次，窗口 6–15）；quality-v1 9/9 PASS；严格 300 步 FAIL |
-| 4. 未优化项、回退、适用 shape/dtype、多卡限制 | **BLOCKED（3 卡 trainer）**；其余边界 PASS | §9 cast/transpose/attention 未融合；§4.2/4.3 native+final 首步超时、raw all-gather 正常、error 299 |
+| 4. 未优化项、回退、适用 shape/dtype、多卡限制 | **BLOCKED（3 卡 trainer）**；其余边界 PASS | §9 cast/transpose/attention 未融合；§4.2/4.3 三组 native 首步超时、只有卡 3/6 快、raw all-gather 正常、error 299 |
 
 **A–E 范围**：
 
@@ -40,7 +40,7 @@
 | B GELU | 性能 PASS；严格数值 FAIL | 原始入口 -12.0%；fixed GELU backward 232 ms vs native 483 ms；stock `pow` +135% |
 | C cast/transpose | 已测量、未融合 | 255.6→266.4 ms/step，约占 device 14%；本 PR 未改 kernel |
 | D GEMM | 小收益；严格数值 FAIL | FAST 1/1 device -68.4 ms；原始入口 gemm-only -0.7%；quality-v1 PASS |
-| E 组合/多卡 | 单卡 PASS；3 卡 **BLOCKED** | 单卡 all -12.9%；3 卡 native+final 首步超时；raw all-gather 正常 |
+| E 组合/多卡 | 单卡 PASS；3 卡 **BLOCKED** | 单卡 all -12.9%；3/4/5、3/4/6、2/3/6 native 首步超时；只有卡 3/6 快 |
 
 **剩余阻断/协调**：严格 kernel 数值修复归 vendor/FlagGems；3 卡 final 原始入口的
 XCCL `_ALLGATHER_BASE` timeout 需 XCCL/XPULINK owner；卡 6 在 final profile 的
@@ -264,19 +264,47 @@ loss/param/grad 摘要逐项相同，噪声底为 0。
   矩阵又跑了 **native 同入口**（80 samples/rank，无 FlagGems/FAST/fused）：
   **native 也在首步超时**（`SeqNum=18`，`NumelIn=4,204,892`，`NumelOut=12,614,676`，
   `Timeout(ms)=600000`），没有打印 optimizer_step。
+- **rank2（物理卡 5）是首个设备异常**：`CUDA_VISIBLE_DEVICES=3,4,5` 映射为
+  rank0→3、rank1→4、rank2→5；FSDP2 ready 后 271.8 s，rank2 在 XLM-R attention 输出
+  的 LayerNorm 处报 `KL3 status=702 / kernel 714 / launch timeout`，栈在
+  `embedding_batch` forward；rank1/0 在 **390.3 s 后**才报 `SeqNum=18`
+  all-gather watchdog。其他 rank 的 all-gather 是等待 rank2 的次级错误，LayerNorm
+  是首个观察点，根因仍待定位。时间线/rank 映射：
+  `results/trainer-3card-blocked/timeline.json`。
+- final combo 的日志 SHA-256 `2b12a43…` 与 2026-12-07 的
+  `all_reset_3card_r1.log` 完全相同；它是 **2026-12-07 的 600 samples/rank、
+  eval_max=64 运行**，不是本轮 80 samples/rank 的重跑。摘要已改写日期/配置/
+  samples/证据来源。
 - 同尺寸/同拓扑的独立 3-rank all-gather（bf16、cards 3/4/5、XCCL PCIe）正常：
-  4,204,892 → 0.58–0.82 s；88,483,842 → 0.010 s。因此 **raw all-gather 不是瓶颈**；
-  阻塞在 trainer/FSDP2 的 collective 顺序或首步编译路径。实际生效的 WorkXCCL
-  timeout 仍是 600,000 ms；sitecustomize 请求 30 min、
-  `TORCH_XCCL_HEARTBEAT_TIMEOUT_SEC=1800` 都没有改变该值。
+  4,204,892 → 0.58–0.82 s；88,483,842 → 0.010 s（计时前后 `cuda.synchronize`，
+  输出校验 all==1）。因此 **raw all-gather 不是瓶颈**；rank2 首个 LayerNorm 设备
+  异常才是首要观察点。实际生效的 WorkXCCL timeout 仍是 600,000 ms；sitecustomize
+  请求 30 min、`TORCH_XCCL_HEARTBEAT_TIMEOUT_SEC=1800` 都没有改变该值。
 - 失败运行的实际消费：input trace 显示每个 rank 只消费了 **2 个 micro-batch
   （各 20 rows）**；faulthandler 栈停在第一个 forward 的 `embedding_batch`，没有
   optimizer step。文件：`results/trainer-3card-blocked/rank*_input.jsonl`、
   `logs/trainer-3card-blocked/{native_notrace,final_combo_timeout,allgather_probe,faulthandler_native}.log`。
-- 结论：**native 基线本身当前不可用，GELU-only/FAST-only/组合的开关对比无法进行**。
-  需要 XCCL/XPULINK + FSDP2/trainer owner 先恢复 native 3 卡原始入口；单卡验收不受
-  影响。历史 native 97.7 s、2026-12-05 benchmark 24.22→24.21 只作为历史证据，
-  不能当作当前 3 卡基线。
+**健康卡组尝试（2026-12-08）**：
+
+| 物理卡组 | rank 映射 | 拓扑 | 配置 | 最后完成 | 首个错误/指标 |
+|---|---|---|---|---|---|
+| 3/4/5 | 0→3, 1→4, 2→5 | PCIe，无 XPULINK | native 80/8 | 无 optimizer step | rank2(card5) LayerNorm 702/714 @+271.8 s；rank1/0 all-gather SeqNum=18 @+390.3 s |
+| 3/4/6 | 0→3, 1→4, 2→6 | PCIe，无 XPULINK | native 80/8、600/256、warm retry | 无 optimizer step | 全 rank `_ALLGATHER_BASE` SeqNum=13/28，4,204,892/12,614,676，600 s；无 rank 设备错误 |
+| 2/3/6 | 0→2, 1→3, 2→6 | PCIe，无 XPULINK | native 80/8 | 无 optimizer step | 全 rank SeqNum=4，4,204,892/12,614,676，600 s |
+| 3/4/6 always-sync | 0→3, 1→4, 2→6 | PCIe，无 XPULINK | native 80/8，`gradient_sync_disabled→nullcontext` | 无 optimizer step | 全 rank SeqNum=4，600 s；梯度同步开关不是原因 |
+
+- 单卡 rank2 首输入（同一 loader batch、seed 固定、`CUDA_LAUNCH_BLOCKING=1`、
+  forward+backward+sync）loss 全卡相同 **0.959863**，但 wall：card3 **1.250 s**、
+  card6 **1.267 s**、card2 6.066 s、card5 32.734 s、card4 **50.878 s**、card7
+  timeout 180 s、card0 error 299、card1 corrupted/hang。**只有卡 3/6 是快卡**；
+  card2 可用但慢，card4/5 慢 25–40×，0/1/2/7 故障/超时。
+- 结论：**没有一组三卡能跑通 native 原始入口**；raw all-gather（同尺寸/拓扑）
+  正常，单卡 rank2 输入正常，`gradient_sync_disabled` 开关也不是原因。阻塞在
+  trainer/FSDP2 的 collective 路径；需要 XCCL/XPULINK + FSDP2/trainer owner。
+  GELU-only/FAST-only/组合的开关对比未进行；3 卡整体验收 **BLOCKED**。历史
+  native 97.7 s、2026-12-05 benchmark 24.22→24.21 只作为历史证据，不能当作当前
+  3 卡基线。卡组/映射/首错汇总见 `results/trainer-3card-blocked/group_table.json`、
+  `logs/card-health/`。
 - 因此 3 卡只报告性能中性（§3）和上述训练边界，**不宣称 3 卡质量**；quality-v1
   证据只对应单卡最终配置。3 卡 fused AdamW 实际关闭，XCCL 为 PCIe fallback。
 

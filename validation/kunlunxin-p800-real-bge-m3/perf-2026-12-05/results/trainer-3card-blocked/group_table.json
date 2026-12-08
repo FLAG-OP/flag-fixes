@@ -1,0 +1,92 @@
+{
+ "physical_groups": [
+  {
+   "cards": [
+    3,
+    4,
+    5
+   ],
+   "rank_map": {
+    "0": 3,
+    "1": 4,
+    "2": 5
+   },
+   "topology": "PCIe fallback; no XPULINK ring",
+   "config": "native, 80 samples/rank, eval 8",
+   "last_completed": "no optimizer step",
+   "first_error": "rank2 (card5) LayerNorm KL3 702/714 at +271.8 s; rank1/0 _ALLGATHER_BASE watchdog SeqNum=18 4,204,892/12,614,676 at +390.3 s"
+  },
+  {
+   "cards": [
+    3,
+    4,
+    6
+   ],
+   "rank_map": {
+    "0": 3,
+    "1": 4,
+    "2": 6
+   },
+   "topology": "PCIe fallback; no XPULINK ring",
+   "config": "native, 80/8 and 600/256",
+   "last_completed": "no optimizer step",
+   "first_error": "all ranks _ALLGATHER_BASE SeqNum=13 (600) / 28 (80 warm retry), 4,204,892/12,614,676, Timeout=600 s; no rank device error"
+  },
+  {
+   "cards": [
+    2,
+    3,
+    6
+   ],
+   "rank_map": {
+    "0": 2,
+    "1": 3,
+    "2": 6
+   },
+   "topology": "PCIe fallback; no XPULINK ring",
+   "config": "native, 80/8",
+   "last_completed": "no optimizer step",
+   "first_error": "all ranks _ALLGATHER_BASE SeqNum=4, 4,204,892/12,614,676, Timeout=600 s; no rank device error"
+  },
+  {
+   "cards": [
+    3,
+    4,
+    6
+   ],
+   "rank_map": {
+    "0": 3,
+    "1": 4,
+    "2": 6
+   },
+   "topology": "PCIe fallback; no XPULINK ring",
+   "config": "native, 80/8, gradient_sync_disabled -> nullcontext",
+   "last_completed": "no optimizer step",
+   "first_error": "all ranks _ALLGATHER_BASE SeqNum=4, 4,204,892/12,614,676, Timeout=600 s; the gradient-sync switch did not fix it"
+  }
+ ],
+ "single_card_rank2_first_input": {
+  "note": "same rank2 loader batch (seed 42+rank2, set_epoch 1, 80 samples/rank), fixed torch seed, CUDA_LAUNCH_BLOCKING=1, forward+backward+sync",
+  "loss_all_cards": 0.959863,
+  "wall_s": {
+   "card2": 6.066,
+   "card3": 1.25,
+   "card4": 50.878,
+   "card5": 32.734,
+   "card6": 1.267,
+   "card7": "timeout 180 s",
+   "card0": "error 299",
+   "card1": "corrupted unsorted chunks / hang"
+  }
+ },
+ "isolated_allgather": {
+  "cards": "3/4/5",
+  "dtype": "bf16",
+  "topology": "XCCL PCIe",
+  "size_4204892_s": "0.58-0.82",
+  "size_88483842_s": "0.010",
+  "sync": "cuda.synchronize before/after",
+  "output_ok": true
+ },
+ "conclusion": "Only cards 3/6 are fast; card2 is 6 s, card4/5 30-51 s, card7 times out, card0/1 faulty. No 3-card group completes native. Raw all-gather works and the single-card rank2 input works; the blocker is the trainer/FSDP2 collective path, not a single card, input, or the gradient-sync switch. 3-card acceptance BLOCKED; need XCCL/XPULINK + FSDP2/trainer owner."
+}

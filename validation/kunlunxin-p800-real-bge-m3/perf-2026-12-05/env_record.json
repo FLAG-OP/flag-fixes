@@ -162,7 +162,7 @@
   "1_original_entry": "PASS: results/trainer-entry/summary.json; native 2772.4 ms / stock_selective 6516.4 / gelu_fixed 2439.4 / all_fixed 2402.8; 3 runs; input fingerprints native==all_fixed",
   "2_hotspot": "PASS: results/profile-card5/categories.json; GELU -353.8 ms (81.2% of device delta), GEMM -68.4 ms, cast +10.8 ms",
   "3_all_fixes_stability_quality": "PASS performance (original entry -12.9% time/+11.8% throughput, window steps 6-15, 3 runs; benchmark -8.4%/+10.9%); quality-v1 9/9 PASS; strict 300-step numeric FAIL; no non-finite",
-  "4_limits": "BLOCKED for 3-card trainer: native and final both timeout at first-step _ALLGATHER_BASE (native SeqNum=18 4,204,892; final SeqNum=26 88,483,842; 600 s). Isolated same-size 3-rank all-gather works (0.58-0.82 s / 0.010 s). Input trace: each rank consumed 2 micro-batches (20 rows), first forward; no optimizer step. Raw collective works; trainer/FSDP2 collective order/compile is the blocker. Cast/transpose/attention/layernorm unoptimized; strict kernel FAIL; card 6 profile error 299 (card 5 succeeds); cards 0/1/2/7 faulty."
+  "4_limits": "BLOCKED for 3-card trainer: 3/4/5, 3/4/6, 2/3/6 native all timeout at first-step _ALLGATHER_BASE; only cards 3/6 fast; raw all-gather works; trainer/FSDP2 collective path. Single-card PASS. Cast/transpose/attention/layernorm unoptimized; strict kernel FAIL; card6 profile error299 (card5 succeeds); cards 0/1/2/7 faulty."
  },
  "original_entry": {
   "entry": "flagscale.train.train_retrieval",
@@ -246,7 +246,12 @@
   "current_blocked": "results/trainer-3card-blocked/summary.json",
   "current_native_smoke": "timeout at first forward, SeqNum=18 _ALLGATHER_BASE 4,204,892/12,614,676, 600 s",
   "isolated_allgather": "4,204,892 -> 0.58-0.82 s; 88,483,842 -> 0.010 s; cards 3/4/5, bf16, XCCL PCIe",
-  "historical_native": "2026-12-04: 97.7 s, train/val/test 0.755804/1.272060/1.276933"
+  "historical_native": "2026-12-04: 97.7 s, train/val/test 0.755804/1.272060/1.276933",
+  "group_table": "results/trainer-3card-blocked/group_table.json",
+  "card_health": "logs/card-health/",
+  "healthy_group_attempts": "3/4/5, 3/4/6 (80/600/warm/always-sync), 2/3/6 all fail at first-step all-gather; only cards 3/6 are fast (1.25 s); card2 6 s, card4 50.9 s, card5 32.7 s, card7 timeout, card0/1 faulty",
+  "current_conclusion": "No 3-card group with a working native baseline. Raw all-gather and single-card rank2 input work; trainer/FSDP2 collective path is the blocker. BLOCKED; need XCCL/XPULINK + FSDP2/trainer owner.",
+  "final_provenance": "final_combo_timeout.log SHA256 2b12a43... identical to 2026-12-07 all_reset_3card_r1.log; 600 samples/rank, eval64, not current 80/rank rerun"
  },
  "profile": {
   "card5_same_card": {
