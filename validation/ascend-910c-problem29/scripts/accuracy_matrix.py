@@ -1,19 +1,24 @@
-"""Ascend 910C problem29 accuracy matrix v6 (issue #4, same criteria as ZW810E
-issue #5 v6): production comparator (per-position normal gate, raw-bit FTZ/±0,
-fixed ULP ordinals), separate passed/diff/hard counts, non-zero exit iff hard
-failures exist.
+"""Ascend 910C problem29 accuracy matrix v7 (issue #4; v6 criteria unchanged,
+evidence-completeness fixes from review round 1).
 
-NPU adaptations vs the thead version (documented for review):
-  - device npu; torch.npu.synchronize(); peak memory via torch.npu;
-  - inputs are generated with CPU generators and .to("npu") so all tree runs
-    (baseline / candidate) consume BITWISE IDENTICAL inputs (input sha256
-    recorded per case);
-  - fp64 oracle runs on CPU: the flag_gems ascend backend declares
-    fp64_enabled=False and NPU fp64 elementwise is not a supported compute
-    path — oracle truth is CPU fp64, copied nowhere near the device;
-  - candidate tree runs re-execute this script with a different PYTHONPATH
-    (cross-tree comparison happens in analysis, driven by recorded sha256s);
-  - --inject-fail corrupts the first case output (x2): must FAIL + exit 1.
+Criteria (identical to ZW810E issue #5 v6): production comparator — per-position
+normal gate `rel <= max(4*eps, 1.5*native same-position)`, raw-bit FTZ/±0, fixed
+ULP ordinals; separate passed/diff/hard counts; non-zero exit iff hard failures.
+
+v7 changes (PR #25 review, items 3/4):
+  - slice/transpose LAYOUTS ARE CONSTRUCTED ON NPU. The previous version built
+    them on CPU and moved them over, then used `clone().requires_grad_(True)`
+    which CONTIGUIZES (verified: sliced stride (2560,2) -> clone -> (1280,1)),
+    so the op never actually saw the strided input. Now every case records
+    `input_stride` / `input_is_contiguous` on the device tensor and ASSERTS it
+    equals the CPU-reference stride pattern before any call; the grad path uses
+    `detach().requires_grad_(True)` (stride-preserving view, verified).
+  - gelu_and_mul now records BACKWARD for BOTH inputs: native d/da, d/db;
+    enable-path (aten F.gelu(a)*b) d/da, d/db compared per input; the direct
+    fused `flag_gems.gelu_and_mul(a, b)` backward attempt is archived with its
+    exact error (expected: no autograd formula) plus the native control.
+  - same CPU-generated VALUES for every tree run (per-case input sha256), CPU
+    fp64 oracle (ascend backend: fp64_enabled=False).
 
 Run: PYTHONPATH=<tree>/src python3 accuracy_matrix.py --out results/accuracy_matrix.json --tree-label baseline
 """
@@ -64,7 +69,7 @@ def boundary_pairs(dtype):
 
 
 def make_value_class(cls, shape, dtype):
-    """CPU generation for cross-run bitwise identity; caller moves to NPU."""
+    """CPU generation for cross-run bitwise VALUE identity; caller moves to NPU."""
     g = torch.Generator(device="cpu").manual_seed(zlib.crc32(cls.encode()))
     dt = getattr(torch, dtype)
     if cls == "empty":
@@ -80,11 +85,24 @@ def make_value_class(cls, shape, dtype):
     return torch.randn(shape, generator=g, dtype=dt)
 
 
-def apply_layout(x, layout):
+def apply_layout_cpu(x, layout):
+    """reference layout ops (stride source of truth)."""
     if layout == "contig":
         return x
     if layout == "transposed":
         return x.clone().t().contiguous().t()
+    if layout == "sliced":
+        base = torch.cat([x, x], dim=1).contiguous()
+        return base[:, ::2]
+    raise ValueError(layout)
+
+
+def apply_layout_npu(x, layout):
+    """the SAME layout ops executed on the NPU tensor (review round 1, item 4)."""
+    if layout == "contig":
+        return x
+    if layout == "transposed":
+        return x.t().contiguous().t()
     if layout == "sliced":
         base = torch.cat([x, x], dim=1).contiguous()
         return base[:, ::2]
@@ -141,36 +159,58 @@ def build_cases():
                     CASES.append((f"{op}|{dtype}|{layout}|{cls}", (op, dtype, layout, cls), shapes[cls]))
 
 
+def verdict_worst(*vs):
+    if "FAIL" in vs:
+        return "FAIL"
+    if "DIFF" in vs:
+        return "DIFF"
+    return "PASS"
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", required=True)
-    ap.add_argument("--tree-label", default="baseline", help="label for the flag_gems tree under test (baseline|candidate)")
+    ap.add_argument("--tree-label", default="baseline")
     ap.add_argument("--inject-fail", action="store_true")
     args = ap.parse_args()
 
     import flag_gems
 
     print(
-        "accuracy_matrix v6 (ascend): CPU-fp64 oracle, per-position normal gate, "
-        "raw-bit FTZ/±0, identical CPU-generated inputs across tree runs "
+        "accuracy_matrix v7 (ascend): CPU-fp64 oracle, per-position normal gate, "
+        "raw-bit FTZ/±0, NPU-constructed layouts with asserted strides, "
+        "gelu_and_mul both-input backward + fused-bwd error archive "
         f"[tree={args.tree_label}, flag_gems={flag_gems.__file__}]"
         + (" [INJECT-FAIL SELFTEST]" if args.inject_fail else ""),
         flush=True,
     )
 
     build_cases()
-    # ---- inputs: CPU-generated once, moved to NPU (bitwise identical across runs) ----
-    inputs_cpu, inputs = {}, {}
+    # ---- inputs: CPU values => stride reference; NPU tensors carry the layout ----
+    inputs_cpu, inputs, layout_evidence = {}, {}, {}
     for name, (op, dtype, layout, cls), shape in CASES:
         if op == "gelu_and_mul":
-            a = apply_layout(make_value_class(cls, shape, dtype), layout)
-            b = apply_layout(make_value_class(cls + "_mul", shape, dtype), layout)
-            inputs_cpu[name] = (a, b)
-            inputs[name] = (a.to(DEV), b.to(DEV))
+            a_cpu = make_value_class(cls, shape, dtype)
+            b_cpu = make_value_class(cls + "_mul", shape, dtype)
+            a = apply_layout_npu(a_cpu.to(DEV), layout)
+            b = apply_layout_npu(b_cpu.to(DEV), layout)
+            inputs_cpu[name] = (apply_layout_cpu(a_cpu, layout), apply_layout_cpu(b_cpu, layout))
+            inputs[name] = (a, b)
+            pairs = (("a", a_cpu, a), ("b", b_cpu, b))
         else:
-            x = apply_layout(make_value_class(cls, shape, dtype), layout)
-            inputs_cpu[name] = (x,)
-            inputs[name] = (x.to(DEV),)
+            x_cpu = make_value_class(cls, shape, dtype)
+            x = apply_layout_npu(x_cpu.to(DEV), layout)
+            inputs_cpu[name] = (apply_layout_cpu(x_cpu, layout),)
+            inputs[name] = (x,)
+            pairs = (("x", x_cpu, x),)
+        ev = {}
+        for tag, cpu_v, npu_v in pairs:
+            ref = apply_layout_cpu(cpu_v, layout)
+            ev[tag] = {"stride": list(npu_v.stride()), "ref_stride": list(ref.stride()), "is_contiguous": npu_v.is_contiguous()}
+            if npu_v.numel() > 0:
+                assert tuple(npu_v.stride()) == tuple(ref.stride()), f"{name}:{tag} npu stride {npu_v.stride()} != cpu ref {ref.stride()}"
+                assert npu_v.is_contiguous() == ref.is_contiguous(), f"{name}:{tag} contiguity mismatch"
+        layout_evidence[name] = ev
 
     # ---- P1: native reference (BEFORE enable) + CPU fp64 oracle ----
     native, oracles, in_shas = {}, {}, {}
@@ -180,12 +220,21 @@ def main():
         try:
             if op == "gelu_and_mul":
                 b = inputs[name][1]
-                y = F.gelu(x) * b
+                av = x.detach().requires_grad_(True)
+                bv = b.detach().requires_grad_(True)
+                y = F.gelu(av) * bv
+                y.sum().backward()
                 torch.npu.synchronize()
-                native[name] = {"out": y.detach().cpu().clone(), "grad": None}
-                oracles[name] = {"out": oracle_out(inputs_cpu[name][0], "gelu_none", inputs_cpu[name][1])}
+                native[name] = {"out": y.detach().cpu().clone(),
+                                "grad": av.grad.detach().cpu().clone(),
+                                "grad_b": bv.grad.detach().cpu().clone()}
+                oracles[name] = {
+                    "out": oracle_out(inputs_cpu[name][0], "gelu_none", inputs_cpu[name][1]),
+                    "grad": oracle_grad(inputs_cpu[name][0], "gelu_none") * inputs_cpu[name][1].double(),
+                    "grad_b": oracle_out(inputs_cpu[name][0], "gelu_none"),
+                }
             else:
-                xv = x.clone().requires_grad_(True)
+                xv = x.detach().requires_grad_(True)
                 y = F.gelu(xv, approximate="none" if op == "gelu_none" else "tanh")
                 y.sum().backward()
                 torch.npu.synchronize()
@@ -200,15 +249,47 @@ def main():
     for name, (op, dtype, layout, cls), _ in CASES:
         rec = {}
         try:
-            x = inputs[name][0].clone()
             if op == "gelu_and_mul":
+                a = inputs[name][0]
                 b = inputs[name][1]
-                y = flag_gems.gelu_and_mul(x, b)
+                # direct fused kernel output (continuity with v6 comparison)
+                yf = flag_gems.gelu_and_mul(a, b)
                 torch.npu.synchronize()
-                rec["out"] = y.detach().cpu().clone()
-                rec["grad"] = None
+                rec["out"] = yf.detach().cpu().clone()
+                # backward attempt on the DIRECT fused API — archive outcome + native control.
+                # Measured on this stack: backward runs WITHOUT raising and WITHOUT
+                # populating input grads (the fused API returns a detached tensor) =
+                # silent no-autograd; the aten path below is the autograd-aware call.
+                try:
+                    ad = a.detach().requires_grad_(True)
+                    yf2 = flag_gems.gelu_and_mul(ad, b)
+                    yf2_requires_grad = bool(yf2.requires_grad)
+                    yf2.sum().backward()
+                    torch.npu.synchronize()
+                    if ad.grad is not None:
+                        rec["fused_bwd"] = "ok"
+                        rec["fused_bwd_grad_sha"] = sha256_tensor(ad.grad.detach().cpu())
+                    else:
+                        rec["fused_bwd"] = "silent-no-grad"
+                        rec["fused_bwd_note"] = (
+                            f"backward on the direct fused API returned without error and without "
+                            f"populating input grads (y.requires_grad={yf2_requires_grad}); "
+                            "native control grads and aten-path grads are recorded per input"
+                        )
+                except Exception as be:
+                    rec["fused_bwd"] = "error"
+                    rec["fused_bwd_error"] = f"{type(be).__name__}: {be}"
+                # aten-path backward under enable: both inputs (compared below)
+                av = a.detach().requires_grad_(True)
+                bv = b.detach().requires_grad_(True)
+                ya = F.gelu(av) * bv
+                ya.sum().backward()
+                torch.npu.synchronize()
+                rec["aten_out_sha"] = sha256_tensor(ya.detach().cpu())
+                rec["grad"] = av.grad.detach().cpu().clone()
+                rec["grad_b"] = bv.grad.detach().cpu().clone()
             else:
-                xv = x.requires_grad_(True)
+                xv = inputs[name][0].detach().requires_grad_(True)
                 y = F.gelu(xv, approximate="none" if op == "gelu_none" else "tanh")
                 y.sum().backward()
                 torch.npu.synchronize()
@@ -219,6 +300,8 @@ def main():
             rec["out_sha"] = sha256_tensor(rec["out"])
             if rec.get("grad") is not None:
                 rec["grad_sha"] = sha256_tensor(rec["grad"])
+            if rec.get("grad_b") is not None:
+                rec["grad_b_sha"] = sha256_tensor(rec["grad_b"])
         except Exception as e:
             rec["error"] = f"{type(e).__name__}: {e}"
         gems[name] = rec
@@ -228,7 +311,8 @@ def main():
     for name, (op, dtype, layout, cls), _ in CASES:
         n, gm = native.get(name, {}), gems.get(name, {})
         row = {"case": name, "op": op, "dtype": dtype, "layout": layout, "value_class": cls,
-               "tree": args.tree_label, "input_sha": in_shas.get(name)}
+               "tree": args.tree_label, "input_sha": in_shas.get(name),
+               "input_layout_evidence": layout_evidence.get(name)}
         if "error" in n or "error" in gm:
             row["native_error"] = n.get("error")
             row["gems_error"] = gm.get("error")
@@ -244,9 +328,23 @@ def main():
             row.update(ev)
             row["gems_out_sha"] = gm.get("out_sha")
             row["gems_grad_sha"] = gm.get("grad_sha")
+            if op == "gelu_and_mul":
+                row["fused_bwd"] = gm.get("fused_bwd")
+                row["fused_bwd_error"] = gm.get("fused_bwd_error")
+                row["aten_out_sha"] = gm.get("aten_out_sha")
+                # second input gradient comparison (d/da primary, d/db secondary)
+                ev_b = C.compare_case(
+                    n["out"], gm["out"], n.get("grad_b"), gm.get("grad_b"),
+                    oracles[name]["out"], oracles[name].get("grad_b"), dtype,
+                )
+                for k, v in ev_b.items():
+                    if k == "verdict":
+                        continue
+                    row["grad_b_" + k] = v
+                row["gems_grad_b_sha"] = gm.get("grad_b_sha")
+                row["verdict"] = verdict_worst(ev["verdict"], ev_b["verdict"])
             row["ftz_definition"] = "oracle(|y|) < dtype min normal; raw-bit comparison"
             row["oracle_device"] = "cpu-fp64"
-            row["verdict"] = ev["verdict"]
         except Exception as e:
             import traceback
             row["verdict"] = "FAIL"
@@ -257,10 +355,12 @@ def main():
     hard = sum(1 for r in rows if r["verdict"] == "FAIL")
     difft = sum(1 for r in rows if r["verdict"] == "DIFF")
     passed = sum(1 for r in rows if r["verdict"] == "PASS")
+    fused_bwd_errors = sum(1 for r in rows if r.get("fused_bwd") == "error")
     summary = {"total": len(rows), "passed": passed, "diff": difft, "hard_failed": hard,
                "tree": args.tree_label,
                "note": "hard_failed excludes DIFF; exit code is 1 iff hard_failed > 0",
-               "inject_fail": bool(args.inject_fail)}
+               "inject_fail": bool(args.inject_fail),
+               "fused_bwd_error_cases": fused_bwd_errors}
     with open(args.out, "w") as f:
         json.dump({"summary": summary, "rows": rows}, f, indent=1)
     print(json.dumps(summary))

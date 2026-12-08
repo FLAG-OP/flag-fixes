@@ -70,13 +70,18 @@ def bench_set():
     def npu_randn(shape, dt, scale=1.0):
         return (torch.randn(shape, generator=g, dtype=torch.float32) * scale).to(dt).to("npu")
 
+    # (fn, expected output dtype name or None) — expected dtype is ASSERTED on the
+    # pre-timing probe call and recorded in the JSON (review round 1, item 3:
+    # the old cast_to/float32 lambda late-bound `dt` and actually ran
+    # fp32->bf16->bf16; the target dtype is now bound as a default argument and
+    # the output dtype is verified, not assumed)
     ops = {}
     errors = []
     for dt_name in ("float32", "bfloat16"):
         dt = getattr(torch, dt_name)
         x = npu_randn(SH, dt, 2.0)
-        ops[f"gelu_fwd_none/{dt_name}"] = lambda x=x: F.gelu(x)
-        ops[f"gelu_fwd_tanh/{dt_name}"] = lambda x=x: F.gelu(x, approximate="tanh")
+        ops[f"gelu_fwd_none/{dt_name}"] = (lambda x=x: F.gelu(x), dt_name)
+        ops[f"gelu_fwd_tanh/{dt_name}"] = (lambda x=x: F.gelu(x, approximate="tanh"), dt_name)
         xg = x.clone().requires_grad_(True)
         y = F.gelu(xg)
         gy = torch.autograd.grad(y.sum(), xg, retain_graph=False, create_graph=False)
@@ -88,33 +93,45 @@ def bench_set():
             return None
 
         # NOTE: forward+backward timed together (label per review round 2)
-        ops[f"gelu_fwd_bwd_none/{dt_name}"] = gelu_fwd_bwd
-        # round trip via fp32 (bf16->bf16 second cast would be a no-op)
+        ops[f"gelu_fwd_bwd_none/{dt_name}"] = (gelu_fwd_bwd, None)
+        # round trip via the OTHER dtype (fp32<->bf16; same-dtype second cast
+        # would be a no-op). dt bound as default arg — no late binding.
         mid = torch.float32 if dt_name == "bfloat16" else torch.bfloat16
-        ops[f"cast_to/{dt_name}"] = lambda x=x, mid=mid: x.to(mid).to(dt)
-        ops[f"pointwise_add/{dt_name}"] = lambda x=x: x + x
-        ops[f"mul_scalar/{dt_name}"] = lambda x=x: x * 0.5
+        ops[f"cast_to/{dt_name}"] = (lambda x=x, mid=mid, target=dt: x.to(mid).to(target), dt_name)
+        ops[f"pointwise_add/{dt_name}"] = (lambda x=x: x + x, dt_name)
+        ops[f"mul_scalar/{dt_name}"] = (lambda x=x: x * 0.5, dt_name)
 
     a = npu_randn(MM, torch.bfloat16)
     b = npu_randn(MM, torch.bfloat16)
-    ops["gelu_and_mul/bf16"] = lambda: F.gelu(a) * b  # two-kernel path as modeling code writes it
+    ops["gelu_and_mul/bf16"] = (lambda: F.gelu(a) * b, "bfloat16")  # two-kernel path as modeling code writes it
     if args.config == "native":
-        ops["gelu_and_mul_fused/bf16"] = lambda: F.gelu(a) * b
+        ops["gelu_and_mul_fused/bf16"] = (lambda: F.gelu(a) * b, "bfloat16")
     else:
         import flag_gems as _fg
-        ops["gelu_and_mul_fused/bf16"] = lambda: _fg.gelu_and_mul(a, b)
+        ops["gelu_and_mul_fused/bf16"] = (lambda: _fg.gelu_and_mul(a, b), "bfloat16")
     x4 = npu_randn(MM, torch.float32)
-    ops["findmax/fp32"] = lambda: torch.max(x4, dim=-1)
+    ops["findmax/fp32"] = (lambda: torch.max(x4, dim=-1), "float32")
     w = npu_randn((2048, 1280), torch.float32)
-    ops["mm_transposed/fp32"] = lambda: x4 @ w.t()
-    ops["transpose_copy/fp32"] = lambda: w.t().contiguous()
+    ops["mm_transposed/fp32"] = (lambda: x4 @ w.t(), "float32")
+    ops["transpose_copy/fp32"] = (lambda: w.t().contiguous(), "float32")
     q = npu_randn((8, 16, 512, 64), torch.bfloat16)
-    ops["sdpa_fwd/bf16"] = lambda: F.scaled_dot_product_attention(q, q, q)
+    ops["sdpa_fwd/bf16"] = (lambda: F.scaled_dot_product_attention(q, q, q), "bfloat16")
+
+    def probe_output(fn):
+        out = fn()
+        t = out[0] if isinstance(out, (tuple, list)) else out
+        if not torch.is_tensor(t):
+            return {"kind": "no-tensor-output"}
+        return {"dtype": str(t.dtype).replace("torch.", ""), "shape": list(t.shape), "device": t.device.type}
 
     res = {}
-    for name, fn in ops.items():
+    for name, (fn, expected_dtype) in ops.items():
         try:
+            probe = probe_output(fn)
+            if expected_dtype is not None and probe.get("dtype") != expected_dtype:
+                raise AssertionError(f"output dtype {probe.get('dtype')} != expected {expected_dtype}")
             r = timed(fn, args.iters, args.warmup)
+            r["output_check"] = probe
         except Exception as e:
             r = {"error": f"{type(e).__name__}: {e}"}
             errors.append(name)

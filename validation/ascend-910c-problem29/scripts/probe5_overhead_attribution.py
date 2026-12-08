@@ -123,6 +123,59 @@ for n in (1228800, 12288000):
 print(json.dumps(out))
 '''
 
+
+DEVICE = r'''
+import json, os, sys, tempfile
+import torch
+import torch_npu
+import torch_npu.profiler as msprof
+import torch.nn.functional as F
+mode = sys.argv[1]
+if mode == "gems":
+    import flag_gems
+    flag_gems.enable()
+
+ITERS = 5
+
+def device_exec(fn):
+    """device-execution events from one msprof trace: per-call total + per-kernel avg.
+    Excludes host-side/memory-manager rows (Computing/Free/torch_to_npu)."""
+    for _ in range(2): fn()
+    torch.npu.synchronize()
+    cwd0 = os.getcwd()
+    with tempfile.TemporaryDirectory() as td:
+        os.chdir(td)
+        try:
+            with msprof.profile(activities=[msprof.ProfilerActivity.CPU, msprof.ProfilerActivity.NPU]) as prof:
+                for _ in range(ITERS):
+                    prof.step(); fn()
+                torch.npu.synchronize()
+            prof.export_chrome_trace(os.path.join(td, "t.json"))
+        finally:
+            os.chdir(cwd0)
+        t = json.load(open(os.path.join(td, "t.json")))
+    evs = t["traceEvents"] if isinstance(t, dict) else t
+    agg = {}
+    for e in evs:
+        n = e.get("name") or ""
+        if e.get("cat") is not None or e.get("dur") is None:
+            continue
+        if n in ("Computing", "Free", "torch_to_npu") or n.startswith("Model"):
+            continue
+        agg.setdefault(n, []).append(e["dur"])
+    per_kernel = {n: {"instances": len(ds), "avg_us": round(sum(ds)/len(ds), 3)} for n, ds in agg.items()}
+    total_us_per_call = round(sum(sum(ds) for ds in agg.values()) / ITERS, 3)
+    return {"per_kernel": per_kernel, "total_device_us_per_call": total_us_per_call}
+
+g = torch.Generator(device="cpu").manual_seed(5)
+res = {}
+for n in (1228800, 12288000):
+    x = (torch.randn(n, generator=g)).to("npu")
+    res[str(n)] = {"gelu_fp32": device_exec(lambda: F.gelu(x)),
+                   "add_fp32": device_exec(lambda: x + x)}
+print(json.dumps({"mode": mode, "device_exec": res}))
+'''
+
 py = sys.executable
 here = os.path.dirname(os.path.abspath(__file__))
 
@@ -162,11 +215,19 @@ OUT["size_sweep"] = fit_block
 
 OUT["direct_vs_aten"] = run_child(CODE3, "gems")
 
+# ---- device-execution durations at the same shapes (review round 1, item 3:
+# keep or retract the "device kernel itself slower" claim with direct evidence;
+# profiler inflates absolute device_time on this stack, so use it RELATIVELY
+# native-vs-gems under the same profiler and the same shapes) ----
+dev = {m: run_child(DEVICE, m)["device_exec"] for m in ("native", "gems")}
+OUT["device_exec"] = dev
+
 OUT["method_notes"] = {
     "event": "median of 30 npu-Event timed iterations after 5 warmup (JIT excluded); on idle device the event window includes host enqueue latency",
     "enqueue": "min over 5 batches of (host wall to enqueue 50 calls without sync)/50; measures HOST-side per-call cost only",
     "profiler": "kernel-name evidence only (torch_npu msprof chrome traces); profiler numbers NOT used for timing claims",
     "native_vs_gems": "strict per-process isolation: native process never imports flag_gems",
+    "device_exec": "same-shape device-execution rows from msprof chrome traces (Computing/Free/torch_to_npu excluded); profiler inflates absolute device time, so only the native-vs-gems RATIO at the same shape is used in conclusions",
 }
 with open("results/probe5_overhead_attribution.json", "w") as f:
     json.dump(OUT, f, indent=1)

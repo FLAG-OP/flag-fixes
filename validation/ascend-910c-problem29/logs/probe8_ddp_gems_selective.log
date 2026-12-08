@@ -1,15 +1,16 @@
 /root/FlagGems/src/flag_gems/utils/libentry.py:411: RuntimeWarning: active Triton backend does not provide a replay benchmarker; falling back to event timing
   resolved_benchmark = resolve_benchmarker(
-/root/FlagGems/src/flag_gems/utils/libentry.py:411: RuntimeWarning: active Triton backend does not provide a replay benchmarker; falling back to event timing
-  resolved_benchmark = resolve_benchmarker(
 /usr/local/python3.11.15/lib/python3.11/site-packages/torch_npu/npu/__init__.py:539: UserWarning: You can set the device capability via the environment variable TORCH_NPU_DEVICE_CAPABILITY. The return value of get_device_capability is only for compatibility with PyTorch and does not represent the actual capability of the NPU device.
   warnings.warn(f"You can set the device capability via the environment variable TORCH_NPU_DEVICE_CAPABILITY. {warning_str}")
 /root/FlagGems/src/flag_gems/utils/device_info.py:58: UserWarning: [device_info] torch_device_fn.get_device_capability returned None for device_id=0, fallback to (0, 0).
   warnings.warn(
+/root/FlagGems/src/flag_gems/utils/libentry.py:411: RuntimeWarning: active Triton backend does not provide a replay benchmarker; falling back to event timing
+  resolved_benchmark = resolve_benchmarker(
 /root/FlagGems/src/flag_gems/utils/device_info.py:58: UserWarning: [device_info] torch_device_fn.get_device_capability returned None for device_id=0, fallback to (0, 0).
   warnings.warn(
-[rank0]:[W1208 19:37:28.835702923 TensorFactories.cpp:340] Warning: Cannot create tensor with interal format while allow_internel_format=False, tensor will be created with base format. (function operator())
-[rank1]:[W1208 19:37:29.542785321 TensorFactories.cpp:340] Warning: Cannot create tensor with interal format while allow_internel_format=False, tensor will be created with base format. (function operator())
-{"config": "gems_selective", "mode": "ddp", "losses_per_rank": [0.102497, 0.079308, 0.060398, 0.044831, 0.032149, 0.022259], "step_ms_per_rank": [1113.84, 24.91, 5.35, 5.23, 5.41, 5.54], "allreduce_check": {"sum_expected": 3.0, "got": 3.0, "ok": true}}
+[rank0]:[W1208 21:23:22.047635479 TensorFactories.cpp:340] Warning: Cannot create tensor with interal format while allow_internel_format=False, tensor will be created with base format. (function operator())
+[rank1]:[W1208 21:23:23.986538144 TensorFactories.cpp:340] Warning: Cannot create tensor with interal format while allow_internel_format=False, tensor will be created with base format. (function operator())
+[rank 0] wrote results/probe8_ddp_gems_selective.rank0.json {"config": "gems_selective", "mode": "ddp", "step_ms_per_rank": [1016.07, 11.03, 5.47, 5.27, 5.22, 5.14]}
+[rank 1] wrote results/probe8_ddp_gems_selective.rank1.json {"config": "gems_selective", "mode": "ddp", "step_ms_per_rank": [1006.51, 19.75, 5.32, 5.36, 5.17, 5.17]}
 /usr/local/python3.11.15/lib/python3.11/site-packages/torch/distributed/c10d_logger.py:83: UserWarning: barrier(): using the device under current context. You can specify `device_id` in `init_process_group` to mute this warning.
   return func(*args, **kwargs)

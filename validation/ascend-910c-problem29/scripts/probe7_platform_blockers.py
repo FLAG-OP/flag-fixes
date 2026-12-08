@@ -59,6 +59,34 @@ x = torch.randn(2048,1280,device='npu',dtype=torch.float16)
 y = F.gelu(x); torch.npu.synchronize()
 print("DONE", y.shape)
 """,
+    "F5_gelu_transposed_fp32": """
+import torch, torch.nn.functional as F, flag_gems
+g = torch.Generator(device="cpu").manual_seed(7)
+x = (torch.randn(64, 128, generator=g)).to('npu')
+y_native = F.gelu(x)
+flag_gems.enable()
+y_gem_t = F.gelu(x.t().contiguous().t())
+torch.npu.synchronize()
+diff = float((y_gem_t - y_native).abs().max())
+print('TRANSPOSED_GELU_MISMATCH diff=%.6f' % diff)
+if diff > 1e-3:
+    raise SystemExit(1)
+print('DONE')
+""",
+    "F5_control_gelu_contig_fp32": """
+import torch, torch.nn.functional as F, flag_gems
+g = torch.Generator(device="cpu").manual_seed(7)
+x = (torch.randn(64, 128, generator=g)).to('npu')
+y_native = F.gelu(x)
+flag_gems.enable()
+y_gem = F.gelu(x)
+torch.npu.synchronize()
+diff = float((y_gem - y_native).abs().max())
+print('CONTIG_CONTROL diff=%.6f' % diff)
+if diff > 1e-3:
+    raise SystemExit(1)
+print('DONE')
+""",
     "F4_chunk_bwd_fp32": """
 import torch, flag_gems
 flag_gems.enable()

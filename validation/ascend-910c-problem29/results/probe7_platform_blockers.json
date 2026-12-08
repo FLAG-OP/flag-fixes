@@ -35,10 +35,22 @@
   "stdout_tail": "DONE torch.Size([2048, 1280])",
   "stderr_tail": "rc/flag_gems/utils/pointwise_dynamic.py:1536: UserWarning: Cannot create tensor with interal format while allow_internel_format=False, tensor will be created with base format. (Triggered internally at ../torch_npu/csrc/aten/common/TensorFactories.cpp:340.)\n  torch.empty_like(tensors[0], dtype=dtype)"
  },
+ "F5_gelu_transposed_fp32": {
+  "completed": false,
+  "rc": 1,
+  "stdout_tail": "TRANSPOSED_GELU_MISMATCH diff=4.070751",
+  "stderr_tail": "rc/flag_gems/utils/pointwise_dynamic.py:1536: UserWarning: Cannot create tensor with interal format while allow_internel_format=False, tensor will be created with base format. (Triggered internally at ../torch_npu/csrc/aten/common/TensorFactories.cpp:340.)\n  torch.empty_like(tensors[0], dtype=dtype)"
+ },
+ "F5_control_gelu_contig_fp32": {
+  "completed": true,
+  "rc": 0,
+  "stdout_tail": "CONTIG_CONTROL diff=0.000473\nDONE",
+  "stderr_tail": "rc/flag_gems/utils/pointwise_dynamic.py:1536: UserWarning: Cannot create tensor with interal format while allow_internel_format=False, tensor will be created with base format. (Triggered internally at ../torch_npu/csrc/aten/common/TensorFactories.cpp:340.)\n  torch.empty_like(tensors[0], dtype=dtype)"
+ },
  "F4_chunk_bwd_fp32": {
   "completed": false,
   "rc": 1,
-  "stdout_tail": "[ERROR] 2026-12-08-19:36:04 (PID:3370298, Device:0, RankID:-1) ERR99999 UNKNOWN applicaiton exception",
+  "stdout_tail": "[ERROR] 2026-12-08-21:36:03 (PID:3562600, Device:0, RankID:-1) ERR99999 UNKNOWN applicaiton exception",
   "stderr_tail": "_engine_run_backward\n    return Variable._execution_engine.run_backward(  # Calls into the C++ engine to run the backward pass\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nNotImplementedError: the derivative for 'chunk' is not implemented."
  },
  "F4_control_chunk_native": {

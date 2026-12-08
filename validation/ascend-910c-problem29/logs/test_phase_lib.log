@@ -1,0 +1,18 @@
+=== [ok_phase] bash -c echo hello ===
+[ok_phase] rc=0 (expected=0) ok=1
+=== [exp1_phase] bash -c exit 1 ===
+[exp1_phase] rc=1 (expected=1) ok=1
+=== [bad_phase] bash -c exit 23 ===
+[bad_phase] rc=23 (expected=0) ok=0
+PASS matching phase recorded ok=1
+PASS declared non-zero expectation accepted
+PASS exit 23 where 0 expected recorded as failure (rc=23, ok=0)
+PASS phase_summary returns non-zero when a phase deviates
+PASS phase_summary names the failed phase
+=== [p1] bash -c echo a ===
+[p1] rc=0 (expected=0) ok=1
+=== [p2] bash -c exit 1 ===
+[p2] rc=1 (expected=1) ok=1
+PASS phase_summary returns 0 when all phases match expectations
+
+0 failure(s)

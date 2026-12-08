@@ -117,7 +117,8 @@ else:
 params = list(inner.parameters())
 rec = {"config": args.config, "mode": args.mode, "rank": rank, "world_size": world,
        "device": str(dev), "device_name": torch.npu.get_device_name(local_rank),
-       "backend": "hccl", "params_all_npu": all(p.device.type == "npu" for p in params)}
+       "backend": "hccl", "params_all_npu": all(p.device.type == "npu" for p in params),
+       "note": "every rank writes its own file <out>.rank<i>.json; the post-run verifier aggregates all ranks (review round 1, item 1: one rank cannot stand for the whole job)"}
 opt = torch.optim.AdamW(params, lr=1e-3, weight_decay=0.01)
 
 g = torch.Generator().manual_seed(42 + rank)  # per-rank data, DDP syncs grads
@@ -150,11 +151,12 @@ buf = torch.ones(1024, device=dev) * (rank + 1)
 dist.all_reduce(buf)
 rec["allreduce_check"] = {"sum_expected": float(world * (world + 1) / 2), "got": float(buf[0]), "ok": bool(abs(float(buf[0]) - world * (world + 1) / 2) < 1e-3)}
 
-if rank == 0:
-    os.makedirs(os.path.dirname(args.out) or ".", exist_ok=True)
-    with open(args.out, "w") as f:
-        json.dump(rec, f, indent=1)
-    print(json.dumps({k: rec[k] for k in ("config", "mode", "losses_per_rank", "step_ms_per_rank", "allreduce_check")})[:400])
+os.makedirs(os.path.dirname(args.out) or ".", exist_ok=True)
+base = args.out[:-5] if args.out.endswith(".json") else args.out
+out_path = f"{base}.rank{rank}.json"
+with open(out_path, "w") as f:
+    json.dump(rec, f, indent=1)
+print(f"[rank {rank}] wrote {out_path} " + json.dumps({k: rec[k] for k in ("config", "mode", "step_ms_per_rank")})[:240], flush=True)
 
 dist.barrier()
 dist.destroy_process_group()
