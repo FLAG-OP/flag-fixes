@@ -375,10 +375,11 @@ loss/param/grad 摘要逐项相同，噪声底为 0。
 | combo | 6/3/2 | 3 | 100.8 / 100.9 / 99.5 | 0.755687 / 1.272967 / 1.277146 等 | 3/3 通过 |
 | combo（cold） | 2/3/6 | 1 | 618.1 | 0.755400 / 1.271616 / 1.277140 | 首次 shape JIT；同 cache warm 105.0 s |
 
-- 热态吞吐：native 6 次 median **99.35 s**（1800 samples / 99.35 s ≈
-  **18.12 samples/s**）；combo 6/3/2 三次 median **100.8 s**（≈ **17.86
-  samples/s**，-1.4%）。combo 热态与 native 基本持平；cold 的 ~510–520 s
-  是 FlagGems GELU/FAST 首次 shape 编译，不是 steady-state 回退。
+- 热态吞吐：native 6 次 median **98.8 s**（1800 samples / 98.8 s ≈
+  **18.22 samples/s**）；combo 6/3/2 三次 median **100.8 s**（≈ **17.86
+  samples/s**，时间 +2.0% / 吞吐 -2.0%）。差异在轮间波动内，combo 热态与
+  native 基本持平；cold 的 ~510–520 s 是 FlagGems GELU/FAST 首次 shape
+  编译，不是 steady-state 回退。
 - 输入 trace（native 600/256，workaround 下）：三个 rank 各 **60 个
   micro-batch / 15 steps / 每步 4 个**，完整训练窗口
   （`results/trainer-3card-recovered/input-trace/`）。trace wrapper 在
@@ -402,8 +403,8 @@ loss/param/grad 摘要逐项相同，噪声底为 0。
    **benchmark -8.4% 时间 / +10.9% 整窗口吞吐；原始 `train_retrieval.py` 入口
   -12.9% 时间 / +11.8% 整窗口吞吐**（各 3 次独立运行，窗口 6–15）。原始入口是最终答复。
 3. 三卡 FSDP2 性能**基本中性**：历史 step-level benchmark -0.4% 时间 / 约
-   -0.05% 整窗口吞吐；2026-12-08 原始入口 native median 99.35 s、combo
-   6/3/2 median 100.8 s（-1.4% 吞吐，热态）。XCCL 仍是
+   -0.05% 整窗口吞吐；2026-12-08 原始入口 native median 98.8 s、combo
+   6/3/2 median 100.8 s（时间 +2.0% / 吞吐 -2.0%，热态，轮间波动内）。XCCL 仍是
    `no XPULINK ring found -> PCIE fallback`。3 卡 native 已恢复（8/8），
    FAST-only 稳定（2/2）；GELU-only/combo 已跑通，但间歇
    `CUDA error: no error` / `KL_XID_KERNEL_EXCEPTION` 使最终配置记
