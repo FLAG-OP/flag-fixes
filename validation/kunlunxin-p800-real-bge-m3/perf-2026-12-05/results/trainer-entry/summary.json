@@ -1,11 +1,15 @@
 {
  "aggregation": {
   "entry": "flagscale.train.train_retrieval",
-  "measured_steps": "steps 6..15 (warmup 5)",
+  "measured_steps": "steps 6..15",
+  "measured_steps_per_run": 10,
+  "samples_per_run": 400,
   "step_wall": "optimizer_step=N log timestamp to N+1; includes data/tokenize + fwd/bwd + optimizer + trainer syncs",
   "cold_step": "parallelism line to optimizer_step=1",
   "throughput": "measured samples / sum of measured step walls (whole window)",
-  "excluded": "eval/test and final checkpoint save are reported separately, not in the measured step window"
+  "excluded": "eval/test and final checkpoint save are reported separately, not in the measured step window",
+  "completeness": "main configs 3 complete 15-step runs; gemm/glue 1 complete run; suite log must record ok",
+  "suite_log": "logs/trainer-entry/suite.log"
  },
  "configs": {
   "native": {
@@ -115,6 +119,7 @@
      },
      "n_steps": 15,
      "measured_ms": [
+      2925.5,
       2918.5,
       2490.5,
       2614.4,
@@ -125,9 +130,9 @@
       2342.7,
       2963.9
      ],
-     "measured_median_ms": 2770.4,
-     "measured_samples": 360,
-     "measured_sps": 14.773
+     "measured_median_ms": 2808.1,
+     "measured_samples": 400,
+     "measured_sps": 14.655
     },
     {
      "path": "logs/trainer-entry/native_r2.log",
@@ -234,6 +239,7 @@
      },
      "n_steps": 15,
      "measured_ms": [
+      2938.1,
       2943.3,
       2521.2,
       2629.6,
@@ -244,9 +250,9 @@
       2346.5,
       2965.0
      ],
-     "measured_median_ms": 2772.4,
-     "measured_samples": 360,
-     "measured_sps": 14.708
+     "measured_median_ms": 2812.2,
+     "measured_samples": 400,
+     "measured_sps": 14.591
     },
     {
      "path": "logs/trainer-entry/native_r3.log",
@@ -353,6 +359,7 @@
      },
      "n_steps": 15,
      "measured_ms": [
+      2935.3,
       2930.6,
       2502.5,
       2620.2,
@@ -363,20 +370,20 @@
       2340.1,
       2963.0
      ],
-     "measured_median_ms": 2782.9,
-     "measured_samples": 360,
-     "measured_sps": 14.733
+     "measured_median_ms": 2819.2,
+     "measured_samples": 400,
+     "measured_sps": 14.614
     }
    ],
    "n_runs": 3,
-   "median_ms_median": 2772.4,
-   "median_ms_min": 2770.4,
-   "median_ms_max": 2782.9,
-   "p50_ms": 2772.4,
+   "median_ms_median": 2812.2,
+   "median_ms_min": 2808.1,
+   "median_ms_max": 2819.2,
+   "p50_ms": 2782.9,
    "p95_ms": 3042.8,
-   "whole_window_samples": 1080,
-   "whole_window_ms": 73280.0,
-   "samples_per_s": 14.738,
+   "whole_window_samples": 1200,
+   "whole_window_ms": 82078.9,
+   "samples_per_s": 14.62,
    "cold_step_ms_median": 2846.3,
    "startup_ms_median": 13064.6,
    "eval_to_test_ms_median": 12943.5,
@@ -496,6 +503,7 @@
      },
      "n_steps": 15,
      "measured_ms": [
+      6931.8,
       6780.3,
       5608.6,
       6089.3,
@@ -506,9 +514,9 @@
       5341.2,
       8281.3
      ],
-     "measured_median_ms": 6516.4,
-     "measured_samples": 360,
-     "measured_sps": 6.197
+     "measured_median_ms": 6620.9,
+     "measured_samples": 400,
+     "measured_sps": 6.151
     },
     {
      "path": "logs/trainer-entry/stock_selective_r2.log",
@@ -615,6 +623,7 @@
      },
      "n_steps": 15,
      "measured_ms": [
+      6933.0,
       6773.9,
       5604.8,
       6075.4,
@@ -625,9 +634,9 @@
       5346.6,
       7040.8
      ],
-     "measured_median_ms": 6521.7,
-     "measured_samples": 360,
-     "measured_sps": 6.335
+     "measured_median_ms": 6618.8,
+     "measured_samples": 400,
+     "measured_sps": 6.274
     },
     {
      "path": "logs/trainer-entry/stock_selective_r3.log",
@@ -734,6 +743,7 @@
      },
      "n_steps": 15,
      "measured_ms": [
+      6943.5,
       6780.9,
       5605.5,
       6080.3,
@@ -744,20 +754,20 @@
       5344.2,
       7045.3
      ],
-     "measured_median_ms": 6513.2,
-     "measured_samples": 360,
-     "measured_sps": 6.334
+     "measured_median_ms": 6611.7,
+     "measured_samples": 400,
+     "measured_sps": 6.272
     }
    ],
    "n_runs": 3,
-   "median_ms_median": 6516.4,
-   "median_ms_min": 6513.2,
-   "median_ms_max": 6521.7,
-   "p50_ms": 6516.4,
+   "median_ms_median": 6618.8,
+   "median_ms_min": 6611.7,
+   "median_ms_max": 6620.9,
+   "p50_ms": 6521.7,
    "p95_ms": 7263.9,
-   "whole_window_samples": 1080,
-   "whole_window_ms": 171751.7,
-   "samples_per_s": 6.288,
+   "whole_window_samples": 1200,
+   "whole_window_ms": 192560.0,
+   "samples_per_s": 6.232,
    "cold_step_ms_median": 6854.7,
    "startup_ms_median": 12413.9,
    "eval_to_test_ms_median": 12444.6,
@@ -767,8 +777,8 @@
     "logs/trainer-entry/stock_selective_r2.log",
     "logs/trainer-entry/stock_selective_r3.log"
    ],
-   "time_vs_native_pct": 135.0454479873034,
-   "throughput_vs_native_pct": -57.33478083864839
+   "time_vs_native_pct": 135.3602162008392,
+   "throughput_vs_native_pct": -57.3734610123119
   },
   "gelu_fixed": {
    "runs": [
@@ -877,6 +887,7 @@
      },
      "n_steps": 15,
      "measured_ms": [
+      2571.1,
       2605.9,
       2341.8,
       2366.5,
@@ -887,9 +898,9 @@
       2177.7,
       2619.1
      ],
-     "measured_median_ms": 2440.1,
-     "measured_samples": 360,
-     "measured_sps": 16.425
+     "measured_median_ms": 2493.2,
+     "measured_samples": 400,
+     "measured_sps": 16.334
     },
     {
      "path": "logs/trainer-entry/gelu_fixed_r2.log",
@@ -996,6 +1007,7 @@
      },
      "n_steps": 15,
      "measured_ms": [
+      2568.5,
       2593.1,
       2308.1,
       2346.9,
@@ -1006,9 +1018,9 @@
       2149.4,
       2593.5
      ],
-     "measured_median_ms": 2426.5,
-     "measured_samples": 360,
-     "measured_sps": 16.552
+     "measured_median_ms": 2478.4,
+     "measured_samples": 400,
+     "measured_sps": 16.449
     },
     {
      "path": "logs/trainer-entry/gelu_fixed_r3.log",
@@ -1115,6 +1127,7 @@
      },
      "n_steps": 15,
      "measured_ms": [
+      2568.8,
       2604.2,
       2328.7,
       2363.8,
@@ -1125,20 +1138,20 @@
       2176.4,
       2617.7
      ],
-     "measured_median_ms": 2439.4,
-     "measured_samples": 360,
-     "measured_sps": 16.443
+     "measured_median_ms": 2489.9,
+     "measured_samples": 400,
+     "measured_sps": 16.351
     }
    ],
    "n_runs": 3,
-   "median_ms_median": 2439.4,
-   "median_ms_min": 2426.5,
-   "median_ms_max": 2440.1,
-   "p50_ms": 2439.4,
+   "median_ms_median": 2489.9,
+   "median_ms_min": 2478.4,
+   "median_ms_max": 2493.2,
+   "p50_ms": 2440.1,
    "p95_ms": 2651.9,
-   "whole_window_samples": 1080,
-   "whole_window_ms": 65561.2,
-   "samples_per_s": 16.473,
+   "whole_window_samples": 1200,
+   "whole_window_ms": 73269.6,
+   "samples_per_s": 16.378,
    "cold_step_ms_median": 3269.8,
    "startup_ms_median": 12941.9,
    "eval_to_test_ms_median": 12457.1,
@@ -1148,8 +1161,8 @@
     "logs/trainer-entry/gelu_fixed_r2.log",
     "logs/trainer-entry/gelu_fixed_r3.log"
    ],
-   "time_vs_native_pct": -12.011253787332276,
-   "throughput_vs_native_pct": 11.772289320124841
+   "time_vs_native_pct": -11.460778038546326,
+   "throughput_vs_native_pct": 12.024623803009593
   },
   "all_fixed": {
    "runs": [
@@ -1258,6 +1271,7 @@
      },
      "n_steps": 15,
      "measured_ms": [
+      2514.9,
       2580.3,
       2373.2,
       2383.2,
@@ -1268,9 +1282,9 @@
       2195.7,
       2545.4
      ],
-     "measured_median_ms": 2402.8,
-     "measured_samples": 360,
-     "measured_sps": 16.564
+     "measured_median_ms": 2450.6,
+     "measured_samples": 400,
+     "measured_sps": 16.496
     },
     {
      "path": "logs/trainer-entry/all_fixed_r2.log",
@@ -1377,6 +1391,7 @@
      },
      "n_steps": 15,
      "measured_ms": [
+      2602.4,
       2675.4,
       2498.0,
       2484.2,
@@ -1387,9 +1402,9 @@
       2283.2,
       2615.2
      ],
-     "measured_median_ms": 2498.0,
-     "measured_samples": 360,
-     "measured_sps": 15.964
+     "measured_median_ms": 2539.4,
+     "measured_samples": 400,
+     "measured_sps": 15.902
     },
     {
      "path": "logs/trainer-entry/all_fixed_r3.log",
@@ -1496,6 +1511,7 @@
      },
      "n_steps": 15,
      "measured_ms": [
+      2490.8,
       2555.8,
       2345.2,
       2354.2,
@@ -1506,20 +1522,20 @@
       2175.5,
       2525.7
      ],
-     "measured_median_ms": 2375.5,
-     "measured_samples": 360,
-     "measured_sps": 16.721
+     "measured_median_ms": 2424.4,
+     "measured_samples": 400,
+     "measured_sps": 16.652
     }
    ],
    "n_runs": 3,
-   "median_ms_median": 2402.8,
-   "median_ms_min": 2375.5,
-   "median_ms_max": 2498.0,
-   "p50_ms": 2481.4,
+   "median_ms_median": 2450.6,
+   "median_ms_min": 2424.4,
+   "median_ms_max": 2539.4,
+   "p50_ms": 2484.2,
    "p95_ms": 2629.0,
-   "whole_window_samples": 1080,
-   "whole_window_ms": 65814.6,
-   "samples_per_s": 16.41,
+   "whole_window_samples": 1200,
+   "whole_window_ms": 73422.7,
+   "samples_per_s": 16.344,
    "cold_step_ms_median": 3372.5,
    "startup_ms_median": 12380.9,
    "eval_to_test_ms_median": 12932.9,
@@ -1529,8 +1545,8 @@
     "logs/trainer-entry/all_fixed_r2.log",
     "logs/trainer-entry/all_fixed_r3.log"
    ],
-   "time_vs_native_pct": -13.331409609003032,
-   "throughput_vs_native_pct": 11.344822906771611
+   "time_vs_native_pct": -12.8582604366688,
+   "throughput_vs_native_pct": 11.792065663474705
   },
   "gemm": {
    "runs": [
@@ -1639,6 +1655,7 @@
      },
      "n_steps": 15,
      "measured_ms": [
+      2902.4,
       2915.2,
       2550.1,
       2629.9,
@@ -1649,20 +1666,20 @@
       2372.4,
       2923.5
      ],
-     "measured_median_ms": 2751.8,
-     "measured_samples": 360,
-     "measured_sps": 14.778
+     "measured_median_ms": 2791.5,
+     "measured_samples": 400,
+     "measured_sps": 14.672
     }
    ],
    "n_runs": 1,
-   "median_ms_median": 2751.8,
-   "median_ms_min": 2751.8,
-   "median_ms_max": 2751.8,
+   "median_ms_median": 2791.5,
+   "median_ms_min": 2791.5,
+   "median_ms_max": 2791.5,
    "p50_ms": 2751.8,
    "p95_ms": 2988.2,
-   "whole_window_samples": 360,
-   "whole_window_ms": 24361.3,
-   "samples_per_s": 14.778,
+   "whole_window_samples": 400,
+   "whole_window_ms": 27263.7,
+   "samples_per_s": 14.672,
    "cold_step_ms_median": 2898.5,
    "startup_ms_median": 12779.6,
    "eval_to_test_ms_median": 13061.7,
@@ -1670,8 +1687,8 @@
    "source_logs": [
     "logs/trainer-entry/gemm_r1.log"
    ],
-   "time_vs_native_pct": -0.7430385225797087,
-   "throughput_vs_native_pct": 0.27140724657348514
+   "time_vs_native_pct": -0.7360785150415938,
+   "throughput_vs_native_pct": 0.3556771545827786
   },
   "glue": {
    "runs": [
@@ -1780,6 +1797,7 @@
      },
      "n_steps": 15,
      "measured_ms": [
+      2937.5,
       2883.8,
       2398.0,
       2559.9,
@@ -1790,20 +1808,20 @@
       2257.7,
       2952.4
      ],
-     "measured_median_ms": 2754.0,
-     "measured_samples": 360,
-     "measured_sps": 15.0
+     "measured_median_ms": 2786.1,
+     "measured_samples": 400,
+     "measured_sps": 14.849
     }
    ],
    "n_runs": 1,
-   "median_ms_median": 2754.0,
-   "median_ms_min": 2754.0,
-   "median_ms_max": 2754.0,
+   "median_ms_median": 2786.1,
+   "median_ms_min": 2786.1,
+   "median_ms_max": 2786.1,
    "p50_ms": 2754.0,
    "p95_ms": 3044.7,
-   "whole_window_samples": 360,
-   "whole_window_ms": 23999.9,
-   "samples_per_s": 15.0,
+   "whole_window_samples": 400,
+   "whole_window_ms": 26937.4,
+   "samples_per_s": 14.849,
    "cold_step_ms_median": 2755.4,
    "startup_ms_median": 12450.3,
    "eval_to_test_ms_median": 11251.4,
@@ -1811,8 +1829,8 @@
    "source_logs": [
     "logs/trainer-entry/glue_r1.log"
    ],
-   "time_vs_native_pct": -0.6636848939546969,
-   "throughput_vs_native_pct": 1.7777174650563277
+   "time_vs_native_pct": -0.9280989972263676,
+   "throughput_vs_native_pct": 1.566347469220264
   }
  }
 }

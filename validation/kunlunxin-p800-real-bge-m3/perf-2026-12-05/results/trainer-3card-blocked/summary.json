@@ -1,0 +1,59 @@
+{
+ "status": "BLOCKED",
+ "scope": "3-card original entry first optimizer step; current P800 PCIe/XCCL platform",
+ "native_trainer_smoke": {
+  "command": "NPROC=3 PARALLEL=fsdp2 CARDS=3,4,5 MAX_SAMPLES=80 EVAL_MAX_SAMPLES=8 FS_TREE=/workspace/FlagScale-stock bash scripts/run_trainer_entry.sh native_notrace 1",
+  "config": "no FlagGems, no FAST, no fused; stock trainer tree",
+  "result": "timeout at first forward, no optimizer_step printed",
+  "error": "WorkXCCL SeqNum=18 _ALLGATHER_BASE NumelIn=4,204,892 NumelOut=12,614,676 Timeout(ms)=600000",
+  "log": "logs/trainer-3card-blocked/native_notrace.log"
+ },
+ "final_combo": {
+  "command": "fixed GELU + FAST 1/1 + fused AdamW=auto (FSDP2 DTensor guard -> fused=false), 80 samples/rank",
+  "result": "timeout at first step, SeqNum=26 _ALLGATHER_BASE NumelIn=88,483,842",
+  "log": "logs/trainer-3card-blocked/final_combo_timeout.log"
+ },
+ "isolated_allgather": {
+  "command": "torchrun --nproc_per_node=3 probe_allgather_3rank.py --sizes 4204892,88483842",
+  "topology": "cards 3/4/5, bf16, XCCL PCIe fallback, same sizes",
+  "result": "size 4,204,892 -> 0.58-0.82 s; size 88,483,842 -> 0.010 s",
+  "log": "logs/trainer-3card-blocked/allgather_probe.log"
+ },
+ "effective_timeout": {
+  "sitecustomize_requested": "30 min via dist.init_process_group(timeout=...)",
+  "workxccl_log": "Timeout(ms)=600000",
+  "env_TORCH_XCCL_HEARTBEAT_TIMEOUT_SEC": "1800 did not change the WorkXCCL 600 s value",
+  "conclusion": "the raw all-gather works; the trainer/FSDP2 path still hits the 600 s watchdog"
+ },
+ "input_trace": {
+  "native_probe_ranks": {
+   "rank0": "2 micro-batches (20 rows)",
+   "rank1": "2 micro-batches (20 rows)",
+   "rank2": "2 micro-batches (20 rows)"
+  },
+  "files": [
+   "results/trainer-3card-blocked/rank0_input.jsonl",
+   "results/trainer-3card-blocked/rank1_input.jsonl",
+   "results/trainer-3card-blocked/rank2_input.jsonl"
+  ],
+  "faulthandler": "first forward embedding_batch; no optimizer_step",
+  "note": "the first optimizer step needs 4 micro-batches; each rank stopped after 2, matching a first-forward hang"
+ },
+ "historical_native_3card": {
+  "result": "97.7 s, train_loss 0.755804, validation_loss 1.272060, test_loss 1.276933 on 2026-12-04",
+  "issue": "same stock native config completed earlier; current native trainer smoke times out, so the current platform/trainer path must be restored before switch comparison"
+ },
+ "switch_probe": {
+  "native": "BLOCKED (timeout)",
+  "gelu_only": "not run because native baseline blocked",
+  "fast_only": "not run because native baseline blocked",
+  "combo": "BLOCKED (timeout)"
+ },
+ "coordination": {
+  "owner": "XCCL/XPULINK + FSDP2/trainer",
+  "cards": "3/4/5",
+  "minimal_repro": "native 3-card original entry, 80 samples/rank, no FlagGems/FAST/fused; see native_notrace.log",
+  "raw_collective": "same all-gather sizes complete in 0.58-0.82 s / 0.010 s",
+  "ask": "restore the FSDP2 native trainer baseline or identify the trainer collective ordering/compile that blocks the first forward; the switch comparison cannot proceed until native passes"
+ }
+}

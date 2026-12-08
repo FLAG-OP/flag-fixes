@@ -15,6 +15,7 @@ CATS = [
     ("attention", re.compile(r"flash_attn|flash_attention|sdpa|attention", re.I)),
     ("layernorm", re.compile(r"layer_?norm", re.I)),
     ("reduce", re.compile(r"reduce|findmax|broadcast|all_gather|reduce_scatter|allreduce", re.I)),
+    ("optimizer", re.compile(r"fused_adamw|_fused_adamw|optimizer", re.I)),
     ("elementwise", re.compile(r"tensor_calc|dropout|embedding|add|mul|sub|div", re.I)),
 ]
 
@@ -54,7 +55,7 @@ def main():
                            for k, v in sorted(cats.items(), key=lambda kv: -kv[1]["ms"])},
         }
     json.dump(out, open(a.out, "w"), indent=1)
-    keys = ["gelu", "gemm", "cast_transpose", "attention", "layernorm", "reduce", "elementwise", "other"]
+    keys = ["gelu", "gemm", "cast_transpose", "attention", "layernorm", "reduce", "optimizer", "elementwise", "other"]
     print("label".ljust(14), " ".join(k[:12].rjust(13) for k in keys), "coverage")
     for label, d in out.items():
         vals = [d["categories"].get(k, {}).get("ms", 0) for k in keys]

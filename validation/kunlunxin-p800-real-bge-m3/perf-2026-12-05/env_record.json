@@ -161,8 +161,8 @@
  "issue9_acceptance": {
   "1_original_entry": "PASS: results/trainer-entry/summary.json; native 2772.4 ms / stock_selective 6516.4 / gelu_fixed 2439.4 / all_fixed 2402.8; 3 runs; input fingerprints native==all_fixed",
   "2_hotspot": "PASS: results/profile-card5/categories.json; GELU -353.8 ms (81.2% of device delta), GEMM -68.4 ms, cast +10.8 ms",
-  "3_all_fixes_stability_quality": "PASS performance (original entry -13.3% time/+11.3% throughput, 3 runs; benchmark -8.4%/+10.9%); quality-v1 9/9 PASS; strict 300-step numeric FAIL; no non-finite",
-  "4_limits": "cast/transpose/attention/layernorm not fused; strict kernel FAIL; 3-card PCIe neutral; 3-card final trainer XCCL all-gather timeout; card 6 error 299 profile, card 5 succeeds; cards 0/1/2/7 faulty"
+  "3_all_fixes_stability_quality": "PASS performance (original entry -12.9% time/+11.8% throughput, window steps 6-15, 3 runs; benchmark -8.4%/+10.9%); quality-v1 9/9 PASS; strict 300-step numeric FAIL; no non-finite",
+  "4_limits": "BLOCKED for 3-card trainer: native and final both timeout at first-step _ALLGATHER_BASE (native SeqNum=18 4,204,892; final SeqNum=26 88,483,842; 600 s). Isolated same-size 3-rank all-gather works (0.58-0.82 s / 0.010 s). Input trace: each rank consumed 2 micro-batches (20 rows), first forward; no optimizer step. Raw collective works; trainer/FSDP2 collective order/compile is the blocker. Cast/transpose/attention/layernorm unoptimized; strict kernel FAIL; card 6 profile error 299 (card 5 succeeds); cards 0/1/2/7 faulty."
  },
  "original_entry": {
   "entry": "flagscale.train.train_retrieval",
@@ -195,6 +195,40 @@
    "stock_selective": 0.85,
    "gelu_fixed": 1.06,
    "all_fixed": 1.1
+  },
+  "window": "steps 6-15, 10 steps/400 samples per run; main configs 3 complete runs; gemm/glue 1 complete run",
+  "reference": {
+   "native": {
+    "median_ms": 2812.2,
+    "samples_per_s": 14.62
+   },
+   "stock_selective": {
+    "median_ms": 6618.8,
+    "samples_per_s": 6.23
+   },
+   "gelu_fixed": {
+    "median_ms": 2489.9,
+    "samples_per_s": 16.38
+   },
+   "all_fixed": {
+    "median_ms": 2450.6,
+    "samples_per_s": 16.34
+   },
+   "gemm": {
+    "median_ms": 2791.5,
+    "samples_per_s": 14.67
+   },
+   "glue": {
+    "median_ms": 2786.1,
+    "samples_per_s": 14.85
+   }
+  },
+  "input_trace": {
+   "method": "train_with_input_trace.py wraps the train loader at train_epoch consumption",
+   "compare": "results/trainer-input-trace/compare.json",
+   "native_vs_all_fixed": "60/60 micro-batches and 40/40 measured-window (micro 20-59) texts/ids/mask/length/tokens match",
+   "single_card_consumed": "600 rows",
+   "failed_3card_consumed": "2 micro-batches = 20 rows per rank before first-step timeout"
   }
  },
  "three_card_boundary": {
@@ -208,13 +242,18 @@
   "final_blocker": "results/trainer-entry-3card/final_3card_blocker.json",
   "final_blocker_log": "logs/trainer-entry-3card/all_reset_3card_r1.log",
   "final_blocker_error": "XCCL WorkXCCL(SeqNum=26, OpType=_ALLGATHER_BASE) watchdog timeout 600 s",
-  "fused_adamw": false
+  "fused_adamw": false,
+  "current_blocked": "results/trainer-3card-blocked/summary.json",
+  "current_native_smoke": "timeout at first forward, SeqNum=18 _ALLGATHER_BASE 4,204,892/12,614,676, 600 s",
+  "isolated_allgather": "4,204,892 -> 0.58-0.82 s; 88,483,842 -> 0.010 s; cards 3/4/5, bf16, XCCL PCIe",
+  "historical_native": "2026-12-04: 97.7 s, train/val/test 0.755804/1.272060/1.276933"
  },
  "profile": {
   "card5_same_card": {
    "native": "results/profile-card5/native.json",
    "all_fixed": "results/profile-card5/all_fixed.json",
-   "categories": "results/profile-card5/categories.json"
+   "categories": "results/profile-card5/categories.json",
+   "optimizer_category": "fused_adamw 14.3 ms/389 calls, explicit; elementwise -28.9 ms is mixed, not all optimizer"
   },
   "card6_error299": "logs/profile_all_fixed_2026-12-07.log",
   "card6_working_profiles": "results/profile/{native,gelu,gelu_fixed}.json"

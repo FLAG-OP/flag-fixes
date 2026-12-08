@@ -1,10 +1,16 @@
 #!/usr/bin/env python3
 """Summarize the original-entry (train_retrieval.py) runs.
 
+Fixed acceptance window: measured optimizer steps 6..15 (10 steps, 400 samples
+per run).  Main configs require 3 complete runs (15 optimizer steps each);
+gemm/glue require 1 complete run.  A run is published only if the suite log
+records it as `ok`, the log has all 15 steps, and the selected window is full.
+
 The runner timestamps every stdout line.  A line `epoch=1 optimizer_step=N ...`
 is printed after optimizer step N, so t(N+1)-t(N) is the wall of step N+1
-(data/tokenize + forward/backward + optimizer + syncs inside the trainer).
-The first step's wall is `parallelism` -> step 1.
+(data/tokenize + forward/backward + optimizer + trainer syncs).  The first
+step's wall is `parallelism` -> step 1; the measured window is intervals
+step5->6 ... step14->15 (indices 4..13).
 """
 import argparse
 import json
@@ -17,6 +23,15 @@ PAR_RE = re.compile(r"^([0-9]+\.[0-9]+)\s+parallelism=")
 TEST_RE = re.compile(r"^([0-9]+\.[0-9]+)\s+test_loss=")
 SAVE_RE = re.compile(r"^([0-9]+\.[0-9]+)\s+saved checkpoint to")
 LOSS_RE = re.compile(r"optimizer_step=(\d+).*window_loss=([0-9.]+).*lr=([0-9.eE+-]+)")
+SUITE_OK_RE = re.compile(r"trainer-entry\s+(\S+)\s+r(\d+)\s+ok")
+SUITE_FAIL_RE = re.compile(r"trainer-entry\s+(\S+)\s+r(\d+)\s+FAILED")
+REQUIRED_RUNS = {"native": 3, "stock_selective": 3, "gelu_fixed": 3, "all_fixed": 3,
+                 "gemm": 1, "glue": 1}
+FAIL_MESSAGES = []
+
+
+def fail(msg):
+    raise SystemExit("summarize_trainer_entry: " + msg)
 
 
 def pct(v, q):
@@ -24,7 +39,7 @@ def pct(v, q):
     return s[min(len(s) - 1, max(0, int(round((len(s) - 1) * q))))]
 
 
-def parse_log(path):
+def parse_log(path, require_steps):
     steps = {}
     par = None
     test = None
@@ -56,10 +71,12 @@ def parse_log(path):
             if m and save is None:
                 save = float(m.group(1))
     if par is None or not steps:
-        raise SystemExit(f"parse: {path}: no parallelism/optimizer_step lines")
+        fail(f"{path}: no parallelism/optimizer_step lines")
     n = max(steps)
     if sorted(steps) != list(range(1, n + 1)):
-        raise SystemExit(f"parse: {path}: non-contiguous steps {sorted(steps)}")
+        fail(f"{path}: non-contiguous steps {sorted(steps)}")
+    if n != require_steps:
+        fail(f"{path}: {n} optimizer steps, expected exactly {require_steps}")
     intervals = [steps[i + 1] - steps[i] for i in range(1, n)]
     return {
         "path": path,
@@ -76,33 +93,57 @@ def parse_log(path):
     }
 
 
+def suite_status(path):
+    ok, failed = set(), set()
+    if not os.path.exists(path):
+        fail(f"suite log missing: {path}")
+    with open(path, errors="ignore") as f:
+        for line in f:
+            m = SUITE_OK_RE.search(line)
+            if m:
+                ok.add((m.group(1), int(m.group(2))))
+            m = SUITE_FAIL_RE.search(line)
+            if m:
+                failed.add((m.group(1), int(m.group(2))))
+    return ok, failed
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--root", required=True)
     ap.add_argument("--logs", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--configs", default="native,stock_selective,gelu_fixed,all_fixed,gemm,glue")
-    ap.add_argument("--reps", default="1,2,3")
-    ap.add_argument("--warmup", type=int, default=5)
+    ap.add_argument("--first-measured-step", type=int, default=6)
+    ap.add_argument("--require-steps", type=int, default=15)
     ap.add_argument("--samples-per-step", type=int, default=40)
+    ap.add_argument("--suite-log", default=None)
+    ap.add_argument("--allow-incomplete", action="store_true")
     a = ap.parse_args()
-    reps = [int(x) for x in a.reps.split(",")]
+    suite_log = a.suite_log or os.path.join(a.logs, "suite.log")
+    ok_runs, failed_runs = suite_status(suite_log)
     table = {}
     for cfg in a.configs.split(","):
+        expected = REQUIRED_RUNS.get(cfg, 1)
         runs = []
-        for rep in reps:
+        for rep in range(1, expected + 1):
             log = os.path.join(a.logs, f"{cfg}_r{rep}.log")
+            if (cfg, rep) in failed_runs:
+                fail(f"{cfg} r{rep}: suite log records FAILED")
             if not os.path.exists(log):
-                continue
-            runs.append(parse_log(log))
-        if not runs:
-            continue
+                fail(f"{cfg} r{rep}: missing log {log}")
+            if (cfg, rep) not in ok_runs:
+                fail(f"{cfg} r{rep}: suite log has no 'ok' record")
+            runs.append(parse_log(log, a.require_steps))
         measured = []
         for r in runs:
-            r["measured_ms"] = r["intervals_ms"][a.warmup:]
-            r["measured_median_ms"] = round(statistics.median(r["measured_ms"]), 1) if r["measured_ms"] else None
+            start = a.first_measured_step - 2
+            r["measured_ms"] = r["intervals_ms"][start:]
+            if len(r["measured_ms"]) != a.require_steps - a.first_measured_step + 1:
+                fail(f"{r['path']}: measured window incomplete: {len(r['measured_ms'])} intervals")
+            r["measured_median_ms"] = round(statistics.median(r["measured_ms"]), 1)
             r["measured_samples"] = len(r["measured_ms"]) * a.samples_per_step
-            r["measured_sps"] = round(r["measured_samples"] / (sum(r["measured_ms"]) / 1000.0), 3) if r["measured_ms"] else None
+            r["measured_sps"] = round(r["measured_samples"] / (sum(r["measured_ms"]) / 1000.0), 3)
             measured.extend(r["measured_ms"])
         total_samples = sum(r["measured_samples"] for r in runs)
         total_ms = sum(sum(r["measured_ms"]) for r in runs)
@@ -131,21 +172,26 @@ def main():
     out = {
         "aggregation": {
             "entry": "flagscale.train.train_retrieval",
-            "measured_steps": f"steps {a.warmup + 1}..15 (warmup {a.warmup})",
+            "measured_steps": f"steps {a.first_measured_step}..{a.require_steps}",
+            "measured_steps_per_run": a.require_steps - a.first_measured_step + 1,
+            "samples_per_run": (a.require_steps - a.first_measured_step + 1) * a.samples_per_step,
             "step_wall": "optimizer_step=N log timestamp to N+1; includes data/tokenize + fwd/bwd + optimizer + trainer syncs",
             "cold_step": "parallelism line to optimizer_step=1",
             "throughput": "measured samples / sum of measured step walls (whole window)",
             "excluded": "eval/test and final checkpoint save are reported separately, not in the measured step window",
+            "completeness": "main configs 3 complete 15-step runs; gemm/glue 1 complete run; suite log must record ok",
+            "suite_log": suite_log,
         },
         "configs": table,
     }
     with open(a.out, "w") as f:
         json.dump(out, f, indent=1)
-    print("config        runs  median_ms  p50/p95      samples/s  time_vs_native  throughput")
+    print("config        runs  median_ms  p50/p95      samples/s  time_vs_native  throughput  window")
     for cfg, v in table.items():
         print(f"{cfg:<13} {v['n_runs']:>4}  {v['median_ms_median']:>9.1f}  "
               f"{v['p50_ms']:>6.1f}/{v['p95_ms']:<6.1f} {v['samples_per_s']:>9.2f}  "
-              f"{v.get('time_vs_native_pct', 0):>+13.1f}%  {v.get('throughput_vs_native_pct', 0):>+9.1f}%")
+              f"{v.get('time_vs_native_pct', 0):>+13.1f}%  {v.get('throughput_vs_native_pct', 0):>+9.1f}%  "
+              f"{v['whole_window_samples']} samples")
     print("saved", a.out)
 
 
