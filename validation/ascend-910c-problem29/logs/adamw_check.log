@@ -1,0 +1,55 @@
+/usr/local/python3.11.15/lib/python3.11/site-packages/torch/autograd/__init__.py:230: UserWarning: Cannot create tensor with interal format while allow_internel_format=False, tensor will be created with base format. (Triggered internally at ../torch_npu/csrc/aten/common/TensorFactories.cpp:340.)
+  torch.ones_like(out, memory_format=torch.preserve_format)
+{
+ "float32": {
+  "verdict": "consistent",
+  "losses_stock": [
+   1027.24462890625,
+   1025.3951416015625,
+   1023.5486450195312,
+   1021.7047729492188,
+   1019.8638916015625
+  ],
+  "losses_fused": [
+   1027.24462890625,
+   1025.3951416015625,
+   1023.5486450195312,
+   1021.704833984375,
+   1019.8638916015625
+  ]
+ },
+ "bfloat16": {
+  "verdict": "consistent",
+  "losses_stock": [
+   1024.0,
+   1024.0,
+   1024.0,
+   1024.0,
+   1024.0
+  ],
+  "losses_fused": [
+   1024.0,
+   1024.0,
+   1024.0,
+   1024.0,
+   1024.0
+  ]
+ },
+ "float16": {
+  "verdict": "stock-loss-diverged-nan (fused finite: True); trajectory comparison N/A",
+  "losses_stock": [
+   1027.0,
+   NaN,
+   NaN,
+   NaN,
+   NaN
+  ],
+  "losses_fused": [
+   1027.0,
+   1027.0,
+   1027.0,
+   1027.0,
+   1027.0
+  ]
+ }
+}

@@ -1,0 +1,84 @@
+/tmp/opencode/flag-fixes/validation/ascend-910c-problem29/scripts/probe6_adamw_perf.py:38: UserWarning: Cannot create tensor with interal format while allow_internel_format=False, tensor will be created with base format. (Triggered internally at ../torch_npu/csrc/aten/common/TensorFactories.cpp:340.)
+  grads = [torch.randn_like(p) for p in params]
+[2026-12-08 19:29:16] [WARNING] [3206926] profiler.py: Please use level1 or level2 if you want to collect aic metrics, reset aic metrics to None!
+[2026-12-08 19:29:16] [WARNING] [3206926] profiler.py: Please use level1 or level2 if you want to collect aic metrics, reset aic metrics to None!
+[2026-12-08 19:29:17] [WARNING] [3206926] profiler.py: Incorrect schedule: Stop profiler while current state is RECORD which may result in incomplete parsed data.
+[2026-12-08 19:29:17] [INFO] [3208603] profiler.py: Start parsing profiling data in sync mode at: /tmp/npu_prof_md4856lr/export_only_prof_dir/npu1-27_3206926_20261208192916936_ascend_pt
+|/-[2026-12-08 19:29:19] [INFO] [3208615] profiler.py: CANN profiling data parsed in a total time of 0:00:02.026184
+[2026-12-08 19:29:20] [INFO] [3208603] profiler.py: All profiling data parsed in a total time of 0:00:02.744172
+[2026-12-08 19:29:20] [WARNING] [3206926] profiler.py: Please use level1 or level2 if you want to collect aic metrics, reset aic metrics to None!
+[2026-12-08 19:29:20] [WARNING] [3206926] profiler.py: Please use level1 or level2 if you want to collect aic metrics, reset aic metrics to None!
+[2026-12-08 19:29:20] [WARNING] [3206926] profiler.py: Incorrect schedule: Stop profiler while current state is RECORD which may result in incomplete parsed data.
+[2026-12-08 19:29:21] [INFO] [3210671] profiler.py: Start parsing profiling data in sync mode at: /tmp/npu_prof_kuqu8idm/export_only_prof_dir/npu1-27_3206926_20261208192920631_ascend_pt
+|/-[2026-12-08 19:29:23] [INFO] [3210734] profiler.py: CANN profiling data parsed in a total time of 0:00:02.023755
+[2026-12-08 19:29:23] [INFO] [3210671] profiler.py: All profiling data parsed in a total time of 0:00:02.706890
+[2026-12-08 19:29:33] [WARNING] [3206926] profiler.py: Please use level1 or level2 if you want to collect aic metrics, reset aic metrics to None!
+[2026-12-08 19:29:33] [WARNING] [3206926] profiler.py: Please use level1 or level2 if you want to collect aic metrics, reset aic metrics to None!
+[2026-12-08 19:29:33] [WARNING] [3206926] profiler.py: Incorrect schedule: Stop profiler while current state is RECORD which may result in incomplete parsed data.
+[2026-12-08 19:29:34] [INFO] [3217748] profiler.py: Start parsing profiling data in sync mode at: /tmp/npu_prof_0pjsacvr/export_only_prof_dir/npu1-27_3206926_20261208192933427_ascend_pt
+|/-[2026-12-08 19:29:36] [INFO] [3217788] profiler.py: CANN profiling data parsed in a total time of 0:00:02.023846
+[2026-12-08 19:29:36] [INFO] [3217748] profiler.py: All profiling data parsed in a total time of 0:00:02.744315
+[2026-12-08 19:29:45] [WARNING] [3206926] profiler.py: Please use level1 or level2 if you want to collect aic metrics, reset aic metrics to None!
+[2026-12-08 19:29:45] [WARNING] [3206926] profiler.py: Please use level1 or level2 if you want to collect aic metrics, reset aic metrics to None!
+[2026-12-08 19:29:45] [WARNING] [3206926] profiler.py: Incorrect schedule: Stop profiler while current state is RECORD which may result in incomplete parsed data.
+[2026-12-08 19:29:46] [INFO] [3223964] profiler.py: Start parsing profiling data in sync mode at: /tmp/npu_prof_5vzotn76/export_only_prof_dir/npu1-27_3206926_20261208192945459_ascend_pt
+|/-[2026-12-08 19:29:48] [INFO] [3224044] profiler.py: CANN profiling data parsed in a total time of 0:00:02.025790
+[2026-12-08 19:29:48] [INFO] [3223964] profiler.py: All profiling data parsed in a total time of 0:00:02.763209
+{
+ "torch": "2.10.0+cpu",
+ "device": "Ascend910_9382",
+ "single": {
+  "stock": {
+   "step_ms_median": 0.583,
+   "step_ms_first": 309.807,
+   "peak_mem_bytes": 20975104,
+   "enqueue_instances_per_step": 8,
+   "enqueue_name_sample": [
+    "Enqueue@aclnnForeachMulScalarV2",
+    "Enqueue@aclnnForeachLerpScalar",
+    "Enqueue@aclnnForeachAddcmulScalarV2",
+    "Enqueue@aclnnForeachSqrt",
+    "Enqueue@aclnnForeachDivScalarList",
+    "Enqueue@aclnnForeachAddScalarV2"
+   ]
+  },
+  "fused": {
+   "step_ms_median": 0.317,
+   "step_ms_first": 6.477,
+   "peak_mem_bytes": 33558528,
+   "enqueue_instances_per_step": 3,
+   "enqueue_name_sample": [
+    "Enqueue@aclnnForeachAddScalarV2",
+    "Enqueue@aclnnSubs",
+    "Enqueue@aclnnApplyAdamWV2"
+   ]
+  }
+ },
+ "bge336": {
+  "stock": {
+   "step_ms_median": 49.523,
+   "step_ms_first": 488.915,
+   "peak_mem_bytes": 13215785984,
+   "enqueue_instances_per_step": 413,
+   "enqueue_name_sample": [
+    "Enqueue@aclnnForeachMulScalarV2",
+    "Enqueue@aclnnForeachLerpScalar",
+    "Enqueue@aclnnForeachAddcmulScalarV2",
+    "Enqueue@aclnnForeachSqrt",
+    "Enqueue@aclnnForeachDivScalarList",
+    "Enqueue@aclnnForeachAddScalarV2"
+   ]
+  },
+  "fused": {
+   "step_ms_median": 19.892,
+   "step_ms_first": 23.006,
+   "peak_mem_bytes": 10589578752,
+   "enqueue_instances_per_step": 679,
+   "enqueue_name_sample": [
+    "Enqueue@aclnnForeachAddScalarV2",
+    "Enqueue@aclnnSubs",
+    "Enqueue@aclnnApplyAdamWV2"
+   ]
+  }
+ }
+}

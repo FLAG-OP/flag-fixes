@@ -1,0 +1,71 @@
+{
+ "torch": "2.10.0+cpu",
+ "torch_npu": "2.10.0",
+ "device": "Ascend910_9382",
+ "float32": {
+  "stock": {
+   "losses": [
+    1027.24462890625,
+    1025.3951416015625,
+    1023.5486450195312,
+    1021.7047729492188,
+    1019.8638916015625
+   ]
+  },
+  "fused": {
+   "losses": [
+    1027.24462890625,
+    1025.3951416015625,
+    1023.5486450195312,
+    1021.704833984375,
+    1019.8638916015625
+   ]
+  },
+  "max_rel_loss_diff_stock_vs_fused": 5.973854113225564e-08,
+  "verdict": "consistent"
+ },
+ "bfloat16": {
+  "stock": {
+   "losses": [
+    1024.0,
+    1024.0,
+    1024.0,
+    1024.0,
+    1024.0
+   ]
+  },
+  "fused": {
+   "losses": [
+    1024.0,
+    1024.0,
+    1024.0,
+    1024.0,
+    1024.0
+   ]
+  },
+  "max_rel_loss_diff_stock_vs_fused": 0.0,
+  "verdict": "consistent"
+ },
+ "float16": {
+  "stock": {
+   "losses": [
+    1027.0,
+    NaN,
+    NaN,
+    NaN,
+    NaN
+   ]
+  },
+  "fused": {
+   "losses": [
+    1027.0,
+    1027.0,
+    1027.0,
+    1027.0,
+    1027.0
+   ]
+  },
+  "verdict": "stock-loss-diverged-nan (fused finite: True); trajectory comparison N/A"
+ },
+ "overall": "harness-ok"
+}

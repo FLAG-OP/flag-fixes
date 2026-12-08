@@ -1,0 +1,80 @@
+{
+ "env": {
+  "ASCEND_HOME_PATH": "/usr/local/Ascend/cann-9.0.0",
+  "ASCEND_TOOLKIT_HOME": "/usr/local/Ascend/cann-9.0.0",
+  "ASCEND_RT_VISIBLE_DEVICES": "2",
+  "GEMS_VENDOR": null,
+  "FLAGGEMS_VENDOR": null,
+  "SOC_VERSION": "ascend910_9391",
+  "TRITON_CACHE_DIR": null,
+  "TORCH_NPU_DEVICE_CAPABILITY": null
+ },
+ "torch": "2.10.0+cpu",
+ "torch_npu": "2.10.0",
+ "triton_flagtree": "3.5.1",
+ "flag_gems_version": "5.3.5",
+ "flag_gems_path": "/root/FlagGems/src/flag_gems/__init__.py",
+ "flag_gems_tree_commit": "c107b318c80a1b3d667795c92370b0f4ca334ec1",
+ "flag_gems_tree_dirty": false,
+ "npu_available": true,
+ "device_count": 1,
+ "device_name": "Ascend910_9382",
+ "device_properties": {
+  "name": "Ascend910_9382",
+  "total_memory": 65787658240
+ },
+ "npu_smi_board": "\tNPU ID                         : 0\n\tProduct Name                   : IT22HMDA_2_S\n\tModel                          : NA\n\tManufacturer                   : Huawei\n\tSerial Number                  : 10255B485124\n\tSoftware Version               : 26.1.1\n\tFirmware Version               : 9.0.0.9.220\n\tCompatibility                  : OK\n\tBoard ID                       : 0x71\n\tMain Board ID                  : 0x14\n\tPCB ID                         : B\n\tBOM ID                         : 2\n\tPCIe Bus Info                  : 0000:9D:00.0\n\tSlot ID                        : 0\n\tClass ID                       : N",
+ "interfaces": {
+  "torch.npu.synchronize": true,
+  "torch.npu.Event(enable_timing=True).elapsed_time": 75.9674,
+  "torch.npu.{reset_peak,max}_memory_allocated": true,
+  "torch.profiler ProfilerActivity.NPU": false,
+  "torch_npu.profiler (msprof chrome trace)": true,
+  "note": "torch.profiler with ProfilerActivity.CUDA captures NO device events for npu tensors on this stack (pre-flight verified); hit evidence uses torch_npu.profiler chrome traces via scripts/npuprof.py"
+ },
+ "vendor": "ascend",
+ "ascend_backend_descriptor": {
+  "vendor_name": "ascend",
+  "device_name": "npu",
+  "dispatch_key": "PrivateUse1",
+  "fp64_enabled": false
+ },
+ "native_gelu_finite": true,
+ "native_gelu_kernels": [
+  "Enqueue@aclnnGelu"
+ ],
+ "native_gelu_device_kernels": [
+  "Computing",
+  "Free",
+  "aclnnGelu_Gelu_Gelu"
+ ],
+ "gems_gelu_finite": true,
+ "gems_gelu_kernels": [
+  "Enqueue@gelu_none_kernel_rank_1"
+ ],
+ "gems_gelu_device_kernels": [
+  "Computing",
+  "Free",
+  "gelu_none_kernel_rank_1"
+ ],
+ "registered_ops_count_full_enable": 1012,
+ "gelu_family_registered": [
+  "gelu",
+  "gelu_",
+  "gelu_backward"
+ ],
+ "adamw_registered": [
+  "_fused_adam",
+  "_fused_adam_"
+ ],
+ "selective_gelu_kernels": [
+  "Enqueue@gelu_none_kernel_rank_1"
+ ],
+ "selective_gelu_device_kernels": [
+  "Computing",
+  "Free",
+  "gelu_none_kernel_rank_1"
+ ],
+ "registered_ops_after_only_enable": 2,
+ "registration_skip_note": "on fresh enable(), ne_.Scalar / ne_.Tensor registration is skipped: a python kernel is already registered for PrivateUse1 (torch_npu-side). Captured via warning stream in run logs."
+}

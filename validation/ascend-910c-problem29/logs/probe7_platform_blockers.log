@@ -1,0 +1,56 @@
+{
+ "F1_sdpa_fwd_fp32_training_shape": {
+  "completed": true,
+  "rc": 0,
+  "stdout_tail": "DONE",
+  "stderr_tail": "kend/_ascend/ops/ones_like.py:36: UserWarning: Cannot create tensor with interal format while allow_internel_format=False, tensor will be created with base format. (Triggered internally at ../torch_npu/csrc/aten/common/TensorFactories.cpp:340.)\n  out = torch.empty_like(x, device=device, dtype=dtype)"
+ },
+ "F1_control_sdpa_bf16_inference_shape": {
+  "completed": true,
+  "rc": 0,
+  "stdout_tail": "DONE torch.Size([8, 16, 512, 64])",
+  "stderr_tail": "istered from python overriding ne_.Scalar's behavior for PrivateUse1 dispatch key and aten namespace.\nWARNING:root:Skipped registering operator: This is not allowed since there's already a kernel registered from python overriding ne_.Tensor's behavior for PrivateUse1 dispatch key and aten namespace."
+ },
+ "F2_matmul_bwd_fp32": {
+  "completed": true,
+  "rc": 0,
+  "stdout_tail": "DONE torch.Size([256, 512])",
+  "stderr_tail": "kend/_ascend/ops/ones_like.py:36: UserWarning: Cannot create tensor with interal format while allow_internel_format=False, tensor will be created with base format. (Triggered internally at ../torch_npu/csrc/aten/common/TensorFactories.cpp:340.)\n  out = torch.empty_like(x, device=device, dtype=dtype)"
+ },
+ "F2_control_matmul_fwd_fp32": {
+  "completed": true,
+  "rc": 0,
+  "stdout_tail": "DONE torch.Size([8, 128, 512])",
+  "stderr_tail": "istered from python overriding ne_.Scalar's behavior for PrivateUse1 dispatch key and aten namespace.\nWARNING:root:Skipped registering operator: This is not allowed since there's already a kernel registered from python overriding ne_.Tensor's behavior for PrivateUse1 dispatch key and aten namespace."
+ },
+ "F3_gelu_tanh_bf16_bwd": {
+  "completed": true,
+  "rc": 0,
+  "stdout_tail": "DONE",
+  "stderr_tail": "rc/flag_gems/utils/pointwise_dynamic.py:1536: UserWarning: Cannot create tensor with interal format while allow_internel_format=False, tensor will be created with base format. (Triggered internally at ../torch_npu/csrc/aten/common/TensorFactories.cpp:340.)\n  torch.empty_like(tensors[0], dtype=dtype)"
+ },
+ "F3_control_gelu_none_fp16_fwd": {
+  "completed": true,
+  "rc": 0,
+  "stdout_tail": "DONE torch.Size([2048, 1280])",
+  "stderr_tail": "rc/flag_gems/utils/pointwise_dynamic.py:1536: UserWarning: Cannot create tensor with interal format while allow_internel_format=False, tensor will be created with base format. (Triggered internally at ../torch_npu/csrc/aten/common/TensorFactories.cpp:340.)\n  torch.empty_like(tensors[0], dtype=dtype)"
+ },
+ "F4_chunk_bwd_fp32": {
+  "completed": false,
+  "rc": 1,
+  "stdout_tail": "[ERROR] 2026-12-08-19:36:04 (PID:3370298, Device:0, RankID:-1) ERR99999 UNKNOWN applicaiton exception",
+  "stderr_tail": "_engine_run_backward\n    return Variable._execution_engine.run_backward(  # Calls into the C++ engine to run the backward pass\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nNotImplementedError: the derivative for 'chunk' is not implemented."
+ },
+ "F4_control_chunk_native": {
+  "completed": true,
+  "rc": 0,
+  "stdout_tail": "DONE",
+  "stderr_tail": "rch/autograd/__init__.py:230: UserWarning: Cannot create tensor with interal format while allow_internel_format=False, tensor will be created with base format. (Triggered internally at ../torch_npu/csrc/aten/common/TensorFactories.cpp:340.)\n  torch.ones_like(out, memory_format=torch.preserve_format)"
+ },
+ "conclusion": {
+  "policy": "single isolated trigger per case, no retries (issue #4 device-anomaly rule); any TIMEOUT registers a platform blocker pending isolated re-verification",
+  "note": "controls isolate the subject path (training shape / backward / dtype tail)"
+ }
+}
+HANGS: []
+FAILS: ['F4_chunk_bwd_fp32', 'conclusion']
