@@ -107,6 +107,33 @@ try:
     rc, out = run_check(fix)
     cases.append(("29 samples -> failure with sample-count message",
                   rc != 0 and "samples, need 30" in out, out[-400:]))
+
+    # 4. build_report MUST refuse a missing performance rep (the review's exact
+    #    reproduction: previously a 2-process archive still produced a formal table)
+    build = os.path.join(HERE, "build_report.py")
+
+    def clear_generated_tables(fix):
+        for name in ("report_tables.md", "report_summary.json"):
+            path = os.path.join(fix, "results", name)
+            if os.path.exists(path):
+                os.unlink(path)
+
+    shutil.rmtree(fix)
+    fix = make_fixture(tmp)
+    clear_generated_tables(fix)
+    p = subprocess.run([sys.executable, build], cwd=fix, capture_output=True, text=True, timeout=300)
+    tables = os.path.join(fix, "results", "report_tables.md")
+    cases.append(("build_report on pristine archive produces tables",
+                  p.returncode == 0 and os.path.exists(tables), (p.stdout + p.stderr)[-300:]))
+
+    shutil.rmtree(fix)
+    fix = make_fixture(tmp)
+    clear_generated_tables(fix)
+    remove_rep(fix)
+    p = subprocess.run([sys.executable, build], cwd=fix, capture_output=True, text=True, timeout=300)
+    cases.append(("build_report missing perf rep -> exit 2 and NO tables",
+                  p.returncode == 2 and not os.path.exists(os.path.join(fix, "results", "report_tables.md")),
+                  (p.stdout + p.stderr)[-300:]))
 finally:
     shutil.rmtree(tmp, ignore_errors=True)
 
