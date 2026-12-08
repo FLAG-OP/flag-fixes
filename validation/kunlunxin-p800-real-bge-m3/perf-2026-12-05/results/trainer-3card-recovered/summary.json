@@ -46,6 +46,19 @@
    "rc": 0
   },
   {
+   "name": "native_fix_236_early",
+   "mode": "native",
+   "cards": "2,3,6",
+   "fix": true,
+   "cache": "warm",
+   "s": 102.0,
+   "train": 0.755804,
+   "val": 1.27206,
+   "test": 1.276933,
+   "rc": 0,
+   "note": "early workaround run; included in native 8/8, excluded from the 6-run median"
+  },
+  {
    "name": "native_fix_236_r1",
    "mode": "native",
    "cards": "2,3,6",
@@ -301,7 +314,8 @@
   },
   "warm_note": "FlagGems GELU/FAST compile per padded length; the first cold run pays ~510-520 s of compilation, the same cache rerun is ~100 s. The 600/256 window is 15 optimizer steps / 1800 samples total.",
   "combo_vs_native_time_pct": 2.0,
-  "combo_vs_native_throughput_pct": -2.0
+  "combo_vs_native_throughput_pct": -2.0,
+  "native_median_basis": "6 warm fix runs: 2/3/6 r1-r3 + 6/3/2 r1-r3; 8/8 also includes the 104.1 s no-workaround baseline and the 102.0 s early workaround run"
  },
  "allgather": {
   "3card_236": {

@@ -375,6 +375,9 @@ loss/param/grad 摘要逐项相同，噪声底为 0。
 | combo | 6/3/2 | 3 | 100.8 / 100.9 / 99.5 | 0.755687 / 1.272967 / 1.277146 等 | 3/3 通过 |
 | combo（cold） | 2/3/6 | 1 | 618.1 | 0.755400 / 1.271616 / 1.277140 | 首次 shape JIT；同 cache warm 105.0 s |
 
+native 合计 8/8 通过：上表 6 次 + 早期 104.1 s（无 workaround 基线）和
+102.0 s（workaround）；median 取两个映射各 3 次 warm fix（6 次）。
+
 - 热态吞吐：native 6 次 median **98.8 s**（1800 samples / 98.8 s ≈
   **18.22 samples/s**）；combo 6/3/2 三次 median **100.8 s**（≈ **17.86
   samples/s**，时间 +2.0% / 吞吐 -2.0%）。差异在轮间波动内，combo 热态与
