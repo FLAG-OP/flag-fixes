@@ -293,6 +293,32 @@
    }
   ]
  },
- "finding": "seq 7629 is the same _ALLGATHER_BASE 4,204,892 -> 12,614,676 on all three ranks (async_op=False). rank0/rank1 enter at t=1796733745.726/.712 and complete; rank2 enters at t=1796733745.729 and has no matching done record; rank0/1 proceed to seq 7630-7633 and rank2 does not. The first divergence is therefore a completed-vs-stuck collective on rank2, not a different tensor or call order.",
- "note": "The trace wrapper logs the public dist.all_gather_into_tensor / reduce_scatter_tensor calls, the path FSDP2 actually uses on this torch build."
+ "finding": "All three ranks entered and returned from seq 7629 (4,204,892 -> 12,614,676, async_op=False). rank2 enter/done = 1796733745.729036/.729282 (~247 us). The first observable difference is after that return: rank0/1 entered seq 7630-7633, while rank2 has no next collective enter in the trace window. The Python done time is the call return, not device completion; the device-side first error/completion is still to be located with module/parameter/stream/event instrumentation.",
+ "note": "The trace wrapper logs the public dist.all_gather_into_tensor / reduce_scatter_tensor calls, the path FSDP2 actually uses on this torch build. It cannot see device-side completion; a shorter targeted trace from seq 7629 return to the next collective is needed to separate compute, wait and late-reported device error.",
+ "seq7629": {
+  "op": "dist.all_gather_into_tensor / _ALLGATHER_BASE",
+  "numel_in": 4204892,
+  "numel_out": 12614676,
+  "async_op": false,
+  "rank0": {
+   "enter": 1796733745.726201,
+   "done": 1796733745.726453,
+   "duration_ms": 0.252
+  },
+  "rank1": {
+   "enter": 1796733745.712707,
+   "done": 1796733745.712938,
+   "duration_ms": 0.232
+  },
+  "rank2": {
+   "enter": 1796733745.729036,
+   "done": 1796733745.729282,
+   "duration_ms": 0.247
+  },
+  "next": {
+   "rank0": "seq 7630 enter 1796733745.738796; seq 7633 at 1796733745.751829",
+   "rank1": "seq 7630 enter 1796733745.739129; seq 7633 at 1796733745.751731",
+   "rank2": "no next dist.all_gather_into_tensor enter in the trace window after seq 7629 return"
+  }
+ }
 }

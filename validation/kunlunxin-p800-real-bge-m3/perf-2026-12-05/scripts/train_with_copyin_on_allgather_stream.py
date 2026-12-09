@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Diagnostic: put FSDP2 copy-in on the all-gather side stream.
 
-The failing trace showed the all-gather itself stuck on rank 2.  FSDP2 copies
+The failing trace showed rank 2 returning from the all-gather but not
+entering the next collective.  FSDP2 copies
 the sharded inputs on ``all_gather_copy_in_stream`` and then makes
 ``all_gather_stream`` wait for it before the collective.  If that cross-stream
 event is unreliable on XCCL, running copy-in on the all-gather stream removes

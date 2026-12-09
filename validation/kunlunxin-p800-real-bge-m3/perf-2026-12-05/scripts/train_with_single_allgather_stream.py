@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Diagnostic: serialize only FSDP2 all-gather, keep reduce-scatter overlap.
 
-The failing trace showed only the all-gather path (rank 2 stuck in
-``_allgather_base``); reduce-scatter was not implicated.  This variant replaces
+The failing trace showed only the all-gather path (rank 2 returned from
+``_allgather_base`` but did not enter the next collective); reduce-scatter
+was not implicated.  This variant replaces
 the copy-in/all-gather streams with the current stream but leaves the
 reduce-scatter stream alone, to quantify the cost of the narrower fix.
 """

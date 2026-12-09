@@ -1,5 +1,5 @@
 {
- "status": "PASS: final combo 5/5 with phase sync on 6/3/2; native 10/10; diagnostic FAST/GELU keep one transient platform event each",
+ "status": "PASS: final combo 5/5 with no_grad-restored phase sync on 6/3/2; native 10/10 (all logs archived); diagnostic FAST/GELU keep rare platform events",
  "date": "2026-12-08",
  "platform": "Kunlunxin P800 OAM, XCCL PCIe fallback (no XPULINK ring), torch 2.9 vendor build",
  "cards": {
@@ -30,23 +30,32 @@
   "phase_sync_reason": "combo without phase sync failed once in validation after step 15 (CUDA error: no error); with the phase-boundary sync, 5/5 complete runs passed"
  },
  "first_divergence": {
-  "run": "combo 600/256, cards 2/3/6, step 8, before kill",
+  "run": "combo 600/256, cards 2/3/6, step 8, trace window before kill",
   "trace": "results/trainer-3card-recovered/first_divergence.json",
-  "finding": "seq 7629: rank0/rank1 enter and complete _ALLGATHER_BASE 4,204,892 -> 12,614,676; rank2 enters at t=...729 but never returns; rank0/1 proceed to seq 7630. Same op, same size, same async_op=False."
+  "seq7629": {
+   "numel_in": 4204892,
+   "numel_out": 12614676,
+   "async_op": false,
+   "rank0": {
+    "enter": 1796733745.726201,
+    "done": 1796733745.726453,
+    "duration_ms": 0.252
+   },
+   "rank1": {
+    "enter": 1796733745.712707,
+    "done": 1796733745.712938,
+    "duration_ms": 0.232
+   },
+   "rank2": {
+    "enter": 1796733745.729036,
+    "done": 1796733745.729282,
+    "duration_ms": 0.247
+   }
+  },
+  "finding": "All three ranks entered and returned from seq 7629. The first observable difference is after that return: rank0/1 entered seq 7630-7633, while rank2 has no next collective enter in the trace window. Python done is call return, not device completion; device-side first error still to be localized.",
+  "note": "A targeted trace from seq 7629 return to the next collective with module/parameter/stream/event is still needed."
  },
  "runs": [
-  {
-   "name": "native_no_fix_236",
-   "mode": "native",
-   "cards": "2,3,6",
-   "fix": false,
-   "cache": "warm",
-   "s": 104.1,
-   "train": 0.755804,
-   "val": 1.27206,
-   "test": 1.276933,
-   "rc": 0
-  },
   {
    "name": "native_fix_236_early",
    "mode": "native",
@@ -58,7 +67,151 @@
    "val": 1.27206,
    "test": 1.276933,
    "rc": 0,
-   "note": "early workaround run; included in native 10/10, excluded from the 8-run median"
+   "log": "logs/trainer-3card-recovered/native_236_600_fix_early_102p0.log",
+   "note": "early workaround run; part of the 10 primary native runs"
+  },
+  {
+   "name": "native_nograd_sync_off_632",
+   "mode": "native",
+   "cards": "6,3,2",
+   "fix": true,
+   "cache": "warm",
+   "s": 102.1,
+   "train": 0.755804,
+   "val": 1.27206,
+   "test": 1.276933,
+   "rc": 0,
+   "phase_sync": false,
+   "log": "logs/trainer-3card-recovered/nograd_native_632_sync0.log",
+   "ab_only": true,
+   "note": "phase-sync A/B run; not part of the 10 primary native runs"
+  },
+  {
+   "name": "native_nograd_sync_on_632",
+   "mode": "native",
+   "cards": "6,3,2",
+   "fix": true,
+   "cache": "warm",
+   "s": 101.0,
+   "train": 0.755804,
+   "val": 1.27206,
+   "test": 1.276933,
+   "rc": 0,
+   "phase_sync": true,
+   "log": "logs/trainer-3card-recovered/nograd_native_632_sync1.log",
+   "ab_only": true,
+   "note": "phase-sync A/B run; not part of the 10 primary native runs"
+  },
+  {
+   "name": "combo_nograd_phase_sync_632_r1",
+   "mode": "combo",
+   "cards": "6,3,2",
+   "fix": true,
+   "cache": "warm",
+   "s": 100.6,
+   "train": 0.755687,
+   "val": 1.272967,
+   "test": 1.277146,
+   "rc": 0,
+   "phase_sync": true,
+   "log": "logs/trainer-3card-recovered/nograd_combo_632_sync1_r1.log"
+  },
+  {
+   "name": "combo_nograd_phase_sync_632_r2",
+   "mode": "combo",
+   "cards": "6,3,2",
+   "fix": true,
+   "cache": "warm",
+   "s": 102.8,
+   "train": 0.756021,
+   "val": 1.273029,
+   "test": 1.27764,
+   "rc": 0,
+   "phase_sync": true,
+   "log": "logs/trainer-3card-recovered/nograd_combo_632_sync1_r2.log"
+  },
+  {
+   "name": "combo_nograd_phase_sync_632_r3",
+   "mode": "combo",
+   "cards": "6,3,2",
+   "fix": true,
+   "cache": "warm",
+   "s": 103.1,
+   "train": 0.756021,
+   "val": 1.273029,
+   "test": 1.27764,
+   "rc": 0,
+   "phase_sync": true,
+   "log": "logs/trainer-3card-recovered/nograd_combo_632_sync1_r3.log"
+  },
+  {
+   "name": "combo_nograd_phase_sync_632_r4",
+   "mode": "combo",
+   "cards": "6,3,2",
+   "fix": true,
+   "cache": "warm",
+   "s": 103.4,
+   "train": 0.755183,
+   "val": 1.271214,
+   "test": 1.276914,
+   "rc": 0,
+   "phase_sync": true,
+   "log": "logs/trainer-3card-recovered/nograd_combo_632_sync1_r4.log"
+  },
+  {
+   "name": "combo_nograd_phase_sync_632_r5",
+   "mode": "combo",
+   "cards": "6,3,2",
+   "fix": true,
+   "cache": "warm",
+   "s": 105.1,
+   "train": 0.755687,
+   "val": 1.272967,
+   "test": 1.277146,
+   "rc": 0,
+   "phase_sync": true,
+   "log": "logs/trainer-3card-recovered/nograd_combo_632_sync1_r5.log"
+  },
+  {
+   "name": "combo_nograd_sync_off_632_r1",
+   "mode": "combo",
+   "cards": "6,3,2",
+   "fix": true,
+   "cache": "warm",
+   "s": 102.0,
+   "train": 0.755687,
+   "val": 1.272967,
+   "test": 1.277146,
+   "rc": 0,
+   "phase_sync": false,
+   "log": "logs/trainer-3card-recovered/nograd_combo_632_sync0_r1.log"
+  },
+  {
+   "name": "combo_nograd_sync_off_632_r2",
+   "mode": "combo",
+   "cards": "6,3,2",
+   "fix": true,
+   "cache": "warm",
+   "s": 104.8,
+   "train": 0.755697,
+   "val": 1.271724,
+   "test": 1.275917,
+   "rc": 0,
+   "phase_sync": false,
+   "log": "logs/trainer-3card-recovered/nograd_combo_632_sync0_r2.log"
+  },
+  {
+   "name": "native_no_fix_236",
+   "mode": "native",
+   "cards": "2,3,6",
+   "fix": false,
+   "cache": "warm",
+   "s": 104.1,
+   "train": 0.755804,
+   "val": 1.27206,
+   "test": 1.276933,
+   "rc": 0,
+   "log": "logs/trainer-3card-recovered/native_236_600_nofix.log"
   },
   {
    "name": "native_fix_236_r1",
@@ -70,7 +223,8 @@
    "train": 0.755804,
    "val": 1.27206,
    "test": 1.276933,
-   "rc": 0
+   "rc": 0,
+   "log": "logs/trainer-3card-recovered/native_236_600_fix_r1.log"
   },
   {
    "name": "native_fix_236_r2",
@@ -82,7 +236,8 @@
    "train": 0.755804,
    "val": 1.27206,
    "test": 1.276933,
-   "rc": 0
+   "rc": 0,
+   "log": "logs/trainer-3card-recovered/native_236_600_fix_r2.log"
   },
   {
    "name": "native_fix_236_r3",
@@ -94,7 +249,8 @@
    "train": 0.755804,
    "val": 1.27206,
    "test": 1.276933,
-   "rc": 0
+   "rc": 0,
+   "log": "logs/trainer-3card-recovered/native_236_600_fix_r3.log"
   },
   {
    "name": "native_fix_632_r1",
@@ -106,7 +262,8 @@
    "train": 0.755804,
    "val": 1.27206,
    "test": 1.276933,
-   "rc": 0
+   "rc": 0,
+   "log": "logs/trainer-3card-recovered/native_632_600_r1.log"
   },
   {
    "name": "native_fix_632_r2",
@@ -118,7 +275,8 @@
    "train": 0.755804,
    "val": 1.27206,
    "test": 1.276933,
-   "rc": 0
+   "rc": 0,
+   "log": "logs/trainer-3card-recovered/native_632_600_r2.log"
   },
   {
    "name": "native_fix_632_r3",
@@ -130,7 +288,8 @@
    "train": 0.755804,
    "val": 1.27206,
    "test": 1.276933,
-   "rc": 0
+   "rc": 0,
+   "log": "logs/trainer-3card-recovered/native_632_600_r3.log"
   },
   {
    "name": "gelu_fix_236",
@@ -310,7 +469,8 @@
    "train": 0.755804,
    "val": 1.27206,
    "test": 1.276933,
-   "rc": 0
+   "rc": 0,
+   "log": "logs/trainer-3card-recovered/native_632_600_r4_99p9.log"
   },
   {
    "name": "native_fix_632_r5",
@@ -322,7 +482,8 @@
    "train": 0.755804,
    "val": 1.27206,
    "test": 1.276933,
-   "rc": 0
+   "rc": 0,
+   "log": "logs/trainer-3card-recovered/native_632_600_r5_102p2.log"
   },
   {
    "name": "combo_phase_sync_632_r1",
@@ -335,7 +496,9 @@
    "val": 1.272576,
    "test": 1.276006,
    "rc": 0,
-   "phase_sync": true
+   "phase_sync": true,
+   "pre_nograd_fix": true,
+   "note": "pre-fix bug evidence: eval ran with grad enabled; do not use for performance"
   },
   {
    "name": "combo_phase_sync_632_r2",
@@ -348,7 +511,9 @@
    "val": 1.272098,
    "test": 1.277464,
    "rc": 0,
-   "phase_sync": true
+   "phase_sync": true,
+   "pre_nograd_fix": true,
+   "note": "pre-fix bug evidence: eval ran with grad enabled; do not use for performance"
   },
   {
    "name": "combo_phase_sync_632_r3",
@@ -361,7 +526,9 @@
    "val": 1.273029,
    "test": 1.27764,
    "rc": 0,
-   "phase_sync": true
+   "phase_sync": true,
+   "pre_nograd_fix": true,
+   "note": "pre-fix bug evidence: eval ran with grad enabled; do not use for performance"
   },
   {
    "name": "combo_phase_sync_632_r4",
@@ -374,7 +541,9 @@
    "val": 1.272255,
    "test": 1.275982,
    "rc": 0,
-   "phase_sync": true
+   "phase_sync": true,
+   "pre_nograd_fix": true,
+   "note": "pre-fix bug evidence: eval ran with grad enabled; do not use for performance"
   },
   {
    "name": "combo_phase_sync_632_r5",
@@ -387,14 +556,30 @@
    "val": 1.271822,
    "test": 1.277304,
    "rc": 0,
-   "phase_sync": true
+   "phase_sync": true,
+   "pre_nograd_fix": true,
+   "note": "pre-fix bug evidence: eval ran with grad enabled; do not use for performance"
+  },
+  {
+   "name": "combo_nograd_sync_off_632_r3",
+   "mode": "combo",
+   "cards": "6,3,2",
+   "fix": true,
+   "cache": "warm",
+   "s": 102.5,
+   "train": 0.755697,
+   "val": 1.271724,
+   "test": 1.275917,
+   "rc": 0,
+   "phase_sync": false,
+   "log": "logs/trainer-3card-recovered/nograd_combo_632_sync0_r3.log"
   }
  ],
  "performance": {
-  "native_median_s": 99.35,
+  "native_median_s": 99.4,
   "native_min_s": 96.9,
   "native_max_s": 102.2,
-  "native_samples_per_s": 18.12,
+  "native_samples_per_s": 18.11,
   "combo_632_median_s": 100.8,
   "combo_632_samples_per_s": 17.86,
   "fast_median_s": 101.6,
@@ -406,14 +591,58 @@
   "warm_note": "FlagGems GELU/FAST compile per padded length; the first cold run pays ~510-520 s of compilation, the same cache rerun is ~100 s. The 600/256 window is 15 optimizer steps / 1800 samples total.",
   "combo_vs_native_time_pct": 2.0,
   "combo_vs_native_throughput_pct": -2.0,
-  "native_median_basis": "8 warm fix runs: 2/3/6 r1-r3 + 6/3/2 r1-r5; 10/10 also includes the 104.1 s no-workaround baseline and the 102.0 s early workaround run",
-  "final_combo_phase_sync_median_s": 108.5,
-  "final_combo_phase_sync_min_s": 105.2,
-  "final_combo_phase_sync_max_s": 137.3,
-  "final_combo_phase_sync_samples_per_s": 16.59,
-  "final_vs_native_time_pct": 9.2,
-  "final_vs_native_throughput_pct": -8.4,
-  "final_combo_basis": "5 phase-sync runs on 6/3/2; first run 137.3 s is an outlier (cold allocator/JIT), steady-state 105.2-109.1 s; without phase sync 8/9, one validation-boundary failure"
+  "native_median_basis": "9 workaround runs: 102.0 early + 2/3/6 100.7/99.3/97.2 + 6/3/2 98.3/96.9/99.4/99.9/102.2; 10/10 also includes the 104.1 s no-workaround baseline",
+  "final_combo_phase_sync_median_s": 103.1,
+  "final_combo_phase_sync_min_s": 100.6,
+  "final_combo_phase_sync_max_s": 105.1,
+  "final_combo_phase_sync_samples_per_s": 17.46,
+  "final_vs_native_time_pct": 3.7,
+  "final_vs_native_throughput_pct": -3.6,
+  "final_combo_basis": "5 no_grad-fixed phase-sync runs on 6/3/2: 100.6/102.8/103.1/103.4/105.1; sync-off A/B 102.0/104.8; both validation/test syncs measured 0.0-0.2 ms",
+  "phase_sync_cost_ms": [
+   0.0,
+   0.2
+  ],
+  "no_grad_restored": true,
+  "no_grad_evidence": "test_evaluate_no_grad.py PASS on FlagScale and FlagScale-stock; evaluate_epoch runtime guard torch.is_grad_enabled()==False",
+  "same_mapping_native_3run_median_s": 98.3,
+  "same_mapping_combo_3run_median_s": 100.8,
+  "same_mapping_combo_vs_native_time_pct": 2.5,
+  "same_mapping_combo_vs_native_throughput_pct": -2.5,
+  "throughput_scope": "1800 / whole-job elapsed (train + validation + test), not training-only",
+  "combo_632_basis": "3 runs 6/3/2 without phase sync, no_grad correct: 100.8/100.9/99.5; same-mapping native 3-run median 98.3 => +2.5% time / -2.5% throughput",
+  "phase_sync_ab": {
+   "sync_off_s": [
+    102.0,
+    104.8,
+    102.5
+   ],
+   "sync_off_median_s": 102.5,
+   "sync_on_s": [
+    100.6,
+    102.8,
+    103.1,
+    103.4,
+    105.1
+   ],
+   "sync_on_median_s": 103.1,
+   "sync_on_vs_off_pct": 0.6,
+   "validation_sync_ms": [
+    0.0,
+    0.1,
+    0.1,
+    0.2,
+    0.0
+   ],
+   "test_sync_ms": [
+    0.1,
+    0.1,
+    0.2,
+    0.1,
+    0.1
+   ],
+   "conclusion": "same mapping/cache, only phase sync toggled: off median 102.5 s, on median 103.1 s (+0.6%, within run variance); sync itself 0.0-0.2 ms"
+  }
  },
  "allgather": {
   "3card_236": {
@@ -451,9 +680,9 @@
   ],
   "not_observed": [
    "native 10/10 runs",
-   "FAST-only 2/2 runs"
+   "final combo with no_grad restored + phase sync 5/5 runs"
   ],
-  "conclusion": "The final combo with phase sync is stable in 5/5 complete runs; native is 10/10. The remaining events are transient platform/JIT failures in diagnostic FAST/GELU runs and in combo only when the train->eval boundary is not drained. Use 6/3/2 + phase sync for the final config; native remains the fallback. Vendor should still monitor KL_XID_KERNEL_EXCEPTION/SIGSEGV under repeated JIT workloads."
+  "conclusion": "Final combo with no_grad restored and phase sync is 5/5 (100.6-105.1 s, median 103.1). The sync itself costs 0.0-0.2 ms; the earlier +9.2% was caused by @torch.no_grad() landing on the helper and by run variance, and is retracted. Diagnostic FAST-only/GELU-only still show rare platform SIGSEGV/KL_XID events; native 10/10 and final combo 5/5 did not hit them."
  },
  "platform_ask": "Final config: 6/3/2 + event off + single-stream + phase sync. Vendor should monitor the intermittent KL_XID_KERNEL_EXCEPTION/SIGSEGV on repeated FAST/GELU JIT runs; it is not reproducible in the final combo with phase sync (5/5) and does not affect native (10/10).",
  "artifacts": {
@@ -462,5 +691,14 @@
   "scripts": "scripts/ (train_with_single_comm_stream.py, train_with_collective_trace.py, train_with_pg_timeout.py, probe_allgather_3rank.py, run_trainer_entry.sh, run_trainer_3card_fallback.sh, test_switch_probe_failure.sh)",
   "patch": "scripts/fsdp2_single_comm_stream.patch"
  },
- "conclusion": "3-card final acceptance PASS on 6/3/2 with the three workarounds: native 10/10, final combo 5/5, full train/val/test each run. Final combo is ~9.2% slower than native (phase-sync stability cost), so the performance recommendation remains single-card all_fixed (-12.9% time / +11.8% throughput). Diagnostic FAST-only/GELU-only show rare platform SIGSEGV/KL_XID events; documented, vendor monitoring recommended."
+ "conclusion": "3-card final acceptance PASS on 6/3/2: native 10/10, final combo 5/5 after restoring no_grad and adding phase sync. Whole-job median 103.1 s vs native 99.4 s (+3.7% time / -3.6% throughput); same-mapping 3-run no-sync is 98.3 vs 100.8 (+2.5%), so no 3-card speedup. Phase sync is 0.0-0.2 ms; the earlier +9.2% is retracted. Single-card all_fixed remains -12.9%/+11.8%.",
+ "native_run_count": {
+  "primary_complete": 10,
+  "primary_detail": "1 no-workaround 104.1 + 9 workaround (102.0 early, 2/3/6 100.7/99.3/97.2, 6/3/2 98.3/96.9/99.4/99.9/102.2)",
+  "phase_sync_ab": "2 additional native A/B runs 101.0/102.1, excluded from the primary median"
+ },
+ "same_input_compare": "results/trainer-3card-recovered/same_input_compare.json",
+ "failure_localization": "results/trainer-3card-recovered/failure_localization.json",
+ "no_grad_evidence": "logs/trainer-3card-recovered/test_evaluate_no_grad.log (both trees PASS); evaluate_epoch runtime guard",
+ "installer_evidence": "logs/trainer-3card-recovered/installer_{empty,fresh,fresh_again,applied,replay}.log"
 }

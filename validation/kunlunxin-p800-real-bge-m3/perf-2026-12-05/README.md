@@ -20,11 +20,11 @@
 
 > **Status**: `draft / deployable=false / hardware_status=unverified`。单卡 final 配置有
 > 稳定的原始入口收益。**3 卡：native 10/10；最终 combo（6/3/2 + phase sync）5/5
-> 完整 train/val/test；诊断 FAST-only/GELU-only 各有 1 次间歇平台
-> SIGSEGV/KL_XID，已在最终 combo 的 phase sync 下消除。** 恢复依赖
-> `XPU_EVENT_KL3_ENABLE=0` + FSDP2 单 stream 补丁 + phase sync；最终 combo 比
-> native 慢约 9.2%（稳定性代价）。严格 kernel 数值判据仍 FAIL。Issue #9 待复审
-> 确认后结项。
+> 完整 train/val/test；诊断 FAST-only/GELU-only 有少量间歇平台
+> SIGSEGV/KL_XID，最终 combo 5/5 未复现。** 恢复依赖
+> `XPU_EVENT_KL3_ENABLE=0` + FSDP2 单 stream 补丁 + phase sync；phase sync 实测
+> 0.0–0.2 ms，最终 combo 比 native 慢约 3.7%（整作业口径，含 val/test）。严格
+> kernel 数值判据仍 FAIL。Issue #9 待复审确认后结项。
 
 ## 0. Issue #9 整体验收摘要
 
@@ -43,7 +43,7 @@
 | B GELU | 性能 PASS；严格数值 FAIL | 原始入口 -12.0%；fixed GELU backward 232 ms vs native 483 ms；stock `pow` +135% |
 | C cast/transpose | 已测量、未融合 | 255.6→266.4 ms/step，约占 device 14%；本 PR 未改 kernel |
 | D GEMM | 小收益；严格数值 FAIL | FAST 1/1 device -68.4 ms；原始入口 gemm-only -0.7%；quality-v1 PASS |
-| E 组合/多卡 | 单卡 PASS；3 卡 **PASS（final 5/5）** | 单卡 all -12.9%；3 卡 native 10/10；最终 combo 5/5，108.5 s vs native 99.35 s（+9.2%） |
+| E 组合/多卡 | 单卡 PASS；3 卡 **PASS（final 5/5）** | 单卡 all -12.9%；3 卡 native 10/10；最终 combo 5/5，103.1 s vs native 99.4 s（+3.7%） |
 
 **剩余阻断/协调**：严格 kernel 数值修复归 vendor/FlagGems；3 卡 final 已由
 event + single-stream + phase sync 稳定 5/5，诊断 FAST-only/GELU-only 的间歇
@@ -325,8 +325,9 @@ loss/param/grad 摘要逐项相同，噪声底为 0。
 - 实际可用卡：3/4/5/6；卡 0/1/2/7 仍故障（health 探针见 #16）。PCIe fallback
   `no XPULINK ring found` 是当前通信上限；若 XPULINK 正常，需要重新测通信重叠。
 - 回退：单卡 native 厂商 kernel 路径始终可跑（3 次）；3 卡 native 在 §4.4 的
-  workaround 下 8/8 通过（96.9–104.1 s），可作为当前 trainer 回退；关闭 workaround
-  时仍在首步 `_ALLGATHER_BASE` 超时。fixed GELU/FAST 不可用时回退 FAST-only/native
+  workaround 下 10/10 通过（96.9–104.1 s；其中 9 次 workaround 为
+  96.9–102.2 s），可作为当前 trainer 回退；关闭 workaround 时仍在首步
+  `_ALLGATHER_BASE` 超时。fixed GELU/FAST 不可用时回退 FAST-only/native
   不影响功能；严格 kernel 数值修复仍归 vendor/FlagGems。
 
 ### 4.4 2026-12-08/09 三卡恢复与最终验收（PASS，带平台事件记录）
@@ -339,10 +340,13 @@ loss/param/grad 摘要逐项相同，噪声底为 0。
   optimizer step 通过。
 - 逐 rank trace（`dist.all_gather_into_tensor` / `reduce_scatter_tensor`，见
   `results/trainer-3card-recovered/first_divergence.json`）：combo step 8，
-  seq 7629 三个 rank 都进入同一 `_ALLGATHER_BASE` 4,204,892→12,614,676
-  （`async_op=False`）；rank0/1 完成并继续 seq 7630–7633，rank2（卡 6）进入后
-  没有 done 记录。第一处分歧是**同一 collective 在 rank2 不返回**，不是张量、
-  dtype 或调用顺序不同。
+  seq 7629 三个 rank 都进入并返回同一 `_ALLGATHER_BASE`
+  4,204,892→12,614,676（`async_op=False`）。rank2 的 enter/done 为
+  `1796733745.729036` / `1796733745.729282`（约 247 µs）；rank0/1 继续进入
+  seq 7630–7633，rank2 在 7629 返回后没有下一次 collective enter。**首个可观察
+  差异是 7629 返回之后**：rank0/1 继续、rank2 停在返回点；`done` 只是 Python
+  调用返回，设备侧完成/首错仍需用模块、参数、stream、event 的短窗口 trace 定位。
+  不是张量、dtype 或调用顺序不同。
 - 3 卡 2/3/6 同尺寸 raw all-gather 全部 `output_ok=True`：4,204,892
   0.54–0.64 s，6,298,112 0.001–0.002 s，88,483,842 0.010 s
   （`logs/trainer-3card-recovered/allgather_236_3card.log`）。2 卡 3/6 的
@@ -359,8 +363,8 @@ loss/param/grad 摘要逐项相同，噪声底为 0。
 3. `FLAGSCALE_FSDP2_PHASE_SYNC=1`：在 validation/test 前
    `torch.cuda.synchronize(device)`，drain 训练尾部 collective。没有它，combo
    6/3/2 在 9 次里出现 1 次 **train→validation 边界** `CUDA error: no error`；
-   加上后 5/5 完整通过。代价是训练尾部等待计入 wall（steady-state
-   105.2–109.1 s，首个 137.3 s 为冷分配器/JIT 离群值）。
+   修正后 5/5 完整通过；两次 sync 实测 0.0–0.2 ms，不再有可测开销。
+   修正前的 105.2–137.3 s 是 no_grad 误装 + 轮间波动，仅作 bug 证据。
 
 代码补丁：`scripts/fsdp2_single_comm_stream.patch`；phase sync 在
 `train_retrieval.py` 中以 env 门控，默认关闭，可整体回退。
@@ -371,24 +375,42 @@ loss/param/grad 摘要逐项相同，噪声底为 0。
 |---|---|---|---|---|
 | native（无 workaround） | 2/3/6 | 1 | 104.1 | 0.755804 / 1.272060 / 1.276933 |
 | native | 2/3/6 | 3 | 100.7 / 99.3 / 97.2 | 三次均相同 |
+| native（早期 fix） | 2/3/6 | 1 | 102.0 | 0.755804 / 1.272060 / 1.276933 |
 | native | 6/3/2 | 5 | 98.3 / 96.9 / 99.4 / 99.9 / 102.2 | 五次均相同 |
 | GELU-only | 2/3/6 | 2 | 100.5（warm）/ 614.7（cold） | 0.755718 / 1.271538 / 1.277172 |
 | GELU-only | 6/3/2 | 4 通过 + 1 失败 | 100.8–102.3 | 失败在 step 10，rank1 `CUDA error: no error`；随后 4 次通过 |
 | FAST-only | 2/3/6 | 1 | 102.2 | 0.755770 / 1.271259 / 1.277140 |
 | FAST-only（tune1/tune0） | 6/3/2 | 4 通过 + 2 SIGSEGV | 99.8–101.0 | 两次 SIGSEGV 分别在 step 3/4，属平台 transient |
-| combo（无 phase sync） | 6/3/2 | 8 通过 + 1 失败 | 99.5–103.5 | 失败在 validation after step 15 |
-| combo（无 phase sync，tune0） | 6/3/2 | 3 | 100.9–103.2（cold 611.1） | 3/3 |
-| **combo（最终，phase sync）** | **6/3/2** | **5** | **105.2–109.1（首个 137.3）** | **5/5，train/val/test 全部完成** |
+| combo（无 phase sync；修正后） | 6/3/2 | 3 | 102.0 / 104.8 / 102.5 | 3/3；sync 开关关闭 |
+| **combo（最终，phase sync；修正后）** | **6/3/2** | **5** | **100.6 / 102.8 / 103.1 / 103.4 / 105.1** | **5/5，train/val/test 全部完成** |
+| combo（修正前，no_grad 误装） | 6/3/2 | 5 | 105.2–137.3 | 5/5，但 eval 带梯度；仅作 bug 证据，不作性能口径 |
 
-- **稳定性**：native 10/10（含 104.1 s 无 workaround 基线和 102.0 s 早期
-  workaround）；最终 combo（phase sync）5/5；GELU-only 6/7；FAST-only 4/6
-  （诊断路径有平台 SIGSEGV）。最终 combo 的 5/5 覆盖了此前唯一的
-  train→validation 边界失败。
-- **性能**：native 8 次 warm fix median **99.35 s**（1800 samples ≈
-  **18.12 samples/s**）；最终 combo phase-sync 5 次 median **108.5 s**
-  （≈ **16.59 samples/s**，时间 +9.2% / 吞吐 -8.4%）。这 9% 是稳定性代价
-  （phase sync drain + 训练尾部等待），不是 kernel 回退；单卡 final 仍是
-  **-12.9% 时间 / +11.8% 吞吐**，性能建议保持单卡 all_fixed。
+- **稳定性**：native 10/10（9 次 workaround + 1 次 104.1 s 无 workaround；
+  9 次 workaround 为 102.0 / 100.7 / 99.3 / 97.2 / 98.3 / 96.9 / 99.4 /
+  99.9 / 102.2 s，median 99.4）；最终 combo（修正后 phase sync）5/5；
+  GELU-only 6/7；FAST-only 4/6（诊断路径有平台 SIGSEGV）。最终 combo 的 5/5
+  覆盖了此前唯一的 train→validation 边界失败。
+- **no_grad 修正**：复审指出 phase-sync 补丁把 `@torch.no_grad()` 装到了
+  helper 上；已把 helper 移到装饰器之前，`evaluate_epoch` 保留
+  `@torch.no_grad()`，并加运行时断言。CPU 测试
+  `test_evaluate_no_grad.py` 在 FlagScale/FlagScale-stock 均 PASS。修正后
+  validation 的 `torch.is_grad_enabled()` 为 false。
+- **性能（修正后 A/B）**：native 9 次 workaround median **99.4 s**
+  （1800 samples ≈ **18.11 samples/s**，含 val/test 的整作业折算）；最终
+  combo phase-sync 5 次 median **103.1 s**（≈ **17.46 samples/s**，时间
+  +3.7% / 吞吐 -3.6%）。同映射/同 cache、仅切 phase sync 的修正后 A/B：
+  sync-off 3 次 **102.0 / 104.8 / 102.5 s**（median 102.5），sync-on 5 次
+  median **103.1 s**（+0.6%，在轮间波动内）；两次同步实测 **0.0–0.2 ms**。
+  复审提到的更早一批 no-sync 是 native **98.3 s**、combo **100.8 s**
+  （+2.5% / -2.5%），方向一致：**未观察到三卡加速**。修正前的 +9.2% 主要来自
+  no_grad 误装导致的带梯度评估和轮间波动，该口径已撤回。单卡 final 仍是
+  **-12.9% / +11.8%**，性能建议保持单卡 all_fixed。
+- **phase_sync 实际命中**（`logs/trainer-3card-recovered/nograd_combo_632_sync1_r*.log`）：
+  `stage=validation enabled=true elapsed_ms=0.0`、
+  `stage=test enabled=true elapsed_ms=0.1–0.2`；关闭时记录
+  `enabled=false`。native A/B：sync off 102.1 s、sync on 101.0 s。
+  no_grad 回归测试日志 `logs/trainer-3card-recovered/test_evaluate_no_grad.log`
+  （FlagScale 与 FlagScale-stock 均 PASS）。
 - 输入 trace（native 600/256）：三个 rank 各 **60 micro-batch / 15 steps /
   每步 4 个**（`results/trainer-3card-recovered/input-trace/`）。trace wrapper
   在 validation 的 `torch.ops.fsdp.all_gather_copy_in` 报 TypeError，属 wrapper
@@ -397,10 +419,26 @@ loss/param/grad 摘要逐项相同，噪声底为 0。
   `CUDA error: no error`，dmesg 有 `KL_XID_KERNEL_EXCEPTION`；native 10/10 未
   出现，最终 combo + phase sync 5/5 未出现。判断为反复 JIT/FAST 负载下的
   平台 transient，不影响最终 combo 验收；建议 vendor 继续监控这些签名。
+- **两条失败路径的首错记录**（`results/trainer-3card-recovered/failure_localization.json`）：
+  - GELU-only 6/3/2：step 10，rank1 / 卡 3 / PCI `0000:2e:00`，本地时间
+    2026-12-08 22:43:43.398（epoch 1796741023.398），推断 PID 3183395；
+    `CUDA error: no error`。同配置随后 4/4 通过；native 5/5、FAST 4 通过
+    + 2 SIGSEGV。该时间窗已滚出 dmesg，无法绑定 `KL_XID`。
+  - combo 2/3/6：step 15 后 validation，rank0 / 卡 2 / PCI `0000:1c:00`，本地
+    时间 2026-12-08 22:15:30.424（epoch 1796739330.424），推断 PID 3177643；
+    `CUDA error: no error`。同配置 r4/r5 通过；native 3/3、FAST 1/1。该时间窗
+    也已滚出 dmesg。
+  - 两次都发生在 FlagGems GELU 启用的配置；最终 6/3/2 + no_grad + phase sync
+    5/5 未复现。精确 kernel ↔ `KL_XID` 绑定仍缺原始 dmesg 窗口，已列为 vendor
+    复现请求，不把未验证的 kernel 名称写死。
+- **同输入对照**（`results/trainer-3card-recovered/same_input_compare.json`）：
+  6/3/2 上 native vs GELU-only、seed 42、80/8，前 8 个 micro-batch 在三个
+  rank 的 texts/tokens/masks 指纹全部一致；差异只在 GELU 实现。GELU 那次的
+  eval wrapper 失败不影响训练窗口对照。
 - 结论：**3 卡最终配置 PASS**（6/3/2 + event off + single-stream + phase sync，
   5/5 完整 train/val/test；native 10/10 作为回退）。最终 combo 比 native 慢约
-  9.2%，3 卡不作为性能推荐；单卡 all_fixed 的 -12.9%/+11.8% 仍是主结果。
-  Issue #9 待复审确认后结项。
+  3.7%（整作业含 val/test；phase sync 实测 0.0–0.2 ms），3 卡不作为性能推荐；
+  单卡 all_fixed 的 -12.9%/+11.8% 仍是主结果。Issue #9 待复审确认后结项。
 
 ## 5. 结论与建议
 
@@ -411,9 +449,10 @@ loss/param/grad 摘要逐项相同，噪声底为 0。
   -12.9% 时间 / +11.8% 整窗口吞吐**（各 3 次独立运行，窗口 6–15）。原始入口是最终答复。
 3. 三卡 FSDP2 历史 step-level benchmark 基本中性（-0.4% 时间 / 约 -0.05%
    吞吐）。2026-12-09 原始入口最终验收：native 10/10，最终 combo
-   （6/3/2 + phase sync）5/5，native warm median **99.35 s / 18.12 samples/s**，
-   最终 combo median **108.5 s / 16.59 samples/s**（时间 +9.2% / 吞吐
-   -8.4%，稳定性代价）。XCCL 仍是 `no XPULINK ring found -> PCIE fallback`。
+   （6/3/2 + phase sync）5/5，native warm median **99.4 s / 18.11 samples/s**，
+   最终 combo median **103.1 s / 17.46 samples/s**（时间 +3.7% / 吞吐
+   -3.6%，含 val/test 的整作业折算；phase sync 实测 0.0–0.2 ms）。XCCL 仍是
+   `no XPULINK ring found -> PCIE fallback`。
    诊断 FAST-only/GELU-only 有少量平台 SIGSEGV/KL_XID transient；native 和
    最终 combo 未出现。3 卡最终配置记 **PASS（带平台事件记录）**，3 卡不作为
    性能推荐；单卡 all_fixed 的 -12.9%/+11.8% 仍是主结果。3 卡不宣称质量。
@@ -520,28 +559,49 @@ python3 scripts/perf_profile_step.py --label gelu_fixed --out results/profile \
 
 # 原始训练入口：native / stock selective / fixed GELU / final all 各 3 次
 bash scripts/run_trainer_entry_suite.sh
-# 3 卡 final 原始入口（2026-12-08 已恢复；必须同时带两个 workaround）
-XPU_EVENT_KL3_ENABLE=0 FLAGSCALE_FSDP2_SINGLE_COMM_STREAM=1 \
-FLAGSCALE_FSDP2_PHASE_SYNC=1 \
-CARDS=6,3,2 MAX_SAMPLES=600 EVAL_MAX_SAMPLES=256 \
+# 3 卡 workaround 补丁（先装，再启动；env 门控）
+bash scripts/apply_fsdp2_workarounds.sh /workspace/FlagScale
+bash scripts/apply_fsdp2_workarounds.sh /workspace/FlagScale-stock
+
+# 3 卡 final 原始入口：显式 NPROC/PARALLEL/CARDS，不能依赖默认值
+NPROC=3 PARALLEL=fsdp2 CARDS=6,3,2 \
+XPU_EVENT_KL3_ENABLE=0 FLAGSCALE_FSDP2_SINGLE_COMM_STREAM=1 FLAGSCALE_FSDP2_PHASE_SYNC=1 \
+MAX_SAMPLES=600 EVAL_MAX_SAMPLES=256 \
 FS_TREE=/workspace/FlagScale FG_TREE=/workspace/FlagGems-fixed/src \
 USE_FLAGGEMS_CFG=true FLAGGEMS_INCLUDE=gelu,gelu_backward GEMS_VENDOR=kunlunxin \
 FLAGSCALE_ADAMW_FUSED=auto XMLIR_MATMUL_FAST_MODE=1 XMLIR_MATMUL_FAST_TUNE=1 \
 bash scripts/run_trainer_entry.sh combo_632_fix 1
 
-# 逐 rank collective trace（combo，PG timeout 90 s，便于复现第一处分歧）
+# 逐 rank collective trace（复现首分歧用的 2/3/6 卡序，显式 NPROC/PARALLEL/CARDS）
+NPROC=3 PARALLEL=fsdp2 CARDS=2,3,6 \
 XPU_EVENT_KL3_ENABLE=0 FLAGSCALE_COLLECTIVE_TRACE_DIR=/tmp/collective-trace \
-FLAGSCALE_PG_TIMEOUT_SEC=90 TRAIN_SCRIPT=/workspace/evidence/train_with_collective_trace.py \
+FLAGSCALE_PG_TIMEOUT_SEC=90 \
+FS_TREE=/workspace/FlagScale FG_TREE=/workspace/FlagGems-fixed/src \
+USE_FLAGGEMS_CFG=true FLAGGEMS_INCLUDE=gelu,gelu_backward GEMS_VENDOR=kunlunxin \
+FLAGSCALE_ADAMW_FUSED=auto XMLIR_MATMUL_FAST_MODE=1 XMLIR_MATMUL_FAST_TUNE=1 \
+TRAIN_SCRIPT=/workspace/evidence/train_with_collective_trace.py \
 bash scripts/run_trainer_entry.sh combo_trace 1
 
-# 3 卡 workaround 补丁（当前 FlagScale/FlagScale-stock 树已应用；env 门控）
-bash scripts/apply_fsdp2_workarounds.sh  # 或手动 patch -p1 < scripts/fsdp2_{single_comm_stream,phase_sync}.patch
+# 启动输出核对：
+# trainer-entry: ... nproc=3 parallel=fsdp2 cards=6,3,2 ...
+# trainer-entry workarounds: xpu_event=0 single_stream=1 phase_sync=1 world_size=3
+# [rank-map] RANK=0/1/2 LOCAL_RANK=... CUDA_VISIBLE_DEVICES=6,3,2 ...
+
+# 实际启动输出（logs/trainer-3card-recovered/final_startup_632.log）：
+# trainer-entry: name=final_startup_632 rep=1 nproc=3 parallel=fsdp2 cards=6,3,2 ...
+# trainer-entry workarounds: xpu_event=0 single_stream=1 phase_sync=1 world_size=3
+# [rank-map] RANK=2 LOCAL_RANK=2 CUDA_VISIBLE_DEVICES=6,3,2 ...
+# [rank-map] RANK=1 LOCAL_RANK=1 CUDA_VISIBLE_DEVICES=6,3,2 ...
+# [rank-map] RANK=0 LOCAL_RANK=0 CUDA_VISIBLE_DEVICES=6,3,2 ...
 
 # 汇总：默认读 results/single 与 results/fsdp2-reset3；
 # 缺少 run/rank/step 时非零退出，不会静默复用旧文件。
 python3 scripts/perf_summarize.py --root results --out results/summary.json
 ```
 
+- 安装器验收：空源码目录 rc=2、fresh tree 两个补丁均应用、再次运行输出
+  `already applied`、已应用树输出 `already applied`；日志
+  `logs/trainer-3card-recovered/installer_{empty,fresh,fresh_again,applied}.log`。
 - 归档日志 `logs/profile_gelu_fixed.log` 的 `new kernel: registered at
   /workspace/FlagGems-fixed/src/flag_gems/__init__.py` 是实际加载 fixed 树的证据；
   `results/flaggems_import_provenance.json` 汇总了 stock/fixed 的 `registered at`。
@@ -566,11 +626,13 @@ python3 scripts/perf_summarize.py --root results --out results/summary.json
   `input-fingerprint-{native,all_fixed}.json`、`optimizer-probe.json`；
   日志 `logs/trainer-entry/`
 - 3 卡原始入口/边界（历史）：`results/trainer-entry-3card/`、`logs/trainer-entry-3card/`
-- **3 卡恢复（2026-12-08）**：`results/trainer-3card-recovered/summary.json`、
-  `first_divergence.json`、`input-trace/`、`collective-trace/`；日志
-  `logs/trainer-3card-recovered/`（native/GELU/FAST/combo、2 卡最小用例、
-  raw all-gather、cold/warm、CPU 反例）；补丁
-  `scripts/fsdp2_single_comm_stream.patch`。
+- **3 卡恢复（2026-12-08/09）**：`results/trainer-3card-recovered/summary.json`、
+  `group_table.json`、`first_divergence.json`、`failure_localization.json`、
+  `same_input_compare.json`、`input-trace/`、`input-trace-632/`、`collective-trace/`；
+  日志 `logs/trainer-3card-recovered/`（native 10 份含 102.0/99.9/102.2、
+  GELU/FAST/combo、修正后 no_grad A/B、2 卡最小用例、raw all-gather、
+  cold/warm、CPU 反例、installer 测试）；补丁
+  `scripts/fsdp2_single_comm_stream.patch`、`scripts/fsdp2_phase_sync.patch`。
 - final all_fixed profile：`results/profile-card5/{native,all_fixed,categories}.json`
 - 质量：PR #17 的 `results/numerics-2026-12-03-quality-300step/quality_verdict.json`
   和 `round-2026-12-02/README.md` §26（本报告 §4.1/4.2 引用）

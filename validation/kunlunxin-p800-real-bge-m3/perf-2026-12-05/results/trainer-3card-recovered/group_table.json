@@ -72,14 +72,42 @@
   }
  ],
  "card_load_caveat": "SMI showed cards 4/5 at 100% util and 39-51 GiB; their 50.9/32.7 s timings are not clean device measurements. Card 2 was idle and completed 6.066 s first fwd/bwd, then passed native 10/10; it is not in the 0/1/7 faulty group.",
- "conclusion": "3-card final acceptance PASS on 6/3/2 with event off + single-stream + phase sync (5/5 full train/val/test); native 10/10 fallback. Final combo is 9.2% slower than native, so single-card all_fixed remains the performance recommendation. Issue #9 waits for reviewer confirmation.",
+ "conclusion": "3-card final acceptance PASS on 6/3/2 with event off + single-stream + phase sync (5/5 full train/val/test); native 10/10 fallback. no_grad restored; phase sync 0.0-0.2 ms; final combo 103.1 s vs native 99.4 s (+3.7% time), so no 3-card speedup. Single-card all_fixed remains -12.9%/+11.8%. Issue #9 waits for reviewer confirmation.",
  "status": "PASS: final combo 5/5 with phase sync on 6/3/2; native 10/10; diagnostic FAST/GELU transient platform events",
  "performance": {
-  "native_median_s": 99.35,
-  "final_combo_phase_sync_median_s": 108.5,
-  "final_vs_native_time_pct": 9.2,
-  "final_vs_native_throughput_pct": -8.4,
-  "single_card_all_fixed": "-12.9% time / +11.8% throughput"
+  "native_median_s": 99.4,
+  "final_combo_phase_sync_median_s": 103.1,
+  "final_vs_native_time_pct": 3.7,
+  "final_vs_native_throughput_pct": -3.6,
+  "same_mapping_no_sync": {
+   "native_s": 98.3,
+   "combo_s": 100.8,
+   "time_pct": 2.5
+  },
+  "phase_sync_cost_ms": [
+   0.0,
+   0.2
+  ],
+  "scope": "1800 / whole-job elapsed (train+val+test)",
+  "phase_sync_ab": {
+   "sync_off_s": [
+    102.0,
+    104.8,
+    102.5
+   ],
+   "sync_off_median_s": 102.5,
+   "sync_on_s": [
+    100.6,
+    102.8,
+    103.1,
+    103.4,
+    105.1
+   ],
+   "sync_on_median_s": 103.1,
+   "sync_on_vs_off_pct": 0.6,
+   "sync_cost_ms": "0.0-0.2"
+  }
  },
- "residual": "Diagnostic FAST-only SIGSEGV (2/6) and GELU-only CUDA error: no error (1/7), dmesg KL_XID_KERNEL_EXCEPTION; native 10/10 and final combo + phase sync 5/5 did not hit it. Vendor monitoring recommended."
+ "residual": "Diagnostic FAST-only/GELU-only show rare platform SIGSEGV/KL_XID events; native 10/10 and final combo 5/5 did not hit them. Vendor monitoring recommended.",
+ "failure_localization": "results/trainer-3card-recovered/failure_localization.json"
 }

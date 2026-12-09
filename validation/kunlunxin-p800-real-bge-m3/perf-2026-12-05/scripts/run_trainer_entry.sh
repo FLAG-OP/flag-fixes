@@ -61,6 +61,7 @@ unset XPU_ENABLE_PROFILER_TRACING XPU_CUPTI_ENABLE_DEVICE
 mkdir -p "$TRITON_CACHE_DIR" "$FLAGGEMS_CACHE_DIR" "$TORCH_EXTENSIONS_DIR"
 
 echo "trainer-entry: name=$NAME rep=$REP nproc=$NPROC parallel=$PARALLEL cards=$CUDA_VISIBLE_DEVICES fs=$FS fg=${FG:-none} use_flaggems=$USE_FLAGGEMS_CFG include=$FLAGGEMS_INCLUDE fused=$FLAGSCALE_ADAMW_FUSED fast=${FAST_MODE:-none}/${FAST_TUNE:-none} max_samples=$MAX_SAMPLES eval_max=$EVAL_MAX_SAMPLES"
+echo "trainer-entry workarounds: xpu_event=${XPU_EVENT_KL3_ENABLE:-unset} single_stream=${FLAGSCALE_FSDP2_SINGLE_COMM_STREAM:-0} phase_sync=${FLAGSCALE_FSDP2_PHASE_SYNC:-0} world_size=$NPROC"
 
 FS_ROOT=$FS python3 "$EV/compose_train_cfg.py" "$CFG" > "$CFG/compose.log" 2>&1
 RC=$?

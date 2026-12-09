@@ -1,0 +1,61 @@
+{
+ "date": "2026-12-08/09",
+ "note": "These two failures predate the no_grad/phase-sync fixes. Same config/cache/seed was used for the comparison runs, but no input trace was captured for the historical failing runs; exact same-input proof is limited to the config/cache/seed. The final 6/3/2 combo with no_grad restored + phase sync is 5/5 and did not reproduce them.",
+ "failures": [
+  {
+   "name": "gelu_only_632_step10",
+   "log": "logs/trainer-3card-recovered/gelu_632_600_fail.log",
+   "mapping": {
+    "rank0": 6,
+    "rank1": 3,
+    "rank2": 2
+   },
+   "first_error": {
+    "local_time": "2026-12-08 22:43:43.398 (UTC+8)",
+    "epoch": 1796741023.398,
+    "rank": 1,
+    "card": 3,
+    "pci": "0000:2e:00",
+    "pid_inferred": 3183395,
+    "step": 10,
+    "phase": "training",
+    "signature": "CUDA error: no error / c10::DistBackendError in ProcessGroupXCCL watchdog"
+   },
+   "comparison": {
+    "native_632": "5/5 pass",
+    "fast_632": "4 pass + 2 SIGSEGV (diagnostic)",
+    "gelu_632_after_failure": "4/4 pass with same cache/config",
+    "conclusion": "failure is intermittent and correlated with FlagGems GELU enabled, but not deterministic; no kernel-level binding"
+   },
+   "dmesg": "The 2026-12-08 22:43 window is no longer in the dmesg ring; only later KL_XID events are visible, so it cannot be bound to this PID. Vendor should capture the window if reproduced."
+  },
+  {
+   "name": "combo_236_after_step15",
+   "log": "logs/trainer-3card-recovered/combo_236_600_r3_fail.log",
+   "mapping": {
+    "rank0": 2,
+    "rank1": 3,
+    "rank2": 6
+   },
+   "first_error": {
+    "local_time": "2026-12-08 22:15:30.424 (UTC+8)",
+    "epoch": 1796739330.424,
+    "rank": 0,
+    "card": 2,
+    "pci": "0000:1c:00",
+    "pid_inferred": 3177643,
+    "step": 15,
+    "phase": "validation after step 15",
+    "signature": "CUDA error: no error / c10::DistBackendError in ProcessGroupXCCL watchdog"
+   },
+   "comparison": {
+    "native_236": "3/3 pass",
+    "fast_236": "1/1 pass",
+    "combo_236_after_failure": "r4/r5 pass 102.5/102.8 s with same cache/config",
+    "conclusion": "failure is intermittent at the train->validation boundary; phase sync fixed the final 6/3/2 mapping (5/5), but this 2/3/6 failure is not reproducible on demand"
+   },
+   "dmesg": "The 2026-12-08 22:15 window is no longer in the dmesg ring; cannot bind KL_XID to this PID. Vendor should capture the window if reproduced."
+  }
+ ],
+ "vendor_ask": "Reproduce GELU-only 6/3/2 or combo 2/3/6 with dmesg live; capture first error time, PID, rank/PCI and the KL_XID window. Current evidence ties the failures to FlagGems GELU-enabled configs and the train->validation boundary, but not to a specific kernel."
+}

@@ -4,7 +4,7 @@
 On this P800/XCCL build FSDP2's implicit prefetch uses separate copy-in and
 all-gather streams plus events.  A trace of a failing combo run showed rank 2
 entering the same ``_allgather_base`` (4,204,892 elements) as ranks 0/1 but
-never returning, while ranks 0/1 proceeded to the next collective.  This
+returning but not entering the next collective while ranks 0/1 proceeded.  This
 wrapper serializes FSDP2's all-gather/reduce-scatter onto the current stream so
 the collective and its input/output lifetime are ordered explicitly.
 

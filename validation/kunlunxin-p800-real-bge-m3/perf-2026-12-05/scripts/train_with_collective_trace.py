@@ -8,8 +8,8 @@ around the two all-gather entry points that FSDP2 uses on this vendor build:
 * ``torch.distributed._functional_collectives.all_gather_tensor`` (DTensor).
 
 Each record carries rank/seq/numel/dtype/enter/done time plus a compact Python
-stack, so the first rank-to-rank divergence (different tensor, order, or a
-collective that never returns) is visible without a profiler.
+stack, so the first rank-to-rank divergence (different tensor/order, or a rank
+that does not enter the next collective) is visible without a profiler.
 
 Env:
   FLAGSCALE_COLLECTIVE_TRACE_DIR   output directory (required to trace)

@@ -1,6 +1,6 @@
 --- a/flagscale/train/utils/parallel.py
 +++ b/flagscale/train/utils/parallel.py
-@@ -356,6 +356,55 @@
+@@ -356,6 +356,56 @@
              yield block
  
  
@@ -10,8 +10,9 @@
 +    On the Kunlunxin P800 runtime FSDP2's implicit prefetch copies the sharded
 +    inputs on ``all_gather_copy_in_stream`` and then makes the separate
 +    ``all_gather_stream`` wait for that copy before the collective.  Trace runs
-+    showed one rank entering the same ``_allgather_base`` as its peers but
-+    never returning, while the peers completed and moved on.  Running copy-in,
++    showed one rank returning from the same ``_allgather_base`` as its peers but
++    not entering the next collective while the peers moved on; the Python
++    trace cannot see device-side completion.  Running copy-in,
 +    all-gather and reduce-scatter on the current stream removes the
 +    cross-stream dependency; the collective and its input buffer are ordered
 +    by construction.
@@ -56,7 +57,7 @@
  def apply_fsdp2(
      model: nn.Module,
      device_type: str,
-@@ -389,6 +438,7 @@
+@@ -389,6 +439,7 @@
      # Some vendor backends expose allgather_coalesced but not the into_tensor
      # spelling FSDP2 calls; install the equivalent before sharding starts.
      install_coalesced_allgather_shim(log=log)

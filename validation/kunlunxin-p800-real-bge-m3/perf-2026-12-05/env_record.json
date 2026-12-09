@@ -162,7 +162,7 @@
   "1_original_entry": "PASS: results/trainer-entry/summary.json; native 2772.4 ms / stock_selective 6516.4 / gelu_fixed 2439.4 / all_fixed 2402.8; 3 runs; input fingerprints native==all_fixed",
   "2_hotspot": "PASS: results/profile-card5/categories.json; GELU -353.8 ms (81.2% of device delta), GEMM -68.4 ms, cast +10.8 ms",
   "3_all_fixes_stability_quality": "PASS performance (original entry -12.9% time/+11.8% throughput, window steps 6-15, 3 runs; benchmark -8.4%/+10.9%); quality-v1 9/9 PASS; strict 300-step numeric FAIL; no non-finite",
-  "4_limits": "PASS for 3-card final: native 10/10, final combo 5/5 with event off + single-stream + phase sync; diagnostic FAST/GELU have rare platform transients. Final combo +9.2% time vs native, so no 3-card speedup. Strict kernel numeric FAIL; cast/transpose/attention/layernorm not fused."
+  "4_limits": "PASS for 3-card final: native 10/10, final combo 5/5 with event off + single-stream + phase sync; no_grad restored and asserted; sync 0.0-0.2 ms; diagnostic FAST/GELU have rare platform transients. Final combo +3.7% whole-job time vs native, so no 3-card speedup. Strict kernel numeric FAIL; cast/transpose/attention/layernorm not fused."
  },
  "original_entry": {
   "entry": "flagscale.train.train_retrieval",
@@ -243,14 +243,14 @@
   "final_blocker_log": "logs/trainer-entry-3card/all_reset_3card_r1.log",
   "final_blocker_error": "XCCL WorkXCCL(SeqNum=26, OpType=_ALLGATHER_BASE) watchdog timeout 600 s",
   "fused_adamw": false,
-  "current_blocked": "results/trainer-3card-blocked/summary.json",
+  "current_blocked": null,
   "current_native_smoke": "timeout at first forward, SeqNum=18 _ALLGATHER_BASE 4,204,892/12,614,676, 600 s",
   "isolated_allgather": "4,204,892 -> 0.58-0.82 s; 88,483,842 -> 0.010 s; cards 3/4/5, bf16, XCCL PCIe",
   "historical_native": "2026-12-04: 97.7 s, train/val/test 0.755804/1.272060/1.276933",
-  "group_table": "results/trainer-3card-blocked/group_table.json",
+  "group_table": "results/trainer-3card-recovered/group_table.json",
   "card_health": "logs/card-health/",
-  "healthy_group_attempts": "3/4/5, 3/4/6 (80/600/warm/always-sync), 2/3/6 all fail at first-step all-gather; only cards 3/6 are fast (1.25 s); card2 6 s, card4 50.9 s, card5 32.7 s, card7 timeout, card0/1 faulty",
-  "current_conclusion": "3-card final acceptance PASS on 6/3/2 with event off + single-stream + phase sync (5/5); native 10/10 fallback. Final combo is 9.2% slower than native, so single-card all_fixed (-12.9%/+11.8%) remains the performance recommendation. Issue #9 waits for reviewer confirmation.",
+  "healthy_group_attempts": "2026-12-08 morning 3/4/5, 3/4/6, 2/3/6 native first-step timeouts; after the 2026-12-08/09 workarounds the recovered groups are 2/3/6 and 6/3/2. Cards 4/5 were at 100% util/39-51 GiB (shared load), card2 idle but 6.066 s first input; 0/1 faulty, 7 timeout.",
+  "current_conclusion": "3-card final acceptance PASS on 6/3/2 with event off + single-stream + phase sync (5/5); native 10/10 fallback. no_grad restored; sync 0.0-0.2 ms; final combo +3.7% whole-job time vs native, no 3-card speedup. Single-card all_fixed remains -12.9%/+11.8%.",
   "final_provenance": "final_combo_timeout.log SHA256 2b12a43... identical to 2026-12-07 all_reset_3card_r1.log; 600 samples/rank, eval64, not current 80/rank rerun",
   "status": "PASS (final combo 5/5 with phase sync, 2026-12-09)",
   "recovered_2026_12_08": {
@@ -260,14 +260,15 @@
     "FLAGSCALE_FSDP2_PHASE_SYNC=1 (train_retrieval.py phase-boundary sync)"
    ],
    "native": "10/10: 2/3/6 100.7/99.3/97.2 s; 6/3/2 98.3/96.9/99.4/99.9/102.2 s; 104.1 no-workaround and 102.0 early workaround; loss identical 0.755804/1.272060/1.276933",
-   "fast_only": "2/2 pass: 102.2 s (2/3/6), 101.0 s (6/3/2)",
-   "gelu_only": "2/3: 100.5 s pass (2/3/6), 614.7 s cold; step-10 CUDA error on 6/3/2",
-   "combo": "6/7 warm pass: 2/3/6 102.2/103.5 s + one validation failure; 6/3/2 100.8/100.9/99.5 s (3/3); cold 618.1 s",
-   "samples_per_s": "native 18.12 (median 99.35 s); final combo 16.59 (median 108.5 s), time +9.2% / throughput -8.4%",
-   "residual": "Diagnostic FAST-only SIGSEGV (2/6) and GELU-only CUDA error: no error (1/7); dmesg KL_XID_KERNEL_EXCEPTION. Native 10/10 and final combo 5/5 did not hit it; vendor monitoring recommended.",
+   "fast_only": "4/6 diagnostic: 102.2 s (2/3/6), 100.8-101.0 s (6/3/2) plus 2 SIGSEGV in the tune1/tune0 A/B (platform transient)",
+   "gelu_only": "6/7: 2/3/6 2/2 (100.5 warm, 614.7 cold); 6/3/2 4/4 after one step-10 CUDA error; 100.8-102.3 s",
+   "combo": "final no_grad-restored phase sync 5/5 on 6/3/2: 100.6/102.8/103.1/103.4/105.1 s; no-sync A/B 102.0/104.8; pre-fix 5 runs 105.2-137.3 are bug evidence only",
+   "samples_per_s": "native 18.11 (median 99.4 s, 9 workaround runs); final combo 17.46 (median 103.1 s), time +3.7% / throughput -3.6%; same-mapping no-sync 98.3 vs 100.8 (+2.5%)",
+   "residual": "Diagnostic FAST-only SIGSEGV (2/6) and GELU-only CUDA error (1/7); native 10/10 and final combo 5/5 did not hit it. Vendor monitoring recommended.",
    "artifacts": "results/trainer-3card-recovered/, logs/trainer-3card-recovered/, scripts/fsdp2_single_comm_stream.patch",
-   "final_combo": "6/3/2 + phase sync 5/5: 137.3/109.1/108.5/106.5/105.2 s; train/val/test complete"
-  }
+   "final_combo": "6/3/2 + no_grad-restored phase sync 5/5: 100.6/102.8/103.1/103.4/105.1 s; train/val/test complete; sync 0.0-0.2 ms"
+  },
+  "historical_blocked": "results/trainer-3card-blocked/summary.json (2026-12-08 morning; superseded)"
  },
  "profile": {
   "card5_same_card": {
