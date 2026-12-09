@@ -24,6 +24,7 @@ test_check_run_negative.py against mutated fixtures.
 import argparse
 import glob
 import json
+import math
 import os
 import sys
 
@@ -195,26 +196,47 @@ if p1:
     if p1.get("interfaces", {}).get("torch.profiler ProfilerActivity.NPU") is not False:
         err("probe1: interface inventory should record ProfilerActivity.NPU=False on this stack (re-verify if stack changed)")
 
-# ---- 5. accuracy inject self-test (expected case + reason) ----
+# ---- 5. accuracy inject self-test: a flag flip alone must NOT pass ----
+# (review round 3, item 1a: a copy of the baseline with only inject_fail=true
+# passed the old verifier; the target case now must be baseline-PASS and the
+# injected run must show a CHANGED output hash and INCREASED violations vs
+# the baseline run of the same case)
 inj = load_json(os.path.join(R, "accuracy_matrix_inject.json"))
+acc_b_for_inj = load_json(os.path.join(R, "accuracy_matrix_baseline.json"))
 if inj:
     s = inj.get("summary") or {}
     if s.get("inject_fail") is not True:
         err("accuracy inject: summary.inject_fail is not true")
     if (s.get("hard_failed") or 0) < 1:
         err("accuracy inject: no hard failures reported")
+    target = s.get("injected_case")
+    if not target:
+        err("accuracy inject: summary.injected_case missing")
+    if s.get("inject_baseline_expected") != "PASS":
+        err("accuracy inject: summary.inject_baseline_expected missing/!= PASS")
     rows = inj.get("rows") or []
-    if not rows:
-        err("accuracy inject: no rows")
+    base_rows = {r["case"]: r for r in (acc_b_for_inj or {}).get("rows", [])}
+    tgt = next((r for r in rows if r.get("case") == target), None)
+    if tgt is None:
+        err(f"accuracy inject: injected case {target!r} not found in inject rows")
     else:
-        first = rows[0]
-        if first.get("case") != "gelu_none|float32|contig|typical":
-            err(f"accuracy inject: injected case is {first.get('case')!r}, expected gelu_none|float32|contig|typical")
-        if first.get("verdict") != "FAIL":
-            err(f"accuracy inject: injected case verdict {first.get('verdict')!r} != FAIL")
-        reasons = " ".join(first.get("fail_reasons") or [])
+        if tgt.get("verdict") != "FAIL":
+            err(f"accuracy inject: injected case verdict {tgt.get('verdict')!r} != FAIL")
+        reasons = " ".join(tgt.get("fail_reasons") or [])
         if "normal_gate_violations" not in reasons:
             err(f"accuracy inject: injected case failure reason missing gate violation: {reasons!r}")
+        b = base_rows.get(target)
+        if b is None:
+            err(f"accuracy inject: injected case {target!r} not present in baseline archive")
+        else:
+            if b.get("verdict") != "PASS":
+                err(f"accuracy inject: target case is not baseline-PASS (baseline verdict {b.get('verdict')!r}); pick a stable-passing case")
+            if (b.get("normal_gate_violations") or 0) != 0:
+                err("accuracy inject: target case has baseline gate violations; cannot distinguish injection")
+            if tgt.get("gems_out_sha") == b.get("gems_out_sha"):
+                err("accuracy inject: injected output sha UNCHANGED vs baseline — corruption did not apply")
+            if (tgt.get("normal_gate_violations") or 0) <= (b.get("normal_gate_violations") or 0):
+                err("accuracy inject: gate violations did not increase vs baseline")
 
 # ---- 6. accuracy matrices: totals, same fail set, cross-tree sha equality ----
 def acc_rows(label):
@@ -238,7 +260,10 @@ for label, d in (("baseline", acc_b), ("candidate", acc_c)):
         if "fused_bwd" not in r:
             err(f"accuracy {label}: {r.get('case')} missing fused backward archive")
         if not any(k.startswith("grad_b_") for k in r):
-            err(f"accuracy {label}: {r.get('case')} missing second-input (d/db) comparison fields")
+            err(f"accuracy {label}: {r.get('case')} missing composite-path second-input (d/db) comparison fields")
+        for key in ("fused_da_verdict", "fused_db_verdict"):
+            if key not in r:
+                err(f"accuracy {label}: {r.get('case')} missing direct-path field {key} (both inputs must be differentiated in one call)")
 if acc_b and acc_c:
     sb, sc = acc_b.get("summary") or {}, acc_c.get("summary") or {}
     fails_b = {r["case"] for r in acc_b.get("rows", []) if r.get("verdict") == "FAIL"}
@@ -307,10 +332,12 @@ for label, (pat, cfg, tree) in PERF_LABELS.items():
             samples = v.get("samples_ms") or []
             if len(samples) != 30:
                 err(f"perf {os.path.basename(f)}: {op} has {len(samples)} samples, need 30")
-            if not all(isinstance(x, (int, float)) for x in samples):
-                err(f"perf {os.path.basename(f)}: {op} has non-numeric samples")
-            if "p50_ms" not in v or "p95_ms" not in v:
-                err(f"perf {os.path.basename(f)}: {op} missing p50/p95")
+            if not all(isinstance(x, (int, float)) and math.isfinite(x) and x > 0 for x in samples):
+                err(f"perf {os.path.basename(f)}: {op} has non-finite or non-positive samples (review round 3: NaN samples must be rejected)")
+            for key in ("p50_ms", "p95_ms"):
+                val = v.get(key)
+                if not isinstance(val, (int, float)) or not math.isfinite(val) or val <= 0:
+                    err(f"perf {os.path.basename(f)}: {op} {key} missing/non-finite/non-positive")
             oc = v.get("output_check") or {}
             if op.startswith("cast_to/"):
                 want = op.split("/")[1]
@@ -484,8 +511,17 @@ for name, mode, cfg in (("ddp_native", "ddp", "native"), ("ddp_gems_selective", 
     if len(ranks) != 2:
         continue
     for rank, d in ranks.items():
-        if not d:
+        # review round 3, item 1c: an empty/missing rank record must FAIL, not be skipped
+        if not isinstance(d, dict) or not d:
+            err(f"probe8 {name}: rank{rank} record is EMPTY — every rank must carry its own evidence")
             continue
+        missing_keys = [k for k in ("mode", "config", "rank", "world_size", "grads_all_finite",
+                                    "allreduce_check", "losses_per_rank", "params_all_npu") if k not in d]
+        if missing_keys:
+            err(f"probe8 {name}: rank{rank} record missing keys {missing_keys}")
+            continue
+        if d.get("rank") != rank:
+            err(f"probe8 {name}: file for rank{rank} declares rank={d.get('rank')!r}")
         if d.get("mode") != mode or d.get("config") != cfg:
             err(f"probe8 {name}: rank{rank} mode/config {d.get('mode')}/{d.get('config')} != {mode}/{cfg}")
         if d.get("grads_all_finite") is not True:

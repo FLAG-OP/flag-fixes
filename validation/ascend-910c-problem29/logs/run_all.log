@@ -122,3 +122,14 @@ run_all: FAIL
 === [check_run] python3 /tmp/opencode/flag-fixes/validation/ascend-910c-problem29/scripts/check_run.py --root . ===
 [check_run] rc=0 (expected=0) ok=1
 [phase_summary] phases=51 failures=0
+=== [accuracy_inject] env PYTHONPATH=/root/FlagGems/src python3 /tmp/opencode/flag-fixes/validation/ascend-910c-problem29/scripts/accuracy_matrix.py --out results/accuracy_matrix_inject.json --tree-label baseline --inject-fail ===
+[accuracy_inject] rc=1 (expected=1) ok=1
+=== [accuracy_baseline] env PYTHONPATH=/root/FlagGems/src python3 /tmp/opencode/flag-fixes/validation/ascend-910c-problem29/scripts/accuracy_matrix.py --out results/accuracy_matrix_baseline.json --tree-label baseline ===
+[accuracy_baseline] rc=1 (expected=1) ok=1
+=== [accuracy_candidate] env PYTHONPATH=/root/FlagGems-candidate/src python3 /tmp/opencode/flag-fixes/validation/ascend-910c-problem29/scripts/accuracy_matrix.py --out results/accuracy_matrix_candidate.json --tree-label candidate ===
+[accuracy_candidate] rc=1 (expected=1) ok=1
+=== [test_check_run_negative] python3 /tmp/opencode/flag-fixes/validation/ascend-910c-problem29/scripts/test_check_run_negative.py --root . ===
+[test_check_run_negative] rc=0 (expected=0) ok=1
+=== [check_run] python3 /tmp/opencode/flag-fixes/validation/ascend-910c-problem29/scripts/check_run.py --root . ===
+[check_run] rc=0 (expected=0) ok=1
+[phase_summary] phases=51 failures=0

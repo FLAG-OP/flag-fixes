@@ -12,6 +12,7 @@ Writes results/report_summary.json + results/report_tables.md.
 """
 import glob
 import json
+import math
 import statistics
 import sys
 from pathlib import Path
@@ -62,6 +63,12 @@ def perf_table():
             for op, v in ops.items():
                 samples = v.get("samples_ms") or []
                 require(len(samples) == 30, f"{f.name}: {op} has {len(samples)} samples, need 30")
+                require(all(isinstance(x, (int, float)) and math.isfinite(x) and x > 0 for x in samples),
+                        f"{f.name}: {op} has non-finite or non-positive samples (review round 3)")
+                for key in ("p50_ms", "p95_ms"):
+                    val = v.get(key)
+                    require(isinstance(val, (int, float)) and math.isfinite(val) and val > 0,
+                            f"{f.name}: {op} {key} missing/non-finite/non-positive")
                 per_op.setdefault(op, []).append(v)
         agg = {}
         for op, reps in per_op.items():

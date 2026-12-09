@@ -7,21 +7,24 @@
 
 执行口径与 issue #5（平头哥 ZW810E，`validation/thead-zw810e-problem29`）一致：同一生产判定 `comparator.py`、同一 126 用例精度矩阵、同一 18 项微基准（PR3 口径 12.25M 行）、同三种接入配置（native / gems_full / gems_selective），另按 issue #4 要求增加候选树对照与 2 卡分布式整步。
 
-**第二轮修订（回应审阅四项）**：①驱动/报告可靠性——`run_all.sh` 逐阶段校验预期退出码并聚合（`phase_lib.sh`），`check_run.py` 校验当次产物、3 进程 × 30 样本、注入/F-4 预期用例与失败原因、双 rank 汇总；两个回归用例（阶段异常退出 exit 23、少一轮 perf 样本）入库并有负例自测；`build_report.py` 缺轮/缺样本拒绝出表；②AdamW 重做——bf16 用小参数尺度产生**可表示更新**并逐步记录参数变化、一/二阶矩对照、逐步有限性，更正"bf16 fused 不可用"的错误结论（实测可用，误报来自旧 harness 的 CPU `randn(dtype=bf16)`）；③性能——`cast_to/float32` 闭包晚绑定 bug 修正（原实际执行 fp32→bf16→bf16）并断言输出 dtype 后全量重跑；慢项计数按归档复算为 **13/18（3.24–6.30×）**，候选树偏差如实下修（非"≤2%"）；probe5 增加**同形状设备执行时长**证据（native vs Gems 相对比较）；④精度——切片/转置**在 NPU 上构造**并在调用前记录/断言 stride（detach 保留 stride；实测 clone 会把 (2560,2) 连续化），`gelu_and_mul` 补**双输入反向对照**与直调 API 反向归档；重跑后暴露 **F-5（转置输入下 FlagGems 前向输出错乱）**，如实登记。
+**第二轮修订（回应审阅四项）**：①驱动/报告可靠性——`run_all.sh` 逐阶段校验预期退出码并聚合（`phase_lib.sh`），`check_run.py` 校验当次产物、3 进程 × 30 样本、注入/F-4 预期用例与失败原因、双 rank 汇总；两个回归用例（阶段异常退出 exit 23、少一轮 perf 样本）入库并有负例自测；`build_report.py` 缺轮/缺样本拒绝出表；②AdamW 重做——bf16 用小参数尺度产生**可表示更新**并逐步记录参数变化、一/二阶矩对照、逐步有限性，更正"bf16 fused 不可用"的错误结论（实测可用，误报来自旧 harness 的 CPU `randn(dtype=bf16)`）；③性能——`cast_to/float32` 闭包晚绑定 bug 修正（原实际执行 fp32→bf16→bf16）并断言输出 dtype 后全量重跑；慢项计数按归档复算为 **13/18（3.24–6.30×）**，候选树偏差如实下修为 **−6.59%…+1.34%（有快有慢）**（非"≤2%"）；probe5 增加**同形状设备执行时长**证据（msprof 开启的设备事件比值；无 profiler 整次调用以微基准表为准）；④精度——切片/转置**在 NPU 上构造**并在调用前记录/断言 stride（detach 保留 stride；实测 clone 会把 (2560,2) 连续化），`gelu_and_mul` 补**双输入反向对照**与直调 API 反向归档；重跑后暴露 **F-5（转置输入下 FlagGems 前向输出错乱）**，如实登记。
 
 ## 结论（第二轮口径）
 
 **平台判定：需优化 + full-enable 训练被平台阻断（F-4 chunk 反向未实现；F-5 转置输入前向错误影响使用转置视图的路径）。适用范围：FlagGems `c107b318` / 本软件栈 / 12.25M 尺寸集 / 单卡与 2 卡 / 本轮负载；不外推。**
 
 1. **平台专属检查（issue 点名，全部实测确认）**：dispatch key = `PrivateUse1`、vendor 探测 `DeviceDetector → ascend`（backend 描述符 `fp64_enabled=False`）；同步/计时/显存接口为 `torch.npu.synchronize` / `torch.npu.Event(enable_timing=True)` / `torch.npu.{reset_peak,max}_memory_allocated`，全部可用；**torch.profiler 的 `ProfilerActivity.NPU` 不存在，`ProfilerActivity.CUDA` 捕获不到任何 NPU 设备事件（预检实测）**——命中/发射证据走 `torch_npu.profiler`（msprof chrome trace，`scripts/npuprof.py`）。native 路径证据 = `Enqueue@aclnnGelu`，FlagGems 路径 = `Enqueue@gelu_none_kernel_rank_1`（enable 前后 + selective 均在案，`results/probe1_dispatch.json`）。注册机制：`enable()` 注册 1012 个 aten 算子（gelu 族、`_fused_adam(_)` 等），`ne_.Scalar/ne_.Tensor` 注册被跳过（PrivateUse1 上已有 python kernel，torch_npu 侧预注册）；`only_enable` 有效。
-2. **性能（微基准 18 项 × 3 独立进程 × 30 样本/进程，p50 取 3 进程中位）**：gems_full **13/18 慢于 native（3.24–6.30×）**——gelu 前向/前+反向（fp32/bf16）、`gelu_and_mul`（两 kernel 6.30×、fused 3.96×）、pointwise add / mul_scalar（fp32/bf16）、findmax；**5 项持平/接近**：cast_to fp32 0.98×、cast_to bf16 0.98×、mm 1.00×、sdpa 1.01×、transpose_copy 1.12×（未走 triton 或未被替换）。selective 使**全部排除项回到 native**（0.90–0.99×），被包含的 gelu 族保持 3.1–6.0×。候选树与基线 p50 偏差为 **-1.5%…-6.6%（全部方向一致偏快，含 wt 未触及的算子）**——属运行顺序/环境漂移而非代码差异（两树数值 sha 完全一致），不宣称候选树性能变化。
-3. **归因（probe5，进程隔离 + 同形状设备执行时长）**：线性拟合 **gems 截距 99.6/130.4 µs vs native 15.8/12.5 µs（gelu/add），且 gems 斜率大 1.5–3.4×**（0.0097–0.0203 vs 0.0060–0.0063 ns/元素）。**设备执行时长（msprof 同形状同 profiler 相对比较；绝对值为 profiler 抬高值，仅用比值）**：1.2M 行 gelu fp32 native `aclnnGelu` 6.1 µs/次 vs Gems `gelu_none_kernel_rank_1` 29.1 µs/次（4.75×）；12.25M 行 32.6 vs **587.2 µs/次（18.0×）**；add 1.2M 4.9 vs 18.1（3.67×）、12.25M 24.9 vs 96.3（3.87×）——**"设备 kernel 本身更慢"由同形状设备时长直接支持**（此前仅有 event 窗口斜率，已按要求补证）。host enqueue：native 8.8–11.8 µs/次 vs FlagGems 113.7–131.2 µs/次；直调与 aten 注册入口同一 kernel 集合（enqueue 差 ~8 µs，主体在 flag_gems 调用链）。
+2. **性能（微基准 18 项 × 3 独立进程 × 30 样本/进程，p50 取 3 进程中位）**：gems_full **13/18 慢于 native（3.24–6.30×）**——gelu 前向/前+反向（fp32/bf16）、`gelu_and_mul`（两 kernel 6.30×、fused 3.96×）、pointwise add / mul_scalar（fp32/bf16）、findmax；**5 项持平/接近**：cast_to fp32 0.98×、cast_to bf16 0.98×、mm 1.00×、sdpa 1.01×、transpose_copy 1.12×（未走 triton 或未被替换）。selective 使**全部排除项回到 native**（0.90–0.99×），被包含的 gelu 族保持 3.1–6.0×。候选树与基线 p50 偏差为 **−6.59%…+1.34%（有快有慢；含 wt 未触及的算子同样波动）**——运行顺序/环境噪声而非代码差异（两树数值 sha 完全一致），不宣称候选树性能变化。
+3. **归因（probe5，进程隔离 + 同形状设备执行时长）**：线性拟合 **gems 截距 99.6/130.4 µs vs native 15.8/12.5 µs（gelu/add），且 gems 斜率大 1.5–3.4×**（0.0097–0.0203 vs 0.0060–0.0063 ns/元素）。**设备执行时长（msprof 开启时的设备事件比值，同形状同 profiler 相对比较；绝对值为 profiler 抬高值，仅用比值）**：1.2M 行 gelu fp32 native `aclnnGelu` 6.1 µs/次 vs Gems `gelu_none_kernel_rank_1` 29.1 µs/次（4.75×）；12.25M 行 32.6 vs **587.2 µs/次（18.0×）**；add 1.2M 4.9 vs 18.1（3.67×）、12.25M 24.9 vs 96.3（3.87×）。**该 18.0× 是开启 msprof 时的设备事件比值；关闭 profiler 后 Gems 整次调用 p50 ≈268 µs（native ≈45 µs，5.96×）——常规调用性能以无 profiler 的微基准对比表为准**。设备时长证据支持"设备 kernel 本身更慢"的方向（此前仅有 event 窗口斜率）。host enqueue：native 8.8–11.8 µs/次 vs FlagGems 113.7–131.2 µs/次；直调与 aten 注册入口同一 kernel 集合（enqueue 差 ~8 µs，主体在 flag_gems 调用链）。
 4. **精度（126 用例，v7 逐位置判据，oracle=CPU fp64，切片/转置在 NPU 上构造并断言 stride）**：**44 PASS / 26 DIFF / 56 FAIL（硬失败 exit 1）**。56 硬失败分两类：
    - **F-5（新发现，36 例，全部 transposed 布局）**：FlagGems 前向在列主序（stride (1,N)）输入上**输出错乱**——例 [64,128] fp32：native 转置 vs 连续 0.0，Gems 转置 vs native 最大差 4.07，而输出近似为正确值的乱序（sorted multiset 差 ≤4.7e-4）；boundary 输入下 9 例 NaN 掩码不一致、9 例 Inf 符号不一致（NaN/Inf 位置被错序）；**同一输入的 d/da 梯度正确**（28/36 行 grad 门零违例，其余为 and_mul 的 d/db 受前向错乱影响）；sliced（stride (N,2)）正确；**基线与候选树同缺陷**（与 wt fix 集无关）。最小复现：`scripts/repro_gelu_transposed.py`（两树均 "reproduced": true）、`results/probe7_platform_blockers.json` 的 F5/F5_control。
    - **尾区数值差（20 例，contig/sliced × typical/large × fp32/bf16 + gelu_tanh fp16 large）**：深负尾抵消/饱和区，绝对差 ≤4.84e-06（本轮归档），oracle 条件数极差（native 同位置相对误差也达 1.0）；与首轮同类，按事先声明的逐位置判据构成 FAIL，训练影响评估移交。
    - 26 DIFF 为记录性差异（FTZ 位型 26、±0 符号 10、grad FTZ 6、grad ±0 6）。
    - 判据与自测（与 issue #5 共用 `comparator.py`）：单元自测全过、负例 22/22、`--inject-fail` 生产入口自测污染用例判 FAIL 且 exit 1（并被 `check_run` 校验"预期用例 + 失败原因"）。
-   - **`gelu_and_mul` 双输入反向**：native 与 enable-aten 路径均记录 d/da、d/db 并分别按判据对照；直调 `flag_gems.gelu_and_mul` 的反向实测**可用且填充梯度**（`fused_bwd: ok`，36/36），native 控制梯度在案。
+   - **`gelu_and_mul` 双输入反向（组合路径 + 直调路径分别归档，审阅第三轮 item 2）**：
+     - 组合路径（enable 下 `F.gelu(a)*b`）：d/da、d/db 分别按判据对照 native + fp64 oracle；
+     - **直调路径（同一 `flag_gems.gelu_and_mul(a,b)` 调用中 a、b 同时求导）**：36/36 双梯度均填充（`fused_bwd: ok`）；直调 d/da、d/db 判定分布 **6 例 PASS/PASS（contig）、12 例 DIFF/DIFF（FTZ 区位型）、18 例 FAIL/FAIL（全部 transposed）**——**F-5 同样影响直调路径在转置输入上的两个梯度**（组合路径 d/da 依赖 gelu_backward kernel 而正确、d/db 受前向错乱影响在 12 个转置用例失败；直调两梯度在转置上均失败），按审阅要求如实归档；
+     - 每行记录 `paths`（组合/直调归属）、`fused_da_*`/`fused_db_*` 判定字段与两侧梯度 sha；native 控制梯度在案。
    - **stride 证据**：每行记录 `input_stride`/`input_is_contiguous` 并与 CPU 参考断言一致（contig 连续；transposed (1,N)、sliced (N,2) 非连续）；此修正正是暴露 F-5 的前提（首轮 clone() 把切片连续化，审阅指出）。
 5. **候选树对照**：同一 CPU 生成输入（逐 case input sha256）下，候选树与基线 **126/126 输出 sha256 一致、126/126 梯度 sha256 一致**（F-5 错乱在树间也是确定性的）——wt fix 集在本平台对 gelu 族数值零影响；其价值是旧编译栈鲁棒性。
 6. **AdamW（native 栈；vendor 白名单不变）**：重做 harness——参数 N(0,0.02)（bf16 ulp(0.02)≈7.6e-5 ≪ lr 1e-3，更新可表示）、batch-8 sum loss（梯度 O(1)，避开 fp16 反向 FTZ）。**fp32 与 bf16：stock vs fused 在声明容差内一致**（fp32 losses rel ≤2e-6、参数步长差 ≤7.4e-6、矩尺度相对差 ≤1.3e-5；bf16 losses rel ≤6.6e-3、矩 ≤8.4e-3；逐 step 参数变化与一/二阶矩对照在 `results/adamw_check.json`）。**fp16：stock 路径第 1 步更新达 inf→NaN（两套 harness 尺度均复现）为平台实现发现**；fused 保持有限并记录轨迹（对比 N/A，如实归档）。**更正首轮错误**："bf16 fused 不可用"系旧 harness 的 CPU `randn(dtype=bf16)` 误报，实测 fused bf16 可用（直接 3/3 验证 + 本轮 5 步轨迹）。性能（336 张量 BGE-M3 口径）：stock 49.3 ms/步（413 次发射，foreach 链）vs fused 19.8 ms/步（679 次发射，`aclnnApplyAdamWV2`）= **2.5×**（单次探针，不改 vendor 护栏）。
@@ -53,7 +56,7 @@
 | sdpa_fwd/bf16 | 0.1201 | 0.1218 | 1.01 | 0.1218 | 1.01 | 0.1222 |
 | transpose_copy/fp32 | 0.0530 | 0.0596 | 1.12 | 0.0528 | 1.00 | 0.0604 |
 
-口径：`cast_to/*` 为跨 dtype 往返（fp32→bf16→fp32 / bf16→fp32→bf16，输出 dtype 断言，修正了首轮晚绑定 bug——首轮 `cast_to/float32` 实际执行为 fp32→bf16→bf16）；`gelu_fwd_bwd_none` = 前向+反向合计；`gelu_and_mul` 形状 (4096,1280)、mm `[4096,1280]@[1280,2048]ᵀ`、sdpa `[8,16,512,64]` bf16 推理；warmup 5（排除 JIT/首编译），30 次 npu-Event 同步计时；首调用冷启动单独记录（`cold_first_call_ms`）。native 进程从不 import flag_gems。候选树 p50 系统性偏快 1.5–6.6%（方向一致、含未改动算子）→ 环境/顺序漂移，不归因于代码。
+口径：`cast_to/*` 为跨 dtype 往返（fp32→bf16→fp32 / bf16→fp32→bf16，输出 dtype 断言，修正了首轮晚绑定 bug——首轮 `cast_to/float32` 实际执行为 fp32→bf16→bf16）；`gelu_fwd_bwd_none` = 前向+反向合计；`gelu_and_mul` 形状 (4096,1280)、mm `[4096,1280]@[1280,2048]ᵀ`、sdpa `[8,16,512,64]` bf16 推理；warmup 5（排除 JIT/首编译），30 次 npu-Event 同步计时；首调用冷启动单独记录（`cold_first_call_ms`）。native 进程从不 import flag_gems。候选树 p50 相对基线 −6.59%…+1.34%（有快有慢、含未改动算子）→ 环境/顺序噪声，不归因于代码。
 
 ## 归因证据（probe5，进程隔离）
 
@@ -68,7 +71,7 @@
 |---|---|---|---:|---:|---:|
 | 1.2M fp32 | gelu | `aclnnGelu_Gelu_Gelu` 6.1 | `gelu_none_kernel_rank_1` 29.1 | 4.75× |
 | 1.2M fp32 | add | `aclnnAdd_AddAiCore_Add` 4.9 | `add_func_kernel_rank_1` 18.1 | 3.67× |
-| 12.25M fp32 | gelu | `aclnnGelu_Gelu_Gelu` 32.6 | `gelu_none_kernel_rank_1` 587.2 | **18.0×** |
+| 12.25M fp32 | gelu | `aclnnGelu_Gelu_Gelu` 32.6 | `gelu_none_kernel_rank_1` 587.2 | **18.0×（msprof 开启；无 profiler 整次调用 0.268 vs 0.045 ms = 5.96×）** |
 | 12.25M fp32 | add | `aclnnAdd_AddAiCore_Add` 24.9 | `add_func_kernel_rank_1` 96.3 | 3.87× |
 
 host enqueue：native 8.8–11.8 µs/次 vs FlagGems 113.7–131.2 µs/次（gelu/add，1.2M/12.25M）。直调 vs aten 注册入口同一 kernel 集合、enqueue 差 ~8 µs。**结论**：910C 上除调用提交固定成本（~8–10× native 截距）外，**triton kernel 的设备执行效率本身显著更低且随形状放大**（12.25M gelu 设备时长 18×）；与 ZW810E（斜率与 native 相同、纯固定成本）不同。各环节（python/libentry/triton-launch）贡献未再细分，不作为最终根因；profiler 抬高绝对值，仅用同 profiler 下的 native/Gems 比值。

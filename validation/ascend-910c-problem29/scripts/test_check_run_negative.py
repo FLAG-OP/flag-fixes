@@ -68,6 +68,29 @@ def remove_rep(fix, name="perf_native_r3.json"):
     os.unlink(os.path.join(fix, "results", name))
 
 
+def fake_inject_summary(fix):
+    """The review's exact false-pass: baseline copied as the inject archive with
+    only summary.inject_fail flipped to true."""
+    base = json.load(open(os.path.join(fix, "results", "accuracy_matrix_baseline.json")))
+    base["summary"]["inject_fail"] = True
+    with open(os.path.join(fix, "results", "accuracy_matrix_inject.json"), "w") as f:
+        json.dump(base, f, indent=1)
+
+
+def nan_samples(fix):
+    path = os.path.join(fix, "results", "perf_native_r3.json")
+    d = json.load(open(path))
+    n = len(d["results"]["cast_to/float32"]["samples_ms"])
+    d["results"]["cast_to/float32"]["samples_ms"] = [float("nan")] * n
+    with open(path, "w") as f:
+        json.dump(d, f, indent=1)
+
+
+def empty_rank(fix):
+    with open(os.path.join(fix, "results", "probe8_fsdp2_native.rank1.json"), "w") as f:
+        json.dump({}, f)
+
+
 def truncate_samples(fix):
     path = os.path.join(fix, "results", "perf_gems_full_baseline_r1.json")
     d = json.load(open(path))
@@ -132,6 +155,37 @@ try:
     remove_rep(fix)
     p = subprocess.run([sys.executable, build], cwd=fix, capture_output=True, text=True, timeout=300)
     cases.append(("build_report missing perf rep -> exit 2 and NO tables",
+                  p.returncode == 2 and not os.path.exists(os.path.join(fix, "results", "report_tables.md")),
+                  (p.stdout + p.stderr)[-300:]))
+
+    # 6-9. review round 3: three archive-forgery false-pass cases + build_report NaN
+    shutil.rmtree(fix)
+    fix = make_fixture(tmp)
+    fake_inject_summary(fix)
+    rc, out = run_check(fix)
+    cases.append(("fake inject (flag flip only) -> rejected, names accuracy inject",
+                  rc != 0 and "accuracy inject" in out, out[-400:]))
+
+    shutil.rmtree(fix)
+    fix = make_fixture(tmp)
+    nan_samples(fix)
+    rc, out = run_check(fix)
+    cases.append(("NaN samples -> rejected, names cast_to/float32",
+                  rc != 0 and "non-finite or non-positive samples" in out and "cast_to/float32" in out, out[-400:]))
+
+    shutil.rmtree(fix)
+    fix = make_fixture(tmp)
+    empty_rank(fix)
+    rc, out = run_check(fix)
+    cases.append(("empty rank1 record -> rejected, names rank1",
+                  rc != 0 and "rank1" in out and "EMPTY" in out, out[-400:]))
+
+    shutil.rmtree(fix)
+    fix = make_fixture(tmp)
+    clear_generated_tables(fix)
+    nan_samples(fix)
+    p = subprocess.run([sys.executable, build], cwd=fix, capture_output=True, text=True, timeout=300)
+    cases.append(("build_report NaN samples -> exit 2 and NO tables",
                   p.returncode == 2 and not os.path.exists(os.path.join(fix, "results", "report_tables.md")),
                   (p.stdout + p.stderr)[-300:]))
 finally:

@@ -146,6 +146,10 @@ def oracle_grad(x_cpu, op, b_cpu=None):
 
 
 CASES = []
+# injection selftest target: a case that PASSES on the baseline archive
+# (gate violations 0) so the corrupted failure is unambiguous and can be
+# distinguished from the naturally-failing cases by check_run (review round 3).
+INJECT_CASE = "gelu_none|float32|contig|small"
 
 
 def build_cases():
@@ -256,25 +260,32 @@ def main():
                 yf = flag_gems.gelu_and_mul(a, b)
                 torch.npu.synchronize()
                 rec["out"] = yf.detach().cpu().clone()
-                # backward attempt on the DIRECT fused API — archive outcome + native control.
-                # Measured on this stack: backward runs WITHOUT raising and WITHOUT
-                # populating input grads (the fused API returns a detached tensor) =
-                # silent no-autograd; the aten path below is the autograd-aware call.
+                # backward on the DIRECT fused API with BOTH inputs participating in
+                # the SAME call (review round 3, item 2): d/da and d/db are taken
+                # from one flag_gems.gelu_and_mul(ad, bd) graph and compared below
+                # against the pre-enable native grads and the fp64 oracle.
                 try:
                     ad = a.detach().requires_grad_(True)
-                    yf2 = flag_gems.gelu_and_mul(ad, b)
+                    bd = b.detach().requires_grad_(True)
+                    yf2 = flag_gems.gelu_and_mul(ad, bd)
                     yf2_requires_grad = bool(yf2.requires_grad)
                     yf2.sum().backward()
                     torch.npu.synchronize()
-                    if ad.grad is not None:
+                    ga = ad.grad.detach().cpu().clone() if ad.grad is not None else None
+                    gb = bd.grad.detach().cpu().clone() if bd.grad is not None else None
+                    rec["fused_grad_a"] = ga
+                    rec["fused_grad_b"] = gb
+                    if ga is not None:
+                        rec["fused_grad_a_sha"] = sha256_tensor(ga)
+                    if gb is not None:
+                        rec["fused_grad_b_sha"] = sha256_tensor(gb)
+                    if ga is not None and gb is not None:
                         rec["fused_bwd"] = "ok"
-                        rec["fused_bwd_grad_sha"] = sha256_tensor(ad.grad.detach().cpu())
                     else:
-                        rec["fused_bwd"] = "silent-no-grad"
+                        rec["fused_bwd"] = "partial"
                         rec["fused_bwd_note"] = (
-                            f"backward on the direct fused API returned without error and without "
-                            f"populating input grads (y.requires_grad={yf2_requires_grad}); "
-                            "native control grads and aten-path grads are recorded per input"
+                            f"direct-call grads populated: d/da={ga is not None} d/db={gb is not None} "
+                            f"(y.requires_grad={yf2_requires_grad})"
                         )
                 except Exception as be:
                     rec["fused_bwd"] = "error"
@@ -295,7 +306,7 @@ def main():
                 torch.npu.synchronize()
                 rec["out"] = y.detach().cpu().clone()
                 rec["grad"] = xv.grad.detach().cpu().clone()
-            if args.inject_fail and name == CASES[0][0]:
+            if args.inject_fail and name == INJECT_CASE:
                 rec["out"] = rec["out"] * 2  # deterministic corruption -> must FAIL
             rec["out_sha"] = sha256_tensor(rec["out"])
             if rec.get("grad") is not None:
@@ -342,7 +353,38 @@ def main():
                         continue
                     row["grad_b_" + k] = v
                 row["gems_grad_b_sha"] = gm.get("grad_b_sha")
-                row["verdict"] = verdict_worst(ev["verdict"], ev_b["verdict"])
+                verdicts = [ev["verdict"], ev_b["verdict"]]
+                row["paths"] = {
+                    "output_and_composite_grads": "F.gelu(a)*b under enable (composite)",
+                    "direct_grads": "flag_gems.gelu_and_mul(a,b) backward, both inputs in one call",
+                }
+                row["fused_grad_a_sha"] = gm.get("fused_grad_a_sha")
+                row["fused_grad_b_sha"] = gm.get("fused_grad_b_sha")
+                # direct-path d/da
+                if gm.get("fused_grad_a") is not None or n.get("grad") is not None:
+                    ev_da = C.compare_case(n["out"], gm["out"], n.get("grad"), gm.get("fused_grad_a"),
+                                           oracles[name]["out"], oracles[name].get("grad"), dtype)
+                    for k, v in ev_da.items():
+                        if k == "verdict":
+                            continue
+                        row["fused_da_" + k] = v
+                    row["fused_da_verdict"] = ev_da["verdict"]
+                    verdicts.append(ev_da["verdict"])
+                else:
+                    row["fused_da_verdict"] = "N/A"
+                # direct-path d/db
+                if gm.get("fused_grad_b") is not None or n.get("grad_b") is not None:
+                    ev_db = C.compare_case(n["out"], gm["out"], n.get("grad_b"), gm.get("fused_grad_b"),
+                                           oracles[name]["out"], oracles[name].get("grad_b"), dtype)
+                    for k, v in ev_db.items():
+                        if k == "verdict":
+                            continue
+                        row["fused_db_" + k] = v
+                    row["fused_db_verdict"] = ev_db["verdict"]
+                    verdicts.append(ev_db["verdict"])
+                else:
+                    row["fused_db_verdict"] = "N/A"
+                row["verdict"] = verdict_worst(*verdicts)
             row["ftz_definition"] = "oracle(|y|) < dtype min normal; raw-bit comparison"
             row["oracle_device"] = "cpu-fp64"
         except Exception as e:
@@ -360,6 +402,8 @@ def main():
                "tree": args.tree_label,
                "note": "hard_failed excludes DIFF; exit code is 1 iff hard_failed > 0",
                "inject_fail": bool(args.inject_fail),
+               "injected_case": INJECT_CASE if args.inject_fail else None,
+               "inject_baseline_expected": "PASS",
                "fused_bwd_error_cases": fused_bwd_errors}
     with open(args.out, "w") as f:
         json.dump({"summary": summary, "rows": rows}, f, indent=1)
