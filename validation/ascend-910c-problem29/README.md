@@ -23,7 +23,7 @@
    - 判据与自测（与 issue #5 共用 `comparator.py`）：单元自测全过、负例 22/22、`--inject-fail` 生产入口自测污染用例判 FAIL 且 exit 1（并被 `check_run` 校验"预期用例 + 失败原因"）。
    - **`gelu_and_mul` 双输入反向（组合路径 + 直调路径分别归档，审阅第三轮 item 2）**：
      - 组合路径（enable 下 `F.gelu(a)*b`）：d/da、d/db 分别按判据对照 native + fp64 oracle；
-     - **直调路径（同一 `flag_gems.gelu_and_mul(a,b)` 调用中 a、b 同时求导）**：36/36 双梯度均填充（`fused_bwd: ok`）；直调 d/da、d/db 判定分布 **6 例 PASS/PASS（contig）、12 例 DIFF/DIFF（FTZ 区位型）、18 例 FAIL/FAIL（全部 transposed）**——**F-5 同样影响直调路径在转置输入上的两个梯度**（组合路径 d/da 依赖 gelu_backward kernel 而正确、d/db 受前向错乱影响在 12 个转置用例失败；直调两梯度在转置上均失败），按审阅要求如实归档；
+     - **直调路径（同一 `flag_gems.gelu_and_mul(a,b)` 调用中 a、b 同时求导）**：36/36 双梯度均填充（`fused_bwd: ok`）。**梯度门槛单独判定（第四轮审阅修正：此前 `fused_*_verdict` 为前向+梯度联合判定，前向错位泄漏进梯度栏）**：直调 **d/da 21 PASS / 10 DIFF / 5 FAIL**（转置 12 例 7/3/2）、**d/db 18 PASS / 9 DIFF / 9 FAIL**（转置 12 例 6/3/3）——FAIL 为尾区精度类，**非错序**；**F-5 对直调路径同样是仅前向**：12 对同值 contig/transposed 输入的直调梯度 sha **逐对相同（12/12）**而前向输出 sha **逐对不同（12/12）**；每行 `out_verdict`/`composite_*`/`fused_*` 判定分离入库；
      - 每行记录 `paths`（组合/直调归属）、`fused_da_*`/`fused_db_*` 判定字段与两侧梯度 sha；native 控制梯度在案。
    - **stride 证据**：每行记录 `input_stride`/`input_is_contiguous` 并与 CPU 参考断言一致（contig 连续；transposed (1,N)、sliced (N,2) 非连续）；此修正正是暴露 F-5 的前提（首轮 clone() 把切片连续化，审阅指出）。
 5. **候选树对照**：同一 CPU 生成输入（逐 case input sha256）下，候选树与基线 **126/126 输出 sha256 一致、126/126 梯度 sha256 一致**（F-5 错乱在树间也是确定性的）——wt fix 集在本平台对 gelu 族数值零影响；其价值是旧编译栈鲁棒性。
@@ -84,7 +84,7 @@ host enqueue：native 8.8–11.8 µs/次 vs FlagGems 113.7–131.2 µs/次（gel
 | DIFF | 26 | FTZ 区位型差（26）、±0 符号差（10）、grad FTZ（6）/grad ±0（6）——记录性接受 |
 | FAIL | 56 | 36 例 transposed 布局前向错乱（**F-5**）+ 20 例深负尾/饱和区精度差（绝对值 ≤4.84e-06）；**进程 exit 1** |
 
-候选树 vs 基树（同输入对照）：126/126 输出 sha256 一致、126/126 梯度 sha256 一致。`gelu_and_mul` 双输入梯度分别对照（`grad_*` 与 `grad_b_*` 字段），直调 fused API 反向可用（36/36）。
+候选树 vs 基树（同输入对照）：126/126 输出 sha256 一致、126/126 梯度 sha256 一致。`gelu_and_mul` 前向/梯度判定分离（`out_verdict`、组合 `composite_da/db_verdict`、直调 `fused_da/db_verdict`）：组合路径 d/da 21/9/6（gelu_backward kernel 正确）、d/db 10/8/18（18 FAIL=转置 12 受前向错乱影响 + 尾区 6）；直调路径 d/da 21/10/5、d/db 18/9/9（梯度 sha 在 12 对同值连续/转置输入上逐对相同——F-5 仅前向，直调梯度 FAIL 属尾区精度类）。
 
 ## 覆盖与 pending
 
@@ -139,6 +139,7 @@ python3 scripts/build_report.py             # 汇总；缺轮/缺样本拒绝出
 
 - 2026-12-08 首轮：完成 issue #4 首轮目标——得出"需优化 + full-enable 训练被 F-4 阻断"的平台结论；登记 F-4；确认 ZW810E F-1/F-2 不复现；enqueue 固定成本 + 斜率差归因；候选树同输入对照；2 卡 DDP/FSDP2 通过；真实 BGE-M3 runner 缺失登记 pending。
 - 2026-12-08 第二轮首跑记录：更新后的驱动在末两阶段（`test_check_run_negative`、`check_run`）因校验器自身三处缺陷（env 版本检查要求 "ascend" 子串、F-5 控制用例缺 DONE 标记、负例 fixture 未拷贝 F-5 日志）失败，**驱动按设计 exit 1（失败聚合生效）**；修复校验器后定点重跑末六阶段（repro×2 / probe7 / test_phase_lib / 负例自测 / check_run）全部通过，`logs/run_all.log` 保留失败首跑与通过重跑的完整记录，`logs/phase_rc.jsonl` 以最新记录为准。
+- 2026-12-09 第四轮修正（回应 PR #25 复审 `679cbfee`）：直调 `fused_da/db_verdict` 由"前向+梯度联合判定"改为**梯度门槛单独判定**（前向单独 `out_verdict`；组合路径同样分离）——联合判定曾让 F-5 前向错位泄漏进梯度栏。梯度-only 复算（两树一致）：直调 d/da **21/10/5**（转置 12 例 7/3/2）、d/db **18/9/9**（转置 12 例 6/3/3）；12 对同值连续/转置输入的直调梯度 sha 逐对相同（12/12）而前向 sha 逐对不同（12/12）→ **F-5 对直调路径同样是仅前向**；行判定维持 44/26/56。`paths` 前向来源更正（前向=直调 kernel；组合梯度=F.gelu(a)*b；直调梯度=同调用双输入反向）。README/平台矩阵/#4 汇总同步。
 - 2026-12-08 第二轮（本文件，回应 PR #25 审阅）：驱动逐阶段预期退出码 + 聚合与两个回归用例；`check_run.py` 当次产物/3×30 样本/注入与 F-4 原因匹配/双 rank 汇总；`build_report.py` 缺轮拒绝出表；AdamW 重做（可表示更新、逐步参数变化与矩对照、有限性、更正 bf16 fused 误报、fp16 stock NaN 平台发现）；`cast_to` 晚绑定修复后全量重跑、慢项复算 13/18（3.24–6.30×）、候选偏差如实下修、probe5 补同形状设备执行时长（12.25M gelu 设备 18×）；精度矩阵 NPU 构造布局 + stride 断言 + 双输入反向，**暴露并登记 F-5（转置前向错乱）**，硬失败 30→56 如实归档；三平台矩阵与状态文档同步至第二轮口径。
 
 ---

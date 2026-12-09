@@ -163,6 +163,23 @@ def build_cases():
                     CASES.append((f"{op}|{dtype}|{layout}|{cls}", (op, dtype, layout, cls), shapes[cls]))
 
 
+def out_only_verdict(n_out, g_out, oracle_out, dtype):
+    """forward-only gate (grads N/A on both sides)."""
+    return C.compare_case(n_out, g_out, None, None, oracle_out, None, dtype)["verdict"]
+
+
+def grad_only_verdict(n_out, n_grad, g_grad, oracle_out, oracle_grad, dtype):
+    """gradient-only gate: forward columns neutralized by passing the SAME
+    tensor as native and gems output, so the verdict reflects only the declared
+    gradient gate (review round 4: the previous fused_*_verdict was the JOINT
+    forward+gradient verdict and the forward misorder leaked into it)."""
+    if (n_grad is None) != (g_grad is None):
+        return "FAIL"  # presence mismatch
+    if n_grad is None:
+        return "N/A"
+    return C.compare_case(n_out, n_out, n_grad, g_grad, oracle_out, oracle_grad, dtype)["verdict"]
+
+
 def verdict_worst(*vs):
     if "FAIL" in vs:
         return "FAIL"
@@ -339,6 +356,10 @@ def main():
             row.update(ev)
             row["gems_out_sha"] = gm.get("out_sha")
             row["gems_grad_sha"] = gm.get("grad_sha")
+            o_out = oracles[name]["out"]
+            row["out_verdict"] = out_only_verdict(n["out"], gm["out"], o_out, dtype)
+            row["composite_da_verdict"] = grad_only_verdict(n["out"], n.get("grad"), gm.get("grad"), o_out, oracles[name].get("grad"), dtype)
+            row["verdict"] = verdict_worst(row["out_verdict"], row["composite_da_verdict"])
             if op == "gelu_and_mul":
                 row["fused_bwd"] = gm.get("fused_bwd")
                 row["fused_bwd_error"] = gm.get("fused_bwd_error")
@@ -353,38 +374,26 @@ def main():
                         continue
                     row["grad_b_" + k] = v
                 row["gems_grad_b_sha"] = gm.get("grad_b_sha")
-                verdicts = [ev["verdict"], ev_b["verdict"]]
-                row["paths"] = {
-                    "output_and_composite_grads": "F.gelu(a)*b under enable (composite)",
-                    "direct_grads": "flag_gems.gelu_and_mul(a,b) backward, both inputs in one call",
-                }
                 row["fused_grad_a_sha"] = gm.get("fused_grad_a_sha")
                 row["fused_grad_b_sha"] = gm.get("fused_grad_b_sha")
-                # direct-path d/da
-                if gm.get("fused_grad_a") is not None or n.get("grad") is not None:
-                    ev_da = C.compare_case(n["out"], gm["out"], n.get("grad"), gm.get("fused_grad_a"),
-                                           oracles[name]["out"], oracles[name].get("grad"), dtype)
-                    for k, v in ev_da.items():
-                        if k == "verdict":
-                            continue
-                        row["fused_da_" + k] = v
-                    row["fused_da_verdict"] = ev_da["verdict"]
-                    verdicts.append(ev_da["verdict"])
-                else:
-                    row["fused_da_verdict"] = "N/A"
-                # direct-path d/db
-                if gm.get("fused_grad_b") is not None or n.get("grad_b") is not None:
-                    ev_db = C.compare_case(n["out"], gm["out"], n.get("grad_b"), gm.get("fused_grad_b"),
-                                           oracles[name]["out"], oracles[name].get("grad_b"), dtype)
-                    for k, v in ev_db.items():
-                        if k == "verdict":
-                            continue
-                        row["fused_db_" + k] = v
-                    row["fused_db_verdict"] = ev_db["verdict"]
-                    verdicts.append(ev_db["verdict"])
-                else:
-                    row["fused_db_verdict"] = "N/A"
-                row["verdict"] = verdict_worst(*verdicts)
+                # SEPARATED verdicts (review round 4): forward-only, and per-path
+                # gradient-only gates — the joint verdict let the F-5 forward
+                # misorder leak into the gradient columns.
+                o_out = oracles[name]["out"]
+                row["out_verdict"] = out_only_verdict(n["out"], gm["out"], o_out, dtype)
+                row["composite_da_verdict"] = grad_only_verdict(n["out"], n.get("grad"), gm.get("grad"), o_out, oracles[name].get("grad"), dtype)
+                row["composite_db_verdict"] = grad_only_verdict(n["out"], n.get("grad_b"), gm.get("grad_b"), o_out, oracles[name].get("grad_b"), dtype)
+                row["fused_da_verdict"] = grad_only_verdict(n["out"], n.get("grad"), gm.get("fused_grad_a"), o_out, oracles[name].get("grad"), dtype)
+                row["fused_db_verdict"] = grad_only_verdict(n["out"], n.get("grad_b"), gm.get("fused_grad_b"), o_out, oracles[name].get("grad_b"), dtype)
+                row["paths"] = {
+                    "forward_output": "flag_gems.gelu_and_mul(a,b) direct kernel",
+                    "composite_grads": "F.gelu(a)*b under enable (gelu_backward kernel + native mul)",
+                    "direct_grads": "flag_gems.gelu_and_mul(a,b) backward, both inputs in one call",
+                }
+                row["verdict"] = verdict_worst(
+                    row["out_verdict"], row["composite_da_verdict"], row["composite_db_verdict"],
+                    row["fused_da_verdict"], row["fused_db_verdict"],
+                )
             row["ftz_definition"] = "oracle(|y|) < dtype min normal; raw-bit comparison"
             row["oracle_device"] = "cpu-fp64"
         except Exception as e:
