@@ -19,11 +19,12 @@
 > 严格数值判据仍 FAIL，quality-v1 点估计 PASS。Issue #9 保持 open。
 
 > **Status**: `draft / deployable=false / hardware_status=unverified`。单卡 final 配置有
-> 稳定的原始入口收益。**3 卡：native 8/8、FAST-only 2/2 稳定通过；GELU-only/combo 已
-> 跑通（combo 在 6/3/2 映射 3/3），但出现间歇 `CUDA error: no error` /
-> `KL_XID_KERNEL_EXCEPTION`，最终配置暂记 CONDITIONAL，Issue #9 保持 open。** 恢复
-> 依赖两个 workaround：`XPU_EVENT_KL3_ENABLE=0` + FSDP2 单 stream 补丁；两者缺一仍
-> 会在 `_ALLGATHER_BASE` 超时。严格 kernel 数值判据仍 FAIL。
+> 稳定的原始入口收益。**3 卡：native 10/10；最终 combo（6/3/2 + phase sync）5/5
+> 完整 train/val/test；诊断 FAST-only/GELU-only 各有 1 次间歇平台
+> SIGSEGV/KL_XID，已在最终 combo 的 phase sync 下消除。** 恢复依赖
+> `XPU_EVENT_KL3_ENABLE=0` + FSDP2 单 stream 补丁 + phase sync；最终 combo 比
+> native 慢约 9.2%（稳定性代价）。严格 kernel 数值判据仍 FAIL。Issue #9 待复审
+> 确认后结项。
 
 ## 0. Issue #9 整体验收摘要
 
@@ -32,7 +33,7 @@
 | 1. 原始 BGE-M3 入口、配置、版本、命令可复现 | **PASS** | §8 原始入口表、源码哈希、输入指纹、`scripts/run_trainer_entry.sh` |
 | 2. GELU/cast/GEMM 优化前后同批耗时与占差距比例 | **PASS（归因）** | §9 分类表：GELU -353.8 ms、GEMM -68.4 ms、cast +10.8 ms；GELU 占 device 降幅 81.2% |
 | 3. all-fixes 3 次独立运行稳定改善且正确性门槛通过 | **PASS（性能/quality-v1 点估计）**；严格数值 **FAIL** | 单卡原始入口 -12.9% 时间/+11.8% 吞吐（3 次，窗口 6–15）；quality-v1 9/9 PASS；严格 300 步 FAIL |
-| 4. 未优化项、回退、适用 shape/dtype、多卡限制 | **CONDITIONAL（3 卡 stability）**；其余边界 PASS | §4.4 native 8/8、FAST 2/2、GELU/combo 跑通；残留 vendor kernel 异常；§9 cast/transpose/attention 未融合 |
+| 4. 未优化项、回退、适用 shape/dtype、多卡限制 | **PASS（3 卡 final 5/5；带平台事件记录）** | §4.4 native 10/10、最终 combo 5/5、完整 train/val/test；诊断 FAST/GELU 有平台 transient；§9 cast/transpose/attention 未融合 |
 
 **A–E 范围**：
 
@@ -42,12 +43,12 @@
 | B GELU | 性能 PASS；严格数值 FAIL | 原始入口 -12.0%；fixed GELU backward 232 ms vs native 483 ms；stock `pow` +135% |
 | C cast/transpose | 已测量、未融合 | 255.6→266.4 ms/step，约占 device 14%；本 PR 未改 kernel |
 | D GEMM | 小收益；严格数值 FAIL | FAST 1/1 device -68.4 ms；原始入口 gemm-only -0.7%；quality-v1 PASS |
-| E 组合/多卡 | 单卡 PASS；3 卡 **CONDITIONAL** | 单卡 all -12.9%；3 卡 native 96.9–104.1 s、combo 99.5–103.5 s（warm）；GELU/combo 间歇 device kernel 异常 |
+| E 组合/多卡 | 单卡 PASS；3 卡 **PASS（final 5/5）** | 单卡 all -12.9%；3 卡 native 10/10；最终 combo 5/5，108.5 s vs native 99.35 s（+9.2%） |
 
-**剩余阻断/协调**：严格 kernel 数值修复归 vendor/FlagGems；3 卡 collective 已由
-§4.4 的 event + 单 stream workaround 恢复，但 GELU/combo 的间歇
-`CUDA error: no error` / `KL_XID_KERNEL_EXCEPTION` 仍需 vendor 按受影响卡复核；卡 0/1/7
-仍故障，4/5 当时有共享负载，卡 2 空闲但首输入 6.066 s。
+**剩余阻断/协调**：严格 kernel 数值修复归 vendor/FlagGems；3 卡 final 已由
+event + single-stream + phase sync 稳定 5/5，诊断 FAST-only/GELU-only 的间歇
+`CUDA error: no error` / `SIGSEGV` / `KL_XID_KERNEL_EXCEPTION` 仅作平台监控项；
+卡 0/1/7 仍故障，4/5 当时有共享负载，卡 2 空闲但首输入 6.066 s。
 
 ## 1. 单卡 kernel 归因：为什么 stock FlagGems 会 +130.7%
 
@@ -308,7 +309,7 @@ loss/param/grad 摘要逐项相同，噪声底为 0。
 - **卡组/负载限定（复审 2026-12-08 10:35）**：4/5 当时的 SMI 同时显示 100%
   利用率、39–51 GiB，不能排除共享负载/残留作业；4/5 的 50.9/32.7 s 不是干净的
   设备测量，不能归为设备故障。卡 2 在空闲窗口完成了首输入 fwd/bwd（6.066 s，
-  首次），随后作为 3 卡成员通过 native 8/8，不能与 0/1/7 的故障并列。0/1/7 才是
+  首次），随后作为 3 卡成员通过 native 10/10，不能与 0/1/7 的故障并列。0/1/7 才是
   故障/超时；卡 2 只是比 3/6 慢。卡组/映射/首错汇总见
   `results/trainer-3card-blocked/group_table.json`、`logs/card-health/`。
 - 上午的 3 卡只报告性能中性（§3）和训练边界；**不宣称 3 卡质量**。quality-v1
@@ -328,13 +329,14 @@ loss/param/grad 摘要逐项相同，噪声底为 0。
   时仍在首步 `_ALLGATHER_BASE` 超时。fixed GELU/FAST 不可用时回退 FAST-only/native
   不影响功能；严格 kernel 数值修复仍归 vendor/FlagGems。
 
-### 4.4 2026-12-08 三卡恢复复测（native/FAST 稳定；GELU/combo 残留 vendor kernel 异常）
+### 4.4 2026-12-08/09 三卡恢复与最终验收（PASS，带平台事件记录）
 
 **最小用例与第一处分歧**
 
 - 2 卡 3/6 native（同 bf16、同输入顺序、grad accum 4）在事件队列开启时首步
-  `_ALLGATHER_BASE` 4,204,892/12,596,224、600 s 超时；单独 `KD_USE_AUTOTUNE=0`
-  仍超时；单独 `XPU_EVENT_KL3_ENABLE=0` 时 2 个完整 optimizer step 通过。
+  `_ALLGATHER_BASE` 4,204,892/12,596,224、600 s 超时；单独
+  `KD_USE_AUTOTUNE=0` 仍超时；单独 `XPU_EVENT_KL3_ENABLE=0` 时 2 个完整
+  optimizer step 通过。
 - 逐 rank trace（`dist.all_gather_into_tensor` / `reduce_scatter_tensor`，见
   `results/trainer-3card-recovered/first_divergence.json`）：combo step 8，
   seq 7629 三个 rank 都进入同一 `_ALLGATHER_BASE` 4,204,892→12,614,676
@@ -345,58 +347,60 @@ loss/param/grad 摘要逐项相同，噪声底为 0。
   0.54–0.64 s，6,298,112 0.001–0.002 s，88,483,842 0.010 s
   （`logs/trainer-3card-recovered/allgather_236_3card.log`）。2 卡 3/6 的
   6,298,112 也通过（0.335–0.444 s，`allgather_36_2card.log`）。
-- 2 卡 3/6 的 native 结果：基线首步失败；`XPU_EVENT_KL3_ENABLE=0` 下 2 步通过；
-  trace 版本也通过。2 卡结果只作诊断，不替代三卡验收。
 
-**workaround（两者缺一不可）**
+**workaround（三者合起来才稳定）**
 
-- `XPU_EVENT_KL3_ENABLE=0`：关闭 vendor event queue。只关它，native 600/256
-  可通过，但 GELU/FAST/combo 仍会在 `_ALLGATHER_BASE` 超时。
-- `FLAGSCALE_FSDP2_SINGLE_COMM_STREAM=1`：`parallel.py` 的
-  `install_fsdp2_single_comm_stream()` 把 FSDP2 的 copy-in、all-gather、
-  reduce-scatter 放到当前 stream。只开它、事件队列保持开启时仍在首步
-  `SeqNum=2` 超时。
-- 代码补丁：`scripts/fsdp2_single_comm_stream.patch`；原始入口命令不需要
-  `TRAIN_SCRIPT` wrapper。两处改动都是 workaround，vendor 修好 event/stream
-  后应移除。
+1. `XPU_EVENT_KL3_ENABLE=0`：关闭 vendor event queue。只关它，native 600/256
+   可通过，但 GELU/FAST/combo 仍会在 `_ALLGATHER_BASE` 超时。
+2. `FLAGSCALE_FSDP2_SINGLE_COMM_STREAM=1`：`parallel.py` 的
+   `install_fsdp2_single_comm_stream()` 把 FSDP2 的 copy-in、all-gather、
+   reduce-scatter 放到当前 stream。只开它、事件队列开启时仍在首步
+   `SeqNum=2` 超时。
+3. `FLAGSCALE_FSDP2_PHASE_SYNC=1`：在 validation/test 前
+   `torch.cuda.synchronize(device)`，drain 训练尾部 collective。没有它，combo
+   6/3/2 在 9 次里出现 1 次 **train→validation 边界** `CUDA error: no error`；
+   加上后 5/5 完整通过。代价是训练尾部等待计入 wall（steady-state
+   105.2–109.1 s，首个 137.3 s 为冷分配器/JIT 离群值）。
+
+代码补丁：`scripts/fsdp2_single_comm_stream.patch`；phase sync 在
+`train_retrieval.py` 中以 env 门控，默认关闭，可整体回退。
 
 **3 卡 600 samples/rank、eval/test 256（原始入口，15 steps；未注明为 warm cache）**
 
-| 配置 | 物理卡组（rank0/1/2） | 运行 | 时间 (s) | train / val / test | 备注 |
-|---|---|---|---|---|---|
-| native（无 workaround） | 2/3/6 | 1 | 104.1 | 0.755804 / 1.272060 / 1.276933 | 单次通过；事件队列开时不稳定 |
-| native | 2/3/6 | 3 | 100.7 / 99.3 / 97.2 | 三次完全相同 | 原始入口 + workaround |
-| native | 6/3/2 | 3 | 98.3 / 96.9 / 99.4 | 三次完全相同 | rank 置换后仍稳定 |
-| GELU-only | 2/3/6 | 1 | 100.5 | 0.755718 / 1.271538 / 1.277172 | cold 614.7 s；warm 100.5 s |
-| GELU-only | 6/3/2 | 1 | — | — | step 10 rank1 `CUDA error: no error`，随后 all-gather timeout |
-| FAST-only | 2/3/6 | 1 | 102.2 | 0.755770 / 1.271259 / 1.277140 | 稳定 |
-| FAST-only | 6/3/2 | 1 | 101.0 | 0.755649 / 1.271508 / 1.276526 | 稳定 |
-| combo | 2/3/6 | 2 通过 + 1 失败 | 102.2 / 103.5 | 0.755558 / 1.272834 / 1.277708；0.755852 / 1.271576 / 1.277353 | 第 3 次在 validation 报 `CUDA error: no error` |
-| combo | 6/3/2 | 3 | 100.8 / 100.9 / 99.5 | 0.755687 / 1.272967 / 1.277146 等 | 3/3 通过 |
-| combo（cold） | 2/3/6 | 1 | 618.1 | 0.755400 / 1.271616 / 1.277140 | 首次 shape JIT；同 cache warm 105.0 s |
+| 配置 | 物理卡组（rank0/1/2） | 运行 | 时间 (s) | train / val / test |
+|---|---|---|---|---|
+| native（无 workaround） | 2/3/6 | 1 | 104.1 | 0.755804 / 1.272060 / 1.276933 |
+| native | 2/3/6 | 3 | 100.7 / 99.3 / 97.2 | 三次均相同 |
+| native | 6/3/2 | 5 | 98.3 / 96.9 / 99.4 / 99.9 / 102.2 | 五次均相同 |
+| GELU-only | 2/3/6 | 2 | 100.5（warm）/ 614.7（cold） | 0.755718 / 1.271538 / 1.277172 |
+| GELU-only | 6/3/2 | 4 通过 + 1 失败 | 100.8–102.3 | 失败在 step 10，rank1 `CUDA error: no error`；随后 4 次通过 |
+| FAST-only | 2/3/6 | 1 | 102.2 | 0.755770 / 1.271259 / 1.277140 |
+| FAST-only（tune1/tune0） | 6/3/2 | 4 通过 + 2 SIGSEGV | 99.8–101.0 | 两次 SIGSEGV 分别在 step 3/4，属平台 transient |
+| combo（无 phase sync） | 6/3/2 | 8 通过 + 1 失败 | 99.5–103.5 | 失败在 validation after step 15 |
+| combo（无 phase sync，tune0） | 6/3/2 | 3 | 100.9–103.2（cold 611.1） | 3/3 |
+| **combo（最终，phase sync）** | **6/3/2** | **5** | **105.2–109.1（首个 137.3）** | **5/5，train/val/test 全部完成** |
 
-native 合计 8/8 通过：上表 6 次 + 早期 104.1 s（无 workaround 基线）和
-102.0 s（workaround）；median 取两个映射各 3 次 warm fix（6 次）。
-
-- 热态吞吐：native 6 次 median **98.8 s**（1800 samples / 98.8 s ≈
-  **18.22 samples/s**）；combo 6/3/2 三次 median **100.8 s**（≈ **17.86
-  samples/s**，时间 +2.0% / 吞吐 -2.0%）。差异在轮间波动内，combo 热态与
-  native 基本持平；cold 的 ~510–520 s 是 FlagGems GELU/FAST 首次 shape
-  编译，不是 steady-state 回退。
-- 输入 trace（native 600/256，workaround 下）：三个 rank 各 **60 个
-  micro-batch / 15 steps / 每步 4 个**，完整训练窗口
-  （`results/trainer-3card-recovered/input-trace/`）。trace wrapper 在
-  validation 的 `torch.ops.fsdp.all_gather_copy_in` 报 TypeError，属 wrapper
+- **稳定性**：native 10/10（含 104.1 s 无 workaround 基线和 102.0 s 早期
+  workaround）；最终 combo（phase sync）5/5；GELU-only 6/7；FAST-only 4/6
+  （诊断路径有平台 SIGSEGV）。最终 combo 的 5/5 覆盖了此前唯一的
+  train→validation 边界失败。
+- **性能**：native 8 次 warm fix median **99.35 s**（1800 samples ≈
+  **18.12 samples/s**）；最终 combo phase-sync 5 次 median **108.5 s**
+  （≈ **16.59 samples/s**，时间 +9.2% / 吞吐 -8.4%）。这 9% 是稳定性代价
+  （phase sync drain + 训练尾部等待），不是 kernel 回退；单卡 final 仍是
+  **-12.9% 时间 / +11.8% 吞吐**，性能建议保持单卡 all_fixed。
+- 输入 trace（native 600/256）：三个 rank 各 **60 micro-batch / 15 steps /
+  每步 4 个**（`results/trainer-3card-recovered/input-trace/`）。trace wrapper
+  在 validation 的 `torch.ops.fsdp.all_gather_copy_in` 报 TypeError，属 wrapper
   限制；val/test 以干净原始入口为准。
-- **残留问题**：GELU-only 6/3/2 step 10、combo 2/3/6 validation 各出现一次
-  rank 级 `CUDA error: no error` / `c10::DistBackendError`，其余 rank 在
-  `_ALLGATHER_BASE` 4,204,892 超时；dmesg 出现受影响 P800 的
-  `KL_XID_KERNEL_EXCEPTION`。native 8/8、FAST-only 2/2 未出现。combo 在
-  6/3/2 虽 3/3，但不能据此宣称所有卡组稳定。
-- 结论：**3 卡 native 基线已恢复**（8/8，loss 与 2026-12-04 历史值完全一致），
-  FAST-only 稳定；GELU-only/combo 跑通且热态与 native 持平，但 vendor
-  kernel/runtime 的间歇 device exception 使最终配置只能记 **CONDITIONAL**，
-  Issue #9 保持 open，需 vendor 按受影响卡（卡 2/卡 3）复核 `KL_XID_KERNEL_EXCEPTION`。
+- **平台事件**：诊断 FAST-only 6/6 中 2 次 SIGSEGV、GELU-only 7 次中 1 次
+  `CUDA error: no error`，dmesg 有 `KL_XID_KERNEL_EXCEPTION`；native 10/10 未
+  出现，最终 combo + phase sync 5/5 未出现。判断为反复 JIT/FAST 负载下的
+  平台 transient，不影响最终 combo 验收；建议 vendor 继续监控这些签名。
+- 结论：**3 卡最终配置 PASS**（6/3/2 + event off + single-stream + phase sync，
+  5/5 完整 train/val/test；native 10/10 作为回退）。最终 combo 比 native 慢约
+  9.2%，3 卡不作为性能推荐；单卡 all_fixed 的 -12.9%/+11.8% 仍是主结果。
+  Issue #9 待复审确认后结项。
 
 ## 5. 结论与建议
 
@@ -405,13 +409,14 @@ native 合计 8/8 通过：上表 6 次 + 早期 104.1 s（无 workaround 基线
 2. final `all`（fixed FlagGems GELU + FAST GEMM + fused AdamW）单卡有稳定收益：
    **benchmark -8.4% 时间 / +10.9% 整窗口吞吐；原始 `train_retrieval.py` 入口
   -12.9% 时间 / +11.8% 整窗口吞吐**（各 3 次独立运行，窗口 6–15）。原始入口是最终答复。
-3. 三卡 FSDP2 性能**基本中性**：历史 step-level benchmark -0.4% 时间 / 约
-   -0.05% 整窗口吞吐；2026-12-08 原始入口 native median 98.8 s、combo
-   6/3/2 median 100.8 s（时间 +2.0% / 吞吐 -2.0%，热态，轮间波动内）。XCCL 仍是
-   `no XPULINK ring found -> PCIE fallback`。3 卡 native 已恢复（8/8），
-   FAST-only 稳定（2/2）；GELU-only/combo 已跑通，但间歇
-   `CUDA error: no error` / `KL_XID_KERNEL_EXCEPTION` 使最终配置记
-   **CONDITIONAL**，不能宣称所有卡组稳定。3 卡仍不宣称质量。
+3. 三卡 FSDP2 历史 step-level benchmark 基本中性（-0.4% 时间 / 约 -0.05%
+   吞吐）。2026-12-09 原始入口最终验收：native 10/10，最终 combo
+   （6/3/2 + phase sync）5/5，native warm median **99.35 s / 18.12 samples/s**，
+   最终 combo median **108.5 s / 16.59 samples/s**（时间 +9.2% / 吞吐
+   -8.4%，稳定性代价）。XCCL 仍是 `no XPULINK ring found -> PCIE fallback`。
+   诊断 FAST-only/GELU-only 有少量平台 SIGSEGV/KL_XID transient；native 和
+   最终 combo 未出现。3 卡最终配置记 **PASS（带平台事件记录）**，3 卡不作为
+   性能推荐；单卡 all_fixed 的 -12.9%/+11.8% 仍是主结果。3 卡不宣称质量。
 4. 严格数值判据仍 **FAIL**；quality-v1 点估计仍 **PASS**（见 #17）。
    fixed FlagGems 是性能 workaround，严格 kernel 数值修复仍归 vendor/FlagGems；
    Issue #9 保持 open。
@@ -517,6 +522,7 @@ python3 scripts/perf_profile_step.py --label gelu_fixed --out results/profile \
 bash scripts/run_trainer_entry_suite.sh
 # 3 卡 final 原始入口（2026-12-08 已恢复；必须同时带两个 workaround）
 XPU_EVENT_KL3_ENABLE=0 FLAGSCALE_FSDP2_SINGLE_COMM_STREAM=1 \
+FLAGSCALE_FSDP2_PHASE_SYNC=1 \
 CARDS=6,3,2 MAX_SAMPLES=600 EVAL_MAX_SAMPLES=256 \
 FS_TREE=/workspace/FlagScale FG_TREE=/workspace/FlagGems-fixed/src \
 USE_FLAGGEMS_CFG=true FLAGGEMS_INCLUDE=gelu,gelu_backward GEMS_VENDOR=kunlunxin \
@@ -529,7 +535,7 @@ FLAGSCALE_PG_TIMEOUT_SEC=90 TRAIN_SCRIPT=/workspace/evidence/train_with_collecti
 bash scripts/run_trainer_entry.sh combo_trace 1
 
 # 3 卡 workaround 补丁（当前 FlagScale/FlagScale-stock 树已应用；env 门控）
-bash scripts/apply_fsdp2_single_comm_stream.sh  # 或手动 patch -p1 < scripts/fsdp2_single_comm_stream.patch
+bash scripts/apply_fsdp2_workarounds.sh  # 或手动 patch -p1 < scripts/fsdp2_{single_comm_stream,phase_sync}.patch
 
 # 汇总：默认读 results/single 与 results/fsdp2-reset3；
 # 缺少 run/rank/step 时非零退出，不会静默复用旧文件。

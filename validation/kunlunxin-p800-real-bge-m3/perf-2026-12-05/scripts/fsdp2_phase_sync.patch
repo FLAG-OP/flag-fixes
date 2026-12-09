@@ -1,0 +1,44 @@
+--- a/flagscale/train/train_retrieval.py
++++ b/flagscale/train/train_retrieval.py
+@@ -824,6 +824,25 @@
+ 
+ 
+ @torch.no_grad()
++def _phase_sync(device: torch.device) -> None:
++    """Drain pending FSDP2 work before switching train -> eval.
++
++    On the P800/XCCL runtime a validation forward issued immediately after the
++    last backward has intermittently hit ``CUDA error: no error`` while the
++    next all-gather was still pending.  A single device sync at the phase
++    boundary removes the overlap; it is off unless explicitly requested.
++    """
++    if os.environ.get("FLAGSCALE_FSDP2_PHASE_SYNC", "0").strip().lower() not in {
++        "1",
++        "true",
++        "yes",
++        "on",
++    }:
++        return
++    if device.type == "cuda":
++        torch.cuda.synchronize(device)
++
++
+ def evaluate_epoch(
+     model: nn.Module,
+     processor: Any,
+@@ -1393,6 +1412,7 @@
+                         f"lr schedule anchored at epoch {epoch}: {steps_done} steps so far "
+                         f"-> total {refined} for {epochs} epochs"
+                     )
++        _phase_sync(device)
+         validation_loss = evaluate_epoch(
+             model, processor, validation_loader, task, device, temperature, dtype_name
+         )
+@@ -1426,6 +1446,7 @@
+             )
+             log(f"saved epoch {epoch} checkpoint to {epoch_dir}")
+ 
++    _phase_sync(device)
+     test_loss = evaluate_epoch(model, processor, test_loader, task, device, temperature, dtype_name)
+     if rank_zero():
+         log(f"test_loss={test_loss:.6f} epochs={epochs} elapsed={time.time() - training_started:.1f}s")

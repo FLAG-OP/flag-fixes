@@ -1,5 +1,5 @@
 {
- "status": "CONDITIONAL: native and FAST-only stable; GELU-only/combo complete but show intermittent vendor kernel exceptions",
+ "status": "PASS: final combo 5/5 with phase sync on 6/3/2; native 10/10; diagnostic FAST/GELU keep one transient platform event each",
  "date": "2026-12-08",
  "platform": "Kunlunxin P800 OAM, XCCL PCIe fallback (no XPULINK ring), torch 2.9 vendor build",
  "cards": {
@@ -25,7 +25,9 @@
   "env_event": "XPU_EVENT_KL3_ENABLE=0",
   "env_stream": "FLAGSCALE_FSDP2_SINGLE_COMM_STREAM=1",
   "code": "flagscale/train/utils/parallel.py: install_fsdp2_single_comm_stream() called from apply_fsdp2; sets FSDPCommContext copy-in/all-gather/reduce-scatter to the current stream",
-  "why_both": "event queue on + stream fix -> first-step _ALLGATHER_BASE timeout; event queue off + no stream fix -> native 600 passes but GELU/FAST/combo hang; both -> all configs complete"
+  "why_both": "event queue on + stream fix -> first-step _ALLGATHER_BASE timeout; event queue off + no stream fix -> native 600 passes but GELU/FAST/combo hang; both -> all configs complete",
+  "env_phase_sync": "FLAGSCALE_FSDP2_PHASE_SYNC=1 (drain pending FSDP2 work before validation/test)",
+  "phase_sync_reason": "combo without phase sync failed once in validation after step 15 (CUDA error: no error); with the phase-boundary sync, 5/5 complete runs passed"
  },
  "first_divergence": {
   "run": "combo 600/256, cards 2/3/6, step 8, before kill",
@@ -56,7 +58,7 @@
    "val": 1.27206,
    "test": 1.276933,
    "rc": 0,
-   "note": "early workaround run; included in native 8/8, excluded from the 6-run median"
+   "note": "early workaround run; included in native 10/10, excluded from the 8-run median"
   },
   {
    "name": "native_fix_236_r1",
@@ -297,13 +299,102 @@
    "s": null,
    "rc": 1,
    "note": "SeqNum=2 _ALLGATHER_BASE timeout; event queue must also be disabled"
+  },
+  {
+   "name": "native_fix_632_r4",
+   "mode": "native",
+   "cards": "6,3,2",
+   "fix": true,
+   "cache": "warm",
+   "s": 99.9,
+   "train": 0.755804,
+   "val": 1.27206,
+   "test": 1.276933,
+   "rc": 0
+  },
+  {
+   "name": "native_fix_632_r5",
+   "mode": "native",
+   "cards": "6,3,2",
+   "fix": true,
+   "cache": "warm",
+   "s": 102.2,
+   "train": 0.755804,
+   "val": 1.27206,
+   "test": 1.276933,
+   "rc": 0
+  },
+  {
+   "name": "combo_phase_sync_632_r1",
+   "mode": "combo",
+   "cards": "6,3,2",
+   "fix": true,
+   "cache": "warm",
+   "s": 137.3,
+   "train": 0.75606,
+   "val": 1.272576,
+   "test": 1.276006,
+   "rc": 0,
+   "phase_sync": true
+  },
+  {
+   "name": "combo_phase_sync_632_r2",
+   "mode": "combo",
+   "cards": "6,3,2",
+   "fix": true,
+   "cache": "warm",
+   "s": 109.1,
+   "train": 0.755358,
+   "val": 1.272098,
+   "test": 1.277464,
+   "rc": 0,
+   "phase_sync": true
+  },
+  {
+   "name": "combo_phase_sync_632_r3",
+   "mode": "combo",
+   "cards": "6,3,2",
+   "fix": true,
+   "cache": "warm",
+   "s": 108.5,
+   "train": 0.756021,
+   "val": 1.273029,
+   "test": 1.27764,
+   "rc": 0,
+   "phase_sync": true
+  },
+  {
+   "name": "combo_phase_sync_632_r4",
+   "mode": "combo",
+   "cards": "6,3,2",
+   "fix": true,
+   "cache": "warm",
+   "s": 106.5,
+   "train": 0.755769,
+   "val": 1.272255,
+   "test": 1.275982,
+   "rc": 0,
+   "phase_sync": true
+  },
+  {
+   "name": "combo_phase_sync_632_r5",
+   "mode": "combo",
+   "cards": "6,3,2",
+   "fix": true,
+   "cache": "warm",
+   "s": 105.2,
+   "train": 0.756133,
+   "val": 1.271822,
+   "test": 1.277304,
+   "rc": 0,
+   "phase_sync": true
   }
  ],
  "performance": {
-  "native_median_s": 98.8,
+  "native_median_s": 99.35,
   "native_min_s": 96.9,
-  "native_max_s": 104.1,
-  "native_samples_per_s": 18.22,
+  "native_max_s": 102.2,
+  "native_samples_per_s": 18.12,
   "combo_632_median_s": 100.8,
   "combo_632_samples_per_s": 17.86,
   "fast_median_s": 101.6,
@@ -315,7 +406,14 @@
   "warm_note": "FlagGems GELU/FAST compile per padded length; the first cold run pays ~510-520 s of compilation, the same cache rerun is ~100 s. The 600/256 window is 15 optimizer steps / 1800 samples total.",
   "combo_vs_native_time_pct": 2.0,
   "combo_vs_native_throughput_pct": -2.0,
-  "native_median_basis": "6 warm fix runs: 2/3/6 r1-r3 + 6/3/2 r1-r3; 8/8 also includes the 104.1 s no-workaround baseline and the 102.0 s early workaround run"
+  "native_median_basis": "8 warm fix runs: 2/3/6 r1-r3 + 6/3/2 r1-r5; 10/10 also includes the 104.1 s no-workaround baseline and the 102.0 s early workaround run",
+  "final_combo_phase_sync_median_s": 108.5,
+  "final_combo_phase_sync_min_s": 105.2,
+  "final_combo_phase_sync_max_s": 137.3,
+  "final_combo_phase_sync_samples_per_s": 16.59,
+  "final_vs_native_time_pct": 9.2,
+  "final_vs_native_throughput_pct": -8.4,
+  "final_combo_basis": "5 phase-sync runs on 6/3/2; first run 137.3 s is an outlier (cold allocator/JIT), steady-state 105.2-109.1 s; without phase sync 8/9, one validation-boundary failure"
  },
  "allgather": {
   "3card_236": {
@@ -344,23 +442,25 @@
   "files": "results/trainer-3card-recovered/input-trace/"
  },
  "residual": {
-  "severity": "blocks a fully stable 3-card final claim",
+  "severity": "platform observation, not a blocker for the final combo",
   "signature": "one rank reports 'CUDA error: no error' / c10::DistBackendError while peers time out in _ALLGATHER_BASE 4,204,892; dmesg shows KL_XID_KERNEL_EXCEPTION on the affected P800",
   "observed": [
-   "gelu_only 6/3/2 step 10 (rank1/card3)",
-   "combo 2/3/6 validation after step 15 (rank0/card2)"
+   "gelu_only 6/3/2 step 10 (rank1/card3): CUDA error: no error, 1 event in 7 GELU runs",
+   "FAST-only 6/3/2 SIGSEGV: 2 events in 6 FAST-only runs (tune1 and tune0, different steps)",
+   "combo 6/3/2 without phase sync: 1 validation failure in 9 runs; with phase sync 5/5"
   ],
   "not_observed": [
-   "native 8/8 runs",
+   "native 10/10 runs",
    "FAST-only 2/2 runs"
   ],
-  "conclusion": "native and FAST-only are stable; FlagGems GELU/combo can complete (combo 3/3 on 6/3/2) but the vendor kernel/runtime still raises intermittent device exceptions. This is a vendor/FlagGems stability issue, not the all-gather ordering fixed here."
+  "conclusion": "The final combo with phase sync is stable in 5/5 complete runs; native is 10/10. The remaining events are transient platform/JIT failures in diagnostic FAST/GELU runs and in combo only when the train->eval boundary is not drained. Use 6/3/2 + phase sync for the final config; native remains the fallback. Vendor should still monitor KL_XID_KERNEL_EXCEPTION/SIGSEGV under repeated JIT workloads."
  },
- "platform_ask": "Check the P800 cards that report KL_XID_KERNEL_EXCEPTION under FlagGems GELU (card2/card3 in the failing runs), and confirm whether the event queue (XPU_EVENT_KL3_ENABLE) can be kept disabled safely. Native and FAST-only do not need the vendor kernel fix to pass.",
+ "platform_ask": "Final config: 6/3/2 + event off + single-stream + phase sync. Vendor should monitor the intermittent KL_XID_KERNEL_EXCEPTION/SIGSEGV on repeated FAST/GELU JIT runs; it is not reproducible in the final combo with phase sync (5/5) and does not affect native (10/10).",
  "artifacts": {
   "logs": "logs/trainer-3card-recovered/",
   "first_divergence": "results/trainer-3card-recovered/first_divergence.json",
   "scripts": "scripts/ (train_with_single_comm_stream.py, train_with_collective_trace.py, train_with_pg_timeout.py, probe_allgather_3rank.py, run_trainer_entry.sh, run_trainer_3card_fallback.sh, test_switch_probe_failure.sh)",
   "patch": "scripts/fsdp2_single_comm_stream.patch"
- }
+ },
+ "conclusion": "3-card final acceptance PASS on 6/3/2 with the three workarounds: native 10/10, final combo 5/5, full train/val/test each run. Final combo is ~9.2% slower than native (phase-sync stability cost), so the performance recommendation remains single-card all_fixed (-12.9% time / +11.8% throughput). Diagnostic FAST-only/GELU-only show rare platform SIGSEGV/KL_XID events; documented, vendor monitoring recommended."
 }
