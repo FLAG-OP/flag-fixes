@@ -31,9 +31,22 @@ ap.add_argument("--config", required=True, choices=["native", "gems_full", "gems
 ap.add_argument("--mode", default="ddp", choices=["ddp", "fsdp2"])
 ap.add_argument("--steps", type=int, default=6)
 ap.add_argument("--out", required=True)
+ap.add_argument("--chunk-native-fallback", action="store_true")
 args = ap.parse_args()
 
-if args.config != "native":
+
+
+if args.chunk_native_fallback:
+    # F-4 candidate (round-5, corrected): do NOT register the chunk family at
+    # all — native aten::chunk is a pure view op with a native derivative.
+    # (The first fallback attempt — narrow-based monkeypatch — still failed:
+    # narrow is ALSO registered on PrivateUse1 without a derivative, archived
+    # in probe_f4 logs.) All other FlagGems registrations are untouched.
+    import flag_gems
+    flag_gems.enable(unused=["chunk", "unsafe_chunk", "tensor_split", "split_with_sizes_copy"])
+    _fallback_enabled = True
+
+if args.config != "native" and not globals().get("_fallback_enabled"):
     import flag_gems
     if args.config == "gems_selective":
         flag_gems.only_enable(include=["gelu", "gelu_backward", "gelu_and_mul"])
@@ -115,7 +128,7 @@ else:
     inner = net
 
 params = list(inner.parameters())
-rec = {"config": args.config, "mode": args.mode, "rank": rank, "world_size": world,
+rec = {"config": args.config, "mode": args.mode, "rank": rank, "world_size": world, "chunk_native_fallback": args.chunk_native_fallback,
        "device": str(dev), "device_name": torch.npu.get_device_name(local_rank),
        "backend": "hccl", "params_all_npu": all(p.device.type == "npu" for p in params),
        "note": "every rank writes its own file <out>.rank<i>.json; the post-run verifier aggregates all ranks (review round 1, item 1: one rank cannot stand for the whole job)"}

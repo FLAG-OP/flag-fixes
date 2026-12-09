@@ -1,0 +1,30 @@
+{
+ "config": "native+trim+AdamW fused (final combo, DDP re-test)",
+ "mode": "ddp-fullsize",
+ "rank": 0,
+ "world": 2,
+ "steps": 2,
+ "backend": "hccl",
+ "regroup": "trim",
+ "losses_per_rank": [
+  7.46875,
+  6.96875
+ ],
+ "step_ms_per_rank": [
+  1440.45,
+  649.18
+ ],
+ "grads_all_finite": true,
+ "params_all_npu": true,
+ "param_sha_head": {
+  "p0": "3915ff113fc15528",
+  "p1": "113e74b45f529c0f",
+  "p2": "95fbbe9f3324b7d9"
+ },
+ "allreduce_check": {
+  "expected": 3.0,
+  "got": 3.0,
+  "ok": true
+ },
+ "device_name": "Ascend910_9382"
+}

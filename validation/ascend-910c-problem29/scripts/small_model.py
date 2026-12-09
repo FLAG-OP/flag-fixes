@@ -28,11 +28,24 @@ ap.add_argument("--tree-label", default="baseline")
 ap.add_argument("--steps", type=int, default=8)
 ap.add_argument("--optim", default="stock", choices=["stock", "fused"])
 ap.add_argument("--out", required=True)
+ap.add_argument("--chunk-native-fallback", action="store_true")
 args = ap.parse_args()
 
 DEVICE = torch.device("npu")
 
-if args.config != "native":
+
+
+if args.chunk_native_fallback:
+    # F-4 candidate (round-5, corrected): do NOT register the chunk family at
+    # all — native aten::chunk is a pure view op with a native derivative.
+    # (The first fallback attempt — narrow-based monkeypatch — still failed:
+    # narrow is ALSO registered on PrivateUse1 without a derivative, archived
+    # in probe_f4 logs.) All other FlagGems registrations are untouched.
+    import flag_gems
+    flag_gems.enable(unused=["chunk", "unsafe_chunk", "tensor_split", "split_with_sizes_copy"])
+    _fallback_enabled = True
+
+if args.config != "native" and not globals().get("_fallback_enabled"):
     import flag_gems
     if args.config == "gems_selective":
         flag_gems.only_enable(include=["gelu", "gelu_backward", "gelu_and_mul"])
@@ -75,7 +88,7 @@ def main():
     head = (torch.randn(D, D) * 0.02).to(DEVICE)
     head = torch.nn.Parameter(head)
     params = list(blocks.parameters()) + [head]
-    rec = {"config": args.config, "tree_label": args.tree_label, "optim": args.optim,
+    rec = {"config": args.config, "tree_label": args.tree_label, "optim": args.optim, "chunk_native_fallback": args.chunk_native_fallback,
            "device": str(DEVICE), "device_name": torch.npu.get_device_name(0)}
 
     # embedding created BEFORE optimizer and included in params

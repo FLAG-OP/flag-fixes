@@ -96,7 +96,7 @@ F-1/F-2 在 910C 不复现；gelu 族 126 用例 v7 判据（NPU 构造布局 + 
 第 1 步 NaN 为平台发现（旧"bf16 fused 不可用"误报已更正）；候选树同输入
 126/126+126/126 sha 一致（p50 相对基线 −6.59%~+1.34%，有快有慢，环境噪声不归因代码）；2 卡 HCCL DDP 双 rank 校验通过、FSDP2 native 通过、
 full-enable 2 卡被 F-4 阻断；驱动逐阶段预期退出码 + 当次产物/3×30 样本/
-双 rank 校验 + 两个回归用例；真权重 BGE-M3 runner 本机缺失登记 pending。
+双 rank 校验 + 两个回归用例；真权重 BGE-M3 runner 本机缺失登记 pending。**第五轮（2026-12-09，全尺寸固定随机初始化对照）**：567.8M bf16 单卡 native **1315.7 ms/步**；负例按组裁剪（padding 60%→4%）**−23.2%**、+fused AdamW **合计 −25.1%**（986.0 ms、13.36 GB）可验收；FlagGems full-enable 被新登记 **F-6**（linear_backward autotune SPLIT_K × flagtree-ascend kwarg 不兼容）阻断；selective +18.7% 无收益；F-4/F-5 不在全尺寸路径（census：chunk_calls=0、gelu 输入全连续）；双卡最终组合两 rank 参数 sha 一致；固定随机初态/输入指纹/逐分支 trace 重建全部入库。
 这些记录**不构成任何 fix 的硬件验收**，`-15.3%` 仍不得外推为三平台结论。平台矩阵见
 `bundles/kunlunxin-bge-perf/README.md`，ZW810E 证据见
 [validation/thead-zw810e-problem29](../validation/thead-zw810e-problem29/README.md)，

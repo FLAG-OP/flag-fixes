@@ -95,3 +95,5 @@ problem29 覆盖三个平台；**本 bundle 当前的证据只覆盖昆仑芯单
 `adamw-fused` 的 fused 选择已按评审加入 vendor 护栏：非 KunlunXIN 平台
 默认 stock（显式请求也回退并记录原因），后续平台验证完成后再加入
 `_FUSED_ADAMW_VALIDATED_VENDORS` 集合。
+
+**第五轮更新（2026-12-09，全尺寸 BGE-M3 固定随机初始化对照）**：24 层/H1024/16 头/FFN 4096/词表 250002（567.8M）bf16 单卡，输入按 kunlunxin trace 重建（逐分支 padded 长度/有效 tokens 来自归档 trace，ID 为固定合成，全部配置同一份）：native **1315.7 ms/步**；**负例按组裁剪（padding 60%→4%）−23.2%（−305.2 ms）、+fused AdamW 合计 −25.1%（986.0 ms/步、显存 20.09→13.36 GB）为当前可验收组合**；FlagGems full-enable 被新登记的 **F-6**（`linear_backward` autotune 选中 SPLIT_K 配置、flagtree-ascend 拒绝该 kwarg）阻断（首错 step 1 backward）；selective +18.7% 无收益；F-4（全尺寸图 chunk_calls=0 不调用）与 F-5（gelu 输入全连续）均不在全尺寸路径；双卡最终组合 DDP 两 rank 参数 sha 一致。详见 [fullsize](../../validation/ascend-910c-problem29/fullsize/README.md)。

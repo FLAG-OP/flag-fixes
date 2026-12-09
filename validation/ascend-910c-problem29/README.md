@@ -86,6 +86,29 @@ host enqueue：native 8.8–11.8 µs/次 vs FlagGems 113.7–131.2 µs/次（gel
 
 候选树 vs 基树（同输入对照）：126/126 输出 sha256 一致、126/126 梯度 sha256 一致。`gelu_and_mul` 前向/梯度判定分离（`out_verdict`、组合 `composite_da/db_verdict`、直调 `fused_da/db_verdict`）：组合路径 d/da 21/9/6（gelu_backward kernel 正确）、d/db 10/8/18（18 FAIL=转置 12 受前向错乱影响 + 尾区 6）；直调路径 d/da 21/10/5、d/db 18/9/9（梯度 sha 在 12 对同值连续/转置输入上逐对相同——F-5 仅前向，直调梯度 FAIL 属尾区精度类）。
 
+## 全尺寸 BGE-M3 对照（第五轮：真实尺寸训练步，固定随机初始化）
+
+**交付**：24 层/H1024/16 头/FFN 4096/词表 250002（567.8M 参数，XLM-R 架构 = BAAI/bge-m3 配置）bf16 固定随机初态（seed 20261208，`fullsize/assets/model_init.pt`，sha16 `970e1e2c…`）；输入按 kunlunxin 单卡 trace（60 micro-batch = 15 optimizer step × 4 累积，batch 10、每 query 3 负例、5 分支各自 padded 长度与有效 token 数）重建——**逐分支 rows/padded_length/有效 tokens 来自归档 trace，逐行长度切分与 token ID 为合成**（seed 42，全部配置复用同一份，逐分支 sha16 指纹在 `fullsize/assets/inputs.fingerprints.json`）；温度 0.05、lr 2e-5、wd 0.01、clip 1.0（= bge_m3.yaml）；计时从设备侧输入就绪起（预生成 token 上卡），步 1–5 预热、6–15 计窗（600 样本口径）。
+
+| 配置 | 命中路径 | p50 ms/步（p95） | fwd/bwd/opt | queries/s | 显存 | Δ vs native | 数值对齐 |
+|---|---|---|---|---:|---|---:|---|
+| native | 全部 aclnn | **1315.7**（1403.0） | 389.8/870.9/40.8 | 7.6 | 20.09 GB | — | 基准 |
+| FlagGems full enable | 首错：**`linear_backward` autotune 选中 SPLIT_K 配置，flagtree-ascend 3.5 运行时 `_pack_args` 不识别该 kwarg**（step 1 backward，`KeyError`；独立复现 `results/splitk_traceback.json`） | — | — | — | — | **阻断（F-6）** | 不可运行 |
+| gems_selective（gelu 族） | gelu=triton，其余 aclnn | 1561.4（1663.2） | 515.9/990.0/40.2 | 6.4 | 20.09 | **+245.7 ms（+18.7%）** | step-1 前向与 native **逐位一致**（emb/logits sha 相同、grad_norm 相同）；15 步 loss 最大差 0.109（gelu backward 尾区精度差逐步放大） |
+| native + AdamW fused | aclnnApplyAdamWV2 | 1290.6（1369.9） | 395.4/871.1/**10.7** | 7.7 | 20.09 | **−25.1 ms（−1.9%）** | 与 native 同前向路径；step-1 emb 差在 native 自身跨进程方差内 |
+| native + 负例按组裁剪（trim） | aclnn；负例 padding 60.0%→4.0% | **1010.5**（1087.0） | 347.2/608.3/40.0 | 9.9 | **13.36** | **−305.2 ms（−23.2%）** | loss 差 ≤0.078（padded 宽度变化 → bf16 归约顺序差；轨迹级观察） |
+| native + trim + fused（最终组合） | 裁剪 + ApplyAdamWV2 | **986.0**（1080.0） | 344.2/613.9/10.7 | **10.1** | 13.36 | **−329.7 ms（−25.1%）** | loss 差 ≤0.219；参数更新逐元素 max_abs=0.0（bf16 AdamW ulp 吞没 2e-5 级更新，与 AdamW 探针一致） |
+| selective + trim + fused | gelu=triton + 裁剪 + ApplyAdamWV2 | 1167.4（1286.7） | 450.7/686.5/10.7 | 8.6 | 13.36 | −148.3 ms（−11.3%） | 同上 |
+
+每个可运行配置 3 独立进程 × 10 计窗步（无 profiler，p50/p95 为 3 进程中位）；msprof 泳道单列（profiler 抬高值仅作相对比较）：native gelu 51.4k µs vs selective 227.8k µs/步（4.4×，与微基准一致），gemm/attention/norm 两配置持平。**原生 15 步 loss 轨迹跨进程逐步完全一致**；step-1 前向 emb 跨进程差 max_abs 1.5e-3（autotune/tile 级，低于 bf16 loss 分辨率）——配置间 loss 差（0.08–0.22）为不同 kernel/padded 宽度的逐步真实差异，按 kunlunxin 先例记为轨迹观察，不解释为数值错误。
+
+**F-4 缩小**：全尺寸图 dispatch census `chunk_calls=0`（roberta attention 用独立 q/k/v 投影，不调用 chunk）——F-4 不阻断全尺寸步；在原始失败小模型上：exclude-based 候选（`enable(unused=["chunk","unsafe_chunk","tensor_split","split_with_sizes_copy"])`，只排除 chunk 族注册）单卡/双卡第一步反向均通过、两 rank 参数 sha 一致，而 gems_full 均以 chunk 反向 NotImplementedError 失败；fallback 梯度对照（逐 chunk 不同上游梯度 × 可整除/不可整除/部分参与/双切分维/非方阵 5 用例）与原生逐位一致（`fullsize/results/probe_f4_narrowing.json`）。第一轮 narrow-based monkeypatch 候选**失败**（narrow 同样被注册且无导数，已归档日志）。
+**F-5 缩小**：非方阵 [37,257] 同值连续/转置对照——首错逻辑坐标、stride、错位计数在案；显式 contiguous 后调用恢复正确（复制成本已单列）；非均匀上游梯度下直调/组合路径的 fwd/d/da/d/db 复测与精度矩阵结论一致；全尺寸图 `gelu_noncontig_inputs=[]`——F-5 不影响全尺寸步（移交 FlagGems ascend pointwise 层）。
+**双卡**：最终组合（native+trim+fused）2 卡 HCCL DDP 完整训练步 × 2 步——两 rank 梯度有限、allreduce 校验通过、跨 rank 参数 sha 一致（`results/fs_ddp_final.rank{0,1}.json`）。
+**设备异常记录**：SPLIT_K 形状 sweep 触发一次向量核异常（M=4096/L=1280，错误码 507035，芯片 3）——单次触发不重试，芯片恢复（health OK），`results/device_exception_splitk_sweep.json`。
+
+**结论（全尺寸口径）**：原生基线 1315.7 ms/步；**负例按组裁剪 −23.2% + fused AdamW 再 −2.4%（合计 −25.1%，20.09→13.36 GB）为当前可验收组合**；FlagGems full-enable 被linear_backward autotune 的 SPLIT_K kwarg 兼容性阻断（F-6，移交 FlagGems/flagtree 层）；selective enable 在全尺寸无收益（+18.7%）。F-4/F-5 不在全尺寸路径上（census 证据），修复跟踪继续在 #4。
+
 ## 覆盖与 pending
 
 - ✅ 环境/dispatch/注册/命中证据：`env_record.json`、`probe1_dispatch.json`（enable 前后 + selective + 注册跳过记录）
@@ -104,6 +127,7 @@ host enqueue：native 8.8–11.8 µs/次 vs FlagGems 113.7–131.2 µs/次（gel
   5. **真实 BGE-M3 runner**：本机无 FlagScale `examples/retrieval/` 入口、无 BGE-M3 权重与 T2Ranking 数据——按 issue 口径登记 pending；本轮以 12.25M 固定形状微基准 + 固定种子小模型为替代负载，与真实整模型的差距未量化；
   6. **8 卡/更大规模分布式、FSDP2 × FlagGems、F-4/F-5 修复后复测**；
   7. **FlagGems `_fused_adam(_)`（full enable 下 fused=True 的实际路由）性能/精度评估**；torch_npu fused fp16 可用但 stock fp16 NaN 的边界影响评估。
+  8. **全尺寸后续（第五轮）**：F-6（linear_backward autotune SPLIT_K × flagtree-ascend 兼容）移交后补跑 gems_full 全尺寸对照；trim+fused 组合的 2 卡扩展与 8 卡；真实 BGE-M3 整步（预训练权重到位后）与检索质量指标补充。
 - 本轮为平台基线记录，**不构成任何 fix 的硬件验收**；现有条目 `draft / deployable=false / hardware_status=unverified` 维持不变；PR3 的 `-15.3%`/`-16.8%` 仍不得外推为本平台。
 
 ## 复现命令

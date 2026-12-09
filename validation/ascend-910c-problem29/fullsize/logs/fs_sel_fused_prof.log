@@ -1,0 +1,34 @@
+/root/FlagGems/src/flag_gems/utils/libentry.py:411: RuntimeWarning: active Triton backend does not provide a replay benchmarker; falling back to event timing
+  resolved_benchmark = resolve_benchmarker(
+/usr/local/python3.11.15/lib/python3.11/site-packages/torch_npu/npu/__init__.py:539: UserWarning: You can set the device capability via the environment variable TORCH_NPU_DEVICE_CAPABILITY. The return value of get_device_capability is only for compatibility with PyTorch and does not represent the actual capability of the NPU device.
+  warnings.warn(f"You can set the device capability via the environment variable TORCH_NPU_DEVICE_CAPABILITY. {warning_str}")
+/root/FlagGems/src/flag_gems/utils/device_info.py:58: UserWarning: [device_info] torch_device_fn.get_device_capability returned None for device_id=0, fallback to (0, 0).
+  warnings.warn(
+/root/FlagGems/src/flag_gems/utils/pointwise_dynamic.py:1536: UserWarning: Cannot create tensor with interal format while allow_internel_format=False, tensor will be created with base format. (Triggered internally at ../torch_npu/csrc/aten/common/TensorFactories.cpp:340.)
+  torch.empty_like(tensors[0], dtype=dtype)
+[2026-12-09 15:01:22] [WARNING] [2145892] profiler.py: Please use level1 or level2 if you want to collect aic metrics, reset aic metrics to None!
+[2026-12-09 15:01:22] [WARNING] [2145892] profiler.py: Please use level1 or level2 if you want to collect aic metrics, reset aic metrics to None!
+[2026-12-09 15:01:23] [WARNING] [2145892] profiler.py: Incorrect schedule: Stop profiler while current state is RECORD which may result in incomplete parsed data.
+[2026-12-09 15:01:24] [INFO] [2154060] profiler.py: Start parsing profiling data in sync mode at: /tmp/npu_prof_nq4iskoj/export_only_prof_dir/npu1-27_2145892_20261209150122223_ascend_pt
+|/-\|/-\[2026-12-09 15:01:32] [INFO] [2154138] profiler.py: CANN profiling data parsed in a total time of 0:00:08.040834
+|/-\|/-[2026-12-09 15:01:39] [INFO] [2154060] profiler.py: All profiling data parsed in a total time of 0:00:14.871023
+msprof class totals (us, profiler-inflated): {"other": 2675304.4, "gemm": 400062.8, "gelu": 227776.9, "attention": 225272.8, "norm": 101059.3, "reduction": 69778.0, "cast_copy": 44176.6, "optimizer": 9079.6, "softmax": 66.8}
+{
+ "config": "gems_selective",
+ "adamw_fused": true,
+ "chunk_native_fallback": false,
+ "regroup": "base",
+ "perf": {
+  "steps_measured": 10,
+  "step_p50_ms": 1523.2600000000002,
+  "step_p95_ms": 1633.19,
+  "step_mean_ms": 1494.19,
+  "fwd_p50_ms": 515.425,
+  "bwd_p50_ms": 982.0,
+  "opt_p50_ms": 10.715,
+  "queries_per_s": 6.6,
+  "tokens_per_s": 28442.0,
+  "peak_mem_gb": 20.02
+ },
+ "first_error": null
+}
