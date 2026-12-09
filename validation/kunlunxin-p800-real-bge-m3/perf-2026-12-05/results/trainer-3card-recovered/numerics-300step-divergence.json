@@ -1,0 +1,238 @@
+{
+ "seed": 42,
+ "input_fingerprint": "3b1d68c2266f2e0e",
+ "steps": 300,
+ "threshold_loss_rel": 0.02,
+ "first_over_threshold": {
+  "gemm": {
+   "step": 171,
+   "loss_rel": 0.029766,
+   "native_loss": 0.420915,
+   "target_loss": 0.408386
+  },
+  "gelu": {
+   "step": 130,
+   "loss_rel": 0.03539,
+   "native_loss": 0.823709,
+   "target_loss": 0.85286
+  },
+  "all": {
+   "step": 201,
+   "loss_rel": 0.029001,
+   "native_loss": 0.563949,
+   "target_loss": 0.580304
+  }
+ },
+ "context": {
+  "gemm": {
+   "native": {
+    "step": 171,
+    "loss": 0.420915,
+    "grad_norm": 8.634501457214355,
+    "update_norm": 0.020949316620579892,
+    "params_changed": 8003438,
+    "grad_sha16": "31f7a11162f6ffa7",
+    "param_sha16": "7da5b120a74c2c66"
+   },
+   "gemm": {
+    "step": 171,
+    "loss": 0.408386,
+    "grad_norm": 8.044919967651367,
+    "update_norm": 0.02098939502211354,
+    "params_changed": 8000364,
+    "grad_sha16": "1a5b66370b8b7d7d",
+    "param_sha16": "a7fb01d0869a0243"
+   },
+   "gelu": {
+    "step": 171,
+    "loss": 0.417826,
+    "grad_norm": 11.582773208618164,
+    "update_norm": 0.019687661117898075,
+    "params_changed": 7582244,
+    "grad_sha16": "29b86cdb9dc1f0e0",
+    "param_sha16": "86e4a36bd6777a42"
+   },
+   "all": {
+    "step": 171,
+    "loss": 0.415688,
+    "grad_norm": 8.897990226745605,
+    "update_norm": 0.02092790459460833,
+    "params_changed": 8007573,
+    "grad_sha16": "1e176e41662c54c7",
+    "param_sha16": "85f1b1ecad6fda83"
+   }
+  },
+  "gelu": {
+   "native": {
+    "step": 130,
+    "loss": 0.823709,
+    "grad_norm": 10.234244346618652,
+    "update_norm": 0.0143541885369337,
+    "params_changed": 6276191,
+    "grad_sha16": "451491da9891b8de",
+    "param_sha16": "7df462bb719e129f"
+   },
+   "gemm": {
+    "step": 130,
+    "loss": 0.825919,
+    "grad_norm": 12.322571754455566,
+    "update_norm": 0.014210316285570746,
+    "params_changed": 6237492,
+    "grad_sha16": "a9dc97e5d542744c",
+    "param_sha16": "5b6badaab22a7daa"
+   },
+   "gelu": {
+    "step": 130,
+    "loss": 0.85286,
+    "grad_norm": 128.2176055908203,
+    "update_norm": 0.012619586042903941,
+    "params_changed": 5751608,
+    "grad_sha16": "f468a8dd354318a7",
+    "param_sha16": "435f521ef21b85cc"
+   },
+   "all": {
+    "step": 130,
+    "loss": 0.823547,
+    "grad_norm": 39.874122619628906,
+    "update_norm": 0.012762913695399879,
+    "params_changed": 5774468,
+    "grad_sha16": "cfa509676a345580",
+    "param_sha16": "d5d6e4a6d1bfcad4"
+   }
+  },
+  "all": {
+   "native": {
+    "step": 201,
+    "loss": 0.563949,
+    "grad_norm": 9.660599708557129,
+    "update_norm": 0.025814065538148797,
+    "params_changed": 9179491,
+    "grad_sha16": "3decd12698b8d9e5",
+    "param_sha16": "0aa7d1751da61a49"
+   },
+   "gemm": {
+    "step": 201,
+    "loss": 0.574904,
+    "grad_norm": 10.828072547912598,
+    "update_norm": 0.025757661974387204,
+    "params_changed": 9172319,
+    "grad_sha16": "fa5b8c02f4b31b99",
+    "param_sha16": "68f07584338321d8"
+   },
+   "gelu": {
+    "step": 201,
+    "loss": 0.581159,
+    "grad_norm": 10.988104820251465,
+    "update_norm": 0.025080836968669973,
+    "params_changed": 9015824,
+    "grad_sha16": "80984692beafe448",
+    "param_sha16": "4b389e7afe9fc404"
+   },
+   "all": {
+    "step": 201,
+    "loss": 0.580304,
+    "grad_norm": 11.580690383911133,
+    "update_norm": 0.027196222906632164,
+    "params_changed": 9537227,
+    "grad_sha16": "acd2f4570c237979",
+    "param_sha16": "e4e3f412194cd921"
+   }
+  }
+ },
+ "layer_trace_first_layer_above": {
+  "gemm": {
+   "0.0001": null,
+   "0.001": null,
+   "0.01": null
+  },
+  "gelu": {
+   "0.0001": "backbone.encoder.layer.1",
+   "0.001": "backbone.encoder.layer.2",
+   "0.01": "backbone.encoder.layer.15"
+  },
+  "all": {
+   "0.0001": "backbone.encoder.layer.1",
+   "0.001": "backbone.encoder.layer.2",
+   "0.01": "backbone.encoder.layer.15"
+  }
+ },
+ "layer_trace_note": "Archived layer trace at batch 23, initial-state kernel comparison; GELU/all first exceed 1e-4 at layer 1, 1e-3 at layer 2, 1e-2 at layer 15; GEMM stays below 1e-4 at all layers. A step-130 logits capture is not archived; the step-130 loss/grad/update metrics above are the direct first-divergence evidence.",
+ "conclusion": "GELU is the earliest and dominant first divergence (step 130; grad_norm 128.2 vs native 10.2, update_norm 0.01262 vs 0.01435). GEMM first exceeds 2% later at step 171 with grad_norm 8.04 vs 8.63 and similar update norm; the final combo first exceeds at step 201 with grad_norm 11.58 vs 9.66. The layer trace confirms GELU/all divergence starts at layer 1 and grows through layer 15, while GEMM remains below 1e-4 in the same initial-state trace.",
+ "layer_trace_sample": {
+  "gemm": {
+   "first_layer_above": {
+    "0.0001": null,
+    "0.001": null,
+    "0.01": null
+   },
+   "layers": {
+    "backbone.encoder.layer.1": {
+     "l2_rel": 0.0,
+     "max_abs": 0.0
+    },
+    "backbone.encoder.layer.2": {
+     "l2_rel": 0.0,
+     "max_abs": 0.0
+    },
+    "backbone.encoder.layer.15": {
+     "l2_rel": 0.0,
+     "max_abs": 0.0
+    }
+   },
+   "anchor": {
+    "l2_rel": 0.0,
+    "max_abs": 0.0
+   }
+  },
+  "gelu": {
+   "first_layer_above": {
+    "0.0001": "backbone.encoder.layer.1",
+    "0.001": "backbone.encoder.layer.2",
+    "0.01": "backbone.encoder.layer.15"
+   },
+   "layers": {
+    "backbone.encoder.layer.1": {
+     "l2_rel": 0.000975,
+     "max_abs": 0.027242
+    },
+    "backbone.encoder.layer.2": {
+     "l2_rel": 0.001599,
+     "max_abs": 0.030256
+    },
+    "backbone.encoder.layer.15": {
+     "l2_rel": 0.010865,
+     "max_abs": 1.036012
+    }
+   },
+   "anchor": {
+    "l2_rel": 0.00694,
+    "max_abs": 0.000951
+   }
+  },
+  "all": {
+   "first_layer_above": {
+    "0.0001": "backbone.encoder.layer.1",
+    "0.001": "backbone.encoder.layer.2",
+    "0.01": "backbone.encoder.layer.15"
+   },
+   "layers": {
+    "backbone.encoder.layer.1": {
+     "l2_rel": 0.000975,
+     "max_abs": 0.027242
+    },
+    "backbone.encoder.layer.2": {
+     "l2_rel": 0.001599,
+     "max_abs": 0.030256
+    },
+    "backbone.encoder.layer.15": {
+     "l2_rel": 0.010865,
+     "max_abs": 1.036012
+    }
+   },
+   "anchor": {
+    "l2_rel": 0.00694,
+    "max_abs": 0.000951
+   }
+  }
+ }
+}

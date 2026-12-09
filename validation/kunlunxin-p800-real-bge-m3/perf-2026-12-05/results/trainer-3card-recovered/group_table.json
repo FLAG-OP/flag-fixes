@@ -18,8 +18,8 @@
    "native": "5/5 warm fix runs: 98.3/96.9/99.4/99.9/102.2 s; loss identical 0.755804/1.272060/1.276933",
    "fast_only": "tune1 1/2 + tune0 2/3; 3 transient SIGSEGV (diagnostic path)",
    "gelu_only": "4/4 after one step-10 transient CUDA error; 100.8-102.3 s",
-   "combo": "9/10 without phase sync (1 validation-boundary failure); 5/5 with phase sync 105.2-109.1 s (first 137.3); losses consistent",
-   "final": "PASS: combo + event off + single-stream + phase sync 5/5; full train/val/test"
+   "combo": "pre-fix (no_grad bug) 9/10 without sync, 105.2-137.3 s (historical, not final); corrected no_grad + phase sync 5/5, 100.6/102.8/103.1/103.4/105.1 s",
+   "final": "PASS: combo + event off + single-stream + phase sync 5/5; corrected whole-job median 103.1 s; full train/val/test"
   },
   {
    "cards": [
@@ -37,7 +37,7 @@
    "native": "3/3 warm fix runs: 100.7/99.3/97.2 s; loss identical",
    "fast_only": "1/1 pass 102.2 s",
    "gelu_only": "2/2 pass (100.5 s warm, 614.7 s cold)",
-   "combo": "3 pass + 1 validation failure without phase sync; 102.2/103.5 s; not the final mapping",
+   "combo": "pre-fix diagnostic: 3 pass + 1 validation failure without phase sync, 102.2/103.5 s; not the final mapping",
    "final": "diagnostic only; use 6/3/2 for final"
   },
   {
@@ -109,5 +109,9 @@
   }
  },
  "residual": "Diagnostic FAST-only/GELU-only show rare platform SIGSEGV/KL_XID events; native 10/10 and final combo 5/5 did not hit them. Vendor monitoring recommended.",
- "failure_localization": "results/trainer-3card-recovered/failure_localization.json"
+ "failure_localization": "results/trainer-3card-recovered/failure_localization.json",
+ "numerics_300step_divergence": "results/trainer-3card-recovered/numerics-300step-divergence.json",
+ "numerics_step130": "results/trainer-3card-recovered/numerics-step130/compare.json",
+ "same_input_compare_final": "results/trainer-3card-recovered/same_input_compare_final.json",
+ "fsdp2_same_input_compare": "results/trainer-3card-recovered/fsdp2_same_input_compare.json"
 }

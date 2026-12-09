@@ -248,6 +248,41 @@ loss/param/grad 摘要逐项相同，噪声底为 0。
   全部 FAIL。运行中 `grad_nonfinite=0`、`params_nonfinite=0`、
   `optimizer_state_nonfinite=0`；没有非有限值。严格 FAIL 是 kernel 级数值偏差，
   不是任务质量或训练稳定性失败。
+
+**首超差步定位（seed 42，300 步，input fingerprint `3b1d68c2266f2e0e`）**：
+
+- GELU-only 最早超过 2%：**step 130**（native 0.823709 vs GELU 0.852860，
+  rel 3.54%）。该步 GELU 的 `grad_norm=128.218`，native 为 **10.234**
+  （12.5×）；`update_norm` 0.012620 vs 0.014354；grad/param digest 均不同。
+- FAST GEMM 首次超过 2%：**step 171**（0.420915 vs 0.408386，rel 2.98%）；
+  `grad_norm` 8.045 vs native 8.635，`update_norm` 0.020989 vs 0.020949
+  （几乎相同）——GEMM 是较小的逐 step 偏差累积。
+- 最终 combo 首次超过 2%：**step 201**（0.563949 vs 0.580304，rel 2.90%）；
+  `grad_norm` 11.581 vs 9.661，`update_norm` 0.027196 vs 0.025814。
+- 同批次 23 的 layer trace：GELU/combo 在 layer 1 就超过 1e-4、layer 2 超过
+  1e-3、layer 15 超过 1e-2；GEMM 在所有层都低于 1e-4；最终 embedding
+  `l2_rel=0.00694`、`max_abs=9.51e-4`。这说明 **GELU 是最早且主导的误差源，
+  GEMM 是较小/较晚的累积项，combo 继承两者**。
+- 证据：`results/trainer-3card-recovered/numerics-300step-divergence.json`；
+  step 130 的 logits/梯度/参数增量紧凑捕获见下一节（`numerics-step130/`）。
+
+**step 130 紧凑捕获（native / GELU exact）**：
+
+- native/GELU 的捕获与 300 步轨迹逐值吻合：loss 0.823709 / 0.852860，
+  pre-clip grad norm 10.234 / 128.218，update norm 0.0143542 / 0.0126196。
+- 同一 micro-batch 的对比 logits：native norm 137.8875、max_abs 14.9558；
+  GELU norm 137.5917、max_abs 14.9772；norm rel 0.2146%，logits/anchor sha 不同。
+- 梯度 outlier 集中在 LayerNorm weight：layer 6 `0.0657 → 2.5626`（39×）、
+  layer 10 `0.0772 → 2.9396`（38×）、layer 11 `0.0640 → 2.4310`（37×）。
+  参数增量 outlier：layer 10 output LayerNorm bias `0 → 1.573e-5` 等。
+  **GELU backward 是最早的误差放大器**，与 step 130 的 grad norm 12.5× 一致。
+- GEMM/combo 的 step-130 tensor 捕获需要与 300 步完全相同的 FAST tune cache；
+  本次未拿到同 cache 的逐 tensor 结果，因此只用 300 步 trajectory 的 aggregate：
+  gemm loss 0.825919 / grad 12.3226 / update 0.014210；combo loss 0.823547 /
+  grad 39.8741 / update 0.012763。证据
+  `results/trainer-3card-recovered/numerics-step130/{native,gelu}.json`、
+  `compare.json`；脚本 `numerics_trajectory_capture.py`、`compare_step130.py`。
+
 - quality-v1 点估计 PASS（9/9，见 §4.1）与严格轨迹 FAIL 并存；quality-v1 用于
   端到端任务质量，严格轨迹保留为 GELU/GEMM kernel 的数值诊断。
 
@@ -419,6 +454,15 @@ loss/param/grad 摘要逐项相同，噪声底为 0。
   `CUDA error: no error`，dmesg 有 `KL_XID_KERNEL_EXCEPTION`；native 10/10 未
   出现，最终 combo + phase sync 5/5 未出现。判断为反复 JIT/FAST 负载下的
   平台 transient，不影响最终 combo 验收；建议 vendor 继续监控这些签名。
+- **三卡同输入覆盖（最终 combo vs native）**：6/3/2、seed 42、80/8，
+  native 与最终 combo 在三个 rank 的前 8 个 micro-batch texts/tokens/masks
+  指纹全部一致（`results/trainer-3card-recovered/same_input_compare_final.json`）；
+  2-step 窗口 loss：native 1.075940/0.896448，combo 1.076575/0.897168
+  （abs 6e-4/7e-4）。同输入的 1-step FSDP2 捕获
+  （`results/trainer-3card-recovered/fsdp2_same_input_compare.json`）：
+  逐 rank 输入指纹相同，loss rel 0.002%/0.308%/0.002%，
+  grad norm rel 0.38%/0.25%/0.42%，update norm rel 0.04%/0.05%/0.04%；
+  **3 卡 fused AdamW 两边都是 false（DTensor guard），已记录实际命中。**
 - **两条失败路径的首错记录**（`results/trainer-3card-recovered/failure_localization.json`）：
   - GELU-only 6/3/2：step 10，rank1 / 卡 3 / PCI `0000:2e:00`，本地时间
     2026-12-08 22:43:43.398（epoch 1796741023.398），推断 PID 3183395；
@@ -628,11 +672,16 @@ python3 scripts/perf_summarize.py --root results --out results/summary.json
 - 3 卡原始入口/边界（历史）：`results/trainer-entry-3card/`、`logs/trainer-entry-3card/`
 - **3 卡恢复（2026-12-08/09）**：`results/trainer-3card-recovered/summary.json`、
   `group_table.json`、`first_divergence.json`、`failure_localization.json`、
-  `same_input_compare.json`、`input-trace/`、`input-trace-632/`、`collective-trace/`；
+  `same_input_compare.json`、`same_input_compare_final.json`、
+  `fsdp2_same_input_compare.json`、`numerics-300step-divergence.json`、
+  `numerics-step130/`、`input-trace/`、`input-trace-632/`、
+  `input-trace-632-final/`、`collective-trace/`；
   日志 `logs/trainer-3card-recovered/`（native 10 份含 102.0/99.9/102.2、
   GELU/FAST/combo、修正后 no_grad A/B、2 卡最小用例、raw all-gather、
   cold/warm、CPU 反例、installer 测试）；补丁
-  `scripts/fsdp2_single_comm_stream.patch`、`scripts/fsdp2_phase_sync.patch`。
+  `scripts/fsdp2_single_comm_stream.patch`、`scripts/fsdp2_phase_sync.patch`；
+  step130/3-card 捕获脚本 `numerics_trajectory_capture.py`、
+  `compare_step130.py`、`fsdp2_step_capture.py`。
 - final all_fixed profile：`results/profile-card5/{native,all_fixed,categories}.json`
 - 质量：PR #17 的 `results/numerics-2026-12-03-quality-300step/quality_verdict.json`
   和 `round-2026-12-02/README.md` §26（本报告 §4.1/4.2 引用）
