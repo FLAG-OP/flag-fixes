@@ -69,7 +69,15 @@ EXPECTED_RC = {
     "probe8_ddp_native": "0", "probe8_ddp_gems_full": "1",
     "probe8_ddp_gems_selective": "0", "probe8_fsdp2_native": "0",
     "repro_gelu_transposed": "0", "repro_gelu_transposed_candidate": "0",
+    "hits_native": "0", "hits_base_sel": "0", "hits_cand_sel": "0", "hits_cand_full": "1",
+    "fs_cand_full": "1", "fs_base_full": "1",
+    "fs_native_prof": "0", "fs_base_sel_fused_prof": "0", "fs_cand_sel_fused_prof": "0",
 }
+for _cfg in ("native", "native_fused", "native_trim", "native_trim_fused", "native_online",
+             "base_sel", "base_sel_fused", "base_sel_trim", "base_sel_trim_fused",
+             "cand_sel", "cand_sel_fused", "cand_sel_trim", "cand_sel_trim_fused"):
+    for _r in (1, 2, 3):
+        EXPECTED_RC[f"fs_{_cfg}_r{_r}"] = "0"
 # phases that are part of the driver's own self-verification, not evidence
 ALLOWED_EXTRA = {"check_run", "test_phase_lib", "test_check_run_negative"}
 for i in (1, 2, 3):
@@ -96,30 +104,30 @@ PHASE_ARTIFACTS = {
     "adamw_check": ["results/adamw_check.json"],
     "probe6_adamw_perf": ["results/probe6_adamw_perf.json"],
     "probe7_platform_blockers": ["results/probe7_platform_blockers.json"],
+    "hits_native": ["fullsize/results/hits_native.json"],
+    "hits_base_sel": ["fullsize/results/hits_base_sel.json"],
+    "hits_cand_sel": ["fullsize/results/hits_cand_sel.json"],
+    # hits_cand_full / fs_cand_full / fs_base_full: expected rc=1, no artifact
+    # (full-enable crashes with F-6 SPLIT_K before any output)
+    "fs_native_prof": ["fullsize/results/fs_native_prof.json"],
+    "fs_base_sel_fused_prof": ["fullsize/results/fs_base_sel_fused_prof.json"],
+    "fs_cand_sel_fused_prof": ["fullsize/results/fs_cand_sel_fused_prof.json"],
 }
-for i in (1, 2, 3):
-    PHASE_ARTIFACTS[f"perf_native_r{i}"] = [f"results/perf_native_r{i}.json"]
-    for cfg in ("gems_full", "gems_selective"):
-        for tree in ("baseline", "candidate"):
-            PHASE_ARTIFACTS[f"perf_{cfg}_{tree}_r{i}"] = [f"results/perf_{cfg}_{tree}_r{i}.json"]
-for cfg in ("native", "gems_full", "gems_selective"):
-    for tree in ("baseline", "candidate"):
-        if cfg == "native" and tree == "candidate":
-            continue
-        for i in (1, 2, 3):
-            if cfg != "gems_full":
-                PHASE_ARTIFACTS[f"small_{cfg}_{tree}_r{i}"] = [f"results/small_model/{cfg}_{tree}_r{i}.json"]
-        PHASE_ARTIFACTS.setdefault(f"small_{cfg}_{tree}_r1", [])
-for name in ("ddp_native", "ddp_gems_selective", "fsdp2_native"):
-    PHASE_ARTIFACTS[f"probe8_{name}"] = [f"results/probe8_{name}.rank0.json", f"results/probe8_{name}.rank1.json"]
+for _cfg in ("native", "native_fused", "native_trim", "native_trim_fused", "native_online",
+             "base_sel", "base_sel_fused", "base_sel_trim", "base_sel_trim_fused",
+             "cand_sel", "cand_sel_fused", "cand_sel_trim", "cand_sel_trim_fused"):
+    for _r in (1, 2, 3):
+        PHASE_ARTIFACTS[f"fs_{_cfg}_r{_r}"] = [f"fullsize/results/fs_{_cfg}_r{_r}.json"]
+for _name in ("ddp_native", "ddp_gems_selective", "fsdp2_native"):
+    PHASE_ARTIFACTS[f"probe8_{_name}"] = [f"results/probe8_{_name}.rank0.json", f"results/probe8_{_name}.rank1.json"]
 
-# ---- 1. phase records ----
-phase_path = os.path.join(L, "phase_rc.jsonl")
+# ---- 1. phase records (round-7: fullsize matrix logs separately; merge both) ----
 run_start = None
 phases = {}
-if not os.path.exists(phase_path):
-    err(f"missing {phase_path}")
-else:
+for phase_path in (os.path.join(L, "phase_rc.jsonl"),
+                   os.path.join(args.root, "fullsize", "logs", "phase_rc.jsonl")):
+    if not os.path.exists(phase_path):
+        continue
     for line in open(phase_path):
         line = line.strip()
         if not line:
@@ -130,9 +138,12 @@ else:
             err(f"bad phase record line: {e}: {line[:120]}")
             continue
         if rec.get("phase") == "__meta__":
-            run_start = rec.get("run_start")
+            if run_start is None:
+                run_start = rec.get("run_start")
             continue
-        phases[rec["name"]] = rec
+        phases[rec["name"]] = rec  # last-wins
+if not phases:
+    err("no phase_rc.jsonl found (looked in logs/ and fullsize/logs/)")
 
 missing = sorted(set(EXPECTED_RC) - set(phases))
 extra = sorted(set(phases) - set(EXPECTED_RC) - ALLOWED_EXTRA)
@@ -296,21 +307,22 @@ if acc_b and acc_c:
 
 # ---- 7. performance matrices: 3 processes x 18 ops x 30 samples ----
 PERF_LABELS = {
-    "native": ("perf_native_r{}.json", "native", "baseline"),
-    "gems_full_baseline": ("perf_gems_full_baseline_r{}.json", "gems_full", "baseline"),
-    "gems_selective_baseline": ("perf_gems_selective_baseline_r{}.json", "gems_selective", "baseline"),
-    "gems_full_candidate": ("perf_gems_full_candidate_r{}.json", "gems_full", "candidate"),
-    "gems_selective_candidate": ("perf_gems_selective_candidate_r{}.json", "gems_selective", "candidate"),
+    "native": ("fs_native_r",),
+    "native_fused": ("fs_native_fused_r",),
+    "native_trim": ("fs_native_trim_r",),
+    "native_trim_fused": ("fs_native_trim_fused_r",),
+    "native_online": ("fs_native_online_r",),
+    "base_sel": ("fs_base_sel_r",),
+    "base_sel_fused": ("fs_base_sel_fused_r",),
+    "base_sel_trim": ("fs_base_sel_trim_r",),
+    "base_sel_trim_fused": ("fs_base_sel_trim_fused_r",),
+    "cand_sel": ("fs_cand_sel_r",),
+    "cand_sel_fused": ("fs_cand_sel_fused_r",),
+    "cand_sel_trim": ("fs_cand_sel_trim_r",),
+    "cand_sel_trim_fused": ("fs_cand_sel_trim_fused_r",),
 }
-OPS18 = {
-    "cast_to/bfloat16", "cast_to/float32", "findmax/fp32", "gelu_and_mul/bf16",
-    "gelu_and_mul_fused/bf16", "gelu_fwd_bwd_none/bfloat16", "gelu_fwd_bwd_none/float32",
-    "gelu_fwd_none/bfloat16", "gelu_fwd_none/float32", "gelu_fwd_tanh/bfloat16",
-    "gelu_fwd_tanh/float32", "mm_transposed/fp32", "mul_scalar/bfloat16", "mul_scalar/float32",
-    "pointwise_add/bfloat16", "pointwise_add/float32", "sdpa_fwd/bf16", "transpose_copy/fp32",
-}
-for label, (pat, cfg, tree) in PERF_LABELS.items():
-    files = [os.path.join(R, pat.format(i)) for i in (1, 2, 3)]
+for label, (pat,) in PERF_LABELS.items():
+    files = [os.path.join(args.root, "fullsize", "results", f"{pat}{i}.json") for i in (1, 2, 3)]
     existing = [f for f in files if os.path.exists(f)]
     if len(existing) != 3:
         err(f"perf {label}: {len(existing)}/3 independent process files present ({[os.path.basename(f) for f in files]})")
@@ -318,31 +330,27 @@ for label, (pat, cfg, tree) in PERF_LABELS.items():
         d = load_json(f)
         if not d:
             continue
-        if d.get("config") != cfg or d.get("tree_label") != tree:
-            err(f"perf {os.path.basename(f)}: config/tree {d.get('config')}/{d.get('tree_label')} != {cfg}/{tree}")
-        meta = (d.get("results") or {}).get("_meta") or {}
-        if meta.get("all_ok") is not True or meta.get("op_errors"):
-            err(f"perf {os.path.basename(f)}: op errors: {meta.get('op_errors')}")
-        ops = {k: v for k, v in (d.get("results") or {}).items() if k != "_meta"}
-        if set(ops) != OPS18:
-            err(f"perf {os.path.basename(f)}: op set mismatch (+{sorted(set(ops) - OPS18)[:3]} -{sorted(OPS18 - set(ops))[:3]})")
-        for op, v in ops.items():
-            if "error" in v:
-                continue
-            samples = v.get("samples_ms") or []
-            if len(samples) != 30:
-                err(f"perf {os.path.basename(f)}: {op} has {len(samples)} samples, need 30")
-            if not all(isinstance(x, (int, float)) and math.isfinite(x) and x > 0 for x in samples):
-                err(f"perf {os.path.basename(f)}: {op} has non-finite or non-positive samples (review round 3: NaN samples must be rejected)")
-            for key in ("p50_ms", "p95_ms"):
-                val = v.get(key)
-                if not isinstance(val, (int, float)) or not math.isfinite(val) or val <= 0:
-                    err(f"perf {os.path.basename(f)}: {op} {key} missing/non-finite/non-positive")
-            oc = v.get("output_check") or {}
-            if op.startswith("cast_to/"):
-                want = op.split("/")[1]
-                if oc.get("dtype") != want:
-                    err(f"perf {os.path.basename(f)}: {op} output dtype {oc.get('dtype')!r} != {want!r} (cast target regression)")
+        want_cfg = "native" if label.startswith("native") else "gems_selective"
+        if d.get("config") != want_cfg:
+            err(f"perf {os.path.basename(f)}: config {d.get('config')!r} unexpected for label {label}")
+        if d.get("first_error"):
+            err(f"perf {os.path.basename(f)}: unexpected first_error {d['first_error'].get('type')}: {d['first_error'].get('message','')[:80]}")
+        if len(d.get("losses") or []) != 15 or len(d.get("grad_norms") or []) != 15:
+            err(f"perf {os.path.basename(f)}: expected 15 steps of losses/grad_norms")
+        perf = d.get("perf") or {}
+        thr = d.get("throughput") or {}
+        if not isinstance(perf.get("step_p50_ms"), (int, float)) or not isinstance(perf.get("step_p95_ms"), (int, float)):
+            err(f"perf {os.path.basename(f)}: missing p50/p95")
+        if not isinstance(thr.get("queries_per_s"), (int, float)) or thr.get("window_queries") != 400:
+            err(f"perf {os.path.basename(f)}: throughput missing/window_queries != 400 (round-6 fix)")
+        if label != "native" and not (d.get("flaggems_import_path") or "").strip():
+            err(f"perf {os.path.basename(f)}: missing flaggems_import_path (round-7 provenance)")
+        if label != "native" and not (d.get("flaggems_tree_commit") or "").strip():
+            err(f"perf {os.path.basename(f)}: missing flaggems_tree_commit (round-7 provenance)")
+        if (d.get("numerics") or {}).get("probe") is None:
+            err(f"perf {os.path.basename(f)}: numerics.probe missing")
+        if not os.path.exists(os.path.join(args.root, "fullsize", "results", f"{pat}{i}.numerics.pt")):
+            err(f"perf {os.path.basename(f)}: numerics.pt missing (params/moments/grads snapshots)")
 
 # ---- 8. probe3 scaling/hits ----
 p3 = load_json(os.path.join(R, "probe3_scaling_hits.json"))

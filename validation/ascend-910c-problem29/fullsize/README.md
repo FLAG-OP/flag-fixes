@@ -10,16 +10,20 @@
 
 ## 结果表
 
-见 `results/fullsize_table.md`（`scripts/summarize.py` 生成）与上级 README「全尺寸 BGE-M3 对照」节。要点：
+见 `results/fullsize_table.md`（`scripts/summarize.py` 生成）与上级 README「全尺寸 BGE-M3 对照」节。要点（第七轮归因网格，13 配置 × 3 独立进程）：
 
-| 配置 | p50 ms/步 | Δ vs native | 数值 |
-|---|---:|---:|---|
-| native | 1315.7 | — | 基准（15 步 loss 轨迹跨进程逐步一致） |
-| FlagGems full enable | 首错退出 | — | **F-6**：`linear_backward` autotune 选中 SPLIT_K 配置、flagtree-ascend 拒绝 kwarg（`results/splitk_traceback.json`） |
-| gems_selective | 1561.4 | +18.7% | step-1 前向与 native 逐位一致；15 步 loss 差 ≤0.109 |
-| native + AdamW fused | 1290.6 | −1.9% | 同前向；opt 40.8→10.7 ms |
-| native + trim（负例按组裁剪） | 1010.5 | **−23.2%** | padding 60.0%→4.0%；显存 20.09→13.36 GB |
-| **native + trim + fused（最终组合）** | **986.0** | **−25.1%** | 10.1 queries/s |
+| 配置 | p50 ms/步 | queries/s | Δ vs native | Δ vs FlagGems基线 | 数值 |
+|---|---:|---:|---:|---:|---|
+| native | 1317.8 | 30.0 | — | — | 基准（跨进程 emb 逐位一致、loss ≤2e-6） |
+| FlagGems基线 selective (BASE_TREE) | 1567.6 | 25.3 | +19.0% | — | 首超差=null |
+| 候选源码 selective (CAND_TREE) | 1561.5 | 25.3 | +18.5% | −0.4% | 首超差=null（pow 修改在 CANN 9.0 无整步收益） |
+| native + trim(预裁剪) | 1150.6 | 33.5 | **−12.7%** | — | loss 第 2/9 步超 0.01（max 0.0115，padded 宽度→bf16 归约顺序） |
+| native + trim(在线) | 1218.2 | 32.8 | **−7.6%** | — | 同上（排序/裁剪/还原在计时窗内，代价 ≈68 ms） |
+| native + trim + fused | **1131.2** | 34.3 | **−14.2%** | — | 首超差=null |
+| FlagGems基线 selective+trim+fused | 1378.7 | 28.5 | +4.6% | **−12.1%** | 首超差=null |
+| 候选源码 selective+trim+fused | 1344.9 | 29.0 | +2.1% | **−14.2%** | 首超差=null |
+
+**两组差值的关键读数**：FlagGems selective 慢 native +19.0%（gelu=triton 4.4× 是主贡献，热态设备时长 native 213/383 µs vs FlagGems 1315/1640 µs——host enqueue 两者一致 ~4 次/iter）；trim 在原生上省 −12.7%、在 FlagGems 上省 −11.7%（一致性 ✓）；fused AdamW 恒定 −2%/−3%；候选 pow 修改在 CANN 9.0 无整步收益（−0.4%，噪声级）——gelu 热态设备时长两树完全一致（1314 vs 1315 µs）。**FlagGems selective+trim+fused 仍慢 native +2.1%**：剩余差距 = gelu triton 的设备执行劣势（trim 已消化 padding，fused 已消化 optimizer），下一项实验优先考察 gelu kernel 本身（按热态 shape 归因，见 `results/gelu_hot_*.json`）。
 
 ## F-4 / F-5 缩小与全尺寸可达性
 

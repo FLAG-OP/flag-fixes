@@ -33,13 +33,18 @@ def first_mismatch(a, b, tol):
 
 CONFIGS = [
     ("native", "fs_native_r{r}.json"),
-    ("gems_full", "fs_gems_full_r{r}.json"),
-    ("gems_selective", "fs_gems_selective_r{r}.json"),
     ("native+AdamW fused", "fs_native_fused_r{r}.json"),
-    ("native+neg-regroup(trim)", "fs_native_trim_r{r}.json"),
-    ("gems_selective+AdamW fused", "fs_sel_fused_r{r}.json"),
+    ("native+trim(预裁剪)", "fs_native_trim_r{r}.json"),
     ("native+trim+AdamW fused", "fs_native_trim_fused_r{r}.json"),
-    ("gems_selective+trim+AdamW fused", "fs_sel_trim_fused_r{r}.json"),
+    ("native+trim(在线)", "fs_native_online_r{r}.json"),
+    ("FlagGems基线 selective (BASE_TREE)", "fs_base_sel_r{r}.json"),
+    ("FlagGems基线 selective+fused", "fs_base_sel_fused_r{r}.json"),
+    ("FlagGems基线 selective+trim", "fs_base_sel_trim_r{r}.json"),
+    ("FlagGems基线 selective+trim+fused", "fs_base_sel_trim_fused_r{r}.json"),
+    ("候选源码 selective (CAND_TREE)", "fs_cand_sel_r{r}.json"),
+    ("候选源码 selective+fused", "fs_cand_sel_fused_r{r}.json"),
+    ("候选源码 selective+trim", "fs_cand_sel_trim_r{r}.json"),
+    ("候选源码 selective+trim+fused", "fs_cand_sel_trim_fused_r{r}.json"),
 ]
 
 ref = None
@@ -53,6 +58,7 @@ for label, pat in CONFIGS:
     if not runs:
         continue
     ok_runs = [d for d in runs if d.get("first_error") is None and len(d.get("losses") or []) == 15]
+    entry_pat = pat
     perf = {}
     for d in ok_runs:
         p = d.get("perf") or {}
@@ -76,8 +82,9 @@ for label, pat in CONFIGS:
         entry["bwd_p50_ms"] = round(statistics.median([d["perf"]["bwd_p50_ms"] for d in ok_runs]), 1)
         entry["opt_p50_ms"] = round(statistics.median([d["perf"]["opt_p50_ms"] for d in ok_runs]), 2)
         entry["losses"] = ok_runs[0]["losses"]
-        entry["probe"] = ok_runs[0].get("probe_step6_micro0")
-        entry["params_file"] = str(R / (pat.format(r=1).replace(".json", ".params.pt")))
+        entry["probe"] = (ok_runs[0].get("numerics") or {}).get("probe")
+        entry["numerics_file"] = str(R / (Path(entry_pat.format(r=1)).stem + ".numerics.pt"))
+        entry["run_file"] = str(R / entry_pat.format(r=1))
     else:
         fe = runs[0].get("first_error")
         entry["first_error"] = fe
@@ -85,23 +92,25 @@ for label, pat in CONFIGS:
         ref = ok_runs[0]
     table.append(entry)
 
-# numerics vs the INDEPENDENT native run (round-6 fix: the previous version
-# self-compared any config whose name contained "native")
+# numerics vs the INDEPENDENT native run (round-7 fix: bind each candidate's
+# OWN numerics file — the previous version reused the last loop's `pat`, so all
+# candidates read the last config's file)
 ref_numerics = None
 if table:
     nat_e = next((e for e in table if e["config"] == "native"), None)
-    ref_file = str(R / "fs_native_r1.numerics.pt")
-    if nat_e and Path(ref_file).exists():
+    ref_file = nat_e.get("numerics_file") if nat_e else None
+    if ref_file and Path(ref_file).exists():
         nd = torch.load(ref_file, weights_only=False)
         ref_numerics = {
             "params": nd.get("final", {}).get("params") or {},
             "exp_avg": nd.get("final", {}).get("exp_avg") or {},
             "exp_avg_sq": nd.get("final", {}).get("exp_avg_sq") or {},
             "grads": nd.get("grad_probe") or {},
-            "probe": nat_e.get("probe_step6_micro0") or nat_e.get("probe"),
+            "probe": (nat_e.get("numerics") or {}).get("probe"),
         }
 
-TOL = {"loss": 1e-2, "emb": 2e-2, "logits": 2e-2, "grads": 2e-2, "params": 2e-2, "moments": 2e-2}
+TOL = {"loss_abs": 1e-2, "emb_abs": 2e-2, "logits_abs": 2e-2, "grads_abs": 2e-2,
+       "params_abs": 2e-2, "moments_abs": 2e-2, "loss_rel": 1e-2, "other_rel": 2e-2}
 
 for entry in table:
     if entry.get("first_error") or ref_numerics is None or entry["config"] == "native":
@@ -113,64 +122,80 @@ for entry in table:
         entry["num_loss_max_abs"] = round(max(diffs), 6)
         den = max(1e-30, max(abs(x) for x in losses_n))
         entry["num_loss_rel"] = round(max(diffs) / den, 8)
-        oot = next((i for i, dd in enumerate(diffs) if dd > TOL["loss"]), None)
-        entry["num_loss_first_oot_step"] = (oot + 6) if oot is not None else None
-        entry["num_note"] = ("对照容差：loss rel 1e-2、其余 2e-2（依据 native 自身跨进程方差，"
-                             "见 probe1_alignment）；轨迹差为不同 kernel/padded 宽度的逐步真实差异")
-    # independent native artifacts
-    cand_file = str(R / (Path(entry.get("params_file", "x.json")).name.replace(".json", ".numerics.pt")) if entry.get("params_file") else R / "missing.numerics.pt")
-    cand_file = R / (Path(pat.format(r=1)).stem + ".numerics.pt")
+        oot = [i for i, dd in enumerate(diffs) if dd > TOL["loss_abs"]]
+        # losses[i] is optimizer step i+1 (window starts at step 1 of the run)
+        entry["num_loss_oot_steps"] = [i + 1 for i in oot]
+        entry["num_loss_first_oot_step"] = (oot[0] + 1) if oot else None
+        entry["num_note"] = ("判据：绝对 loss 1e-2 / 其余 2e-2，相对 loss 1e-2 / 其余 2e-2（统一并列报告）；"
+                             "依据 native 自身跨进程实测方差（见 probe1_alignment）；losses[i] 对应 optimizer step i+1")
     try:
-        cd = torch.load(cand_file, weights_only=False)
+        cd = torch.load(Path(entry.get("numerics_file")), weights_only=False)
     except Exception as e:
-        entry["num_error"] = f"candidate numerics file missing ({Path(cand_file).name}): {e}"
+        entry["num_error"] = f"candidate numerics file missing: {e}"
         continue
     comp = {}
-    for kind in ("params", "exp_avg", "exp_avg_sq"):
+    for kind, tol_key in (("params", "params_abs"), ("exp_avg", "moments_abs"), ("exp_avg_sq", "moments_abs")):
         rn, rc = ref_numerics[kind], cd.get("final", {}).get(kind) or {}
-        worst = {"max_abs": 0.0, "rel_l2": 0.0, "first_oot": None}
+        worst = {"max_abs": 0.0, "rel_l2": 0.0, "first_oot": None, "oot_count": 0}
         for name in rn:
             a, b = rc.get(name), rn[name]
             if a is None or b is None:
                 continue
-            dmax = float((a.double() - b.double()).abs().max())
-            rl = float((a.double() - b.double()).norm() / b.double().norm().clamp_min(1e-30))
-            oot = first_mismatch(a.double(), b.double(), TOL["params"])
+            dvec = (a.double() - b.double()).abs()
+            dmax = float(dvec.max())
+            rl = float(dvec.norm() / b.double().norm().clamp_min(1e-30))
+            oot = first_mismatch(a.double(), b.double(), TOL[tol_key])
             worst["max_abs"] = max(worst["max_abs"], dmax)
             worst["rel_l2"] = max(worst["rel_l2"], rl)
-            if oot and worst["first_oot"] is None:
-                worst["first_oot"] = {"tensor": name, "flat_index": oot[0]}
+            if oot:
+                worst["oot_count"] += 1
+                if worst["first_oot"] is None:
+                    worst["first_oot"] = {"tensor": name, "flat_index": oot[0]}
         comp[kind] = {k: (round(v, 9) if isinstance(v, float) else v) for k, v in worst.items()}
-    # grads at the probe step
     g_n, g_c = ref_numerics["grads"], cd.get("grad_probe") or {}
-    worst_g = {"max_abs": 0.0, "rel_l2": 0.0}
+    worst_g = {"max_abs": 0.0, "rel_l2": 0.0, "first_oot": None}
     for name in g_n:
         a, b = g_c.get(name), g_n[name]
         if a is None or b is None:
             continue
-        worst_g["max_abs"] = max(worst_g["max_abs"], float((a.double() - b.double()).abs().max()))
-        worst_g["rel_l2"] = max(worst_g["rel_l2"], float((a.double() - b.double()).norm() / b.double().norm().clamp_min(1e-30)))
-    comp["grads_probe_step"] = {k: round(v, 9) for k, v in worst_g.items()}
+        dvec = (a.double() - b.double()).abs()
+        worst_g["max_abs"] = max(worst_g["max_abs"], float(dvec.max()))
+        worst_g["rel_l2"] = max(worst_g["rel_l2"], float(dvec.norm() / b.double().norm().clamp_min(1e-30)))
+        oot = first_mismatch(a.double(), b.double(), TOL["grads_abs"])
+        if oot and worst_g["first_oot"] is None:
+            worst_g["first_oot"] = {"tensor": name, "flat_index": oot[0]}
+    comp["grads_probe_step"] = {k: (round(v, 9) if isinstance(v, float) else v) for k, v in worst_g.items()}
     entry["num_vs_independent_native"] = comp
-    # probe embeddings/logits vs independent native
     pc, pn = entry.get("probe"), ref_numerics.get("probe")
-    if pc and pn and "anchor_emb_f32" in pc and "anchor_emb_f32" in pn:
-        emb_c = pc["anchor_emb_f32"].double().flatten()
-        emb_n = pn["anchor_emb_f32"].double().flatten()
-        lg_c = pc["logits_row0_f32"].double()
-        lg_n = pn["logits_row0_f32"].double()
+    if pc and pn:
+        emb_c = torch.tensor(pc["anchor_emb_f32"], dtype=torch.float64).flatten()
+        emb_n = torch.tensor(pn["anchor_emb_f32"], dtype=torch.float64).flatten()
+        lg_c = torch.tensor(pc["logits_row0_f32"], dtype=torch.float64)
+        lg_n = torch.tensor(pn["logits_row0_f32"], dtype=torch.float64)
         entry["num_emb_max_abs"] = round(float((emb_c - emb_n).abs().max()), 9)
         entry["num_emb_rel_l2"] = round(rel_l2(emb_c, emb_n), 9)
+        entry["num_emb_first_oot"] = first_mismatch(emb_c, emb_n, TOL["emb_abs"])
         entry["num_logits_max_abs"] = round(float((lg_c - lg_n).abs().max()), 9)
         entry["num_logits_rel_l2"] = round(rel_l2(lg_c, lg_n), 9)
+        entry["num_logits_first_oot"] = first_mismatch(lg_c, lg_n, TOL["logits_abs"])
     entry["nonfinite"] = bool(any(not math.isfinite(x) for x in losses_c))
 
-# relative to native
+# deltas vs native AND vs the FlagGems-enabled baseline (round-7 item 3:
+# 内核收益与裁剪收益分开可见)
 nat = next((e for e in table if e["config"] == "native"), None)
+fgb = next((e for e in table if "BASE_TREE" in e["config"]), None)
 for e in table:
-    if nat and e.get("step_p50_ms") and e["config"] != "native":
-        e["delta_ms_per_step"] = round(e["step_p50_ms"] - nat["step_p50_ms"], 1)
-        e["delta_pct"] = round((e["step_p50_ms"] / nat["step_p50_ms"] - 1) * 100, 1)
+    if not e.get("step_p50_ms") or e["config"] == "native":
+        continue
+    if nat:
+        e["delta_ms_vs_native"] = round(e["step_p50_ms"] - nat["step_p50_ms"], 1)
+        e["delta_pct_vs_native"] = round((e["step_p50_ms"] / nat["step_p50_ms"] - 1) * 100, 1)
+    if fgb and e["config"] != "base_sel":
+        e["delta_ms_vs_fg_baseline"] = round(e["step_p50_ms"] - fgb["step_p50_ms"], 1)
+        e["delta_pct_vs_fg_baseline"] = round((e["step_p50_ms"] / fgb["step_p50_ms"] - 1) * 100, 1)
+    if fgb and e["config"] == "base_sel":
+        e["delta_ms_vs_native"] = round(e["step_p50_ms"] - nat["step_p50_ms"], 1)
+        e["delta_pct_vs_native"] = round((e["step_p50_ms"] / nat["step_p50_ms"] - 1) * 100, 1)
 
 # ---- kernel-level (step-1, pre-update) forward alignment + native self-variance ----
 probe_align = {}
@@ -214,7 +239,7 @@ try:
 except Exception as e:
     probe_align = {"error": str(e)[:200]}
 # F-4/F-5 reachability from the dispatch census
-fs1 = load("fs_native_census.json") or fs1
+fs1 = load("fs_native_census.json") or load("fs_native_r1.json") or {}
 dc = fs1.get("dispatch_census") or {}
 
 out = {"table": table,
@@ -248,7 +273,23 @@ for e in table:
     if pu:
         worst = max(pu.items(), key=lambda kv: kv[1]["max_abs"])
         nu.append(f"参数更新 max_abs={worst[1]['max_abs']}（{worst[0]}）")
-    md.append(f"| {e['config']} | {hit} | {e['step_p50_ms']} | {e['step_p95_ms']} | {e['fwd_p50_ms']}/{e['bwd_p50_ms']}/{e['opt_p50_ms']} | {e['queries_per_s']} | {e['peak_mem_gb']} | {e.get('delta_ms_per_step','—')} ({e.get('delta_pct','—')}%) | {'; '.join(nu) or '（native 基准）'} |")
+    hit_map = {
+        "native": "全部 aclnn",
+        "native+AdamW fused": "aclnnApplyAdamWV2",
+        "native+trim(预裁剪)": "aclnn；负例按组裁剪（预处理在计时前）",
+        "native+trim(在线)": "aclnn；合并/排序/裁剪/还原在计时窗内",
+        "native+trim+AdamW fused": "裁剪 + ApplyAdamWV2",
+        "FlagGems基线 selective (BASE_TREE)": "gelu=triton（BASE_TREE c107b31 干净树）",
+        "FlagGems基线 selective+fused": "gelu=triton + ApplyAdamWV2",
+        "FlagGems基线 selective+trim": "gelu=triton + 预裁剪",
+        "FlagGems基线 selective+trim+fused": "gelu=triton + 预裁剪 + ApplyAdamWV2",
+        "候选源码 selective (CAND_TREE)": "gelu=triton（CAND_TREE c107b31+wt diff）",
+        "候选源码 selective+fused": "gelu=triton + ApplyAdamWV2",
+        "候选源码 selective+trim": "gelu=triton + 预裁剪",
+        "候选源码 selective+trim+fused": "gelu=triton + 预裁剪 + ApplyAdamWV2",
+    }
+    hit = hit_map.get(e["config"], "")
+    md.append(f"| {e['config']} | {hit} | {e['step_p50_ms']} | {e['step_p95_ms']} | {e['fwd_p50_ms']}/{e['bwd_p50_ms']}/{e['opt_p50_ms']} | {e['queries_per_s']} | {e['peak_mem_gb']} | {e.get('delta_ms_vs_native','—')} ({e.get('delta_pct_vs_native','—')}%) / vs FG基线 {e.get('delta_ms_vs_fg_baseline','—')} ({e.get('delta_pct_vs_fg_baseline','—')}%) | {'; '.join(nu) or '（native 基准）'} |")
 with open(R / "fullsize_table.md", "w") as f:
     f.write("\n".join(md) + "\n")
 print("\n".join(md))

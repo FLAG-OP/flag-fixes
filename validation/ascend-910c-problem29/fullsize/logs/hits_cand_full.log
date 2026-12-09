@@ -1,0 +1,73 @@
+/root/FlagGems-candidate/src/flag_gems/utils/libentry.py:411: RuntimeWarning: active Triton backend does not provide a replay benchmarker; falling back to event timing
+  resolved_benchmark = resolve_benchmarker(
+/usr/local/python3.11.15/lib/python3.11/site-packages/torch_npu/npu/__init__.py:539: UserWarning: You can set the device capability via the environment variable TORCH_NPU_DEVICE_CAPABILITY. The return value of get_device_capability is only for compatibility with PyTorch and does not represent the actual capability of the NPU device.
+  warnings.warn(f"You can set the device capability via the environment variable TORCH_NPU_DEVICE_CAPABILITY. {warning_str}")
+/root/FlagGems-candidate/src/flag_gems/utils/device_info.py:58: UserWarning: [device_info] torch_device_fn.get_device_capability returned None for device_id=0, fallback to (0, 0).
+  warnings.warn(
+/root/FlagGems-candidate/src/flag_gems/config.py:171: UserWarning: resolve_user_setting: no exclude ops found; returning empty list
+  warnings.warn(
+WARNING:root:Skipped registering operator: This is not allowed since there's already a kernel registered from python overriding ne_.Scalar's behavior for PrivateUse1 dispatch key and aten namespace.
+WARNING:root:Skipped registering operator: This is not allowed since there's already a kernel registered from python overriding ne_.Tensor's behavior for PrivateUse1 dispatch key and aten namespace.
+/root/FlagGems-candidate/src/flag_gems/utils/pointwise_dynamic.py:1553: UserWarning: Cannot create tensor with interal format while allow_internel_format=False, tensor will be created with base format. (Triggered internally at ../torch_npu/csrc/aten/common/TensorFactories.cpp:340.)
+  torch.empty_like(tensors[0], dtype=dtype)
+Traceback (most recent call last):
+  File "/tmp/opencode/flag-fixes/validation/ascend-910c-problem29/fullsize/scripts/hit_probe.py", line 63, in <module>
+    ks = npuprof.profile_kernels(fwd_bwd, iters=1, warmup=1)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/opencode/flag-fixes/validation/ascend-910c-problem29/scripts/npuprof.py", line 28, in profile_kernels
+    fn()
+  File "/tmp/opencode/flag-fixes/validation/ascend-910c-problem29/fullsize/scripts/hit_probe.py", line 60, in fwd_bwd
+    out.sum().backward()
+  File "/usr/local/python3.11.15/lib/python3.11/site-packages/torch/_tensor.py", line 630, in backward
+    torch.autograd.backward(
+  File "/usr/local/python3.11.15/lib/python3.11/site-packages/torch/autograd/__init__.py", line 364, in backward
+    _engine_run_backward(
+  File "/usr/local/python3.11.15/lib/python3.11/site-packages/torch/autograd/graph.py", line 865, in _engine_run_backward
+    return Variable._execution_engine.run_backward(  # Calls into the C++ engine to run the backward pass
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/FlagGems-candidate/src/flag_gems/ops/linear_backward.py", line 89, in linear_backward
+    grad_input = mm(grad_output_flat, weight)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/FlagGems-candidate/src/flag_gems/ops/mm.py", line 598, in mm
+    return general_mm(a, b, c, M, N, K)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/FlagGems-candidate/src/flag_gems/ops/mm.py", line 426, in general_mm
+    mm_kernel_general[grid](
+  File "/usr/local/python3.11.15/lib/python3.11/site-packages/triton/spec/ascend/runtime/jit.py", line 420, in <lambda>
+    return lambda *args, **kwargs: self.run(grid=grid, warmup=False, *args, **kwargs)
+                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/FlagGems-candidate/src/flag_gems/utils/libentry.py", line 1701, in run
+    kernel = self.fn.run(*args, **kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/FlagGems-candidate/src/flag_gems/utils/libentry.py", line 1035, in run
+    best_config, timings = self.policy(
+                           ^^^^^^^^^^^^
+  File "/root/FlagGems-candidate/src/flag_gems/utils/libentry.py", line 737, in policy
+    return policy_impl(self, fn, configs, args, kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/FlagGems-candidate/src/flag_gems/utils/libentry.py", line 1426, in default_policy
+    timings: Dict[triton.Config, float] = {
+                                          ^
+  File "/root/FlagGems-candidate/src/flag_gems/utils/libentry.py", line 1427, in <dictcomp>
+    config: bench_fn(config) for config in configs
+            ^^^^^^^^^^^^^^^^
+  File "/root/FlagGems-candidate/src/flag_gems/utils/libentry.py", line 999, in bench
+    ret = self._bench(*args, config=config, **kwargs)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/python3.11.15/lib/python3.11/site-packages/triton/spec/ascend/runtime/autotuner.py", line 162, in _bench
+    return self.do_bench(kernel_call, quantiles=(0.5, 0.2, 0.8))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/FlagGems-candidate/src/flag_gems/flagtune/runtime/_benchmark_protocol.py", line 193, in event_benchmark
+    return event_benchmarker(
+           ^^^^^^^^^^^^^^^^^^
+  File "/usr/local/python3.11.15/lib/python3.11/site-packages/triton/testing.py", line 149, in do_bench
+    fn()
+  File "/usr/local/python3.11.15/lib/python3.11/site-packages/triton/spec/ascend/runtime/autotuner.py", line 148, in kernel_call
+    self.fn.run(
+  File "/usr/local/python3.11.15/lib/python3.11/site-packages/triton/spec/ascend/runtime/jit.py", line 733, in run
+    options, signature, constexprs, attrs = self._pack_args(backend, kwargs, bound_args, specialization,
+                                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/python3.11.15/lib/python3.11/site-packages/triton/spec/ascend/runtime/jit.py", line 699, in _pack_args
+    raise KeyError("Keyword argument %s was specified but unrecognised" % k)
+KeyError: 'Keyword argument SPLIT_K was specified but unrecognised'
+[ERROR] 2026-12-09-23:01:15 (PID:429704, Device:0, RankID:-1) ERR99999 UNKNOWN applicaiton exception

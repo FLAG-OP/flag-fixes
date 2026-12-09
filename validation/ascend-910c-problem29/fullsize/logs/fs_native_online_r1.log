@@ -1,4 +1,10 @@
-[W1209 20:27:43.824386182 ArgSortKernelNpuOpApi.cpp:26] Warning: Warning: kernel [ArgSort] can not support dtype int32 or int64 on AiCore, Now this kernel is running on AiCpu.If you are more concerned about high-performance execution,please cast dtype to float32. (function operator())
+/root/FlagGems/src/flag_gems/utils/libentry.py:411: RuntimeWarning: active Triton backend does not provide a replay benchmarker; falling back to event timing
+  resolved_benchmark = resolve_benchmarker(
+/usr/local/python3.11.15/lib/python3.11/site-packages/torch_npu/npu/__init__.py:539: UserWarning: You can set the device capability via the environment variable TORCH_NPU_DEVICE_CAPABILITY. The return value of get_device_capability is only for compatibility with PyTorch and does not represent the actual capability of the NPU device.
+  warnings.warn(f"You can set the device capability via the environment variable TORCH_NPU_DEVICE_CAPABILITY. {warning_str}")
+/root/FlagGems/src/flag_gems/utils/device_info.py:58: UserWarning: [device_info] torch_device_fn.get_device_capability returned None for device_id=0, fallback to (0, 0).
+  warnings.warn(
+[W1209 22:54:15.484438027 ArgSortKernelNpuOpApi.cpp:26] Warning: Warning: kernel [ArgSort] can not support dtype int32 or int64 on AiCore, Now this kernel is running on AiCpu.If you are more concerned about high-performance execution,please cast dtype to float32. (function operator())
 /usr/local/python3.11.15/lib/python3.11/site-packages/torch/autograd/__init__.py:230: UserWarning: Cannot create tensor with interal format while allow_internel_format=False, tensor will be created with base format. (Triggered internally at ../torch_npu/csrc/aten/common/TensorFactories.cpp:340.)
   torch.ones_like(out, memory_format=torch.preserve_format)
 {
@@ -7,20 +13,20 @@
  "regroup": "online",
  "perf": {
   "steps_measured": 10,
-  "step_p50_ms": 1153.085,
-  "step_p95_ms": 1723.31,
-  "step_mean_ms": 1209.17,
-  "fwd_p50_ms": 389.78,
-  "bwd_p50_ms": 719.655,
-  "opt_p50_ms": 41.09,
+  "step_p50_ms": 1245.125,
+  "step_p95_ms": 1637.53,
+  "step_mean_ms": 1265.86,
+  "fwd_p50_ms": 426.62,
+  "bwd_p50_ms": 754.345,
+  "opt_p50_ms": 42.91,
   "peak_mem_gb": 17.0
  },
  "throughput": {
   "window_queries": 400,
   "window_tokens": 255518,
-  "window_ms": 12091.7,
-  "queries_per_s": 33.08,
-  "tokens_per_s": 21132.0
+  "window_ms": 12658.6,
+  "queries_per_s": 31.6,
+  "tokens_per_s": 20185.0
  },
  "first_error": null
 }

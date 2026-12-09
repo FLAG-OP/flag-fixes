@@ -137,20 +137,27 @@ def micro_loss(mb):
 
 
 def online_regroup_encode(mb):
-    """--regroup online: sorting/trimming/restore INSIDE the timed window.
-    Per negative group: sort rows by current valid length (mask sum), trim to
-    the group max, encode, restore production column order."""
+    """--regroup online (round-7): everything from the RAW three negative
+    branches happens INSIDE the timed window — merge 30 rows (runtime pad to
+    common width), sort by valid length, split into groups of 10, trim each
+    group to its own max, encode, restore the production column order."""
     d = dev_inputs[mb]
     a = branch_encode(*d["anchor"])
     p = branch_encode(*d["positive"])
-    groups = []
-    for gi, gm, _order in d["neg_groups"]:
-        lens = gm.sum(dim=1)
-        idx = torch.argsort(lens, descending=True).tolist()
-        keep = sorted(idx)
+    # runtime pad to a common width — part of the honest online cost (round-7)
+    neg_L = max(d[f"negative_{j}"][0].shape[1] for j in (1, 2, 3))
+    neg_ids = torch.cat([F.pad(d[f"negative_{j}"][0], (0, neg_L - d[f"negative_{j}"][0].shape[1]), value=1) for j in (1, 2, 3)], dim=0)
+    neg_mask = torch.cat([F.pad(d[f"negative_{j}"][1], (0, neg_L - d[f"negative_{j}"][1].shape[1]), value=0) for j in (1, 2, 3)], dim=0)
+    lens = neg_mask.sum(dim=1)
+    order = torch.argsort(lens, descending=True).tolist()
+    embs = []
+    for gi in range(3):
+        idx = sorted(order[gi * 10:(gi + 1) * 10])
         gmax = max(int(lens[i]) for i in idx)
-        groups.append((gi[keep][:, :gmax], gm[keep][:, :gmax], keep))
-    neg = restore_neg_order(mb, torch.cat([branch_encode(gi, gm) for gi, gm, _ in groups], dim=0))
+        gids = torch.stack([neg_ids[i, :gmax] for i in idx])
+        gmask = torch.stack([neg_mask[i, :gmax] for i in idx])
+        embs.append(branch_encode(gids, gmask))
+    neg = restore_neg_order(mb, torch.cat(embs, dim=0))
     logits = a @ torch.cat([p, neg], dim=0).T / TEMP
     labels = torch.arange(a.size(0), device=DEV)
     return F.cross_entropy(logits, labels), logits.detach(), a.detach()
@@ -259,7 +266,19 @@ def capture_probe(mb):
 
 
 # ---- training loop ----
+import subprocess as _sp
+_fg_file = None
+try:
+    import flag_gems as _fg_mod
+    _fg_file = _fg_mod.__file__
+except Exception:
+    pass
+_tree_commit = None
+if _fg_file:
+    _tree = str(Path(_fg_file).resolve().parents[2])
+    _tree_commit = (_sp.run(["git", "-C", _tree, "rev-parse", "HEAD"], capture_output=True, text=True).stdout or "").strip() or None
 rec = {"config": args.config, "adamw_fused": args.adamw_fused, "regroup": args.regroup,
+       "flaggems_import_path": _fg_file, "flaggems_tree_commit": _tree_commit,
        "steps": args.steps, "warmup": WARMUP, "temperature": TEMP, "pooling": "CLS + fp32 normalize (上游对齐)",
        "loss": "CE over [positive + 3 negatives], labels=positive slot (上游对齐)",
        "lr": 2e-5, "weight_decay": 0.01, "clip": 1.0,
@@ -286,7 +305,9 @@ for step in range(1, args.steps + 1):
             b0, b1 = torch.npu.Event(True), torch.npu.Event(True)
             f0.record()
             if args.regroup == "online":
-                loss, logits, emb = online_regroup_encode(mb)
+                loss, logits, emb = online_regroup_encode(mb)  # 真·在线：合并/排序/分组/裁剪/还原全部在计时窗内 (round-7)
+            elif args.regroup == "trim":
+                loss, logits, emb = micro_loss(mb)  # 预裁剪：预处理在计时前
             else:
                 loss, logits, emb = micro_loss(mb)
             torch.npu.synchronize()

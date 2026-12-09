@@ -144,3 +144,11 @@ run_all: FAIL
 === [check_run] python3 /tmp/opencode/flag-fixes/validation/ascend-910c-problem29/scripts/check_run.py --root . ===
 [check_run] rc=0 (expected=0) ok=1
 [phase_summary] phases=51 failures=0
+=== [probe8_ddp_native] env PYTHONPATH=/root/FlagGems/src ASCEND_RT_VISIBLE_DEVICES=2,3 torchrun --nproc_per_node=2 /tmp/opencode/flag-fixes/validation/ascend-910c-problem29/scripts/probe8_multicard.py --config native --mode ddp --out results/probe8_ddp_native.json ===
+[probe8_ddp_native] rc=0 (expected=0) ok=1
+=== [probe8_ddp_gems_full] env PYTHONPATH=/root/FlagGems/src ASCEND_RT_VISIBLE_DEVICES=2,3 torchrun --nproc_per_node=2 /tmp/opencode/flag-fixes/validation/ascend-910c-problem29/scripts/probe8_multicard.py --config gems_full --mode ddp --out results/probe8_ddp_gems_full.json ===
+[probe8_ddp_gems_full] rc=1 (expected=1) ok=1
+=== [probe8_ddp_gems_selective] env PYTHONPATH=/root/FlagGems/src ASCEND_RT_VISIBLE_DEVICES=2,3 torchrun --nproc_per_node=2 /tmp/opencode/flag-fixes/validation/ascend-910c-problem29/scripts/probe8_multicard.py --config gems_selective --mode ddp --out results/probe8_ddp_gems_selective.json ===
+[probe8_ddp_gems_selective] rc=0 (expected=0) ok=1
+=== [probe8_fsdp2_native] env PYTHONPATH=/root/FlagGems/src ASCEND_RT_VISIBLE_DEVICES=2,3 torchrun --nproc_per_node=2 /tmp/opencode/flag-fixes/validation/ascend-910c-problem29/scripts/probe8_multicard.py --config native --mode fsdp2 --out results/probe8_fsdp2_native.json ===
+[probe8_fsdp2_native] rc=0 (expected=0) ok=1
