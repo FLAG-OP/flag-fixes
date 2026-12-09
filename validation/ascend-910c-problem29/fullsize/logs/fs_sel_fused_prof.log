@@ -6,29 +6,33 @@
   warnings.warn(
 /root/FlagGems/src/flag_gems/utils/pointwise_dynamic.py:1536: UserWarning: Cannot create tensor with interal format while allow_internel_format=False, tensor will be created with base format. (Triggered internally at ../torch_npu/csrc/aten/common/TensorFactories.cpp:340.)
   torch.empty_like(tensors[0], dtype=dtype)
-[2026-12-09 15:01:22] [WARNING] [2145892] profiler.py: Please use level1 or level2 if you want to collect aic metrics, reset aic metrics to None!
-[2026-12-09 15:01:22] [WARNING] [2145892] profiler.py: Please use level1 or level2 if you want to collect aic metrics, reset aic metrics to None!
-[2026-12-09 15:01:23] [WARNING] [2145892] profiler.py: Incorrect schedule: Stop profiler while current state is RECORD which may result in incomplete parsed data.
-[2026-12-09 15:01:24] [INFO] [2154060] profiler.py: Start parsing profiling data in sync mode at: /tmp/npu_prof_nq4iskoj/export_only_prof_dir/npu1-27_2145892_20261209150122223_ascend_pt
-|/-\|/-\[2026-12-09 15:01:32] [INFO] [2154138] profiler.py: CANN profiling data parsed in a total time of 0:00:08.040834
-|/-\|/-[2026-12-09 15:01:39] [INFO] [2154060] profiler.py: All profiling data parsed in a total time of 0:00:14.871023
-msprof class totals (us, profiler-inflated): {"other": 2675304.4, "gemm": 400062.8, "gelu": 227776.9, "attention": 225272.8, "norm": 101059.3, "reduction": 69778.0, "cast_copy": 44176.6, "optimizer": 9079.6, "softmax": 66.8}
+[2026-12-09 20:05:38] [WARNING] [232522] profiler.py: Please use level1 or level2 if you want to collect aic metrics, reset aic metrics to None!
+[2026-12-09 20:05:38] [WARNING] [232522] profiler.py: Please use level1 or level2 if you want to collect aic metrics, reset aic metrics to None!
+[2026-12-09 20:05:39] [WARNING] [232522] profiler.py: Incorrect schedule: Stop profiler while current state is RECORD which may result in incomplete parsed data.
+[2026-12-09 20:05:40] [INFO] [244099] profiler.py: Start parsing profiling data in sync mode at: /tmp/npu_prof_en_i2br5/export_only_prof_dir/npu1-27_232522_20261209200538069_ascend_pt
+|/-\|/-\[2026-12-09 20:05:48] [INFO] [244185] profiler.py: CANN profiling data parsed in a total time of 0:00:08.041254
+|/-\|/-[2026-12-09 20:05:55] [INFO] [244099] profiler.py: All profiling data parsed in a total time of 0:00:15.207323
+msprof class totals (us, profiler-inflated): {"other": 2649868.6, "gemm": 400061.7, "gelu": 228112.8, "attention": 227753.0, "norm": 105015.6, "reduction": 68128.4, "cast_copy": 44385.5, "optimizer": 9095.5, "softmax": 45.7}
 {
  "config": "gems_selective",
  "adamw_fused": true,
- "chunk_native_fallback": false,
  "regroup": "base",
  "perf": {
   "steps_measured": 10,
-  "step_p50_ms": 1523.2600000000002,
-  "step_p95_ms": 1633.19,
-  "step_mean_ms": 1494.19,
-  "fwd_p50_ms": 515.425,
-  "bwd_p50_ms": 982.0,
-  "opt_p50_ms": 10.715,
-  "queries_per_s": 6.6,
-  "tokens_per_s": 28442.0,
+  "step_p50_ms": 1534.5149999999999,
+  "step_p95_ms": 2080.17,
+  "step_mean_ms": 1554.39,
+  "fwd_p50_ms": 517.845,
+  "bwd_p50_ms": 988.04,
+  "opt_p50_ms": 11.14,
   "peak_mem_gb": 20.02
+ },
+ "throughput": {
+  "window_queries": 400,
+  "window_tokens": 255518,
+  "window_ms": 15543.9,
+  "queries_per_s": 25.73,
+  "tokens_per_s": 16438.0
  },
  "first_error": null
 }

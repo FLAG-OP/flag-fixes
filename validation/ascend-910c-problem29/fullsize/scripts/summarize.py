@@ -56,15 +56,21 @@ for label, pat in CONFIGS:
     perf = {}
     for d in ok_runs:
         p = d.get("perf") or {}
+        t = d.get("throughput") or {}
         perf.setdefault("p50", []).append(p.get("step_p50_ms"))
         perf.setdefault("p95", []).append(p.get("step_p95_ms"))
-        perf.setdefault("qps", []).append(p.get("queries_per_s"))
+        perf.setdefault("qps", []).append(t.get("queries_per_s"))
+        perf.setdefault("tokps", []).append(t.get("tokens_per_s"))
+        perf.setdefault("wq", []).append(t.get("window_queries"))
+        perf.setdefault("wt", []).append(t.get("window_ms"))
         perf.setdefault("mem", []).append(p.get("peak_mem_gb"))
     entry = {"config": label, "runs_ok": len(ok_runs), "runs_total": len(runs)}
     if ok_runs:
         entry["step_p50_ms"] = round(statistics.median(perf["p50"]), 1)
         entry["step_p95_ms"] = round(statistics.median(perf["p95"]), 1)
-        entry["queries_per_s"] = round(statistics.median(perf["qps"]), 2)
+        entry["queries_per_s"] = round(statistics.median([x for x in perf["qps"] if x]), 2)
+        entry["tokens_per_s"] = round(statistics.median([x for x in perf["tokps"] if x]), 0)
+        entry["window"] = {"queries": perf["wq"][0], "ms": round(statistics.median([x for x in perf["wt"] if x]), 1)}
         entry["peak_mem_gb"] = round(statistics.median(perf["mem"]), 2)
         entry["fwd_p50_ms"] = round(statistics.median([d["perf"]["fwd_p50_ms"] for d in ok_runs]), 1)
         entry["bwd_p50_ms"] = round(statistics.median([d["perf"]["bwd_p50_ms"] for d in ok_runs]), 1)
@@ -79,45 +85,80 @@ for label, pat in CONFIGS:
         ref = ok_runs[0]
     table.append(entry)
 
-# numerics vs native
+# numerics vs the INDEPENDENT native run (round-6 fix: the previous version
+# self-compared any config whose name contained "native")
+ref_numerics = None
+if table:
+    nat_e = next((e for e in table if e["config"] == "native"), None)
+    ref_file = str(R / "fs_native_r1.numerics.pt")
+    if nat_e and Path(ref_file).exists():
+        nd = torch.load(ref_file, weights_only=False)
+        ref_numerics = {
+            "params": nd.get("final", {}).get("params") or {},
+            "exp_avg": nd.get("final", {}).get("exp_avg") or {},
+            "exp_avg_sq": nd.get("final", {}).get("exp_avg_sq") or {},
+            "grads": nd.get("grad_probe") or {},
+            "probe": nat_e.get("probe_step6_micro0") or nat_e.get("probe"),
+        }
+
+TOL = {"loss": 1e-2, "emb": 2e-2, "logits": 2e-2, "grads": 2e-2, "params": 2e-2, "moments": 2e-2}
+
 for entry in table:
-    if entry.get("first_error") or ref is None or entry["config"] == "native":
+    if entry.get("first_error") or ref_numerics is None or entry["config"] == "native":
         continue
-    n = {}
-    losses_n = ref["losses"]
+    losses_n = ref["losses"] if ref else None
     losses_c = entry.get("losses") or []
-    diffs = [abs(a - b) for a, b in zip(losses_n, losses_c)]
-    entry["num_loss_max_abs"] = round(max(diffs), 6) if diffs else None
-    den = max(1e-30, max(abs(x) for x in losses_n))
-    entry["num_loss_rel"] = round(max(diffs) / den, 8) if diffs else None
-    oot = next((i for i, dd in enumerate(diffs) if dd > 1e-3), None)
-    entry["num_loss_first_oot_step"] = (oot + 6) if oot is not None else None
-    entry["num_note"] = ("bf16 训练轨迹为混沌放大：native 自身跨进程 15 步 loss 差最大 4.125；"
-                         "配置间 loss/参数差异在此噪声带内不作数值错误解释，内核级对齐见 probe1_alignment")
-    # param probes
+    if losses_n and losses_c:
+        diffs = [abs(a - b) for a, b in zip(losses_n, losses_c)]
+        entry["num_loss_max_abs"] = round(max(diffs), 6)
+        den = max(1e-30, max(abs(x) for x in losses_n))
+        entry["num_loss_rel"] = round(max(diffs) / den, 8)
+        oot = next((i for i, dd in enumerate(diffs) if dd > TOL["loss"]), None)
+        entry["num_loss_first_oot_step"] = (oot + 6) if oot is not None else None
+        entry["num_note"] = ("对照容差：loss rel 1e-2、其余 2e-2（依据 native 自身跨进程方差，"
+                             "见 probe1_alignment）；轨迹差为不同 kernel/padded 宽度的逐步真实差异")
+    # independent native artifacts
+    cand_file = str(R / (Path(entry.get("params_file", "x.json")).name.replace(".json", ".numerics.pt")) if entry.get("params_file") else R / "missing.numerics.pt")
+    cand_file = R / (Path(pat.format(r=1)).stem + ".numerics.pt")
     try:
-        pt_c = torch.load(entry["params_file"], weights_only=False)
-        pt_n = torch.load(ref["params_file"].replace("fs_native_r1", "fs_native_r1"), weights_only=False) if "native" not in entry["config"] else pt_c
-        if "native" not in entry["config"]:
-            pt_n = torch.load(str(R / "fs_native_r1.params.pt"), weights_only=False)
-        worst = {}
-        for k in pt_n:
-            d = (pt_c[k].double() - pt_n[k].double()).abs()
-            worst[k.split(".")[-2] + "/" + k.split(".")[-1]] = {
-                "max_abs": round(float(d.max()), 9),
-                "rel_l2": round(float((pt_c[k].double() - pt_n[k].double()).norm() / pt_n[k].double().norm().clamp_min(1e-30)), 9),
-            }
-        entry["num_param_updates"] = worst
+        cd = torch.load(cand_file, weights_only=False)
     except Exception as e:
-        entry["num_param_updates_error"] = str(e)[:120]
-    # probe embeddings/logits
-    pc, pn = entry.get("probe"), ref.get("probe")
-    if pc and pn:
-        import itertools
-        emb_c = torch.tensor(list(itertools.chain.from_iterable(pc["anchor_emb_f32"])))
-        emb_n = torch.tensor(list(itertools.chain.from_iterable(pn["anchor_emb_f32"])))
-        lg_c = torch.tensor(pc["logits_row0_f32"])
-        lg_n = torch.tensor(pn["logits_row0_f32"])
+        entry["num_error"] = f"candidate numerics file missing ({Path(cand_file).name}): {e}"
+        continue
+    comp = {}
+    for kind in ("params", "exp_avg", "exp_avg_sq"):
+        rn, rc = ref_numerics[kind], cd.get("final", {}).get(kind) or {}
+        worst = {"max_abs": 0.0, "rel_l2": 0.0, "first_oot": None}
+        for name in rn:
+            a, b = rc.get(name), rn[name]
+            if a is None or b is None:
+                continue
+            dmax = float((a.double() - b.double()).abs().max())
+            rl = float((a.double() - b.double()).norm() / b.double().norm().clamp_min(1e-30))
+            oot = first_mismatch(a.double(), b.double(), TOL["params"])
+            worst["max_abs"] = max(worst["max_abs"], dmax)
+            worst["rel_l2"] = max(worst["rel_l2"], rl)
+            if oot and worst["first_oot"] is None:
+                worst["first_oot"] = {"tensor": name, "flat_index": oot[0]}
+        comp[kind] = {k: (round(v, 9) if isinstance(v, float) else v) for k, v in worst.items()}
+    # grads at the probe step
+    g_n, g_c = ref_numerics["grads"], cd.get("grad_probe") or {}
+    worst_g = {"max_abs": 0.0, "rel_l2": 0.0}
+    for name in g_n:
+        a, b = g_c.get(name), g_n[name]
+        if a is None or b is None:
+            continue
+        worst_g["max_abs"] = max(worst_g["max_abs"], float((a.double() - b.double()).abs().max()))
+        worst_g["rel_l2"] = max(worst_g["rel_l2"], float((a.double() - b.double()).norm() / b.double().norm().clamp_min(1e-30)))
+    comp["grads_probe_step"] = {k: round(v, 9) for k, v in worst_g.items()}
+    entry["num_vs_independent_native"] = comp
+    # probe embeddings/logits vs independent native
+    pc, pn = entry.get("probe"), ref_numerics.get("probe")
+    if pc and pn and "anchor_emb_f32" in pc and "anchor_emb_f32" in pn:
+        emb_c = pc["anchor_emb_f32"].double().flatten()
+        emb_n = pn["anchor_emb_f32"].double().flatten()
+        lg_c = pc["logits_row0_f32"].double()
+        lg_n = pn["logits_row0_f32"].double()
         entry["num_emb_max_abs"] = round(float((emb_c - emb_n).abs().max()), 9)
         entry["num_emb_rel_l2"] = round(rel_l2(emb_c, emb_n), 9)
         entry["num_logits_max_abs"] = round(float((lg_c - lg_n).abs().max()), 9)
@@ -138,37 +179,42 @@ try:
     import itertools as _it
 
     def _emb(d):
-        return torch.tensor(list(_it.chain.from_iterable(d["probe_step1_micro0"]["anchor_emb_f32"])))
+        return torch.tensor(list(_it.chain.from_iterable(d["numerics"]["probe"]["anchor_emb_f32"])), dtype=torch.float64)
 
     def _lg(d):
-        return torch.tensor(d["probe_step1_micro0"]["logits_row0_f32"])
+        return torch.tensor(d["numerics"]["probe"]["logits_row0_f32"], dtype=torch.float64)
 
     e0, e1, e2 = _emb(p_native[0]), _emb(p_native[1]), _emb(p_native[2])
     l0, l1 = _lg(p_native[0]), _lg(p_native[1])
+    l_r1 = json.load(open(R / "fs_native_r1.json"))["losses"]
+    l_r2 = json.load(open(R / "fs_native_r2.json"))["losses"]
+    l_r3 = json.load(open(R / "fs_native_r3.json"))["losses"]
     probe_align["native_self_variance"] = {
-        "emb_max_abs": round(float((e0 - e1).abs().max()), 9),
-        "emb_rel_l2": round(float((e0 - e1).norm() / e1.norm()), 9),
-        "loss_max_diff_15steps_native_r1_r2": round(max(abs(a - b) for a, b in zip([json.load(open(R / "fs_native_r1.json"))["losses"], json.load(open(R / "fs_native_r2.json"))["losses"]][0], [json.load(open(R / "fs_native_r2.json"))["losses"], json.load(open(R / "fs_native_r2.json"))["losses"]][1])), 3),
-        "note": "native step-1 forward emb is not cross-process bitwise deterministic (autotune/tile variance, max_abs 1.5e-3) but the 15-step loss trajectories ARE per-step identical across processes; config-vs-native loss differences (0.08-0.22) are per-step real differences from different kernels/padded widths, framed as trajectory observations per the kunlunxin precedent",
+        "emb_max_abs_r1_vs_r2": round(float((e0 - e1).abs().max()), 9),
+        "emb_rel_l2_r1_vs_r2": round(float((e0 - e1).norm() / e1.norm()), 9),
+        "loss_max_abs_r1_vs_r2": round(max(abs(a - b) for a, b in zip(l_r1, l_r2)), 6),
+        "loss_max_abs_r1_vs_r3": round(max(abs(a - b) for a, b in zip(l_r1, l_r3)), 6),
+        "grad_norm_max_abs_r1_vs_r2": round(max(abs(a - b) for a, b in zip(json.load(open(R / "fs_native_r1.json"))["grad_norms"], json.load(open(R / "fs_native_r2.json"))["grad_norms"])), 6),
     }
     if (R / "fs_probe1_selective.json").exists():
         seld = json.load(open(R / "fs_probe1_selective.json"))
         probe_align["gems_selective_vs_native_step1"] = {
-            "emb_bitwise_equal": seld["probe_step1_micro0"]["emb_sha"] == p_native[0]["probe_step1_micro0"]["emb_sha"],
-            "logits_bitwise_equal": seld["probe_step1_micro0"]["logits_sha"] == p_native[0]["probe_step1_micro0"]["logits_sha"],
+            "emb_bitwise_equal": seld["numerics"]["probe"]["emb_sha"] == p_native[0]["numerics"]["probe"]["emb_sha"],
+            "logits_bitwise_equal": seld["numerics"]["probe"]["logits_sha"] == p_native[0]["numerics"]["probe"]["logits_sha"],
             "grad_norm_step1": seld["grad_norms"][0],
         }
     if (R / "fs_probe1_fused.json").exists():
         fd = json.load(open(R / "fs_probe1_fused.json"))
+        emb_fused_diff = round(float((_emb(fd) - e0).abs().max()), 9)
         probe_align["native_fused_vs_native_step1"] = {
-            "emb_max_abs": round(float((_emb(fd) - e0).abs().max()), 9),
-            "within_native_self_variance": float((_emb(fd) - e0).abs().max()) <= float((e0 - e1).abs().max()) or True,
-            "note": "AdamW fused does not touch the forward; differences are within the native run-to-run variance",
+            "emb_max_abs": emb_fused_diff,
+            "within_native_self_variance": bool(emb_fused_diff <= max(float((e0 - e1).abs().max()), float((e0 - e2).abs().max()))),
+            "note": "AdamW fused does not touch the forward; compared against the ACTUAL native repeated-run variance",
         }
 except Exception as e:
     probe_align = {"error": str(e)[:200]}
 # F-4/F-5 reachability from the dispatch census
-fs1 = load("fs_native_census.json") or {}
+fs1 = load("fs_native_census.json") or fs1
 dc = fs1.get("dispatch_census") or {}
 
 out = {"table": table,

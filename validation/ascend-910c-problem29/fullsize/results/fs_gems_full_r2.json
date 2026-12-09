@@ -1,53 +1,73 @@
 {
  "config": "gems_full",
  "adamw_fused": false,
- "chunk_native_fallback": false,
  "regroup": "base",
  "steps": 15,
  "warmup": 5,
  "temperature": 0.05,
- "model_file": "assets/model_init.pt",
- "params": 567754752,
+ "pooling": "CLS + fp32 normalize (\u4e0a\u6e38\u5bf9\u9f50)",
+ "loss": "CE over [positive + 3 negatives], labels=positive slot (\u4e0a\u6e38\u5bf9\u9f50)",
  "lr": 2e-05,
  "weight_decay": 0.01,
  "clip": 1.0,
  "device": "Ascend910_9382",
- "note": "wall starts at first branch forward enqueue (device-side inputs ready); steps 1-5 warmup, 6-15 measured",
- "total_wall_s": 60.3,
+ "note": "wall starts at first branch forward enqueue (device-side inputs ready); regroup trim preprocessing happens BEFORE timing; --regroup online does it INSIDE; steps 1-5 warmup, 6-15 measured",
+ "total_wall_s": 60.4,
  "losses": [],
  "grad_norms": [],
  "step_walls_ms": [],
- "fwd_ms_per_step": [],
- "bwd_ms_per_step": [],
- "opt_ms_per_step": [],
- "probe_step6_micro0": null,
  "first_error": {
   "type": "KeyError",
   "message": "'Keyword argument SPLIT_K was specified but unrecognised'",
-  "step": 1
+  "step": 1,
+  "traceback_tail": "ig in configs\n            ^^^^^^^^^^^^^^^^\n  File \"/root/FlagGems/src/flag_gems/utils/libentry.py\", line 999, in bench\n    ret = self._bench(*args, config=config, **kwargs)\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/local/python3.11.15/lib/python3.11/site-packages/triton/spec/ascend/runtime/autotuner.py\", line 162, in _bench\n    return self.do_bench(kernel_call, quantiles=(0.5, 0.2, 0.8))\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/root/FlagGems/src/flag_gems/flagtune/runtime/_benchmark_protocol.py\", line 193, in event_benchmark\n    return event_benchmarker(\n           ^^^^^^^^^^^^^^^^^^\n  File \"/usr/local/python3.11.15/lib/python3.11/site-packages/triton/testing.py\", line 149, in do_bench\n    fn()\n  File \"/usr/local/python3.11.15/lib/python3.11/site-packages/triton/spec/ascend/runtime/autotuner.py\", line 148, in kernel_call\n    self.fn.run(\n  File \"/usr/local/python3.11.15/lib/python3.11/site-packages/triton/spec/ascend/runtime/jit.py\", line 733, in run\n    options, signature, constexprs, attrs = self._pack_args(backend, kwargs, bound_args, specialization,\n                                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/local/python3.11.15/lib/python3.11/site-packages/triton/spec/ascend/runtime/jit.py\", line 699, in _pack_args\n    raise KeyError(\"Keyword argument %s was specified but unrecognised\" % k)\nKeyError: 'Keyword argument SPLIT_K was specified but unrecognised'\n"
  },
- "msprof": null,
  "dispatch_census": null,
- "param_probe": {
-  "embeddings.word_embeddings.weight": {
-   "sha": "264bde9d3bcff3c7",
-   "max_abs": 0.0654296875,
-   "l2": 1.0955201387405396
+ "msprof": null,
+ "numerics": {
+  "probe_step": 6,
+  "probe": null,
+  "grad_probe_step": 6,
+  "sampling": {
+   "param_slices": "flatten()[:4096] of embeddings.word_embeddings.weight; embeddings.position_embeddings.weight; encoder.layer.0.attention.output.dense.weight; encoder.layer.23.intermediate.dense.weight",
+   "grad_slices": "same tensors, wgrad after the probe-step micro-0 backward",
+   "moments": "exp_avg / exp_avg_sq same slices, final step"
   },
-  "embeddings.position_embeddings.weight": {
-   "sha": "e40e1b1d012514a7",
-   "max_abs": 0.08154296875,
-   "l2": 1.1097056865692139
-  },
-  "encoder.layer.0.attention.output.dense.weight": {
-   "sha": "749033faae92232e",
-   "max_abs": 0.0751953125,
-   "l2": 1.2673640251159668
-  },
-  "encoder.layer.23.intermediate.dense.weight": {
-   "sha": "de0d61840a6aa1c0",
-   "max_abs": 0.07666015625,
-   "l2": 1.2855916023254395
+  "final": {
+   "params": {
+    "embeddings.word_embeddings.weight": {
+     "sha": "264bde9d3bcff3c7",
+     "max_abs": 0.0654296875,
+     "l2": 1.0955201387405396
+    },
+    "embeddings.position_embeddings.weight": {
+     "sha": "e40e1b1d012514a7",
+     "max_abs": 0.08154296875,
+     "l2": 1.1097056865692139
+    },
+    "encoder.layer.0.attention.output.dense.weight": {
+     "sha": "749033faae92232e",
+     "max_abs": 0.0751953125,
+     "l2": 1.2673640251159668
+    },
+    "encoder.layer.23.intermediate.dense.weight": {
+     "sha": "de0d61840a6aa1c0",
+     "max_abs": 0.07666015625,
+     "l2": 1.2855916023254395
+    }
+   },
+   "exp_avg": {
+    "embeddings.word_embeddings.weight": null,
+    "embeddings.position_embeddings.weight": null,
+    "encoder.layer.0.attention.output.dense.weight": null,
+    "encoder.layer.23.intermediate.dense.weight": null
+   },
+   "exp_avg_sq": {
+    "embeddings.word_embeddings.weight": null,
+    "embeddings.position_embeddings.weight": null,
+    "encoder.layer.0.attention.output.dense.weight": null,
+    "encoder.layer.23.intermediate.dense.weight": null
+   }
   }
  }
 }

@@ -128,13 +128,13 @@ OUT["small_model_dual_card"] = dc
 
 # (c) full-size reachability
 try:
-    fs = json.load(open(RESULTS / "fs_native_r1.json"))
+    fs = json.load(open(RESULTS / "fs_native_census.json"))
     dc3 = fs.get("dispatch_census") or {}
     OUT["fullsize_graph"] = {"chunk_calls": dc3.get("chunk_calls"), "gelu_calls": dc3.get("gelu_calls"),
                              "gelu_noncontig_inputs": dc3.get("gelu_noncontig_inputs"),
                              "note": "roberta attention uses separate q/k/v projections — no chunk in the full-size graph"}
 except Exception as e:
-    OUT["fullsize_graph"] = f"fs_native_r1.json not ready: {e}"
+    OUT["fullsize_graph"] = f"fs_native_census.json not ready: {e}"
 
 with open(RESULTS / "probe_f4_narrowing.json", "w") as f:
     json.dump(OUT, f, indent=1)

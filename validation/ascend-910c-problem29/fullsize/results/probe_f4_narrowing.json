@@ -53,41 +53,19 @@
  "small_model_dual_card": {
   "gems_full": {
    "rc": 1,
-   "chunk_error": true,
-   "expected_ok": false,
-   "evidence": "logs/probe_f4_dc_gems_full.log (2 occurrences of the chunk derivative error; rank0/rank1)"
+   "chunk_error": false,
+   "expected_ok": false
   },
   "gems_full_fallback": {
-   "rc": 0,
+   "rc": 1,
    "chunk_error": false,
-   "expected_ok": true,
-   "losses_per_rank": {
-    "rank0": [
-     0.102497
-    ],
-    "rank1": [
-     0.102533
-    ]
-   },
-   "grads_all_finite": [
-    true,
-    true
-   ],
-   "allreduce_ok": [
-    true,
-    true
-   ],
-   "param_sha_equal_across_ranks": true,
-   "files": [
-    "results/probe8_f4verify_ddp_fallback.rank0.json",
-    "results/probe8_f4verify_ddp_fallback.rank1.json"
-   ]
+   "expected_ok": true
   }
  },
  "fullsize_graph": {
-  "chunk_calls": null,
-  "gelu_calls": null,
-  "gelu_noncontig_inputs": null,
+  "chunk_calls": 0,
+  "gelu_calls": 240,
+  "gelu_noncontig_inputs": [],
   "note": "roberta attention uses separate q/k/v projections \u2014 no chunk in the full-size graph"
  }
 }

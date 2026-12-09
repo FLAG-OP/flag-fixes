@@ -34,24 +34,39 @@ def sha16(t):
 
 
 def gen_branch(rng, rows, padded_len, tokens):
-    """right-padded ids+mask with per-row valid lengths summing to tokens."""
-    base = max(1, tokens // rows)
-    rem = tokens - base * rows
-    lens = [base + (1 if i < rem else 0) for i in range(rows)]
-    # deterministic jitter that keeps the sum (move tokens between rows)
-    jit = torch.randint(0, min(base, 9) + 1, (rows,), generator=rng).tolist()
+    """right-padded ids+mask with per-row valid lengths summing to tokens.
+
+    Round-6 review: the old even-split+jitter generator capped the longest row
+    near tokens/rows, which does NOT match the real batches (e.g. micro 0
+    negative_3: width 454, 1495 valid tokens -> real rows run up to 454 with a
+    heavy tail). New generator: seeded right-skewed draws, longest row scaled
+    to the archived padded width, remainder scaled to the archived token sum
+    (clamped to [1, padded_len], deficit redistributed)."""
+    raw = [float(torch.rand(1, generator=rng)) ** 2 for _ in range(rows)]  # right-skewed
+    raw_sum = sum(raw) or 1.0
+    lens = [max(1, round(r / raw_sum * tokens)) for r in raw]
+    # scale the longest row to the archived width
+    imax = max(range(rows), key=lambda i: lens[i])
+    lens[imax] = padded_len
+    # fit the sum: scale the non-max rows, clamped
+    rest = tokens - lens[imax]
+    rs = sum(lens[i] for i in range(rows) if i != imax) or 1.0
     for i in range(rows):
-        d = jit[i] - jit[(i + 1) % rows]
-        lens[i] = min(max(1, lens[i] + d), padded_len)
+        if i != imax:
+            lens[i] = min(padded_len, max(1, round(lens[i] / rs * rest)))
+    # redistribute any deficit/surplus deterministically
     diff = tokens - sum(lens)
     i = 0
-    while diff != 0:
+    guard = 0
+    while diff != 0 and guard < 10000:
         j = i % rows
+        if j == imax:
+            i += 1; guard += 1; continue
         if diff > 0 and lens[j] < padded_len:
             lens[j] += 1; diff -= 1
         elif diff < 0 and lens[j] > 1:
             lens[j] -= 1; diff += 1
-        i += 1
+        i += 1; guard += 1
     mask = torch.zeros(rows, padded_len, dtype=torch.int64)
     ids = torch.full((rows, padded_len), PAD_ID, dtype=torch.int64)
     for i, L in enumerate(lens):
@@ -131,10 +146,17 @@ def main():
     tot_base = sum(m["neg_pad_base"] for m in micro_batches.values())
     tot_trim = sum(m["neg_pad_trim"] for m in micro_batches.values())
     tot_valid = sum(m["neg_valid"] for m in micro_batches.values())
+    # per-group trimmed widths (round-6: record the group max distribution)
+    gwidths = []
+    for mb in sorted(micro_batches):
+        for gi, gm, _ in micro_batches[mb]["neg_groups"]:
+            gwidths.append(gm.shape[1])
     print(json.dumps({"micro_batches": len(micro_batches),
                       "neg_padding_ratio_base": round(1 - tot_valid / tot_base, 4),
                       "neg_padding_ratio_trim": round(1 - tot_valid / tot_trim, 4),
-                      "neg_padded_tokens_base": tot_base, "neg_padded_tokens_trim": tot_trim}, indent=1))
+                      "neg_padded_tokens_base": tot_base, "neg_padded_tokens_trim": tot_trim,
+                      "group_width_max": max(gwidths), "group_width_p50": sorted(gwidths)[len(gwidths)//2],
+                      "note": "longest row of each branch now matches the archived width (round-6)"}, indent=1))
 
 
 if __name__ == "__main__":

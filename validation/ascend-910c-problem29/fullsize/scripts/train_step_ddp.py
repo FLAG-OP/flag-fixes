@@ -46,8 +46,10 @@ cfg = XLMRobertaConfig(**{k: blob["config"][k] for k in ("vocab_size", "hidden_s
 cfg.attention_probs_dropout_prob = 0.0
 cfg.hidden_dropout_prob = 0.0
 torch.manual_seed(1)
-model = XLMRobertaModel(cfg)
-model.load_state_dict(blob["state"])
+model = XLMRobertaModel(cfg, add_pooling_layer=False)  # unused pooler params break DDP reduction
+state = {k: v for k, v in blob["state"].items() if not k.startswith("pooler.")}
+missing, unexpected = model.load_state_dict(state, strict=False)
+assert not unexpected, f"unexpected keys: {unexpected[:4]}"
 model = model.to(dev, torch.bfloat16)
 model.train()
 wrapper = torch.nn.parallel.DistributedDataParallel(model, broadcast_buffers=False)
@@ -78,7 +80,7 @@ opt = torch.optim.AdamW(params, lr=2e-5, weight_decay=0.01, fused=True)
 
 
 def branch_encode(ids, mask):
-    out = model(input_ids=ids, attention_mask=mask).last_hidden_state
+    out = wrapper(input_ids=ids, attention_mask=mask).last_hidden_state  # DDP hooks MUST run (round-6)
     m = mask.unsqueeze(-1).to(out.dtype)
     emb = (out * m).sum(dim=1) / m.sum(dim=1).clamp_min(1)
     return F.normalize(emb, dim=-1)
@@ -112,8 +114,15 @@ for step in range(1, args.steps + 1):
         (loss / 2).backward()
         step_loss += float(loss.detach())
     torch.nn.utils.clip_grad_norm_(params, 1.0)
+    torch.npu.synchronize()
+    # round-6: compare the DDP-REDUCED gradients across ranks BEFORE the step
+    rec.setdefault("grad_sha_after_reduce", {f"p{i}": sha16(p.grad) if p.grad is not None else None for i, p in enumerate(params)})
+    rec["grad_finite_after_reduce"] = all(p.grad is None or torch.isfinite(p.grad).all().item() for p in params)
     opt.step()
     torch.npu.synchronize()
+    # round-6: per-rank param shas recorded AFTER the update and BEFORE any
+    # explicit broadcast — cross-rank equality here is the real sync evidence
+    rec.setdefault("param_sha_after_step", {f"p{i}": sha16(p) for i, p in enumerate(params)})
     e_ev.record()
     torch.npu.synchronize()
     losses.append(round(step_loss, 6))
@@ -122,12 +131,9 @@ rec["losses_per_rank"] = losses
 rec["step_ms_per_rank"] = step_ms
 rec["grads_all_finite"] = all(p.grad is None or torch.isfinite(p.grad).all().item() for p in params)
 rec["params_all_npu"] = all(p.device.type == "npu" for p in params)
-# after DDP sync, params identical across ranks (broadcast normalize for sha evidence)
-for p in params:
-    dist.broadcast(p.data, src=0)
-torch.npu.synchronize()
-rec["param_sha_head"] = {f"p{i}": sha16(p) for i, p in enumerate(params[:3])}
-rec["param_sha_all"] = {f"p{i}": sha16(p) for i, p in enumerate(params)}
+# NOTE: no explicit parameter broadcast anywhere — the only sync mechanism is
+# DDP's gradient allreduce; cross-rank param equality after opt.step is the
+# evidence (round-6).
 buf = torch.ones(1024, device=dev) * (rank + 1)
 dist.all_reduce(buf)
 rec["allreduce_check"] = {"expected": float(world * (world + 1) / 2), "got": float(buf[0]), "ok": bool(abs(float(buf[0]) - world * (world + 1) / 2) < 1e-3)}

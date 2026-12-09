@@ -1,27 +1,37 @@
 """Full-size BGE-M3 training step on Ascend 910C — ONE config per process.
+Round-6 revision (review): upstream-aligned pooling/loss, honest numerics
+capture, corrected throughput, online-regroup mode.
 
 Model: XLMRobertaModel 24L/H1024/16H/FFN4096/vocab 250002 (567.8M params),
-bf16, fixed random init (assets/model_init.pt, same file for every config).
+bf16, fixed random init (assets/model_init.pt — same file for every config).
 Workload: batch 10, grad accum 4, 5 branches per micro-batch (anchor/positive/
 negative_1..3, per-branch padded lengths + valid tokens from the archived
-trace), triplet InfoNCE (temperature 0.05 per bge_m3.yaml), 15 optimizer steps
-(1-5 warmup, 6-15 measured window), AdamW lr 2e-5 / wd 0.01 / clip 1.0.
+trace), 15 optimizer steps (1-5 warmup, 6-15 measured window), AdamW
+lr 2e-5 / wd 0.01 / clip 1.0 (bge_m3.yaml).
+
+Pooling/loss = 上游对齐 (flagscale/models/retrieval/bge_m3.py):
+  dense = last_hidden_state[:, 0]                # CLS
+  sentence_embedding = F.normalize(dense.float(), dim=-1)   # fp32 normalize
+  scores = q_reps @ p_reps.T / temperature (0.05); CE with labels = positive slot
 
 Timing: inputs are PRELOADED on device; each step's wall starts when the first
-branch forward is enqueued and ends after optimizer step + synchronize —
-"从设备侧输入就绪开始测". No profiler in the main run.
+branch forward is enqueued and ends after optimizer step + synchronize. For
+--regroup online, sorting/trimming/restore happen INSIDE the timed window
+(pre-trimmed variants note their preprocessing is outside timing).
 
-Configs:
-  --config native|gems_full|gems_selective
-  --adamw-fused              single-item optimizer switch (same hyperparams)
-  --chunk-native-fallback    F-4 candidate: torch.chunk routed to narrow-based
-                             native views (only the broken path falls back;
-                             other registrations untouched)
-  --regroup base|trim        negative-length regroup input variant
-  --dispatch-count           TorchDispatchMode op census for one step (F-4/F-5
-                             full-size reachability evidence)
-  --profile-step N           msprof chrome trace of optimizer step N (separate
-                             process; NOT used for wall-time claims)
+Numerics capture (all tensors CLONED before save — the round-5 archive stored
+views whose torch.save carried 1.1 GB storages each):
+  - per-step losses + grad L2 norms;
+  - at --probe-step (default 6, first measured step) micro 0: anchor
+    embedding, logits row 0, and SAMPLED GRADIENTS (embedding wgrad,
+    layer0/layer23 weight-grad slices);
+  - at the final step: sampled param tensors, AdamW exp_avg / exp_avg_sq
+    slices, and the same slices of the INIT state — so Δθ vs the shared
+    init, grads and moments are all comparable against the independent
+    native run.
+
+Configs: native | gems_full | gems_selective; --adamw-fused; --regroup
+base|trim(pre-trimmed)|online; --dispatch-count; --profile-step.
 """
 import argparse
 import hashlib
@@ -37,71 +47,52 @@ import torch.nn.functional as F
 ap = argparse.ArgumentParser()
 ap.add_argument("--config", required=True, choices=["native", "gems_full", "gems_selective"])
 ap.add_argument("--adamw-fused", action="store_true")
-ap.add_argument("--chunk-native-fallback", action="store_true")
-ap.add_argument("--regroup", default="base", choices=["base", "trim"])
+ap.add_argument("--regroup", default="base", choices=["base", "trim", "online"])
 ap.add_argument("--dispatch-count", action="store_true")
-ap.add_argument("--profile-step", type=int, default=0, help="optimizer step to profile with msprof (0=off)")
-ap.add_argument("--probe-step", type=int, default=6, help="optimizer step whose micro-0 embeddings/logits are captured for numerics comparison")
+ap.add_argument("--profile-step", type=int, default=0)
+ap.add_argument("--probe-step", type=int, default=6)
 ap.add_argument("--steps", type=int, default=15)
 ap.add_argument("--assets", default="assets")
 ap.add_argument("--out", required=True)
 args = ap.parse_args()
 
 DEV = "npu"
-TEMP = 0.05  # bge_m3.yaml temperature
+TEMP = 0.05
 WARMUP = 5
 
-if args.chunk_native_fallback:
-    # F-4 candidate (round-5, corrected): do NOT register the chunk family at
-    # all — native aten::chunk is a pure view op with a native derivative.
-    # (The first fallback attempt — narrow-based monkeypatch — still failed:
-    # narrow is ALSO registered on PrivateUse1 without a derivative, archived
-    # in probe_f4 logs.) All other FlagGems registrations are untouched.
-    import flag_gems
-    flag_gems.enable(unused=["chunk", "unsafe_chunk", "tensor_split", "split_with_sizes_copy"])
-    _fallback_enabled = True
-
-if args.config != "native" and not globals().get("_fallback_enabled"):
+if args.config != "native":
     import flag_gems
     if args.config == "gems_selective":
         flag_gems.only_enable(include=["gelu", "gelu_backward", "gelu_and_mul"])
     else:
         flag_gems.enable()
 
-
-
 def sha16(t):
-    t = t.detach()
-    if hasattr(type(t), "full_tensor"):
-        t = t.full_tensor()
+    t = t.detach().clone()
     return hashlib.sha256(t.cpu().contiguous().view(torch.uint8).numpy().tobytes()).hexdigest()[:16]
 
 
 # ---- assets ----
-model_file = Path(args.assets) / "model_init.pt"
-blob = torch.load(model_file, map_location="cpu", weights_only=False)
+blob = torch.load(Path(args.assets) / "model_init.pt", map_location="cpu", weights_only=False)
 from transformers import XLMRobertaConfig, XLMRobertaModel
 
-cfg = XLMRobertaConfig(**{k: v for k, v in blob["config"].items() if k in XLMRobertaConfig.attribute_map.get("attention_probs_dropout_prob", XLMRobertaConfig().to_dict().keys()) or True})
 cfg = XLMRobertaConfig(**{k: blob["config"][k] for k in ("vocab_size", "hidden_size", "num_hidden_layers", "num_attention_heads", "intermediate_size", "max_position_embeddings", "type_vocab_size", "pad_token_id")})
 cfg.attention_probs_dropout_prob = 0.0
 cfg.hidden_dropout_prob = 0.0
-torch.manual_seed(1)  # construction order must not matter: state is loaded next
+torch.manual_seed(1)
 model = XLMRobertaModel(cfg)
 model.load_state_dict(blob["state"])
 model = model.to(DEV, torch.bfloat16)
 model.train()
+named = dict(model.named_parameters())
 
 inputs_blob = torch.load(Path(args.assets) / "inputs.pt", map_location="cpu", weights_only=False)
 micro_batches = inputs_blob["micro_batches"]
 MB_ORDER = sorted(micro_batches)
-# inputs preloaded on device: 每 micro-batch 的 5 分支张量一次到位（设备侧输入就绪后才开始计时）
 dev_inputs = {}
 for mb in MB_ORDER:
-    d = {}
-    for name, br in micro_batches[mb]["branches"].items():
-        d[name] = (br["ids"].to(DEV), br["mask"].to(DEV))
-    if args.regroup == "trim":
+    d = {name: (br["ids"].to(DEV), br["mask"].to(DEV)) for name, br in micro_batches[mb]["branches"].items()}
+    if args.regroup in ("trim", "online"):
         d["neg_groups"] = [(gi.to(DEV), gm.to(DEV), order) for gi, gm, order in micro_batches[mb]["neg_groups"]]
     dev_inputs[mb] = d
 
@@ -110,46 +101,21 @@ opt = torch.optim.AdamW(params, lr=2e-5, weight_decay=0.01, fused=args.adamw_fus
 
 
 def branch_encode(ids, mask):
+    """上游对齐 pooling: CLS token -> fp32 normalize (bge_m3.py forward)."""
     out = model(input_ids=ids, attention_mask=mask).last_hidden_state
-    m = mask.unsqueeze(-1).to(out.dtype)
-    emb = (out * m).sum(dim=1) / m.sum(dim=1).clamp_min(1)
-    return F.normalize(emb, dim=-1)
-
-
-def micro_loss(mb, use_regroup):
-    d = dev_inputs[mb]
-    a = branch_encode(*d["anchor"])
-    p = branch_encode(*d["positive"])
-    if use_regroup:
-        negs = []
-        for gi, gm, _order in d["neg_groups"]:
-            negs.append(branch_encode(gi, gm))
-        neg = torch.cat(negs, dim=0)  # group rows concatenated; production slot mapping
-        # NOTE: groups were sorted then rows kept in original relative order and
-        # concatenated group-by-group; the score column order must match the
-        # base variant to keep losses comparable — restore original order:
-        neg = restore_neg_order(mb, neg)
-    else:
-        n1 = branch_encode(*d["negative_1"])
-        n2 = branch_encode(*d["negative_2"])
-        n3 = branch_encode(*d["negative_3"])
-        neg = torch.cat([n1, n2, n3], dim=0)
-    logits = a @ torch.cat([p, neg], dim=0).T / TEMP
-    labels = torch.arange(a.size(0), device=DEV)
-    return F.cross_entropy(logits, labels), logits.detach(), a.detach()
+    dense = out[:, 0]
+    return F.normalize(dense.float(), dim=-1)
 
 
 _neg_index_cache = {}
 
 
 def restore_neg_order(mb, neg_grouped):
-    """neg_groups rows are group-sorted; map back to the base column order."""
-    key = (mb, args.regroup)
+    key = (mb,)
     if key not in _neg_index_cache:
         order = []
         for _gi, _gm, idx in micro_batches[mb]["neg_groups"]:
             order.extend(idx)
-        # order[i] = original row index of grouped row i; invert
         inv = [0] * len(order)
         for pos, orig in enumerate(order):
             inv[orig] = pos
@@ -157,7 +123,40 @@ def restore_neg_order(mb, neg_grouped):
     return neg_grouped[_neg_index_cache[key]]
 
 
-# ---- dispatch census (F-4/F-5 full-size reachability) ----
+def micro_loss(mb):
+    d = dev_inputs[mb]
+    a = branch_encode(*d["anchor"])
+    p = branch_encode(*d["positive"])
+    if args.regroup in ("trim", "online"):
+        neg = restore_neg_order(mb, torch.cat([branch_encode(gi, gm) for gi, gm, _ in d["neg_groups"]], dim=0))
+    else:
+        neg = torch.cat([branch_encode(*d[f"negative_{j}"]) for j in (1, 2, 3)], dim=0)
+    logits = a @ torch.cat([p, neg], dim=0).T / TEMP
+    labels = torch.arange(a.size(0), device=DEV)
+    return F.cross_entropy(logits, labels), logits.detach(), a.detach()
+
+
+def online_regroup_encode(mb):
+    """--regroup online: sorting/trimming/restore INSIDE the timed window.
+    Per negative group: sort rows by current valid length (mask sum), trim to
+    the group max, encode, restore production column order."""
+    d = dev_inputs[mb]
+    a = branch_encode(*d["anchor"])
+    p = branch_encode(*d["positive"])
+    groups = []
+    for gi, gm, _order in d["neg_groups"]:
+        lens = gm.sum(dim=1)
+        idx = torch.argsort(lens, descending=True).tolist()
+        keep = sorted(idx)
+        gmax = max(int(lens[i]) for i in idx)
+        groups.append((gi[keep][:, :gmax], gm[keep][:, :gmax], keep))
+    neg = restore_neg_order(mb, torch.cat([branch_encode(gi, gm) for gi, gm, _ in groups], dim=0))
+    logits = a @ torch.cat([p, neg], dim=0).T / TEMP
+    labels = torch.arange(a.size(0), device=DEV)
+    return F.cross_entropy(logits, labels), logits.detach(), a.detach()
+
+
+# ---- dispatch census ----
 dispatch_census = None
 if args.dispatch_count:
     from torch.utils._python_dispatch import TorchDispatchMode
@@ -178,7 +177,7 @@ if args.dispatch_count:
 
     census = Census()
     with census:
-        loss, _lg, _a = micro_loss(MB_ORDER[0], args.regroup == "trim")
+        loss, _lg, _a = micro_loss(MB_ORDER[0])
         loss.backward()
         model.zero_grad(set_to_none=True)
     dispatch_census = {"counts": {k: v for k, v in sorted(census.counts.items(), key=lambda kv: -kv[1])[:60]},
@@ -186,13 +185,10 @@ if args.dispatch_count:
                        "chunk_calls": sum(v for k, v in census.counts.items() if "chunk" in k),
                        "gelu_calls": sum(v for k, v in census.counts.items() if "gelu" in k.lower())}
 
-# ---- msprof swimlane for one optimizer step (separate process/flag; profiler
-# inflates timings — never used for wall-time claims) ----
+# ---- msprof swimlane ----
 prof_result = None
 if args.profile_step:
-    import os as _os
-    _sys_path = str(Path(__file__).resolve().parent.parent.parent / "scripts")
-    sys.path.insert(0, _sys_path)
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent / "scripts"))
     import npuprof
 
     def classify(name):
@@ -205,15 +201,12 @@ if args.profile_step:
         if "attn" in n or "flash" in n or "sdpa" in n or "bnd" in n: return "attention"
         if "softmax" in n: return "softmax"
         if "reduce" in n or "sum" in n or "mean" in n or "max" in n: return "reduction"
-        if "cat" == n or "narrow" in n or "view" in n or "reshape" in n: return "layout"
         return "other"
 
     def run_one_step():
-        mb0 = MB_ORDER[(args.profile_step - 1) * 4]
         opt.zero_grad(set_to_none=True)
         for k in range(4):
-            mb = MB_ORDER[(args.profile_step - 1) * 4 + k]
-            loss, _lg, _a = micro_loss(mb, args.regroup == "trim")
+            loss, _lg, _a = micro_loss(MB_ORDER[(args.profile_step - 1) * 4 + k])
             (loss / 4).backward()
         torch.nn.utils.clip_grad_norm_(params, 1.0)
         opt.step()
@@ -224,23 +217,61 @@ if args.profile_step:
     for name, us in ks["device_dur_us_sum"].items():
         classes.setdefault(classify(name), {})
         classes[classify(name)][name] = round(us, 1)
-    class_tot = {c: round(sum(v.values()), 1) for c, v in classes.items()}
-    prof_result = {"step": args.profile_step, "class_total_us": dict(sorted(class_tot.items(), key=lambda kv: -kv[1])),
+    prof_result = {"step": args.profile_step,
+                   "class_total_us": dict(sorted({c: round(sum(v.values()), 1) for c, v in classes.items()}.items(), key=lambda kv: -kv[1])),
                    "kernels": classes}
     print("msprof class totals (us, profiler-inflated):", json.dumps(prof_result["class_total_us"]))
 
+# ---- numerics capture helpers (CLONED small tensors) ----
+GRAD_PROBE_NAMES = ["embeddings.word_embeddings.weight", "encoder.layer.0.attention.output.dense.weight", "encoder.layer.23.intermediate.dense.weight"]
+PARAM_PROBE_NAMES = ["embeddings.word_embeddings.weight", "embeddings.position_embeddings.weight",
+                     "encoder.layer.0.attention.output.dense.weight", "encoder.layer.23.intermediate.dense.weight"]
+
+
+def capture_grads():
+    g = {}
+    for name in GRAD_PROBE_NAMES:
+        t = named[name].grad
+        g[name] = t.detach().float().cpu().flatten()[:4096].clone() if t is not None else None
+    return g
+
+
+def capture_params_moments():
+    cap = {"params": {}, "exp_avg": {}, "exp_avg_sq": {}}
+    st = opt.state
+    for name in PARAM_PROBE_NAMES:
+        cap["params"][name] = named[name].detach().float().cpu().flatten()[:4096].clone()
+        t = st.get(named[name], {})
+        for key in ("exp_avg", "exp_avg_sq"):
+            m = t.get(key)
+            cap[key][name] = m.detach().float().cpu().flatten()[:4096].clone() if m is not None else None
+    return cap
+
+
+def capture_probe(mb):
+    loss, logits, emb = micro_loss(mb)
+    torch.npu.synchronize()
+    return {"loss": float(loss.detach()),
+            "anchor_emb_f32": emb[:4].float().cpu().tolist(),
+            "logits_row0_f32": logits.float().cpu()[0].tolist(),
+            "emb_sha": sha16(emb.float().cpu()),
+            "logits_sha": sha16(logits.float().cpu())}
+
+
 # ---- training loop ----
-rec = {"config": args.config, "adamw_fused": args.adamw_fused, "chunk_native_fallback": args.chunk_native_fallback,
-       "regroup": args.regroup, "steps": args.steps, "warmup": WARMUP, "temperature": TEMP,
-       "model_file": str(model_file), "params": sum(p.numel() for p in params),
-       "lr": 2e-5, "weight_decay": 0.01, "clip": 1.0, "device": torch.npu.get_device_name(0),
-       "note": "wall starts at first branch forward enqueue (device-side inputs ready); steps 1-5 warmup, 6-15 measured"}
+rec = {"config": args.config, "adamw_fused": args.adamw_fused, "regroup": args.regroup,
+       "steps": args.steps, "warmup": WARMUP, "temperature": TEMP, "pooling": "CLS + fp32 normalize (上游对齐)",
+       "loss": "CE over [positive + 3 negatives], labels=positive slot (上游对齐)",
+       "lr": 2e-5, "weight_decay": 0.01, "clip": 1.0,
+       "device": torch.npu.get_device_name(0),
+       "note": "wall starts at first branch forward enqueue (device-side inputs ready); "
+               "regroup trim preprocessing happens BEFORE timing; --regroup online does it INSIDE; "
+               "steps 1-5 warmup, 6-15 measured"}
 
 losses, grad_norms, step_walls, fwd_ms, bwd_ms, opt_ms = [], [], [], [], [], []
 first_error = None
 probe = None
-param_probe_names = ["embeddings.word_embeddings.weight", "embeddings.position_embeddings.weight",
-                     "encoder.layer.0.attention.output.dense.weight", "encoder.layer.23.intermediate.dense.weight"]
+grad_probe = None
 t_total0 = time.perf_counter()
 for step in range(1, args.steps + 1):
     s_ev, e_ev = torch.npu.Event(True), torch.npu.Event(True)
@@ -251,10 +282,13 @@ for step in range(1, args.steps + 1):
         step_loss = 0.0
         for k in range(4):
             mb = MB_ORDER[(step - 1) * 4 + k]
-            f0 = torch.npu.Event(True); f1 = torch.npu.Event(True)
-            b0 = torch.npu.Event(True); b1 = torch.npu.Event(True)
+            f0, f1 = torch.npu.Event(True), torch.npu.Event(True)
+            b0, b1 = torch.npu.Event(True), torch.npu.Event(True)
             f0.record()
-            loss, logits, anchor_emb = micro_loss(mb, args.regroup == "trim")
+            if args.regroup == "online":
+                loss, logits, emb = online_regroup_encode(mb)
+            else:
+                loss, logits, emb = micro_loss(mb)
             torch.npu.synchronize()
             f1.record()
             scaled = loss / 4
@@ -263,14 +297,12 @@ for step in range(1, args.steps + 1):
             torch.npu.synchronize()
             b1.record()
             step_loss += float(loss.detach())
-            if step == args.probe_step and k == 0 and probe is None:
-                probe = {"anchor_emb_f32": anchor_emb.float().cpu().tolist()[:4],
-                         "logits_row0_f32": logits.float().cpu()[0].tolist()[:8],
-                         "logits_sha": sha16(logits.float().cpu()),
-                         "emb_sha": sha16(anchor_emb.float().cpu())}
             fw += f0.elapsed_time(f1); bw += b0.elapsed_time(b1)
+            if step == args.probe_step and k == 0 and probe is None:
+                probe = capture_probe(mb)
+                grad_probe = capture_grads()
         gn = torch.nn.utils.clip_grad_norm_(params, 1.0)
-        o0 = torch.npu.Event(True); o1 = torch.npu.Event(True)
+        o0, o1 = torch.npu.Event(True), torch.npu.Event(True)
         o0.record()
         opt.step()
         torch.npu.synchronize()
@@ -290,52 +322,67 @@ for step in range(1, args.steps + 1):
         break
 rec["total_wall_s"] = round(time.perf_counter() - t_total0, 1)
 
+# ---- throughput from ACTUAL window totals (round-6 fix: 40 queries/step;
+# positive tokens counted once) ----
+measured_mbs = [MB_ORDER[(WARMUP + i) * 4 + k] for i in range(args.steps - WARMUP) for k in range(4)]
+q_window = len(measured_mbs) * 10  # 4 micro x 10 queries = 40 per step
+tok_window = 0
+for mb in measured_mbs:
+    for name, br in micro_batches[mb]["branches"].items():
+        tok_window += br["tokens"]
+if step_walls[WARMUP:]:
+    wall_sum = sum(step_walls[WARMUP:])
+    rec["throughput"] = {
+        "window_queries": q_window, "window_tokens": tok_window, "window_ms": round(wall_sum, 1),
+        "queries_per_s": round(q_window * 1000 / wall_sum, 2),
+        "tokens_per_s": round(tok_window * 1000 / wall_sum, 0),
+    }
+
 measured = step_walls[WARMUP:]
-measured_f = fwd_ms[WARMUP:]; measured_b = bwd_ms[WARMUP:]; measured_o = opt_ms[WARMUP:]
 if measured:
     rec["perf"] = {
         "steps_measured": len(measured),
         "step_p50_ms": statistics.median(measured),
         "step_p95_ms": sorted(measured)[int(round(0.95 * (len(measured) - 1)))],
         "step_mean_ms": round(statistics.mean(measured), 2),
-        "fwd_p50_ms": statistics.median(measured_f), "bwd_p50_ms": statistics.median(measured_b),
-        "opt_p50_ms": statistics.median(measured_o),
-        "queries_per_s": round(10 * 1000 / statistics.median(measured), 1),
-        "tokens_per_s": round(sum(micro_batches[MB_ORDER[(WARMUP + i) * 4 + k]]["branches"]["anchor"]["tokens"] + sum(
-            micro_batches[MB_ORDER[(WARMUP + i) * 4 + k]]["branches"][f"negative_{j}"]["tokens"] +
-            micro_batches[MB_ORDER[(WARMUP + i) * 4 + k]]["branches"]["positive"]["tokens"]
-            for j in (1, 2, 3)) for i in range(len(measured)) for k in range(4)) / (len(measured) * statistics.median(measured)) * 1000, 0),
+        "fwd_p50_ms": statistics.median(fwd_ms[WARMUP:]), "bwd_p50_ms": statistics.median(bwd_ms[WARMUP:]),
+        "opt_p50_ms": statistics.median(opt_ms[WARMUP:]),
         "peak_mem_gb": round(torch.npu.max_memory_allocated() / 1e9, 2),
     }
 rec["losses"] = losses
 rec["grad_norms"] = [round(g, 6) for g in grad_norms]
 rec["step_walls_ms"] = step_walls
-rec["fwd_ms_per_step"] = fwd_ms
-rec["bwd_ms_per_step"] = bwd_ms
-rec["opt_ms_per_step"] = opt_ms
-rec[f"probe_step{args.probe_step}_micro0"] = probe
-rec["probe_step"] = args.probe_step
 rec["first_error"] = first_error
-rec["msprof"] = prof_result
 rec["dispatch_census"] = dispatch_census
-# final param probes (numerics comparison vs native)
-probe_tensors = {}
-for name in param_probe_names:
-    t = dict(model.named_parameters())[name]
-    probe_tensors[name] = t.detach().float().cpu().flatten()[:4096]
-rec["param_probe"] = {k: {"sha": sha16(v.to(torch.bfloat16)), "max_abs": float(v.abs().max()), "l2": float(v.norm())} for k, v in probe_tensors.items()}
-torch.save(probe_tensors, Path(args.out).with_suffix(".params.pt"))
+rec["msprof"] = prof_result
+
+# ---- numerics artifacts (final step) + init slices for Δθ ----
+final_cap = capture_params_moments()
+init_named = {k: v.to(torch.bfloat16) for k, v in blob["state"].items()}
+rec["numerics"] = {
+    "probe_step": args.probe_step,
+    "probe": probe,
+    "grad_probe_step": args.probe_step,
+    "sampling": {"param_slices": "flatten()[:4096] of " + "; ".join(PARAM_PROBE_NAMES),
+                 "grad_slices": "same tensors, wgrad after the probe-step micro-0 backward",
+                 "moments": "exp_avg / exp_avg_sq same slices, final step"},
+    "final": {k: {n: ({"sha": sha16(v.to(torch.bfloat16)), "max_abs": float(v.abs().max()), "l2": float(v.norm())} if v is not None else None) for n, v in d.items()} for k, d in final_cap.items()},
+}
+torch.save({"final": final_cap, "grad_probe": grad_probe,
+            "init": {n: init_named[n].float().cpu().flatten()[:4096].clone() for n in PARAM_PROBE_NAMES}},
+           Path(args.out).with_suffix(".numerics.pt"))
 if args.regroup == "trim":
-    tb = sum(m["neg_pad_base"] for m in micro_batches.values())
-    tt = sum(m["neg_pad_trim"] for m in micro_batches.values())
-    tv = sum(m["neg_valid"] for m in micro_batches.values())
-    rec["regroup_tokens"] = {"neg_valid": tv, "neg_padded_base": tb, "neg_padded_trim": tt,
-                             "padding_ratio_base": round(1 - tv / tb, 4), "padding_ratio_trim": round(1 - tv / tt, 4)}
+    tb_ = sum(m["neg_pad_base"] for m in micro_batches.values())
+    tt_ = sum(m["neg_pad_trim"] for m in micro_batches.values())
+    tv_ = sum(m["neg_valid"] for m in micro_batches.values())
+    rec["regroup_tokens"] = {"neg_valid": tv_, "neg_padded_base": tb_, "neg_padded_trim": tt_,
+                             "padding_ratio_base": round(1 - tv_ / tb_, 4), "padding_ratio_trim": round(1 - tv_ / tt_, 4),
+                             "timing_note": "trim preprocessing done BEFORE the timed window (--regroup online does it inside)"}
 
 Path(args.out).parent.mkdir(parents=True, exist_ok=True)
 with open(args.out, "w") as f:
     json.dump(rec, f, indent=1)
-print(json.dumps({k: rec[k] for k in ("config", "adamw_fused", "chunk_native_fallback", "regroup", "perf", "first_error") if k in rec}, indent=1, default=str)[:1200])
+print(json.dumps({k: rec[k] for k in ("config", "adamw_fused", "regroup", "perf", "throughput", "first_error") if k in rec}, indent=1, default=str)[:1300])
 if dispatch_census:
     print("chunk_calls:", dispatch_census["chunk_calls"], "| gelu_calls:", dispatch_census["gelu_calls"], "| gelu_noncontig:", dispatch_census["gelu_noncontig_inputs"])
 sys.exit(0 if first_error is None else 1)

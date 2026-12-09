@@ -1,41 +1,28 @@
 {
  "config": "native",
  "adamw_fused": false,
- "chunk_native_fallback": false,
  "regroup": "base",
  "steps": 1,
  "warmup": 5,
  "temperature": 0.05,
- "model_file": "assets/model_init.pt",
- "params": 567754752,
+ "pooling": "CLS + fp32 normalize (\u4e0a\u6e38\u5bf9\u9f50)",
+ "loss": "CE over [positive + 3 negatives], labels=positive slot (\u4e0a\u6e38\u5bf9\u9f50)",
  "lr": 2e-05,
  "weight_decay": 0.01,
  "clip": 1.0,
  "device": "Ascend910_9382",
- "note": "wall starts at first branch forward enqueue (device-side inputs ready); steps 1-5 warmup, 6-15 measured",
- "total_wall_s": 1.3,
+ "note": "wall starts at first branch forward enqueue (device-side inputs ready); regroup trim preprocessing happens BEFORE timing; --regroup online does it INSIDE; steps 1-5 warmup, 6-15 measured",
+ "total_wall_s": 1.4,
  "losses": [
-  14.75
+  14.334324
  ],
  "grad_norms": [
-  8.375
+  7.34375
  ],
  "step_walls_ms": [
-  1300.51
+  1354.64
  ],
- "fwd_ms_per_step": [
-  392.99
- ],
- "bwd_ms_per_step": [
-  815.78
- ],
- "opt_ms_per_step": [
-  55.8
- ],
- "probe_step6_micro0": null,
- "probe_step": 6,
  "first_error": null,
- "msprof": null,
  "dispatch_census": {
   "counts": {
    "aten.view.default": 4200,
@@ -43,9 +30,9 @@
    "aten.add.Tensor": 2311,
    "aten.mm.default": 1440,
    "aten.transpose.int": 960,
-   "aten.sum.dim_IntList": 735,
    "aten.addmm.default": 725,
-   "aten._to_copy.default": 515,
+   "aten.sum.dim_IntList": 725,
+   "aten._to_copy.default": 520,
    "aten.clone.default": 480,
    "aten.detach.default": 391,
    "aten._unsafe_view.default": 360,
@@ -56,16 +43,16 @@
    "aten.gelu.default": 120,
    "aten.gelu_backward.default": 120,
    "npu.npu_fusion_attention_grad_v3.default": 120,
-   "aten.unsqueeze.default": 70,
-   "aten.div.Tensor": 37,
-   "aten.mul.Tensor": 25,
-   "aten.expand.default": 25,
+   "aten.unsqueeze.default": 60,
+   "aten.div.Tensor": 27,
    "aten.arange.default": 21,
+   "aten.expand.default": 20,
+   "aten.mul.Tensor": 15,
    "aten.embedding.default": 15,
    "aten.embedding_dense_backward.default": 15,
    "aten.ge.Scalar": 10,
    "aten.bitwise_and.Tensor": 10,
-   "aten.clamp_min.default": 10,
+   "aten.select.int": 10,
    "aten.ne.Scalar": 5,
    "aten.cumsum.default": 5,
    "aten.gather.default": 5,
@@ -73,15 +60,16 @@
    "aten._local_scalar_dense.default": 5,
    "aten.new_ones.default": 5,
    "aten.index.Tensor": 5,
-   "aten.select.int": 5,
    "aten.tanh.default": 5,
    "aten.linalg_vector_norm.default": 5,
+   "aten.clamp_min.default": 5,
    "aten.slice.Tensor": 5,
    "aten.neg.default": 5,
    "aten.scalar_tensor.default": 5,
    "aten.where.self": 5,
    "aten.eq.Scalar": 5,
    "aten.masked_fill_.Scalar": 5,
+   "aten.select_backward.default": 5,
    "aten.cat.default": 2,
    "aten.permute.default": 2,
    "aten.matmul.default": 1,
@@ -96,26 +84,83 @@
   "chunk_calls": 0,
   "gelu_calls": 240
  },
- "param_probe": {
-  "embeddings.word_embeddings.weight": {
-   "sha": "264bde9d3bcff3c7",
-   "max_abs": 0.0654296875,
-   "l2": 1.0955201387405396
+ "msprof": null,
+ "numerics": {
+  "probe_step": 6,
+  "probe": null,
+  "grad_probe_step": 6,
+  "sampling": {
+   "param_slices": "flatten()[:4096] of embeddings.word_embeddings.weight; embeddings.position_embeddings.weight; encoder.layer.0.attention.output.dense.weight; encoder.layer.23.intermediate.dense.weight",
+   "grad_slices": "same tensors, wgrad after the probe-step micro-0 backward",
+   "moments": "exp_avg / exp_avg_sq same slices, final step"
   },
-  "embeddings.position_embeddings.weight": {
-   "sha": "407b8456175378ac",
-   "max_abs": 0.08154296875,
-   "l2": 1.109704852104187
-  },
-  "encoder.layer.0.attention.output.dense.weight": {
-   "sha": "dbeef6d1187a253e",
-   "max_abs": 0.0751953125,
-   "l2": 1.267366647720337
-  },
-  "encoder.layer.23.intermediate.dense.weight": {
-   "sha": "6f89f3c00dbcb035",
-   "max_abs": 0.07666015625,
-   "l2": 1.2855874300003052
+  "final": {
+   "params": {
+    "embeddings.word_embeddings.weight": {
+     "sha": "264bde9d3bcff3c7",
+     "max_abs": 0.0654296875,
+     "l2": 1.0955201387405396
+    },
+    "embeddings.position_embeddings.weight": {
+     "sha": "5ac53dd19f3deb40",
+     "max_abs": 0.08154296875,
+     "l2": 1.1097042560577393
+    },
+    "encoder.layer.0.attention.output.dense.weight": {
+     "sha": "f87e5ba2ed3002e2",
+     "max_abs": 0.0751953125,
+     "l2": 1.2673612833023071
+    },
+    "encoder.layer.23.intermediate.dense.weight": {
+     "sha": "7e7e1f119c5211fa",
+     "max_abs": 0.07666015625,
+     "l2": 1.285593867301941
+    }
+   },
+   "exp_avg": {
+    "embeddings.word_embeddings.weight": {
+     "sha": "9f1dcbc35c350d60",
+     "max_abs": 0.0,
+     "l2": 0.0
+    },
+    "embeddings.position_embeddings.weight": {
+     "sha": "264f14f20b836c47",
+     "max_abs": 0.00063323974609375,
+     "l2": 0.008235674351453781
+    },
+    "encoder.layer.0.attention.output.dense.weight": {
+     "sha": "9442dba0fe034fb0",
+     "max_abs": 5.316734313964844e-05,
+     "l2": 0.0007046647951938212
+    },
+    "encoder.layer.23.intermediate.dense.weight": {
+     "sha": "aa8c9d9d053a480b",
+     "max_abs": 9.119510650634766e-06,
+     "l2": 0.00012561316543724388
+    }
+   },
+   "exp_avg_sq": {
+    "embeddings.word_embeddings.weight": {
+     "sha": "9f1dcbc35c350d60",
+     "max_abs": 0.0,
+     "l2": 0.0
+    },
+    "embeddings.position_embeddings.weight": {
+     "sha": "c1a3755fad243d78",
+     "max_abs": 3.9814040064811707e-08,
+     "l2": 2.587542269338883e-07
+    },
+    "encoder.layer.0.attention.output.dense.weight": {
+     "sha": "922629d96a51d61a",
+     "max_abs": 2.801243681460619e-10,
+     "l2": 1.4915431112427768e-09
+    },
+    "encoder.layer.23.intermediate.dense.weight": {
+     "sha": "8858c54819b4204a",
+     "max_abs": 8.29913915367797e-12,
+     "l2": 4.4772133916959334e-11
+    }
+   }
   }
  }
 }

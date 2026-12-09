@@ -75,24 +75,56 @@ OUT["copy_cost_ms"] = timed(lambda: x_t.contiguous())
 OUT["gelu_cost_ms"] = timed(lambda: F.gelu(x_t))
 
 # (c) non-uniform upstream gradients: forward + d/da (+ d/db on the fused pair)
-def grads_case(layout):
-    xt = (x_t if layout == "transposed" else x_c).detach().requires_grad_(True)
+# native reference computed in an ISOLATED no-flag_gems subprocess (round-6:
+# the previous probe ran BOTH sides after flag_gems.enable(), so "native" was
+# actually gems-vs-gems)
+NATIVE_CHILD = r"""
+import torch, torch.nn.functional as F, json, sys
+torch.manual_seed(11)
+import os
+g = torch.Generator().manual_seed(11)
+base = torch.randn(37, 257, generator=g)
+res = {}
+for layout in ("contig", "transposed"):
+    xt = (base.t().contiguous().t() if layout == "transposed" else base).to("npu").requires_grad_(True)
     yn = F.gelu(xt)
-    gn = (torch.randn_like(yn.float()) + 1.0).to(yn.dtype)  # non-uniform upstream
+    gn = (torch.randn_like(yn.float()) + 1.0).to(yn.dtype)
     yn.backward(gn, retain_graph=True)
     torch.npu.synchronize()
-    native_g = xt.grad.detach().clone()
-    native_y = yn.detach().clone()
-    xt.grad = None
-    import flag_gems as fg  # already enabled
+    res[layout] = {"fwd": yn.detach().cpu().clone(), "grad": xt.grad.detach().cpu().clone(),
+                   "upstream": gn.cpu().clone()}
+torch.save(res, sys.argv[1])
+print("native child done")
+"""
+import subprocess, os, tempfile
+nat_ref = {}
+with tempfile.TemporaryDirectory() as td:
+    ref_path = os.path.join(td, "native_ref.pt")
+    env = dict(os.environ)
+    env.pop("PYTHONPATH", None)  # ensure NO flag_gems in the native child
+    child_file = Path(__file__).resolve().parent / "probe_f5_native_child.py"
+    Path(child_file).write_text(NATIVE_CHILD)
+    p = subprocess.run([sys.executable, "-u", str(child_file), ref_path], env=env,
+                       capture_output=True, text=True, timeout=600)
+    if p.returncode != 0:
+        OUT["native_child_error"] = (p.stdout + p.stderr)[-400:]
+    else:
+        nat_ref = torch.load(ref_path, weights_only=False)
+
+def grads_case(layout):
+    xt = (x_t if layout == "transposed" else x_c).detach().requires_grad_(True)
     yg = F.gelu(xt)
-    yg.backward(gn)
+    gn = (nat_ref[layout]["upstream"]).to(device=yg.dtype, device_kv=None) if False else (nat_ref[layout]["upstream"].to("npu")).to(yg.dtype) if nat_ref else (torch.randn_like(yg.float()) + 1.0).to(yg.dtype)
+    yg.backward(gn, retain_graph=True)
     torch.npu.synchronize()
     gems_g = xt.grad.detach().clone()
-    return {"layout": layout,
-            "fwd_max_diff": round(float((yg.detach() - native_y).abs().max()), 6),
-            "grad_max_diff": round(float((gems_g - native_g).abs().max()), 9),
-            "grad_rel": round(float((gems_g - native_g).abs().max() / native_g.abs().max().clamp_min(1e-12)), 9)}
+    gems_y = yg.detach().clone()
+    if nat_ref:
+        return {"layout": layout,
+                "fwd_max_diff_vs_native": round(float((gems_y.cpu().float() - nat_ref[layout]["fwd"].cpu().float()).abs().max()), 6),
+                "grad_max_diff_vs_native": round(float((gems_g.cpu().float() - nat_ref[layout]["grad"].cpu().float()).abs().max()), 9),
+                "grad_rel_vs_native": round(float((gems_g.cpu().float() - nat_ref[layout]["grad"].cpu().float()).norm() / nat_ref[layout]["grad"].cpu().float().norm().clamp_min(1e-30)), 9)}
+    return {"layout": layout, "note": "native reference unavailable"}
 
 OUT["nonuniform_grad"] = {"contig": grads_case("contig"), "transposed": grads_case("transposed")}
 

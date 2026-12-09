@@ -1,10 +1,10 @@
 | 配置 | 命中路径 | p50 ms/步 | p95 | fwd/bwd/opt p50 | queries/s | 显存 GB | Δms/步 vs native | 数值对齐（loss/emb/logits/参数更新） |
 |---|---|---:|---:|---|---:|---:|---:|---|
-| native | 全部 aclnn（无 FlagGems） | 1315.7 | 1403.0 | 389.8/870.9/40.83 | 7.6 | 20.09 | — (—%) | （native 基准） |
+| native | 全部 aclnn（无 FlagGems） | 1316.6 | 1750.7 | 393.3/871.4/39.69 | 29.99 | 20.09 | — (—%) | （native 基准） |
 | gems_full | pointwise=triton；首错 SPLIT_K(linear_backward autotune) | —（首错退出） | — | — | — | — | — | 首错：KeyError: 'Keyword argument SPLIT_K was specified but unrecognised' |
-| gems_selective | gelu 族=triton，其余 aclnn | 1561.4 | 1663.2 | 515.9/990.0/40.2 | 6.4 | 20.09 | 245.7 (18.7%) | loss max_abs=0.109375 |
-| native+AdamW fused | aclnnApplyAdamWV2 | 1290.6 | 1369.9 | 395.4/871.1/10.68 | 7.7 | 20.09 | -25.1 (-1.9%) | loss max_abs=0.125; 参数更新 max_abs=0.0（word_embeddings/weight） |
-| native+neg-regroup(trim) | aclnn；负例按组裁剪输入 | 1010.5 | 1087.0 | 347.2/608.3/40.02 | 9.9 | 13.36 | -305.2 (-23.2%) | loss max_abs=0.078125; 参数更新 max_abs=0.0（word_embeddings/weight） |
-| gems_selective+AdamW fused | gelu=triton + ApplyAdamWV2 | 1537.9 | 1640.2 | 518.8/993.2/10.75 | 6.5 | 20.09 | 222.2 (16.9%) | loss max_abs=0.109375 |
-| native+trim+AdamW fused | 裁剪输入 + ApplyAdamWV2 | 986.0 | 1080.0 | 344.2/613.9/10.69 | 10.1 | 13.36 | -329.7 (-25.1%) | loss max_abs=0.21875; 参数更新 max_abs=0.0（word_embeddings/weight） |
-| gems_selective+trim+AdamW fused | gelu=triton + 裁剪 + ApplyAdamWV2 | 1167.4 | 1286.7 | 450.7/686.5/10.71 | 8.6 | 13.36 | -148.3 (-11.3%) | loss max_abs=0.171875 |
+| gems_selective | gelu 族=triton，其余 aclnn | 1568.6 | 2031.3 | 521.0/992.0/39.76 | 25.32 | 20.09 | 252.0 (19.1%) | loss max_abs=0.008977 |
+| native+AdamW fused | aclnnApplyAdamWV2 | 1293.5 | 1694.2 | 396.9/871.4/11.0 | 30.67 | 20.09 | -23.1 (-1.8%) | loss max_abs=0.00615 |
+| native+neg-regroup(trim) | aclnn；负例按组裁剪输入 | 1144.7 | 1567.7 | 378.0/720.4/39.77 | 33.89 | 17.0 | -171.9 (-13.1%) | loss max_abs=0.011455 |
+| gems_selective+AdamW fused | gelu=triton + ApplyAdamWV2 | 1534.7 | 1991.3 | 521.1/988.6/10.93 | 25.94 | 20.09 | 218.1 (16.6%) | loss max_abs=0.00986 |
+| native+trim+AdamW fused | 裁剪输入 + ApplyAdamWV2 | 1118.7 | 1563.9 | 368.9/727.4/10.67 | 34.77 | 17.0 | -197.9 (-15.0%) | loss max_abs=0.008602 |
+| gems_selective+trim+AdamW fused | gelu=triton + 裁剪 + ApplyAdamWV2 | 1393.2 | 1817.5 | 512.9/832.2/13.32 | 28.08 | 17.0 | 76.6 (5.8%) | loss max_abs=0.009636 |
