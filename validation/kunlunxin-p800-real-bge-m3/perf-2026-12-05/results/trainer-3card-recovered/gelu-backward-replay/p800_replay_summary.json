@@ -1,0 +1,297 @@
+{
+ "trajectory_input_fingerprint": "3b1d68c2266f2e0e",
+ "device_card": "3 (PCI 0000:2e:00)",
+ "dtype": "bf16",
+ "note": "GPU replay on healthy card 3. Card 6 produced error 299/hang even for a random bf16 [10,512,4096] GELU backward, so it is excluded as a device fault. CUPTI/profiler is unavailable; kernel_names are operator-level aten dispatches, not vendor kernel symbols.",
+ "replays": {
+  "step0_large": {
+   "capture": "native_gelu_step0",
+   "step": 0,
+   "micro_losses": [
+    1.121289,
+    1.804981,
+    1.330225,
+    0.772656
+   ],
+   "shape": {
+    "6": [
+     10,
+     492,
+     4096
+    ],
+    "10": [
+     10,
+     492,
+     4096
+    ],
+    "11": [
+     10,
+     492,
+     4096
+    ]
+   },
+   "device_native": "cuda:0",
+   "device_fixed": "cuda:0",
+   "native_gems": false,
+   "fixed_gems": true,
+   "native_flaggems_actual": {
+    "module": "/root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/flag_gems/__init__.py",
+    "gelu_sha256": "6c53c738d15695ab974489f98ac703dbb9e0908e3364969055185f6c5c8b762c"
+   },
+   "fixed_flaggems_actual": {
+    "module": "/workspace/FlagGems-fixed/src/flag_gems/__init__.py",
+    "gelu_sha256": "e9c72e110834d1f040b82541e6f50b3793eb809a5db3af06e3d11b0e3f286048"
+   },
+   "source_hashes_native": {
+    "flagscale": {
+     "flagscale/train/train_retrieval.py": "ebce397a15da187c3aa776538c2882027e44137139cc76239c3ef8b5e41d171f",
+     "flagscale/train/utils/flaggems.py": "cff9890b022a8ec548619a5302f0e38a9ddd4a949665bffa82dd4702b20a1cd2",
+     "flagscale/train/losses/retrieval.py": "cd84e26f077dd6f5b292423f7a15a459240ad692bcb923da694b375ffe7bc3e1",
+     "flagscale/train/datasets/retrieval.py": "f129d8e47e5d94a4480fc8b0b041f9a194700990d25a04b33706f5e6e4845c22",
+     "flagscale/models/retrieval/bge_m3.py": "fe220b489287a30f6b301ed780dfcd1634acfafe9c9423b133a03cf2089a59f4",
+     "flagscale/models/retrieval/transformer_encoder.py": "88a7b1bcb1b068595635f083a0eb110f8ee3376f48242a5d2da24246a201e36b"
+    }
+   },
+   "source_hashes_fixed": {
+    "flagscale": {
+     "flagscale/train/train_retrieval.py": "a6ee9d70d1b9ef0870062f50f53f5a4d46c83702364743b98b17713e163efd35",
+     "flagscale/train/utils/flaggems.py": "725d26f9af01ccd70316ed3fa00289f541719b43e932e6fdb5ece23f4ef47e13",
+     "flagscale/train/losses/retrieval.py": "cd84e26f077dd6f5b292423f7a15a459240ad692bcb923da694b375ffe7bc3e1",
+     "flagscale/train/datasets/retrieval.py": "f129d8e47e5d94a4480fc8b0b041f9a194700990d25a04b33706f5e6e4845c22",
+     "flagscale/models/retrieval/bge_m3.py": "fe220b489287a30f6b301ed780dfcd1634acfafe9c9423b133a03cf2089a59f4",
+     "flagscale/models/retrieval/transformer_encoder.py": "88a7b1bcb1b068595635f083a0eb110f8ee3376f48242a5d2da24246a201e36b"
+    }
+   },
+   "operator_names": [
+    "aten::gelu"
+   ],
+   "y": {
+    "6": {
+     "rel_l2": 1.2642598449019715e-05,
+     "max_abs": 1.52587890625e-05,
+     "equal_frac": 0.9807363152503967
+    },
+    "10": {
+     "rel_l2": 6.654078333667712e-06,
+     "max_abs": 1.52587890625e-05,
+     "equal_frac": 0.9881480932235718
+    },
+    "11": {
+     "rel_l2": 5.6688973018026445e-06,
+     "max_abs": 1.52587890625e-05,
+     "equal_frac": 0.990174412727356
+    }
+   },
+   "dx": {
+    "6": {
+     "rel_l2": 1.646831151447259e-05,
+     "max_abs": 5.960464477539063e-08,
+     "equal_frac": 0.977252721786499
+    },
+    "10": {
+     "rel_l2": 8.652644282847177e-06,
+     "max_abs": 1.4901161193847656e-08,
+     "equal_frac": 0.9669193625450134
+    },
+    "11": {
+     "rel_l2": 1.28778483485803e-05,
+     "max_abs": 2.9802322387695312e-08,
+     "equal_frac": 0.9679653644561768
+    }
+   }
+  },
+  "step0_small": {
+   "capture": "native_gelu_step0_small",
+   "step": 0,
+   "micro_losses": [
+    1.121289,
+    1.804981,
+    1.330225,
+    0.772656
+   ],
+   "shape": {
+    "6": [
+     10,
+     12,
+     4096
+    ],
+    "10": [
+     10,
+     12,
+     4096
+    ],
+    "11": [
+     10,
+     12,
+     4096
+    ]
+   },
+   "device_native": "cuda:0",
+   "device_fixed": "cuda:0",
+   "native_gems": false,
+   "fixed_gems": true,
+   "native_flaggems_actual": {
+    "module": "/root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/flag_gems/__init__.py",
+    "gelu_sha256": "6c53c738d15695ab974489f98ac703dbb9e0908e3364969055185f6c5c8b762c"
+   },
+   "fixed_flaggems_actual": {
+    "module": "/workspace/FlagGems-fixed/src/flag_gems/__init__.py",
+    "gelu_sha256": "e9c72e110834d1f040b82541e6f50b3793eb809a5db3af06e3d11b0e3f286048"
+   },
+   "source_hashes_native": {
+    "flagscale": {
+     "flagscale/train/train_retrieval.py": "ebce397a15da187c3aa776538c2882027e44137139cc76239c3ef8b5e41d171f",
+     "flagscale/train/utils/flaggems.py": "cff9890b022a8ec548619a5302f0e38a9ddd4a949665bffa82dd4702b20a1cd2",
+     "flagscale/train/losses/retrieval.py": "cd84e26f077dd6f5b292423f7a15a459240ad692bcb923da694b375ffe7bc3e1",
+     "flagscale/train/datasets/retrieval.py": "f129d8e47e5d94a4480fc8b0b041f9a194700990d25a04b33706f5e6e4845c22",
+     "flagscale/models/retrieval/bge_m3.py": "fe220b489287a30f6b301ed780dfcd1634acfafe9c9423b133a03cf2089a59f4",
+     "flagscale/models/retrieval/transformer_encoder.py": "88a7b1bcb1b068595635f083a0eb110f8ee3376f48242a5d2da24246a201e36b"
+    }
+   },
+   "source_hashes_fixed": {
+    "flagscale": {
+     "flagscale/train/train_retrieval.py": "a6ee9d70d1b9ef0870062f50f53f5a4d46c83702364743b98b17713e163efd35",
+     "flagscale/train/utils/flaggems.py": "725d26f9af01ccd70316ed3fa00289f541719b43e932e6fdb5ece23f4ef47e13",
+     "flagscale/train/losses/retrieval.py": "cd84e26f077dd6f5b292423f7a15a459240ad692bcb923da694b375ffe7bc3e1",
+     "flagscale/train/datasets/retrieval.py": "f129d8e47e5d94a4480fc8b0b041f9a194700990d25a04b33706f5e6e4845c22",
+     "flagscale/models/retrieval/bge_m3.py": "fe220b489287a30f6b301ed780dfcd1634acfafe9c9423b133a03cf2089a59f4",
+     "flagscale/models/retrieval/transformer_encoder.py": "88a7b1bcb1b068595635f083a0eb110f8ee3376f48242a5d2da24246a201e36b"
+    }
+   },
+   "operator_names": [
+    "aten::gelu"
+   ],
+   "y": {
+    "6": {
+     "rel_l2": 1.2590052392624784e-05,
+     "max_abs": 1.52587890625e-05,
+     "equal_frac": 0.9829996824264526
+    },
+    "10": {
+     "rel_l2": 7.3718147177714854e-06,
+     "max_abs": 1.52587890625e-05,
+     "equal_frac": 0.9875203371047974
+    },
+    "11": {
+     "rel_l2": 6.907486294949194e-06,
+     "max_abs": 1.52587890625e-05,
+     "equal_frac": 0.9892680048942566
+    }
+   },
+   "dx": {
+    "6": {
+     "rel_l2": 1.067348784999922e-05,
+     "max_abs": 5.960464477539063e-08,
+     "equal_frac": 0.9556233882904053
+    },
+    "10": {
+     "rel_l2": 3.1336517167801503e-06,
+     "max_abs": 1.4901161193847656e-08,
+     "equal_frac": 0.9339436888694763
+    },
+    "11": {
+     "rel_l2": 1.5174242435023189e-05,
+     "max_abs": 1.1920928955078125e-07,
+     "equal_frac": 0.9295186400413513
+    }
+   }
+  },
+  "step130_large": {
+   "capture": "native_gelu_replay",
+   "step": 130,
+   "micro_losses": [
+    1.06062,
+    0.593359,
+    0.572949,
+    1.067908
+   ],
+   "shape": {
+    "6": [
+     10,
+     512,
+     4096
+    ],
+    "10": [
+     10,
+     512,
+     4096
+    ],
+    "11": [
+     10,
+     512,
+     4096
+    ]
+   },
+   "device_native": "cuda:0",
+   "device_fixed": "cuda:0",
+   "native_gems": false,
+   "fixed_gems": true,
+   "native_flaggems_actual": {
+    "module": "/root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/flag_gems/__init__.py",
+    "gelu_sha256": "6c53c738d15695ab974489f98ac703dbb9e0908e3364969055185f6c5c8b762c"
+   },
+   "fixed_flaggems_actual": {
+    "module": "/workspace/FlagGems-fixed/src/flag_gems/__init__.py",
+    "gelu_sha256": "e9c72e110834d1f040b82541e6f50b3793eb809a5db3af06e3d11b0e3f286048"
+   },
+   "source_hashes_native": {
+    "flagscale": {
+     "flagscale/train/train_retrieval.py": "ebce397a15da187c3aa776538c2882027e44137139cc76239c3ef8b5e41d171f",
+     "flagscale/train/utils/flaggems.py": "cff9890b022a8ec548619a5302f0e38a9ddd4a949665bffa82dd4702b20a1cd2",
+     "flagscale/train/losses/retrieval.py": "cd84e26f077dd6f5b292423f7a15a459240ad692bcb923da694b375ffe7bc3e1",
+     "flagscale/train/datasets/retrieval.py": "f129d8e47e5d94a4480fc8b0b041f9a194700990d25a04b33706f5e6e4845c22",
+     "flagscale/models/retrieval/bge_m3.py": "fe220b489287a30f6b301ed780dfcd1634acfafe9c9423b133a03cf2089a59f4",
+     "flagscale/models/retrieval/transformer_encoder.py": "88a7b1bcb1b068595635f083a0eb110f8ee3376f48242a5d2da24246a201e36b"
+    }
+   },
+   "source_hashes_fixed": {
+    "flagscale": {
+     "flagscale/train/train_retrieval.py": "a6ee9d70d1b9ef0870062f50f53f5a4d46c83702364743b98b17713e163efd35",
+     "flagscale/train/utils/flaggems.py": "725d26f9af01ccd70316ed3fa00289f541719b43e932e6fdb5ece23f4ef47e13",
+     "flagscale/train/losses/retrieval.py": "cd84e26f077dd6f5b292423f7a15a459240ad692bcb923da694b375ffe7bc3e1",
+     "flagscale/train/datasets/retrieval.py": "f129d8e47e5d94a4480fc8b0b041f9a194700990d25a04b33706f5e6e4845c22",
+     "flagscale/models/retrieval/bge_m3.py": "fe220b489287a30f6b301ed780dfcd1634acfafe9c9423b133a03cf2089a59f4",
+     "flagscale/models/retrieval/transformer_encoder.py": "88a7b1bcb1b068595635f083a0eb110f8ee3376f48242a5d2da24246a201e36b"
+    }
+   },
+   "operator_names": [
+    "aten::gelu"
+   ],
+   "y": {
+    "6": {
+     "rel_l2": 1.2523167242761701e-05,
+     "max_abs": 1.52587890625e-05,
+     "equal_frac": 0.9797123074531555
+    },
+    "10": {
+     "rel_l2": 6.66402911519981e-06,
+     "max_abs": 1.52587890625e-05,
+     "equal_frac": 0.9875177145004272
+    },
+    "11": {
+     "rel_l2": 5.737956598750316e-06,
+     "max_abs": 1.52587890625e-05,
+     "equal_frac": 0.9896405935287476
+    }
+   },
+   "dx": {
+    "6": {
+     "rel_l2": 9.585981388227083e-06,
+     "max_abs": 1.4901161193847656e-08,
+     "equal_frac": 0.9788483381271362
+    },
+    "10": {
+     "rel_l2": 1.0900734196184203e-05,
+     "max_abs": 2.9802322387695312e-08,
+     "equal_frac": 0.9688677787780762
+    },
+    "11": {
+     "rel_l2": 7.883185389800929e-06,
+     "max_abs": 1.4901161193847656e-08,
+     "equal_frac": 0.969857394695282
+    }
+   }
+  }
+ },
+ "conclusion": "On healthy P800 card 3, native vs fixed FlagGems GELU is not bit-exact at bf16: forward y rel_L2 5.7e-6-1.3e-5, max_abs 1.5e-5, equal_frac 0.98-0.99; backward dx rel_L2 3.1e-6-1.65e-5, max_abs 1.5e-8-1.2e-7, equal_frac 0.93-0.98. Differences are last-bit bf16 rounding, not a 12.5x backward explosion. The earlier CPU zero result is invalid (CPU fallback). GELU contributes a small kernel difference; step130 is still accumulated state divergence, and the earliest step0 difference needs per-op attribution beyond GELU."
+}

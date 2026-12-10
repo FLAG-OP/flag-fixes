@@ -257,22 +257,40 @@ loss/param/grad 摘要逐项相同，噪声底为 0。
 - **重要更正**：两条轨迹在 **step 0** 就已经不同（loss 1.257288 vs 1.256592，
   rel 0.055%；pre-clip grad norm 12.088 vs 12.276；grad/param/state digest
   均不同）。step 130 只是累计差异首次越过 2% 阈值，不是首次分歧。
-- **同状态 GELU 重放**：从 native step129 状态（step130）和初始状态（step0）
-  运行实际训练前向/反向，hook 保存 GELU 层输入 x 与同一上游梯度 dy；对
-  layers 6/10/11、最大/最小 padded call（L=512/492 与 L=12），在 bf16 下分别
-  用 native 与 FlagGems 计算 forward y 和 backward dx。结果：
-  **step0/step130、large/small 四组，y 与 dx 全部 `rel_l2=0`、
-  `max_abs=0`、`equal_frac=1`**。这说明 GELU forward/backward 在这两批真实
-  输入上逐元素完全一致，**不能作为误差源**；此前“GELU 最早/主导误差源”、
-  “GELU backward 是最早误差放大器”的表述撤回。
+- **同状态 GELU 重放（P800 卡 3，bf16）**：从 native step129 状态（step130）
+  和初始状态（step0）运行实际训练前向/反向，hook 保存 GELU 层输入 x 与同一
+  上游梯度 dy；对 layers 6/10/11、最大/最小 padded call（L=512/492 与 L=12），
+  分别在两个独立进程用 native 与 fixed FlagGems 计算 forward y 和 backward dx。
+  结果不是零差，而是 bf16 末位级差异：
+  - step0 large：y rel_L2 5.7e-6–1.3e-5、max_abs 1.5e-5、equal_frac
+    0.980–0.990；dx rel_L2 8.7e-6–1.65e-5、max_abs 1.5e-8–6.0e-8、
+    equal_frac 0.967–0.977。
+  - step0 small：y rel_L2 6.9e-6–1.3e-5；dx rel_L2 3.1e-6–1.5e-5、
+    equal_frac 0.930–0.956。
+  - step130 large：y rel_L2 5.7e-6–1.25e-5；dx rel_L2 7.9e-6–1.09e-5、
+    equal_frac 0.969–0.979。
+  **修正**：此前 CPU 上的 `rel_l2=0` 是张量留在 CPU/回退的假象，不能用于
+  P800 判定；P800 上有 ~1e-5 的 GELU fwd/bwd 差异。它仍远小于 step130 的
+  12.5× 梯度比，step130 是累计状态差异而非 GELU backward 爆炸；“GELU
+  backward 最早放大器”仍撤回，但 GELU 是小贡献项，不能说完全无差异。
+  卡 6 上同形状随机 bf16 GELU backward 会 299/挂起，已排除为设备故障；上述
+  结果来自健康卡 3。
+- P800 重放元数据：trajectory input fingerprint `3b1d68c2266f2e0e`、
+  device `cuda:0`（物理卡 3，PCI `0000:2e:00`）、dtype bf16、shape
+  [10,512,4096]（large）/ [10,12,4096]（small）、source hashes 与
+  `flaggems_actual` 均写入 `gelu-backward-replay/p800_replay_summary.json`。
+  CUPTI/profiler 在该运行时不可用，`kernel_names` 仅记录
+  `aten::gelu`/`aten::gelu_backward` 分派，不是 vendor kernel symbol；
+  该限制已显式标注。卡 6 上同形状随机 bf16 GELU backward 出现 299/挂起，
+  已作为设备故障排除。
 - step130 的 native/GELU 紧凑捕获（loss 0.823709 / 0.852860、pre-clip grad
   10.234 / 128.218、update 0.0143542 / 0.0126196）是**两个已分叉参数状态**
   之间的比较，只说明累计差异；LayerNorm weight 39× 等 outlier 不是 GELU
   backward 的 kernel 归因。GEMM/combo 的 step130 aggregate 仍来自同一 300 步
   轨迹（gemm 0.825919/12.3226/0.014210；combo 0.823547/39.8741/0.012763）。
-- 首个可观察差异在 step0，且同状态重放排除了 GELU fwd/bwd；剩余候选是
-  FlagScale/FlagGems 集成中的其他算子或 tree 差异。严格 FAIL 仍保留，但归因
-  改为“step0 起的非 GELU 差异”，需 vendor/FlagGems 按 step0 逐算子继续定位。
+- 首个可观察差异在 step0；P800 重放显示 GELU 仅有 ~1e-5 的小差异，远小于
+  step0 loss 0.055% 的差异，剩余候选是 GELU 之外的算子/tree 差异。严格 FAIL
+  仍保留，需 vendor/FlagGems 按 step0 逐算子继续定位。
 - 证据：`results/trainer-3card-recovered/numerics-300step-divergence.json`、
   `numerics-step130/`、`gelu-backward-replay/`（step0/step130 forward/backward
   compare）；脚本 `numerics_trajectory_capture.py`、`compare_step130.py`、
@@ -474,16 +492,26 @@ loss/param/grad 摘要逐项相同，噪声底为 0。
 - **逐 rank 一步精度（修正后）**：loss rel 为 **0.1037% / 0.3079% /
   0.0022%**（rank0/1/2）。同输入 1-step FSDP2 捕获（
   `fsdp2_same_input_compare_elementwise.json`）：
-  - 裁剪前 grad norm rel **17.63% / 17.78% / 18.59%**；裁剪后 grad norm rel
-    0.38% / 0.25% / 0.42%；
-  - 裁剪前 grad 固定切片（每个同名本地分片前 256 元素）相对 L2
-    **49.8% / 50.9% / 42.5%**，max_abs 0.0298 / 0.1494 / 0.0341；
-  - 参数增量固定切片相对 L2 57.6% / 59.6% / 62.3%，max_abs 6.1e-5；
+  - 裁剪前 grad norm rel **17.63% / 17.78% / 18.59%**；**裁剪后梯度范数大小
+    的相对差** 0.38% / 0.25% / 0.42%（这是 norm magnitude，不是逐元素差）；
+  - 裁剪前 grad 固定切片（每个同名本地分片前 256 元素）：
+    全局拼接 rel L2 **49.8% / 50.9% / 42.5%**，max_abs 0.0298 / 0.1494 /
+    0.0341；逐张量 rel L2 max/median 为 **2.706373/0.256152、
+    2.589913/0.281463、2.528360/0.273020**；
+  - 参数增量固定切片：全局 rel L2 57.6% / 59.6% / 62.3%，max_abs 6.1e-5；
+    逐张量 max/median 为 **2.126335/0.346831、2.0/0.400394、
+    2.657321/0.366642**；
   - update norm rel 0.0425% / 0.0476% / 0.0443%；
   - **3 卡 fused AdamW 两边都是 false（DTensor guard）**。
   切片相对 L2 对近零 bias 很敏感，需同时看 max_abs 和全局范数；裁剪前梯度
   差异明显，裁剪后才收敛到约 0.3–0.4%。这说明 3 卡严格数值 FAIL 与输入/算子
   差异一致，不是“逐元素完全一致”；任务级 loss 仍通过。
+  pre-clip 切片由 `scripts/fsdp2_step_capture.py` 在 `clip_grad_norm_` **之前**
+  记录；CPU 汇总命令：
+
+  ```bash
+  python3 scripts/summarize_fsdp2_slices.py     --native-dir results/trainer-3card-recovered/fsdp2-step-elementwise-native     --combo-dir results/trainer-3card-recovered/fsdp2-step-elementwise-combo     --out results/trainer-3card-recovered/fsdp2_same_input_compare_elementwise.json
+  ```
 - **两条失败路径的首错记录**（`results/trainer-3card-recovered/failure_localization.json`）：
   - GELU-only 6/3/2：step 10，rank1 / 卡 3 / PCI `0000:2e:00`，本地时间
     2026-12-08 22:43:43.398（epoch 1796741023.398），推断 PID 3183395；

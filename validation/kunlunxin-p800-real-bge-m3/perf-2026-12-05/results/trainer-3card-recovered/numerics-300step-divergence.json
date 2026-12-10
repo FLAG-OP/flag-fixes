@@ -156,8 +156,8 @@
    "0.01": "backbone.encoder.layer.15"
   }
  },
- "layer_trace_note": "Archived layer trace at batch 23. It is an initial-state comparison: GELU/all differ above 1e-4 at layer 1 and above 1e-2 at layer 15, while GEMM stays below 1e-4. Same-state replay shows GELU forward/backward bit-exact, so these layer differences are not GELU-attributable; read them as non-GELU tree/kernel differences.",
- "conclusion": "GELU-only first crosses the 2% loss threshold at step 130, but the trajectories already differ at step 0. Same-state replay from native step129/step0 states shows GELU forward and backward are bit-exact (rel_l2=0, max_abs=0) for layers 6/10/11 in bf16. Therefore GELU fwd/bwd is not the source; step130 is a threshold crossing of accumulated non-GELU differences. Strict FAIL remains and needs step0 per-operator attribution by vendor/FlagGems.",
+ "layer_trace_note": "Archived layer trace at batch 23. GELU/all differ above 1e-4 at layer 1 and above 1e-2 at layer 15, while GEMM stays below 1e-4. P800 replay shows GELU fwd/bwd only ~1e-5 last-bit differences, so most of these layer-trace differences are outside GELU; the trace is not a GELU-only attribution.",
+ "conclusion": "GELU-only first crosses the 2% loss threshold at step130, but trajectories already differ at step0. P800 GPU replay shows GELU fwd/bwd differs only at bf16 last-bit level (y/dx rel_L2 ~1e-5), not a 12.5x backward explosion; the CPU zero result is invalid. GELU is a small contributor; step130 is accumulated state divergence. The step0 0.055% loss gap still needs per-operator attribution outside GELU. Strict FAIL remains.",
  "layer_trace_sample": {
   "gemm": {
    "first_layer_above": {
@@ -245,21 +245,25 @@
   "note": "all grad/param/optimizer-state digests differ at step 0"
  },
  "gelu_same_state_replay": {
+  "device": "P800 card 3 (PCI 0000:2e:00), bf16",
   "step0_large": {
-   "rel_l2": 0.0,
-   "max_abs": 0.0,
-   "equal_frac": 1.0
+   "y_rel_l2": "5.7e-6-1.3e-5",
+   "y_max_abs": "1.5e-5",
+   "y_equal_frac": "0.980-0.990",
+   "dx_rel_l2": "8.7e-6-1.65e-5",
+   "dx_max_abs": "1.5e-8-6.0e-8",
+   "dx_equal_frac": "0.967-0.977"
   },
   "step0_small": {
-   "rel_l2": 0.0,
-   "max_abs": 0.0,
-   "equal_frac": 1.0
+   "y_rel_l2": "6.9e-6-1.3e-5",
+   "dx_rel_l2": "3.1e-6-1.5e-5",
+   "dx_equal_frac": "0.930-0.956"
   },
   "step130_large": {
-   "rel_l2": 0.0,
-   "max_abs": 0.0,
-   "equal_frac": 1.0
+   "y_rel_l2": "5.7e-6-1.25e-5",
+   "dx_rel_l2": "7.9e-6-1.09e-5",
+   "dx_equal_frac": "0.969-0.979"
   },
-  "note": "GELU forward y and backward dx are bit-exact for layers 6/10/11 in bf16; the step130 threshold crossing is accumulated divergence, not a GELU kernel error."
+  "conclusion": "Not bit-exact on P800; differences are bf16 last-bit (~1e-5), not the 12.5x step130 grad ratio. CPU zero result was a fallback artifact and is invalid. GELU is a small contributor; step130 is accumulated state divergence; remaining step0 gap needs per-op attribution outside GELU."
  }
 }

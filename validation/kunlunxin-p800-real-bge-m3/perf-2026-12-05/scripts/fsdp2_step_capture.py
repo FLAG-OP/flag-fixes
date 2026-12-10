@@ -85,8 +85,6 @@ def main():
             loss = loss_for_batch(model, processor, task, batch, dev, float(cfg.temperature))
         (loss / accum).backward()
         micro_losses.append(float(loss.detach()))
-    if float(cfg.optimizer.get("max_grad_norm", 0) or 0) > 0:
-        torch.nn.utils.clip_grad_norm_(trainable, float(cfg.optimizer.max_grad_norm))
     grad_rows = []
     for name, p in model.named_parameters():
         if p.grad is None:
@@ -94,11 +92,14 @@ def main():
         g = local(p.grad).float()
         if g.numel() == 0:
             grad_rows.append({"name": name, "norm": 0.0, "max_abs": 0.0,
-                              "sha16": digest(g), "numel": 0})
+                              "sha16": digest(g), "numel": 0, "slice": []})
             continue
         grad_rows.append({"name": name, "norm": round(float(g.norm()), 8),
                           "max_abs": round(float(g.abs().max()), 8),
-                          "sha16": digest(g), "numel": int(g.numel())})
+                          "sha16": digest(g), "numel": int(g.numel()),
+                          "slice": [round(float(v), 8) for v in g.reshape(-1)[:256].cpu()]})
+    if float(cfg.optimizer.get("max_grad_norm", 0) or 0) > 0:
+        torch.nn.utils.clip_grad_norm_(trainable, float(cfg.optimizer.max_grad_norm))
     pre = {name: local(p).detach().float().clone() for name, p in model.named_parameters() if p.requires_grad}
     optimizer.step()
     param_rows = []
@@ -116,7 +117,8 @@ def main():
                            "post_norm": round(float(after.norm()), 8),
                            "delta_norm": round(float(delta.norm()), 8),
                            "delta_max_abs": round(float(delta.abs().max()), 8),
-                           "changed": int((delta != 0).sum()), "numel": int(delta.numel())})
+                           "changed": int((delta != 0).sum()), "numel": int(delta.numel()),
+                           "slice": [round(float(v), 8) for v in delta.reshape(-1)[:256].cpu()]})
     out = {
         "label": a.label, "rank": rank, "world": world, "cards": os.environ.get("CUDA_VISIBLE_DEVICES"),
         "input_fingerprint": fp.hexdigest()[:16],
@@ -125,6 +127,7 @@ def main():
         "optimizer_impl": {"type": type(optimizer).__name__,
                            "fused": bool(optimizer.param_groups[0].get("fused", False)),
                            "foreach": str(optimizer.param_groups[0].get("foreach", "default"))},
+        "grad_sampling": "pre-clip; fixed first-256-element slice per local shard",
         "grad_global": {"sum_norm": round(sum(r["norm"] ** 2 for r in grad_rows) ** 0.5, 8),
                         "max_abs": max((r["max_abs"] for r in grad_rows), default=0.0),
                         "tensors": len(grad_rows)},

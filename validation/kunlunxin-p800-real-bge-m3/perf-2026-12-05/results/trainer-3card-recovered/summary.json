@@ -716,24 +716,12 @@
  "fsdp2_same_input_compare_elementwise": "results/trainer-3card-recovered/fsdp2_same_input_compare_elementwise.json",
  "numerics_first_observed_difference_step": 0,
  "gelu_same_state_replay": {
-  "steps": [
-   0,
-   130
-  ],
-  "layers": [
-   6,
-   10,
-   11
-  ],
-  "calls": [
-   "largest",
-   "smallest"
-  ],
-  "dtype": "bf16",
-  "forward_rel_l2": 0.0,
-  "backward_rel_l2": 0.0,
-  "max_abs": 0.0,
-  "equal_frac": 1.0,
-  "conclusion": "GELU fwd/bwd bit-exact; earlier GELU-backward attribution withdrawn; step0 first observed difference is outside GELU."
+  "device": "P800 card3 bf16",
+  "forward_rel_l2": "5.7e-6-1.3e-5",
+  "backward_rel_l2": "3.1e-6-1.65e-5",
+  "max_abs_y": "1.5e-5",
+  "max_abs_dx": "1.5e-8-1.2e-7",
+  "equal_frac": "0.93-0.99",
+  "conclusion": "not bit-exact; bf16 last-bit; CPU zero invalid; GELU small contributor, step130 accumulated divergence"
  }
 }

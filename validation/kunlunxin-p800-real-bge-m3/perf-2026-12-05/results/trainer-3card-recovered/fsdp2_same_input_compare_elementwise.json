@@ -4,23 +4,24 @@
   "1": 3,
   "2": 2
  },
- "slice": "first 256 elements of each local shard",
- "grad_sampling": "pre-clip",
- "optimizer": "fused=False both ranks",
+ "sampling": "pre-clip gradient; post-step parameter delta; first 256 elements of each same-name local shard",
+ "input_fingerprint_equal": true,
  "per_rank": {
   "rank0": {
    "input_fingerprint": "3e01e75774af8841",
    "input_fingerprint_equal": true,
    "loss_rel": 0.001037,
-   "grad_norm_rel": 0.17625,
+   "loss_rel_pct": 0.1037,
+   "grad_norm_rel_preclip": 0.17625,
    "update_norm_rel": 0.000425,
    "optimizer_fused": false,
-   "grad_slice": null,
-   "grad_elementwise_preclip": {
-    "rel_l2_slice_max": 2.126335,
-    "rel_l2_slice_median": 0.346831,
-    "count": 391,
-    "top": [
+   "grad_preclip": {
+    "tensor_count": 389,
+    "rel_l2_slice_max": 2.706373,
+    "rel_l2_slice_median": 0.256152,
+    "global_slice_rel_l2": 0.497941,
+    "global_slice_max_abs": 0.02984619,
+    "top_tensors": [
      {
       "name": "backbone.encoder.layer.16.attention.self.key.bias",
       "rel_l2_slice": 2.706373,
@@ -81,19 +82,15 @@
       "max_abs_slice": 2.08e-05,
       "slice_len": 256
      }
-    ],
-    "global_slice": {
-     "params": 389,
-     "elements": 99584,
-     "rel_l2": 0.497941,
-     "max_abs": 0.02984619
-    }
+    ]
    },
-   "param_delta_elementwise": {
+   "param_delta": {
+    "tensor_count": 391,
     "rel_l2_slice_max": 2.126335,
     "rel_l2_slice_median": 0.346831,
-    "count": 391,
-    "top": [
+    "global_slice_rel_l2": 0.575854,
+    "global_slice_max_abs": 6.104e-05,
+    "top_tensors": [
      {
       "name": "backbone.encoder.layer.7.attention.self.key.bias",
       "rel_l2_slice": 2.126335,
@@ -154,29 +151,24 @@
       "max_abs_slice": 6.104e-05,
       "slice_len": 256
      }
-    ],
-    "global_slice": {
-     "params": 391,
-     "elements": 100096,
-     "rel_l2": 0.575854,
-     "max_abs": 6.104e-05
-    }
-   },
-   "loss_rel_pct": 0.1037
+    ]
+   }
   },
   "rank1": {
    "input_fingerprint": "da7d1788e2eb5152",
    "input_fingerprint_equal": true,
    "loss_rel": 0.003079,
-   "grad_norm_rel": 0.177818,
+   "loss_rel_pct": 0.3079,
+   "grad_norm_rel_preclip": 0.177818,
    "update_norm_rel": 0.000476,
    "optimizer_fused": false,
-   "grad_slice": null,
-   "grad_elementwise_preclip": {
-    "rel_l2_slice_max": 2.0,
-    "rel_l2_slice_median": 0.400394,
-    "count": 390,
-    "top": [
+   "grad_preclip": {
+    "tensor_count": 388,
+    "rel_l2_slice_max": 2.589913,
+    "rel_l2_slice_median": 0.281463,
+    "global_slice_rel_l2": 0.508563,
+    "global_slice_max_abs": 0.14941406,
+    "top_tensors": [
      {
       "name": "backbone.encoder.layer.12.attention.self.key.bias",
       "rel_l2_slice": 2.589913,
@@ -237,19 +229,15 @@
       "max_abs_slice": 1.68e-05,
       "slice_len": 256
      }
-    ],
-    "global_slice": {
-     "params": 388,
-     "elements": 99328,
-     "rel_l2": 0.508563,
-     "max_abs": 0.14941406
-    }
+    ]
    },
-   "param_delta_elementwise": {
+   "param_delta": {
+    "tensor_count": 390,
     "rel_l2_slice_max": 2.0,
     "rel_l2_slice_median": 0.400394,
-    "count": 390,
-    "top": [
+    "global_slice_rel_l2": 0.595598,
+    "global_slice_max_abs": 6.104e-05,
+    "top_tensors": [
      {
       "name": "backbone.encoder.layer.7.attention.output.LayerNorm.bias",
       "rel_l2_slice": 2.0,
@@ -310,29 +298,24 @@
       "max_abs_slice": 6.104e-05,
       "slice_len": 256
      }
-    ],
-    "global_slice": {
-     "params": 390,
-     "elements": 99840,
-     "rel_l2": 0.595598,
-     "max_abs": 6.104e-05
-    }
-   },
-   "loss_rel_pct": 0.3079
+    ]
+   }
   },
   "rank2": {
    "input_fingerprint": "3026cb4aba5eccb4",
    "input_fingerprint_equal": true,
    "loss_rel": 2.2e-05,
-   "grad_norm_rel": 0.185919,
+   "loss_rel_pct": 0.0022,
+   "grad_norm_rel_preclip": 0.185919,
    "update_norm_rel": 0.000443,
    "optimizer_fused": false,
-   "grad_slice": null,
-   "grad_elementwise_preclip": {
-    "rel_l2_slice_max": 2.657321,
-    "rel_l2_slice_median": 0.366642,
-    "count": 390,
-    "top": [
+   "grad_preclip": {
+    "tensor_count": 388,
+    "rel_l2_slice_max": 2.52836,
+    "rel_l2_slice_median": 0.27302,
+    "global_slice_rel_l2": 0.425021,
+    "global_slice_max_abs": 0.03414917,
+    "top_tensors": [
      {
       "name": "backbone.encoder.layer.14.attention.self.key.bias",
       "rel_l2_slice": 2.52836,
@@ -393,19 +376,15 @@
       "max_abs_slice": 1.419e-05,
       "slice_len": 256
      }
-    ],
-    "global_slice": {
-     "params": 388,
-     "elements": 99328,
-     "rel_l2": 0.425021,
-     "max_abs": 0.03414917
-    }
+    ]
    },
-   "param_delta_elementwise": {
+   "param_delta": {
+    "tensor_count": 390,
     "rel_l2_slice_max": 2.657321,
     "rel_l2_slice_median": 0.366642,
-    "count": 390,
-    "top": [
+    "global_slice_rel_l2": 0.623124,
+    "global_slice_max_abs": 6.104e-05,
+    "top_tensors": [
      {
       "name": "backbone.encoder.layer.12.attention.self.key.bias",
       "rel_l2_slice": 2.657321,
@@ -466,16 +445,13 @@
       "max_abs_slice": 6.104e-05,
       "slice_len": 256
      }
-    ],
-    "global_slice": {
-     "params": 390,
-     "elements": 99840,
-     "rel_l2": 0.623124,
-     "max_abs": 6.104e-05
-    }
-   },
-   "loss_rel_pct": 0.0022
+    ]
+   }
   }
  },
- "conclusion": "Same per-rank input fingerprints; pre-clip grad and post-step param delta compared elementwise on the first 256 elements of each same-name local shard. fused AdamW is false on both sides. This replaces the earlier norm-magnitude comparison for per-element precision."
+ "source": {
+  "native_dir": "results-clean/fsdp2-step-elementwise-2026-12-10/native",
+  "combo_dir": "results-clean/fsdp2-step-elementwise-2026-12-10/combo"
+ },
+ "note": "grad_preclip is sampled before clip; post-clip gradient norm-magnitude relative difference is recorded separately in fsdp2_same_input_compare.json (0.38%/0.25%/0.42%). Fixed-slice relative L2 is sensitive to near-zero bias slices; max_abs and global norms are reported alongside."
 }

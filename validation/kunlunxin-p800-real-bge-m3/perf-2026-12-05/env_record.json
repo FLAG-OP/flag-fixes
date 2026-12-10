@@ -270,8 +270,8 @@
    "numerics_step130": "results/trainer-3card-recovered/numerics-step130/compare.json",
    "same_input_final": "results/trainer-3card-recovered/same_input_compare_final.json",
    "fsdp2_same_input": "results/trainer-3card-recovered/fsdp2_same_input_compare.json",
-   "gelu_backward_replay": "results/trainer-3card-recovered/gelu-backward-replay/ (GELU fwd/bwd bit-exact; old GELU-backward attribution withdrawn)",
-   "fsdp2_same_input_elementwise": "results/trainer-3card-recovered/fsdp2_same_input_compare_elementwise.json (pre-clip grad rel 17.6-18.6%; post-clip 0.25-0.42%)"
+   "gelu_backward_replay": "P800 card3 bf16: GELU fwd/bwd diff ~1e-5 rel L2, equal_frac 0.93-0.99; CPU zero was a fallback artifact; old GELU-backward attribution withdrawn; card6 same-shape random backward 299/hang is a device fault",
+   "fsdp2_same_input_elementwise": "pre-clip grad norm rel 17.63/17.78/18.59%; fixed-slice global rel L2 49.8/50.9/42.5%; per-tensor grad max 2.706/2.590/2.528, param delta max 2.126/2.0/2.657; post-clip norm-magnitude diff 0.38/0.25/0.42%"
   },
   "historical_blocked": "results/trainer-3card-blocked/summary.json (2026-12-08 morning; superseded)"
  },
