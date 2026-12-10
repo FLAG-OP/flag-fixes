@@ -16,7 +16,9 @@
 > 单卡 benchmark **2431.5 ms vs native 2653.9 ms（-8.4% 时间，+10.9% 整窗口吞吐）**；
 > 原始入口 **2450.6 ms vs native 2812.2 ms（-12.9% 时间，+11.8% 整窗口吞吐）**；
 > 三卡 **4809.1 ms vs native 4828.5 ms（-0.4% 时间，约 -0.05% 整窗口吞吐，中性）**。
-> 严格数值判据仍 FAIL，quality-v1 点估计 PASS。Issue #9 保持 open。
+> 严格 300 步判据仍 FAIL，但本轮证明连 vendor `fused=True` AdamW 也 FAIL；
+> 唯一 PASS 是全 native、unfused、FAST off 基线。quality-v1 点估计 PASS。
+> Issue #9 保持 open。
 
 > **Status**: `draft / deployable=false / hardware_status=unverified`。单卡 final 配置有
 > 稳定的原始入口收益。**3 卡：native 10/10；最终 combo（6/3/2 + phase sync）5/5
@@ -32,7 +34,7 @@
 |---|---|---|
 | 1. 原始 BGE-M3 入口、配置、版本、命令可复现 | **PASS** | §8 原始入口表、源码哈希、输入指纹、`scripts/run_trainer_entry.sh` |
 | 2. GELU/cast/GEMM 优化前后同批耗时与占差距比例 | **PASS（归因）** | §9 分类表：GELU -353.8 ms、GEMM -68.4 ms、cast +10.8 ms；GELU 占 device 降幅 81.2% |
-| 3. all-fixes 3 次独立运行稳定改善且正确性门槛通过 | **PASS（性能/quality-v1 点估计）**；严格数值 **FAIL** | 单卡原始入口 -12.9% 时间/+11.8% 吞吐（3 次，窗口 6–15）；quality-v1 9/9 PASS；严格 300 步 FAIL |
+| 3. all-fixes 3 次独立运行稳定改善且正确性门槛通过 | **PASS（性能/quality-v1 点估计）**；严格数值 **FAIL** | 单卡原始入口 -12.9% 时间/+11.8% 吞吐（3 次，窗口 6–15）；quality-v1 9/9 PASS；严格 300 步 FAIL；连 vendor fused AdamW 也 FAIL，唯一 PASS 是全 native 基线 |
 | 4. 未优化项、回退、适用 shape/dtype、多卡限制 | **PASS（3 卡 final 5/5；带平台事件记录）** | §4.4 native 10/10、最终 combo 5/5、完整 train/val/test；诊断 FAST/GELU 有平台 transient；§9 cast/transpose/attention 未融合 |
 
 **A–E 范围**：
@@ -45,7 +47,8 @@
 | D GEMM | 小收益；严格数值 FAIL | FAST 1/1 device -68.4 ms；原始入口 gemm-only -0.7%；quality-v1 PASS |
 | E 组合/多卡 | 单卡 PASS；3 卡 **PASS（final 5/5）** | 单卡 all -12.9%；3 卡 native 10/10；最终 combo 5/5，103.1 s vs native 99.4 s（+3.7%） |
 
-**剩余阻断/协调**：严格 kernel 数值修复归 vendor/FlagGems；3 卡 final 已由
+**剩余阻断/协调**：严格 300 步阈值连 vendor fused AdamW 也 FAIL，任何加速配置
+都过不了；kernel 初始差异仍归 vendor/FlagGems，但严格阈值应改作链路诊断；3 卡 final 已由
 event + single-stream + phase sync 稳定 5/5，诊断 FAST-only/GELU-only 的间歇
 `CUDA error: no error` / `SIGSEGV` / `KL_XID_KERNEL_EXCEPTION` 仅作平台监控项；
 卡 0/1/7 仍故障，4/5 当时有共享负载，卡 2 空闲但首输入 6.066 s。
@@ -308,19 +311,45 @@ loss/param/grad 摘要逐项相同，噪声底为 0。
   native；说明多个层都有贡献，局部回退不足以消除差值。手写 `erf` 回退的
   完整梯度差 51.09%，更差，已结束。需要 vendor 内核数值修正或更系统的
   多层/fwd-bwd 分离回退，再跑同批整步与 300 步。严格 FAIL 保留。
+- **前向/反向拆分**（`step0-same-tree/gelu_impl_isolation.json`）：同一初态/
+  批次/RNG，全 24 层只切换 GELU 前向或反向实现：
+  - **native forward + fixed backward**：loss **1.257288（rel 0）**、4 个
+    micro-batch logits **完全相同**；pre-clip grad norm 12.0879（rel
+    0.0177%），完整梯度向量差 **0.97%**、参数增量 7.93%；
+  - **fixed forward + native backward**：loss 1.256592（rel 0.0554%）、
+    logits 0.263–0.300%、完整梯度差 22.83%、参数增量 43.47%，与 fixed
+    全局基本一致。
+  因此 **step0 的 loss/logits 差异完全来自 GELU forward；backward 只贡献约
+  1% 的梯度向量差**。最佳配置级回退是“native forward + fixed backward”，
+  可在保留 FlagGems backward 的同时把 step0 loss/logits 拉回 native；但
+  300 步复测仍在 step 162 越过 2%，backward 累积同样 FAIL（§4.2.1）。
 - **step0 复现命令**（FAST 关闭、AdamW `FLAGSCALE_ADAMW_FUSED=0`；初始
   fingerprint `e35c08498bd855bb`，源码哈希见 `step0-same-tree/{native,fixed}.json`）：
 
   ```bash
   python3 scripts/step0_prepare.py --out /tmp/step0/initial.pt --tree /workspace/FlagScale
-  PYTHONPATH=/tmp/opencode/pydeps:/workspace/FlagScale python3 scripts/step0_run.py     --initial /tmp/step0/initial.pt --out .../native.json --save-state .../native.pt     --mode native --tree /workspace/FlagScale
-  PYTHONPATH=/tmp/opencode/pydeps:/workspace/FlagScale:/workspace/FlagGems-fixed/src     python3 scripts/step0_run.py --initial /tmp/step0/initial.pt --out .../fixed.json     --save-state .../fixed.pt --mode fixed --tree /workspace/FlagScale
-  python3 scripts/step0_compare.py --native .../native.pt --fixed .../fixed.pt     --native-json .../native.json --fixed-json .../fixed.json --out .../compare.json
+  PYTHONPATH=/tmp/opencode/pydeps:/workspace/FlagScale \
+    python3 scripts/step0_run.py --initial /tmp/step0/initial.pt \
+    --out .../native.json --save-state .../native.pt \
+    --mode native --tree /workspace/FlagScale
+  PYTHONPATH=/tmp/opencode/pydeps:/workspace/FlagScale:/workspace/FlagGems-fixed/src \
+    python3 scripts/step0_run.py --initial /tmp/step0/initial.pt \
+    --out .../fixed.json --save-state .../fixed.pt \
+    --mode fixed --tree /workspace/FlagScale
+  python3 scripts/step0_compare.py --native .../native.pt --fixed .../fixed.pt \
+    --native-json .../native.json --fixed-json .../fixed.json --out .../compare.json
   # 按层回退：--fixed-gelu-except 1 / 0 / 0,1
+  # 前向/反向拆分：--gelu-mix native_fwd_fixed_bwd | fixed_fwd_native_bwd
   # paired calls：
-  python3 scripts/step0_gelu_calls.py --mode native --initial /tmp/step0/initial.pt     --out .../gelu_calls_native.json --save .../gelu_calls_native.pt --tree /workspace/FlagScale
-  PYTHONPATH=... python3 scripts/step0_gelu_calls.py --mode fixed     --initial .../gelu_calls_native.pt --out .../gelu_calls_fixed.json     --save .../gelu_calls_fixed.pt --tree /workspace/FlagScale
-  python3 scripts/step0_calls_compare.py --native-calls .../gelu_calls_native.pt     --fixed-state .../gelu_calls_fixed.pt --out .../gelu_calls_compare.json
+  python3 scripts/step0_gelu_calls.py --mode native \
+    --initial /tmp/step0/initial.pt --out .../gelu_calls_native.json \
+    --save .../gelu_calls_native.pt --tree /workspace/FlagScale
+  PYTHONPATH=/tmp/opencode/pydeps:/workspace/FlagScale:/workspace/FlagGems-fixed/src \
+    python3 scripts/step0_gelu_calls.py --mode fixed \
+    --initial .../gelu_calls_native.pt --out .../gelu_calls_fixed.json \
+    --save .../gelu_calls_fixed.pt --tree /workspace/FlagScale
+  python3 scripts/step0_calls_compare.py --native-calls .../gelu_calls_native.pt \
+    --fixed-state .../gelu_calls_fixed.pt --out .../gelu_calls_compare.json
   ```
 
   `step0_compare.py` 会报 key/shape/call-count 不一致；零参考范数且候选非零
@@ -343,15 +372,20 @@ loss/param/grad 摘要逐项相同，噪声底为 0。
   轨迹（gemm 0.825919/12.3226/0.014210；combo 0.823547/39.8741/0.012763）。
 - 首个可观察差异在 step0；同树单变量对照证明只切 GELU 就复现 step0 的
   loss/grad/logits/参数增量差异，因此 GELU 实现是 step0 的真实来源，而不是
-  GELU 之外的 tree 差异。step130 的 12.5× 是累计状态差；下一步按首次有差异
-  的层做前向/反向定位与局部回退验证。严格 FAIL 仍保留。
+  GELU 之外的 tree 差异。step130 的 12.5× 是累计状态差。首次差异层为 layer1；
+  前向/反向拆分进一步表明 **loss/logits 差异完全来自 GELU forward，backward
+  只贡献约 1% 的完整梯度向量差**。严格 FAIL 仍保留（forward GELU 与 FAST
+  GEMM 两处），见 §4.2.1。
 - 证据：`results/trainer-3card-recovered/numerics-300step-divergence.json`、
   `numerics-step130/`、`gelu-backward-replay/`（step0/step130 forward/backward
   compare）；脚本 `numerics_trajectory_capture.py`、`compare_step130.py`、
   `numerics_gelu_replay_capture.py`、`numerics_gelu_backward_replay.py`、
   `numerics_gelu_forward_compare.py`、`step0_prepare.py`、`step0_run.py`、
   `step0_compare.py`、`step0_layer_trace.py`、`step0_layer1_backward.py`、
-  `step0_gelu_calls.py`、`step0_calls_compare.py`。
+  `step0_gelu_calls.py`、`step0_calls_compare.py`、
+  `trajectory_candidate_compare.py`；数据
+  `step0-same-tree/{compare,fallback_variants,gelu_impl_isolation,
+  gelu_calls_compare,layer_trace_compare,layer1_backward_compare}.json`。
 - **step130 比较表 CPU 重建**（干净检出，无需 GPU）：
 
   ```bash
@@ -437,6 +471,84 @@ loss/param/grad 摘要逐项相同，噪声底为 0。
 - 上午的 3 卡只报告性能中性（§3）和训练边界；**不宣称 3 卡质量**。quality-v1
   证据只对应单卡最终配置。3 卡 fused AdamW 实际关闭，XCCL 为 PCIe fallback。
 
+#### 4.2.1 GELU 前向/反向拆分、候选回退与 300 步复测（2026-12-10）
+
+**step0 单变量拆分**（同树 `a6ee9d70…`、同初态/4 个 micro-batch/RNG，FAST 关闭、
+AdamW unfused；`step0-same-tree/gelu_impl_isolation.json`）：
+
+| 变体 | loss rel | logits rel_L2 | 完整梯度向量 rel_L2 | 参数增量 rel_L2 |
+|---|---:|---:|---:|---:|
+| fixed 全局（fwd+bwd） | 0.0554% | 0.263–0.300% | 22.76% | 43.41% |
+| **native fwd + fixed bwd** | **0** | **0** | **0.97%** | **7.93%** |
+| fixed fwd + native bwd | 0.0554% | 0.263–0.300% | 22.83% | 43.47% |
+
+- loss/logits 差异完全来自 GELU forward；backward 只贡献约 1% 的完整梯度向量差。
+  最佳配置级回退是 `FLAGGEMS_INCLUDE=gelu_backward`（native forward）。
+- 手写 `erf` 和按层 native 回退都不能把 loss/logits 拉回 native；上述拆分给出了
+  唯一能把 step0 loss/logits 归零的局部回退。
+- profile 拆分（卡 5，同一步）：native GELU forward 277.0 ms / backward 483.3 ms；
+  fixed forward 174.6 ms / backward 231.9 ms。**forward 省 102.4 ms，backward
+  省 251.4 ms**；仅用 fixed backward 可保留 GELU 总节省 353.8 ms 的 71%。
+
+**300 步严格轨迹**（seed 42，当前树 `a6ee9d70…`，input fingerprint
+`3b1d68c2266f2e0e`，trajectory-v1 阈值；原生 baseline 本次同树重跑）：
+
+| 配置 | loss max rel | 首超 2% | final param l2_rel | max_abs | verdict |
+|---|---:|---:|---:|---:|---|
+| `gelu_bwd_only`（native fwd + fixed bwd，unfused，FAST off） | 8.16% | step 162（2.26%） | 1.63% | 1.52e-3 | FAIL |
+| `strict_safe_fused`（同上 + fused AdamW，FAST off） | 8.37% | step 133（2.17%） | 1.73% | 1.54e-3 | FAIL |
+| **`strict_native_fused`（全 native 算子 + fused AdamW，FAST off）** | **3.87%** | **step 150（2.33%）** | **1.47%** | **1.49e-3** | **FAIL** |
+| 参考 `gemm_fast0`（native 算子，FAST off，unfused） | 0 | — | 0 | 0 | PASS（逐位相同） |
+| 参考 native（unfused，FAST off，本次同树） | 0（自身） | — | 0 | 0 | PASS（同 seed 逐位相同） |
+| 参考 `gelu`（fixed fwd+bwd，历史） | 9.19% | step130 | 1.42% | 1.55e-3 | FAIL |
+
+- `gelu_bwd_only` step0 loss/logits 与 native 完全相同，但 300 步内 loss 相对差
+  仍在 **step 162 首次超过 2%**（2.26%），最终 max 8.16%、param l2_rel 1.63%、
+  max_abs 1.52e-3，三项均 FAIL。forward 只决定 step0 的初始分歧；backward 的
+  bf16 末位差在 300 步累积后同样越过严格阈值。
+- **关键对照**：`strict_native_fused` 不含任何 FlagGems/FAST kernel，仅把
+  vendor stock AdamW 换成 vendor `fused=True` AdamW；step0 loss/grad 与 native
+  完全相同，但仍在 **step 150 首次超过 2%**（2.33%），最终 max 3.87%、
+  param l2_rel 1.47%、max_abs 1.49e-3，三项 FAIL。**因此 300 步 2%/1%/1e-3
+  轨迹阈值连厂商自己的 fused AdamW 都过不了**；它是 bf16 训练混沌放大的诊断，
+  不能作为 FlagGems GELU/FAST 单独的归因门槛。
+- 本次同树 native 300 步与历史 native（`numerics-2026-12-03-300step-s42`）
+  的 300 个 step loss/param/grad digest、input fingerprint、initial/final
+  digest **逐项相同**，噪声底仍为 0；`gemm_fast0`（native 算子、FAST off、
+  unfused）也与 native 逐位相同。
+- 结论：唯一能通过严格 300 步的配置是 **全 native、unfused、FAST off** 的
+  基线本身；任何加速（fixed GELU fwd/bwd、fixed GELU bwd、FAST、fused AdamW）
+  都会因 bf16 末位差在 300 步内越过阈值。严格 FAIL 保留为 kernel 级诊断，
+  但不能据此宣称 only FlagGems 数值不合格；quality-v1 9/9 与任务级结果仍是
+  验收依据。
+
+**单卡三轮稳态**（原始 `train_retrieval.py` 入口，卡 3，600 samples/rank，
+eval/test 256，窗口 optimizer steps 6–15；同批 native 与候选）：
+
+| 配置 | runs | median (ms) | 时间 vs native | 整窗口吞吐 vs native |
+|---|---:|---:|---:|---:|
+| native（本次） | 3 | 2827.2 | — | — |
+| `gelu_bwd`（native fwd + fixed bwd，unfused，FAST off） | 3 | 2557.6 | **-9.5%** | **+11.6%** |
+| `gelu_bwd + fused`（同 GELU，FAST off；即 `strict_safe` run label） | 3 | 2529.9 | **-10.5%** | **+15.5%** |
+| `all_bwd`（同 GELU，fused，FAST on） | 3 | 2491.1 | **-11.9%** | **+16.2%** |
+| `strict_native`（全 native GELU，fused，FAST off） | 3 | 2790.2 | **-1.3%** | **+5.3%** |
+
+- `all_bwd`（仅把 final 的 fixed forward 换成 native forward）仍有 **-11.9%**
+  时间 / **+16.2%** 吞吐，说明固定 GELU forward 只贡献约 1 个百分点；`gelu_bwd`
+  与 `strict_safe` 的差值（约 1–2%）是 fused/FAST 的贡献。
+- native 本次 r2/r3 各有一个 ~4.7 s outlier（p95 4694.5 ms）；整窗口吞吐会被
+  native 的 p95 拉低，**时间列的中位数（median-of-run-medians）是更稳健的口径**。
+  候选 run 的 p95 为 2648–3016 ms，没有同类 outlier。
+- 全 native GELU + fused + FAST off 只有 **-1.3%** 时间 / **+5.3%** 吞吐（整窗口
+  受 native 单次 p95 4694.5 ms outlier 影响；median-of-medians 只 -1.3%）。
+- 性能前沿：fixed fwd+bwd+FAST **-12.9%**（strict FAIL）→ fixed bwd+FAST
+  **-11.9%**（strict FAIL）→ fixed bwd+FAST off **-10.5%**（strict FAIL）→
+  fully native+fused+FAST off **-1.3%**（**strict 也 FAIL**，见上表）。
+  因此 **没有加速配置通过严格 300 步**；唯一 PASS 是全 native、unfused、FAST off
+  的基线。最终 3 卡 6/3/2 的 5/5 结论不变；任务级验收仍以 quality-v1 和
+  train/val/test 为准。
+
+
 ### 4.3 多卡边界与回退
 
 - 3 卡逐 rank wall 的 max spread 为 1.7 ms（native_reset）到 28.4 ms
@@ -450,7 +562,8 @@ loss/param/grad 摘要逐项相同，噪声底为 0。
   workaround 下 10/10 通过（96.9–104.1 s；其中 9 次 workaround 为
   96.9–102.2 s），可作为当前 trainer 回退；关闭 workaround 时仍在首步
   `_ALLGATHER_BASE` 超时。fixed GELU/FAST 不可用时回退 FAST-only/native
-  不影响功能；严格 kernel 数值修复仍归 vendor/FlagGems。
+  不影响功能；严格 300 步阈值连 vendor fused AdamW 也 FAIL，不能单独归因
+  FlagGems。
 
 ### 4.4 2026-12-08/09 三卡恢复与最终验收（PASS，带平台事件记录）
 
@@ -606,9 +719,12 @@ loss/param/grad 摘要逐项相同，噪声底为 0。
    诊断 FAST-only/GELU-only 有少量平台 SIGSEGV/KL_XID transient；native 和
    最终 combo 未出现。3 卡最终配置记 **PASS（带平台事件记录）**，3 卡不作为
    性能推荐；单卡 all_fixed 的 -12.9%/+11.8% 仍是主结果。3 卡不宣称质量。
-4. 严格数值判据仍 **FAIL**；quality-v1 点估计仍 **PASS**（见 #17）。
-   fixed FlagGems 是性能 workaround，严格 kernel 数值修复仍归 vendor/FlagGems；
-   Issue #9 保持 open。
+4. 严格 300 步数值判据仍 **FAIL**；quality-v1 点估计仍 **PASS**（见 #17）。
+   本轮补齐了关键对照：全 native 算子 + vendor `fused=True` AdamW（无
+   FlagGems/FAST）也在 step 150 越过 2%，最终 3.87%/1.47%/1.49e-3 FAIL。
+   因此严格阈值是 bf16 混沌放大的链路诊断，**不能作为 FlagGems GELU/FAST 的
+   单独归因门槛**；唯一 PASS 是全 native/unfused/FAST off 基线。fixed FlagGems
+   仍是性能 workaround，Issue #9 保持 open。
 5. 后续性能报告必须：
    - 按 `ablation_configs.sh` 的 `PYTHONPATH=$FS:$FG` 显式加载 fixed FlagGems；
      `--flaggems-root` 只用于哈希，不改变 import；
@@ -776,6 +892,17 @@ python3 scripts/perf_summarize.py --root results --out results/summary.json
   `input-fingerprint-{native,all_fixed}.json`、`optimizer-probe.json`；
   日志 `logs/trainer-entry/`
 - 3 卡原始入口/边界（历史）：`results/trainer-entry-3card/`、`logs/trainer-entry-3card/`
+- **GELU 前向/反向拆分与 300 步复测（2026-12-10）**：
+  `results/gelu-split-2026-12-10/summary.json`、`native_current.summary.json`、
+  `gelu_bwd_only.summary.json`、`strict_safe_fused.summary.json`、
+  `strict_native_fused.summary.json`、`final_compare_{gelu_bwd,strict_safe,
+  strict_native}.json`、`criteria_trajectory_v1.json`、card6 事件 JSON；
+  `logs/gelu-split-2026-12-10/`；脚本 `trajectory_candidate_compare.py`、
+  `numerics_trajectory.py`；step0 拆分 `step0-same-tree/gelu_impl_isolation.json`。
+- **单卡 GELU 拆分性能（2026-12-10）**：
+  `results/trainer-entry-gelu-bwd-2026-12-10/summary.json`、`run_envs/`、
+  `configs/`；`logs/trainer-entry-gelu-bwd-2026-12-10/`（5 配置 × 3 runs，
+  native/gelu_bwd/all_bwd/strict_safe/strict_native）。
 - **3 卡恢复（2026-12-08/09）**：`results/trainer-3card-recovered/summary.json`、
   `group_table.json`、`first_divergence.json`、`failure_localization.json`、
   `same_input_compare.json`、`same_input_compare_final.json`、

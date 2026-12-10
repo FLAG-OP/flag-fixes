@@ -25,13 +25,14 @@ def main():
     ap.add_argument("--fallback-layer1", action="store_true")
     ap.add_argument("--fixed-gelu-except", default=None,
                     help="comma-separated layer indices kept native; all other layers use explicit FlagGems GELU")
+    ap.add_argument("--gelu-mix", choices=["native_fwd_fixed_bwd", "fixed_fwd_native_bwd"], default=None)
     a = ap.parse_args()
 
     import sys
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     from bge_numerics_common import build, setup, flaggems_actual, source_hashes, forward_with_capture
 
-    include = "gelu,gelu_backward" if (a.mode == "fixed" and a.fixed_gelu_except is None) else None
+    include = "gelu,gelu_backward" if (a.mode == "fixed" and a.fixed_gelu_except is None and a.gelu_mix is None) else None
     dev, _platform, gems = setup(a.tree, "cuda", include, 42)
     init = torch.load(a.initial, map_location="cpu", weights_only=False)
     B = build("/workspace/FlagScale/examples/retrieval/conf/train/bge_m3.yaml", dev)
@@ -46,6 +47,43 @@ def main():
     task, temperature = str(cfg.task), float(cfg.temperature)
     from flagscale.train.train_retrieval import autocast_context
 
+    if a.gelu_mix is not None:
+        import flag_gems
+
+        class NativeFwdFixedBwd(torch.autograd.Function):
+            @staticmethod
+            def forward(ctx, x):
+                ctx.save_for_backward(x)
+                return torch.nn.functional.gelu(x)
+
+            @staticmethod
+            def backward(ctx, dy):
+                x, = ctx.saved_tensors
+                return flag_gems.gelu_backward(dy, x)
+
+        class FixedFwdNativeBwd(torch.autograd.Function):
+            @staticmethod
+            def forward(ctx, x):
+                ctx.save_for_backward(x)
+                return flag_gems.gelu(x)
+
+            @staticmethod
+            def backward(ctx, dy):
+                x, = ctx.saved_tensors
+                with torch.enable_grad():
+                    xg = x.detach().clone().requires_grad_(True)
+                    y = torch.nn.functional.gelu(xg)
+                    dx, = torch.autograd.grad(y, xg, dy)
+                return dx
+
+        fn_cls = NativeFwdFixedBwd if a.gelu_mix == "native_fwd_fixed_bwd" else FixedFwdNativeBwd
+
+        class MixedGELU(torch.nn.Module):
+            def forward(self, x):
+                return fn_cls.apply(x)
+
+        for i in range(24):
+            model.get_submodule(f"backbone.encoder.layer.{i}.intermediate").intermediate_act_fn = MixedGELU()
     if a.fixed_gelu_except is not None:
         import flag_gems
 

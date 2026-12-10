@@ -1,0 +1,15 @@
+{
+ "event": "card6 strict_native_fused setup failure",
+ "card": 6,
+ "pci": "0000:b6:00.0",
+ "cuda_visible_devices": "6",
+ "pid": 3822184,
+ "started_local": "2026-12-10T17:57:52.624954",
+ "config": "native GELU (no FlagGems) + fused AdamW auto + XMLIR_MATMUL_FAST_MODE=0",
+ "stage": "flagscale.models.retrieval.base.load_to_device -> model.to(device), before optimizer_step",
+ "first_error": "kl3ChannelCheckErrors failed, error set to 721, status= 299; cuapiStreamSynchronize ctxMarkerWait status= 299",
+ "final_error": "cuapi_xpu_wait cuapiInitCheckEx status= 299; wait for noc idle timeout",
+ "steps_completed": 0,
+ "action": "rerun on healthy card 4; preserve this log as a platform event, not a GELU/fused kernel attribution",
+ "raw_log": "logs-clean/numerics-2026-12-10-300step-strict-native-s42/strict_native_fused.log"
+}

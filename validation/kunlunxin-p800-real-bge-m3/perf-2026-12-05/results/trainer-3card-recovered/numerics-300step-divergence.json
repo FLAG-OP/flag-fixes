@@ -157,7 +157,7 @@
   }
  },
  "layer_trace_note": "Archived layer trace at batch 23. GELU/all differ above 1e-4 at layer 1 and above 1e-2 at layer 15, while GEMM stays below 1e-4. P800 replay shows GELU fwd/bwd only ~1e-5 last-bit differences, so most of these layer-trace differences are outside GELU; the trace is not a GELU-only attribution.",
- "conclusion": "GELU-only first crosses 2% at step130, but trajectories already differ at step0. Same-tree single-variable step0 (same initial state/batches/RNG, FAST off, AdamW fixed) reproduces loss 1.257288->1.256592, pre-clip grad 12.086->12.273, logits 0.26-0.30%, full grad diff 22.76%, param delta 43.41% by switching only GELU. Thus GELU is a step0 source; step130 12.5x is accumulated state divergence, not single-call backward explosion. First divergent layer is layer1 (layer0 already 5.5e-5-6.8e-5). True per-layer native fallback: layer1 improves grad diff to 14.80%, layer0+1 to 12.82%, but loss/logits remain off; multiple layers contribute. Handwritten erf fallback worsens grad diff to 51.09%. Need faithful multi-layer fallback or vendor kernel fix, then 300-step and single-card steady-state revalidation. Strict FAIL remains.",
+ "conclusion": "Step-0 loss/logits divergence is entirely GELU forward; backward contributes ~0.97% full-gradient vector difference. Over 300 steps, fixed backward alone still crosses 2% at step 162, and a fully native-kernel run using only vendor fused AdamW crosses at step 150 (max 3.87%). Therefore the strict 300-step trajectory amplifies any bf16 reduction-order difference, including vendor fused AdamW; it cannot isolate FlagGems GELU/FAST as the sole cause. Only the fully native/unfused/FAST-off baseline passes. quality-v1 9/9 remains the task-level acceptance.",
  "layer_trace_sample": {
   "gemm": {
    "first_layer_above": {
@@ -295,5 +295,58 @@
   "layer0_1_native": "loss rel 0.0457%, grad vector 12.82%, param 34.99%",
   "erf_layer1": "loss rel 0.203%, grad vector 51.09%, param 56.82%",
   "conclusion": "Per-layer native fallback reduces full-gradient and param-delta differences but does not restore loss/logits; multiple layers contribute. Faithful multi-layer fallback or vendor kernel fix is needed."
+ },
+ "gelu_forward_backward_isolation": {
+  "native_fwd_fixed_bwd": {
+   "loss_rel": 0.0,
+   "logits_rel_l2": 0.0,
+   "grad_vector_rel_l2": 0.00966874,
+   "param_delta_rel_l2": 0.07925547
+  },
+  "fixed_fwd_native_bwd": {
+   "loss_rel": 0.000554,
+   "logits_rel_l2_range": [
+    0.00263454,
+    0.00299509
+   ],
+   "grad_vector_rel_l2": 0.22833385,
+   "param_delta_rel_l2": 0.43473332
+  },
+  "conclusion": "Step-0 loss/logits divergence is entirely from GELU forward; GELU backward contributes ~0.97% full-gradient vector difference. Best config-level fallback: native forward + fixed backward (FLAGGEMS_INCLUDE=gelu_backward)."
+ },
+ "strict_300step_2026_12_10": {
+  "native_current": "same-tree 300 steps bit-identical to historical native (noise floor 0)",
+  "gelu_bwd_only": {
+   "loss_max_rel": 0.081563,
+   "first_over": {
+    "step": 162,
+    "rel": 0.022565
+   },
+   "param_l2_rel_max": 0.016298,
+   "param_max_abs": 0.00152,
+   "verdict": "FAIL"
+  },
+  "gelu_bwd_fused": {
+   "loss_max_rel": 0.083723,
+   "first_over": {
+    "step": 133,
+    "rel": 0.02167
+   },
+   "param_l2_rel_max": 0.017268,
+   "param_max_abs": 0.001541,
+   "verdict": "FAIL"
+  },
+  "native_fused_fastoff": {
+   "loss_max_rel": 0.038707,
+   "first_over": {
+    "step": 150,
+    "rel": 0.023268
+   },
+   "param_l2_rel_max": 0.014734,
+   "param_max_abs": 0.001492,
+   "verdict": "FAIL"
+  },
+  "gemm_fast0": "bit-identical to native (historical)",
+  "conclusion": "Even a fully native-kernel run with only vendor fused=True AdamW fails the strict 2%/1%/1e-3 300-step trajectory (first over at step 150). The strict gate is a bf16 chaos-amplified diagnostic, not a valid single-vendor-kernel attribution threshold. Only the fully native, unfused, FAST-off baseline passes. quality-v1 9/9 remains the task-level acceptance."
  }
 }
