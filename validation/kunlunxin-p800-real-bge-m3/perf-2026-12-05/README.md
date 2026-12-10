@@ -291,11 +291,42 @@ loss/param/grad 摘要逐项相同，噪声底为 0。
   0.026–0.085，layer15 0.7–1.76%。五个字段的第一个 >1e-4 层都是 layer1。
   layer1 backward（`layer1_backward_compare.json`）：grad_output rel_L2
   2.69%、grad_input 2.37%，max_abs 1.53e-4/1.18e-4。
-- **局部回退尝试**（`step0-same-tree/fallback_compare.json`）：仅 layer1 用
-  纯 `erf` GELU 表达式、其余层 fixed，step0 反而更差：loss 1.254736
-  （rel 0.203%）、pre-clip grad 12.5477（rel 3.82%）、logits rel 0.29%。
-  该表达式不是忠实的 vendor 原生 GELU，**不采用**；需要按层调用真正的
-  native vendor GELU 或由 vendor 修 kernel，再跑同批整步验证。严格 FAIL 保留。
+- **按调用配对（layer0/1）**（`step0-same-tree/gelu_calls_compare.json`）：
+  按 micro0/字段/层/调用序号配对 layer0、layer1 的 5 个字段（共 10 个 call），
+  保存 x/y/dy/dx；用同一 x/dy 在 P800 上重放 native/fixed：y rel_L2
+  3.8e-6–7.6e-6、dx 2.0e-6–5.9e-6，max_abs 1.5e-5/1.2e-7，equal_frac
+  0.91–0.98。layer0 输出已有差异，layer1 首次超过 1e-4。
+- **真正的按层 native 回退**（`step0-same-tree/fallback_variants.json`）：
+  FlagGems off + 仅指定层保留 native、其余层显式调用 fixed FlagGems GELU。
+  - layer1 native：loss 1.253308（rel 0.3166%，更差），完整梯度向量差
+    22.76%→14.80%，参数增量 43.41%→36.69%，logits 0.273–0.339%；
+  - layer0 native：loss 1.257031（0.0204%），完整梯度差 19.91%，参数增量
+    40.67%，logits 0.276–0.311%；
+  - layer0+1 native：loss 1.256714（0.0457%），完整梯度差 **12.82%**
+    （最好），参数增量 **34.99%**，logits 0.264–0.340%。
+  单独/两层回退能缩小梯度向量与参数增量差，但没有把 loss/logits 拉回
+  native；说明多个层都有贡献，局部回退不足以消除差值。手写 `erf` 回退的
+  完整梯度差 51.09%，更差，已结束。需要 vendor 内核数值修正或更系统的
+  多层/fwd-bwd 分离回退，再跑同批整步与 300 步。严格 FAIL 保留。
+- **step0 复现命令**（FAST 关闭、AdamW `FLAGSCALE_ADAMW_FUSED=0`；初始
+  fingerprint `e35c08498bd855bb`，源码哈希见 `step0-same-tree/{native,fixed}.json`）：
+
+  ```bash
+  python3 scripts/step0_prepare.py --out /tmp/step0/initial.pt --tree /workspace/FlagScale
+  PYTHONPATH=/tmp/opencode/pydeps:/workspace/FlagScale python3 scripts/step0_run.py     --initial /tmp/step0/initial.pt --out .../native.json --save-state .../native.pt     --mode native --tree /workspace/FlagScale
+  PYTHONPATH=/tmp/opencode/pydeps:/workspace/FlagScale:/workspace/FlagGems-fixed/src     python3 scripts/step0_run.py --initial /tmp/step0/initial.pt --out .../fixed.json     --save-state .../fixed.pt --mode fixed --tree /workspace/FlagScale
+  python3 scripts/step0_compare.py --native .../native.pt --fixed .../fixed.pt     --native-json .../native.json --fixed-json .../fixed.json --out .../compare.json
+  # 按层回退：--fixed-gelu-except 1 / 0 / 0,1
+  # paired calls：
+  python3 scripts/step0_gelu_calls.py --mode native --initial /tmp/step0/initial.pt     --out .../gelu_calls_native.json --save .../gelu_calls_native.pt --tree /workspace/FlagScale
+  PYTHONPATH=... python3 scripts/step0_gelu_calls.py --mode fixed     --initial .../gelu_calls_native.pt --out .../gelu_calls_fixed.json     --save .../gelu_calls_fixed.pt --tree /workspace/FlagScale
+  python3 scripts/step0_calls_compare.py --native-calls .../gelu_calls_native.pt     --fixed-state .../gelu_calls_fixed.pt --out .../gelu_calls_compare.json
+  ```
+
+  `step0_compare.py` 会报 key/shape/call-count 不一致；零参考范数且候选非零
+  计入 `zero_ref_nonzero` 并保留绝对差。汇总区分
+  `grad_norm_rel`（范数大小）、`grad_vector_rel_l2`（完整梯度向量）和
+  `param_delta_rel_l2`（长期参数增量）。
 - P800 重放元数据：trajectory input fingerprint `3b1d68c2266f2e0e`、
   device `cuda:0`（物理卡 3，PCI `0000:2e:00`）、dtype bf16、shape
   [10,512,4096]（large）/ [10,12,4096]（small）、source hashes 与
@@ -319,7 +350,8 @@ loss/param/grad 摘要逐项相同，噪声底为 0。
   compare）；脚本 `numerics_trajectory_capture.py`、`compare_step130.py`、
   `numerics_gelu_replay_capture.py`、`numerics_gelu_backward_replay.py`、
   `numerics_gelu_forward_compare.py`、`step0_prepare.py`、`step0_run.py`、
-  `step0_compare.py`、`step0_layer_trace.py`、`step0_layer1_backward.py`。
+  `step0_compare.py`、`step0_layer_trace.py`、`step0_layer1_backward.py`、
+  `step0_gelu_calls.py`、`step0_calls_compare.py`。
 - **step130 比较表 CPU 重建**（干净检出，无需 GPU）：
 
   ```bash

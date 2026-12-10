@@ -157,7 +157,7 @@
   }
  },
  "layer_trace_note": "Archived layer trace at batch 23. GELU/all differ above 1e-4 at layer 1 and above 1e-2 at layer 15, while GEMM stays below 1e-4. P800 replay shows GELU fwd/bwd only ~1e-5 last-bit differences, so most of these layer-trace differences are outside GELU; the trace is not a GELU-only attribution.",
- "conclusion": "GELU-only first crosses the 2% loss threshold at step130, but trajectories already differ at step0. Same-tree single-variable step0 (same initial state/batches/RNG, FAST off, AdamW fixed) reproduces the historical step0 difference by switching only GELU: loss 1.257288->1.256592, pre-clip grad 12.086->12.273, logits rel L2 0.26-0.30%, grad diff 22.76%, param delta 43.41%. Thus GELU implementation is a genuine step0 source; the 12.5x step130 gradient ratio is accumulated state divergence, not a single-call backward explosion. Strict FAIL remains; next step is per-layer forward/backward localization and local fallback.",
+ "conclusion": "GELU-only first crosses 2% at step130, but trajectories already differ at step0. Same-tree single-variable step0 (same initial state/batches/RNG, FAST off, AdamW fixed) reproduces loss 1.257288->1.256592, pre-clip grad 12.086->12.273, logits 0.26-0.30%, full grad diff 22.76%, param delta 43.41% by switching only GELU. Thus GELU is a step0 source; step130 12.5x is accumulated state divergence, not single-call backward explosion. First divergent layer is layer1 (layer0 already 5.5e-5-6.8e-5). True per-layer native fallback: layer1 improves grad diff to 14.80%, layer0+1 to 12.82%, but loss/logits remain off; multiple layers contribute. Handwritten erf fallback worsens grad diff to 51.09%. Need faithful multi-layer fallback or vendor kernel fix, then 300-step and single-card steady-state revalidation. Strict FAIL remains.",
  "layer_trace_sample": {
   "gemm": {
    "first_layer_above": {
@@ -287,5 +287,13 @@
   "param_delta_rel_l2": 0.43414429,
   "param_delta_max_abs": 6.104e-05,
   "conclusion": "Switching only GELU in the same tree reproduces the step0 historical loss/grad/logits/param delta difference; GELU is the step0 source. Step130 12.5x is accumulated state divergence, not single-step backward explosion."
+ },
+ "step0_fallback_variants": {
+  "fixed_global": "loss rel 0.0554%, grad vector 22.76%, param 43.41%",
+  "layer1_native": "loss rel 0.3166%, grad vector 14.80%, param 36.69%",
+  "layer0_native": "loss rel 0.0204%, grad vector 19.91%, param 40.67%",
+  "layer0_1_native": "loss rel 0.0457%, grad vector 12.82%, param 34.99%",
+  "erf_layer1": "loss rel 0.203%, grad vector 51.09%, param 56.82%",
+  "conclusion": "Per-layer native fallback reduces full-gradient and param-delta differences but does not restore loss/logits; multiple layers contribute. Faithful multi-layer fallback or vendor kernel fix is needed."
  }
 }

@@ -23,13 +23,15 @@ def main():
     ap.add_argument("--tree", default="/workspace/FlagScale")
     ap.add_argument("--log", default=None)
     ap.add_argument("--fallback-layer1", action="store_true")
+    ap.add_argument("--fixed-gelu-except", default=None,
+                    help="comma-separated layer indices kept native; all other layers use explicit FlagGems GELU")
     a = ap.parse_args()
 
     import sys
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     from bge_numerics_common import build, setup, flaggems_actual, source_hashes, forward_with_capture
 
-    include = "gelu,gelu_backward" if a.mode == "fixed" else None
+    include = "gelu,gelu_backward" if (a.mode == "fixed" and a.fixed_gelu_except is None) else None
     dev, _platform, gems = setup(a.tree, "cuda", include, 42)
     init = torch.load(a.initial, map_location="cpu", weights_only=False)
     B = build("/workspace/FlagScale/examples/retrieval/conf/train/bge_m3.yaml", dev)
@@ -44,6 +46,28 @@ def main():
     task, temperature = str(cfg.task), float(cfg.temperature)
     from flagscale.train.train_retrieval import autocast_context
 
+    if a.fixed_gelu_except is not None:
+        import flag_gems
+
+        class FixedGELU(torch.autograd.Function):
+            @staticmethod
+            def forward(ctx, x):
+                ctx.save_for_backward(x)
+                return flag_gems.gelu(x)
+
+            @staticmethod
+            def backward(ctx, dy):
+                x, = ctx.saved_tensors
+                return flag_gems.gelu_backward(dy, x)
+
+        class FixedGELUModule(torch.nn.Module):
+            def forward(self, x):
+                return FixedGELU.apply(x)
+
+        except_layers = {int(v) for v in a.fixed_gelu_except.split(",") if v.strip()}
+        for i in range(24):
+            if i not in except_layers:
+                model.get_submodule(f"backbone.encoder.layer.{i}.intermediate").intermediate_act_fn = FixedGELUModule()
     if a.fallback_layer1:
         class NativeGELU(torch.nn.Module):
             def forward(self, x):
