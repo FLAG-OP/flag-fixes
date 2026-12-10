@@ -71,6 +71,18 @@ EXPECTED_RC = {
     "repro_gelu_transposed": "0", "repro_gelu_transposed_candidate": "0",
     "hits_native": "0", "hits_base_sel": "0", "hits_cand_sel": "0", "hits_cand_full": "1",
     "fs_cand_full": "1", "fs_base_full": "1",
+    "fs_cand_sel_online_fused_r3": "0",
+    "fs_cand_sel_online_fused_r2": "0",
+    "fs_cand_sel_online_fused_r1": "0",
+    "fs_cand_sel_online_r3": "0",
+    "fs_cand_sel_online_r2": "0",
+    "fs_cand_sel_online_r1": "0",
+    "fs_base_sel_online_fused_r3": "0",
+    "fs_base_sel_online_fused_r2": "0",
+    "fs_base_sel_online_fused_r1": "0",
+    "fs_base_sel_online_r3": "0",
+    "fs_base_sel_online_r2": "0",
+    "fs_base_sel_online_r1": "0",
     "fs_native_prof": "0", "fs_base_sel_fused_prof": "0", "fs_cand_sel_fused_prof": "0",
 }
 for _cfg in ("native", "native_fused", "native_trim", "native_trim_fused", "native_online",
@@ -320,6 +332,10 @@ PERF_LABELS = {
     "cand_sel_fused": ("fs_cand_sel_fused_r",),
     "cand_sel_trim": ("fs_cand_sel_trim_r",),
     "cand_sel_trim_fused": ("fs_cand_sel_trim_fused_r",),
+    "cand_sel_online_fused": ("fs_cand_sel_online_fused_r",),
+    "cand_sel_online": ("fs_cand_sel_online_r",),
+    "base_sel_online_fused": ("fs_base_sel_online_fused_r",),
+    "base_sel_online": ("fs_base_sel_online_r",),
 }
 for label, (pat,) in PERF_LABELS.items():
     files = [os.path.join(args.root, "fullsize", "results", f"{pat}{i}.json") for i in (1, 2, 3)]

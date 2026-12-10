@@ -81,4 +81,18 @@ phase_run fs_native_prof 0 env PYTHONPATH=$BASE_TREE/src EXPECTED_FLAGGEMS_TREE=
 phase_run fs_base_sel_fused_prof 0 env PYTHONPATH=$BASE_TREE/src EXPECTED_FLAGGEMS_TREE=/root/FlagGems $PY "$HERE/train_step.py" --config gems_selective --adamw-fused --profile-step 8 --out results/fs_base_sel_fused_prof.json
 phase_run fs_cand_sel_fused_prof 0 env PYTHONPATH=$CAND_TREE/src EXPECTED_FLAGGEMS_TREE=/root/FlagGems-candidate $PY "$HERE/train_step.py" --config gems_selective --adamw-fused --profile-step 8 --out results/fs_cand_sel_fused_prof.json
 
+# --- BASE/CAND selective + online and online+fused (round-11) ---
+for rep in 1 2 3; do
+  phase_run fs_base_sel_online_r$rep 0 env PYTHONPATH=$BASE_TREE/src EXPECTED_FLAGGEMS_TREE=/root/FlagGems $PY "$HERE/train_step.py" --config gems_selective --regroup online --no-probe --steps 15 --out results/fs_base_sel_online_r$rep.json
+done
+for rep in 1 2 3; do
+  phase_run fs_base_sel_online_fused_r$rep 0 env PYTHONPATH=$BASE_TREE/src EXPECTED_FLAGGEMS_TREE=/root/FlagGems $PY "$HERE/train_step.py" --config gems_selective --regroup online --adamw-fused --no-probe --steps 15 --out results/fs_base_sel_online_fused_r$rep.json
+done
+for rep in 1 2 3; do
+  phase_run fs_cand_sel_online_r$rep 0 env PYTHONPATH=$CAND_TREE/src EXPECTED_FLAGGEMS_TREE=/root/FlagGems-candidate $PY "$HERE/train_step.py" --config gems_selective --regroup online --no-probe --steps 15 --out results/fs_cand_sel_online_r$rep.json
+done
+for rep in 1 2 3; do
+  phase_run fs_cand_sel_online_fused_r$rep 0 env PYTHONPATH=$CAND_TREE/src EXPECTED_FLAGGEMS_TREE=/root/FlagGems-candidate $PY "$HERE/train_step.py" --config gems_selective --regroup online --adamw-fused --no-probe --steps 15 --out results/fs_cand_sel_online_fused_r$rep.json
+done
+
 if phase_summary; then echo "fullsize matrix: PASS"; else echo "fullsize matrix: FAIL"; exit 1; fi

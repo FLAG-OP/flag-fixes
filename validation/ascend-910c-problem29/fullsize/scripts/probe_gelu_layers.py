@@ -104,18 +104,24 @@ if args.mode == "compare" or args.compare:
     nd = torch.load(nat_path, map_location="cpu", weights_only=False)
     gd = torch.load(gems_path, map_location="cpu", weights_only=False)
 
+    exec_order = ["embedding"]
+    for i in range(24):
+        for k in ("fc1_out", "act_out", "ffn_out"):
+            exec_order.append(f"L{i}_{k}")
     results = []
-    for key in sorted(nd.keys()):
-        if key not in gd:
+    for key in exec_order:
+        if key not in nd or key not in gd:
             continue
         a, b = nd[key].float(), gd[key].float()
         dmax = float((a - b).abs().max())
         mask_nz = a.abs() > 1e-30
         rel = float(((a - b).abs()[mask_nz] / a.abs()[mask_nz]).max()) if mask_nz.any() else 0.0
-        oot = ((a - b).abs() > 2e-2).any()
+        oot_idx = ((a - b).abs() > 2e-2).nonzero()
+        first_pos = [int(x) for x in oot_idx[:1][0]] if len(oot_idx) else None
+        oot = len(oot_idx) > 0
         results.append({"tensor": key, "max_abs": round(dmax, 9), "max_rel": round(rel, 9),
-                        "first_oot_2e-2": bool(oot), "shape": list(a.shape)})
-    results.sort(key=lambda x: -x["max_abs"])
+                        "first_oot_2e-2": bool(oot), "first_oot_flat_idx": first_pos,
+                        "shape": list(a.shape)})
     first_div = next((r for r in results if r["max_abs"] > 1e-3), None)
     out = {"comparison": results, "first_divergent_tensor": first_div}
     if args.out:
