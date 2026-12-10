@@ -83,7 +83,8 @@ for label, pat in CONFIGS:
         entry["opt_p50_ms"] = round(statistics.median([d["perf"]["opt_p50_ms"] for d in ok_runs]), 2)
         entry["losses"] = ok_runs[0]["losses"]
         entry["probe"] = (ok_runs[0].get("numerics") or {}).get("probe")
-        entry["probe_sha"] = (ok_runs[0].get("numerics") or {}).get("probe", {}).get("emb_sha")
+        _probe_data = (ok_runs[0].get("numerics") or {}).get("probe")
+        entry["probe_sha"] = _probe_data.get("emb_sha") if _probe_data else None
         entry["numerics_file"] = str(R / (Path(entry_pat.format(r=1)).stem + ".numerics.pt"))
         entry["run_file"] = str(R / entry_pat.format(r=1))
     else:
@@ -99,8 +100,8 @@ for label, pat in CONFIGS:
 ref_numerics = None
 if table:
     nat_e = next((e for e in table if e["config"] == "native"), None)
-    ref_file = nat_e.get("numerics_file") if nat_e else None
-    if ref_file and Path(ref_file).exists():
+    ref_file = str(R / "fs_numerics_native.numerics.pt")
+    if Path(ref_file).exists():
         nd = torch.load(ref_file, weights_only=False)
         ref_numerics = {
             "params": nd.get("final", {}).get("params") or {},
@@ -166,6 +167,24 @@ for entry in table:
         if oot and worst_g["first_oot"] is None:
             worst_g["first_oot"] = {"tensor": name, "flat_index": oot[0]}
     comp["grads_probe_step"] = {k: (round(v, 9) if isinstance(v, float) else v) for k, v in worst_g.items()}
+    # embedding/logits from the standalone numerics JSON
+    _num_json = R / f"{_num_tag}.json"
+    if _num_json.exists():
+        nd_json = json.load(open(_num_json))
+        pc = (nd_json.get("numerics") or {}).get("probe")
+        nn_json = R / "fs_numerics_native.json"
+        pn = (json.load(open(nn_json)).get("numerics") or {}).get("probe") if nn_json.exists() else None
+        if pc and pn:
+            emb_c = torch.tensor(pc["anchor_emb_f32"], dtype=torch.float64).flatten()
+            emb_n = torch.tensor(pn["anchor_emb_f32"], dtype=torch.float64).flatten()
+            lg_c = torch.tensor(pc["logits_row0_f32"], dtype=torch.float64)
+            lg_n = torch.tensor(pn["logits_row0_f32"], dtype=torch.float64)
+            comp["emb_max_abs"] = round(float((emb_c - emb_n).abs().max()), 9)
+            comp["emb_rel_l2"] = round(float((emb_c - emb_n).norm() / emb_n.norm().clamp_min(1e-30)), 9)
+            comp["emb_first_oot_2e-2"] = first_mismatch(emb_c, emb_n, 2e-2)
+            comp["logits_max_abs"] = round(float((lg_c - lg_n).abs().max()), 9)
+            comp["logits_rel_l2"] = round(float((lg_c - lg_n).norm() / lg_n.norm().clamp_min(1e-30)), 9)
+            comp["logits_first_oot_2e-2"] = first_mismatch(lg_c, lg_n, 2e-2)
     entry["num_vs_independent_native"] = comp
     pc, pn = entry.get("probe"), ref_numerics.get("probe")
     if pc is None or pn is None:

@@ -35,6 +35,7 @@ base|trim(pre-trimmed)|online; --dispatch-count; --profile-step.
 """
 import argparse
 import hashlib
+import os
 import json
 import statistics
 import sys
@@ -54,6 +55,7 @@ ap.add_argument("--probe-step", type=int, default=6)
 ap.add_argument("--steps", type=int, default=15)
 ap.add_argument("--assets", default="assets")
 ap.add_argument("--out", required=True)
+ap.add_argument("--no-probe", action="store_true", help="disable numerics probe (perf runs: no extra forward in the timing window)")
 args = ap.parse_args()
 
 DEV = "npu"
@@ -280,18 +282,43 @@ def capture_probe(mb):
 
 # ---- training loop ----
 import subprocess as _sp
+import hashlib as _hl
 _fg_file = None
+_fg_gelu_path = None
+_fg_gelu_sha = None
+_tree_commit = None
+_tree_dirty = False
+_tree_diff_sha = None
 try:
     import flag_gems as _fg_mod
     _fg_file = _fg_mod.__file__
+    # resolve the actual gelu.py that will be loaded
+    _fg_pkg = Path(_fg_file).parent
+    _gelu_oss = _fg_pkg / "ops" / "gelu.py"
+    _gelu_backend = _fg_pkg / "runtime" / "backend" / "_ascend" / "ops" / "gelu.py"
+    _gelu_file = _gelu_backend if _gelu_backend.exists() else _gelu_oss
+    if _gelu_file.exists():
+        _fg_gelu_path = str(_gelu_file)
+        _fg_gelu_sha = _hl.sha256(_gelu_file.read_bytes()).hexdigest()[:16]
 except Exception:
     pass
-_tree_commit = None
 if _fg_file:
     _tree = str(Path(_fg_file).resolve().parents[2])
     _tree_commit = (_sp.run(["git", "-C", _tree, "rev-parse", "HEAD"], capture_output=True, text=True).stdout or "").strip() or None
+    _diff = _sp.run(["git", "-C", _tree, "diff"], capture_output=True, text=True).stdout
+    _tree_dirty = bool(_diff.strip())
+    _tree_diff_sha = _hl.sha256(_diff.encode()).hexdigest()[:16] if _diff.strip() else None
+    # round-10: verify import path matches expected tree; exit if wrong
+    _expected_root = {"BASE_TREE": "/root/FlagGems", "CAND_TREE": "/root/FlagGems-candidate"}
+    _expected = os.environ.get("EXPECTED_FLAGGEMS_TREE", "")
+    if _expected and _expected in _expected_root.values():
+        if _expected not in _tree:
+            print(f"FATAL: expected tree {_expected} but loaded from {_tree}", file=sys.stderr)
+            sys.exit(3)
 rec = {"config": args.config, "adamw_fused": args.adamw_fused, "regroup": args.regroup,
        "flaggems_import_path": _fg_file, "flaggems_tree_commit": _tree_commit,
+       "flaggems_tree_dirty": _tree_dirty, "flaggems_tree_diff_sha16": _tree_diff_sha,
+       "gelu_file_path": _fg_gelu_path, "gelu_file_sha16": _fg_gelu_sha,
        "steps": args.steps, "warmup": WARMUP, "temperature": TEMP, "pooling": "CLS + fp32 normalize (上游对齐)",
        "loss": "CE over [positive + 3 negatives], labels=positive slot (上游对齐)",
        "lr": 2e-5, "weight_decay": 0.01, "clip": 1.0,
@@ -332,7 +359,7 @@ for step in range(1, args.steps + 1):
             b1.record()
             step_loss += float(loss.detach())
             fw += f0.elapsed_time(f1); bw += b0.elapsed_time(b1)
-            if step == args.probe_step and k == 0 and probe is None:
+            if not args.no_probe and step == args.probe_step and k == 0 and probe is None:
                 probe = capture_probe(mb)
                 grad_probe = capture_grads()
         gn = torch.nn.utils.clip_grad_norm_(params, 1.0)
@@ -394,7 +421,7 @@ rec["msprof"] = prof_result
 final_cap = capture_params_moments()
 init_named = {k: v.to(torch.bfloat16) for k, v in blob["state"].items()}
 rec["numerics"] = {
-    "probe_step": args.probe_step,
+    "probe_step": args.probe_step if not args.no_probe else None,
     "probe": probe,
     "grad_probe_step": args.probe_step,
     "sampling": {"param_slices": "flatten()[:4096] of " + "; ".join(PARAM_PROBE_NAMES),

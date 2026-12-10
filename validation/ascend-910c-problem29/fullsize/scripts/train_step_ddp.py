@@ -13,6 +13,7 @@ import hashlib
 import json
 import os
 import statistics
+import sys
 
 import torch
 import torch.distributed as dist
@@ -27,6 +28,15 @@ args = ap.parse_args()
 
 dev = "npu"
 TEMP = 0.05
+
+# round-10: actually register FlagGems (was missing — only imported)
+if args.config != "native":
+    import flag_gems
+    if args.config == "gems_selective":
+        flag_gems.only_enable(include=["gelu", "gelu_backward", "gelu_and_mul"])
+    else:
+        flag_gems.enable()
+
 dist.init_process_group(backend="hccl")
 rank = dist.get_rank()
 world = dist.get_world_size()
@@ -125,10 +135,12 @@ def micro_loss(mb):
     return F.cross_entropy(logits, labels)
 
 
+import flag_gems as _fg_mod
 rec = {"config": args.config, "regroup": args.regroup,
        "mode": "ddp-fullsize", "rank": rank, "world": world, "steps": args.steps, "backend": "hccl",
        "adamw_fused": True, "pooling": "CLS + fp32 normalize (上游对齐)",
-       "flaggems_import_path": __import__("flag_gems").__file__ if args.config != "native" else None}
+       "flaggems_import_path": _fg_mod.__file__ if args.config != "native" else None,
+       "flaggems_version": _fg_mod.__version__ if args.config != "native" else None}
 # trim variant on DDP: rank-local regrouped negatives (same recipe as single-card)
 losses, step_ms = [], []
 for step in range(1, args.steps + 1):
@@ -143,14 +155,25 @@ for step in range(1, args.steps + 1):
         step_loss += float(loss.detach())
     torch.nn.utils.clip_grad_norm_(params, 1.0)
     torch.npu.synchronize()
+    # round-10: per-rank kernel hit probe (after first fwd+bwd)
+    if step == 1 and args.config != "native":
+        sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parent.parent.parent / "scripts"))
+        import npuprof
+        ks = npuprof.profile_kernels(lambda: micro_loss(my_mbs[0]), iters=1, warmup=0)
+        rec["gelu_kernels_hit"] = sorted({n for n in ks["enqueue_names"] if "gelu" in n.lower()})
+        rec["aclnn_kernels_hit"] = sorted({n for n in ks["enqueue_names"] if "aclnn" in n.lower()})[:8]
     # round-6: compare the DDP-REDUCED gradients across ranks BEFORE the step
-    rec.setdefault("grad_sha_after_reduce", {f"p{i}": sha16(p.grad) if p.grad is not None else None for i, p in enumerate(params)})
+    if "grad_sha_after_reduce" not in rec:
+        rec["grad_sha_after_reduce"] = []
+    rec["grad_sha_after_reduce"].append({f"p{i}": sha16(p.grad) if p.grad is not None else None for i, p in enumerate(params)})
     rec["grad_finite_after_reduce"] = all(p.grad is None or torch.isfinite(p.grad).all().item() for p in params)
     opt.step()
     torch.npu.synchronize()
     # round-6: per-rank param shas recorded AFTER the update and BEFORE any
     # explicit broadcast — cross-rank equality here is the real sync evidence
-    rec.setdefault("param_sha_after_step", {f"p{i}": sha16(p) for i, p in enumerate(params)})
+    if "param_sha_after_step" not in rec:
+        rec["param_sha_after_step"] = []
+    rec["param_sha_after_step"].append({f"p{i}": sha16(p) for i, p in enumerate(params)})
     e_ev.record()
     torch.npu.synchronize()
     losses.append(round(step_loss, 6))

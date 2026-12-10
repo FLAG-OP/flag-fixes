@@ -34,22 +34,29 @@ for M, L, N in SHAPES:
         fwd_bwd()
     ks = npuprof.profile_kernels(fwd_bwd, iters=3, warmup=1)
     gelu_dev = {n: us for n, us in ks["device_dur_us_sum"].items() if "gelu" in n.lower()}
-    # round-8: HOST enqueue TIME (wall time to submit, not just count)
+    # round-9: HOST submit time properly separated from device sync
+    # (the old "nosync" loop still called fwd_bwd which contains synchronize)
+    fwd_no_sync = lambda: F.gelu(x)  # just the forward enqueue, no backward/sync
+    for _ in range(3): fwd_no_sync()
+    torch.npu.synchronize()  # sync BEFORE timing starts
+    t0 = time.perf_counter()
+    for _ in range(20): fwd_no_sync()
+    t_enqueue = (time.perf_counter() - t0) / 20 * 1e3  # pure enqueue (no sync)
+    torch.npu.synchronize()  # sync AFTER reading the clock
+    # full fwd+bwd with sync (for reference)
     for _ in range(3): fwd_bwd()
     torch.npu.synchronize()
     t0 = time.perf_counter()
     for _ in range(20): fwd_bwd()
-    t_submit = (time.perf_counter() - t0) / 20 * 1e3  # ms/iter (includes host enqueue + wait)
     torch.npu.synchronize()
-    t0 = time.perf_counter()
-    for _ in range(20): fwd_bwd()
-    t_enqueue_only = (time.perf_counter() - t0) / 20 * 1e3  # enqueue only (no sync)
+    t_full = (time.perf_counter() - t0) / 20 * 1e3
     res["shapes"][f"{M}x{L}x{N}"] = {
         "device_us_per_3iters": gelu_dev,
         "enqueue_names": ks["enqueue_names"][:8],
         "enqueue_instances_per_iter": round(ks["enqueue_instances"] / 3, 1),
-        "wall_ms_per_iter_sync": round(t_submit, 3),
-        "host_enqueue_ms_per_iter_nosync": round(t_enqueue_only, 3),
+        "host_enqueue_ms_per_iter": round(t_enqueue, 3),
+        "full_fwd_bwd_ms_per_iter_sync": round(t_full, 3),
+        "note": "host_enqueue = forward-only submit (no sync inside loop); full = fwd+bwd+sync",
     }
     del x
 with open(args.out, "w") as f:

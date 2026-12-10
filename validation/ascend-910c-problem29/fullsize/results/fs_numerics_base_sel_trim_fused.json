@@ -1,9 +1,13 @@
 {
  "config": "gems_selective",
- "adamw_fused": false,
- "regroup": "base",
+ "adamw_fused": true,
+ "regroup": "trim",
  "flaggems_import_path": "/root/FlagGems/src/flag_gems/__init__.py",
  "flaggems_tree_commit": "c107b318c80a1b3d667795c92370b0f4ca334ec1",
+ "flaggems_tree_dirty": false,
+ "flaggems_tree_diff_sha16": null,
+ "gelu_file_path": "/root/FlagGems/src/flag_gems/ops/gelu.py",
+ "gelu_file_sha16": "57549257ef74a72c",
  "steps": 1,
  "warmup": 5,
  "temperature": 0.05,
@@ -14,15 +18,15 @@
  "clip": 1.0,
  "device": "Ascend910_9382",
  "note": "wall starts at first branch forward enqueue (device-side inputs ready); regroup trim preprocessing happens BEFORE timing; --regroup online does it INSIDE; steps 1-5 warmup, 6-15 measured",
- "total_wall_s": 3.6,
+ "total_wall_s": 3.3,
  "losses": [
-  14.337293
+  14.338223
  ],
  "grad_norms": [
   7.34375
  ],
  "step_walls_ms": [
-  3602.53
+  3309.24
  ],
  "first_error": null,
  "dispatch_census": null,
@@ -30,7 +34,7 @@
  "numerics": {
   "probe_step": 1,
   "probe": {
-   "loss": 3.6391708850860596,
+   "loss": 3.6390063762664795,
    "anchor_emb_f32": [
     [
      0.025266548618674278,
@@ -4148,39 +4152,39 @@
     18.269821166992188,
     18.653533935546875,
     18.331249237060547,
-    18.636568069458008,
-    18.48073387145996,
-    18.432621002197266,
-    18.322219848632812,
-    18.438297271728516,
-    18.238618850708008,
-    18.23467445373535,
-    18.63564682006836,
-    18.42642593383789,
-    18.245222091674805,
-    18.157299041748047,
-    15.661198616027832,
-    18.50357437133789,
-    18.137662887573242,
-    18.672306060791016,
-    18.258928298950195,
-    18.20887565612793,
-    18.218448638916016,
-    18.34829330444336,
-    18.382686614990234,
-    18.577789306640625,
-    12.427745819091797,
-    18.44066047668457,
-    18.19666290283203,
-    18.39809226989746,
-    18.535953521728516,
-    18.319299697875977,
-    18.501375198364258,
+    18.63347816467285,
+    18.486949920654297,
+    18.42544937133789,
+    18.32225227355957,
+    18.438138961791992,
+    18.228408813476562,
+    18.239349365234375,
+    18.620437622070312,
+    18.430084228515625,
+    18.24247932434082,
+    18.163408279418945,
+    15.629585266113281,
+    18.506406784057617,
+    18.141334533691406,
+    18.675397872924805,
+    18.251079559326172,
+    18.208959579467773,
+    18.22533416748047,
+    18.345232009887695,
+    18.392623901367188,
+    18.571542739868164,
+    12.461063385009766,
+    18.441181182861328,
+    18.19329071044922,
+    18.394641876220703,
+    18.534446716308594,
+    18.32242202758789,
+    18.50374412536621,
     18.36874771118164,
     18.29646110534668
    ],
    "emb_sha": "59c65239d98e97d8",
-   "logits_sha": "9acc14708d6f3be9"
+   "logits_sha": "5a320091365c9722"
   },
   "grad_probe_step": 1,
   "sampling": {
@@ -4196,17 +4200,17 @@
      "l2": 1.0955201387405396
     },
     "embeddings.position_embeddings.weight": {
-     "sha": "53a62a0139aaa682",
+     "sha": "890fa3efdbbc5f18",
      "max_abs": 0.08154296875,
-     "l2": 1.109703540802002
+     "l2": 1.109703779220581
     },
     "encoder.layer.0.attention.output.dense.weight": {
-     "sha": "88f7fbfcf57a8cb2",
+     "sha": "9666316ad112ad60",
      "max_abs": 0.0751953125,
-     "l2": 1.2673605680465698
+     "l2": 1.2673612833023071
     },
     "encoder.layer.23.intermediate.dense.weight": {
-     "sha": "bad60ca3ee485c30",
+     "sha": "cb120f1e5abcf3be",
      "max_abs": 0.07666015625,
      "l2": 1.285593867301941
     }
@@ -4218,19 +4222,19 @@
      "l2": 0.0
     },
     "embeddings.position_embeddings.weight": {
-     "sha": "93677b4ad5012793",
-     "max_abs": 0.000621795654296875,
-     "l2": 0.008286074735224247
+     "sha": "385513d66ce7b37f",
+     "max_abs": 0.00061798095703125,
+     "l2": 0.008265062235295773
     },
     "encoder.layer.0.attention.output.dense.weight": {
-     "sha": "064d9905e42f6040",
-     "max_abs": 5.269050598144531e-05,
-     "l2": 0.0007055386668071151
+     "sha": "8849c9112960055b",
+     "max_abs": 5.2928924560546875e-05,
+     "l2": 0.0007037015166133642
     },
     "encoder.layer.23.intermediate.dense.weight": {
-     "sha": "df415885a6d7ea15",
+     "sha": "ec4b9a40a0cf3b3a",
      "max_abs": 9.179115295410156e-06,
-     "l2": 0.00012499792501330376
+     "l2": 0.00012510483793448657
     }
    },
    "exp_avg_sq": {
@@ -4240,21 +4244,29 @@
      "l2": 0.0
     },
     "embeddings.position_embeddings.weight": {
-     "sha": "b1e98182e6d8114f",
-     "max_abs": 3.864988684654236e-08,
-     "l2": 2.619879921894608e-07
+     "sha": "14f4cd6be4a6f53a",
+     "max_abs": 3.841705620288849e-08,
+     "l2": 2.6118777896044776e-07
     },
     "encoder.layer.0.attention.output.dense.weight": {
-     "sha": "a8abf477351600ed",
-     "max_abs": 2.764863893389702e-10,
-     "l2": 1.4856299523913208e-09
+     "sha": "48ccb9632696b4d1",
+     "max_abs": 2.8194335754960775e-10,
+     "l2": 1.4980159335209464e-09
     },
     "encoder.layer.23.intermediate.dense.weight": {
-     "sha": "423ae079620e328d",
-     "max_abs": 8.355982572538778e-12,
-     "l2": 4.4417611949620905e-11
+     "sha": "c5a5c3680bc76594",
+     "max_abs": 8.469669410260394e-12,
+     "l2": 4.459430047454305e-11
     }
    }
   }
+ },
+ "regroup_tokens": {
+  "neg_valid": 246641,
+  "neg_padded_base": 616390,
+  "neg_padded_trim": 389490,
+  "padding_ratio_base": 0.5999,
+  "padding_ratio_trim": 0.3668,
+  "timing_note": "trim preprocessing done BEFORE the timed window (--regroup online does it inside)"
  }
 }
