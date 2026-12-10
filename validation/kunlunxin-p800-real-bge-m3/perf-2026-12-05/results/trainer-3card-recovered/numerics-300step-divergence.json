@@ -156,8 +156,8 @@
    "0.01": "backbone.encoder.layer.15"
   }
  },
- "layer_trace_note": "Archived layer trace at batch 23, initial-state kernel comparison; GELU/all first exceed 1e-4 at layer 1, 1e-3 at layer 2, 1e-2 at layer 15; GEMM stays below 1e-4 at all layers. A step-130 logits capture is not archived; the step-130 loss/grad/update metrics above are the direct first-divergence evidence.",
- "conclusion": "GELU is the earliest and dominant first divergence (step 130; grad_norm 128.2 vs native 10.2, update_norm 0.01262 vs 0.01435). GEMM first exceeds 2% later at step 171 with grad_norm 8.04 vs 8.63 and similar update norm; the final combo first exceeds at step 201 with grad_norm 11.58 vs 9.66. The layer trace confirms GELU/all divergence starts at layer 1 and grows through layer 15, while GEMM remains below 1e-4 in the same initial-state trace.",
+ "layer_trace_note": "Archived layer trace at batch 23. It is an initial-state comparison: GELU/all differ above 1e-4 at layer 1 and above 1e-2 at layer 15, while GEMM stays below 1e-4. Same-state replay shows GELU forward/backward bit-exact, so these layer differences are not GELU-attributable; read them as non-GELU tree/kernel differences.",
+ "conclusion": "GELU-only first crosses the 2% loss threshold at step 130, but the trajectories already differ at step 0. Same-state replay from native step129/step0 states shows GELU forward and backward are bit-exact (rel_l2=0, max_abs=0) for layers 6/10/11 in bf16. Therefore GELU fwd/bwd is not the source; step130 is a threshold crossing of accumulated non-GELU differences. Strict FAIL remains and needs step0 per-operator attribution by vendor/FlagGems.",
  "layer_trace_sample": {
   "gemm": {
    "first_layer_above": {
@@ -234,5 +234,32 @@
     "max_abs": 0.000951
    }
   }
+ },
+ "first_observed_difference_step": 0,
+ "step0_difference": {
+  "native_loss": 1.257288,
+  "gelu_loss": 1.256592,
+  "loss_rel": 0.00055,
+  "native_grad_norm_preclip": 12.0879898,
+  "gelu_grad_norm_preclip": 12.275713,
+  "note": "all grad/param/optimizer-state digests differ at step 0"
+ },
+ "gelu_same_state_replay": {
+  "step0_large": {
+   "rel_l2": 0.0,
+   "max_abs": 0.0,
+   "equal_frac": 1.0
+  },
+  "step0_small": {
+   "rel_l2": 0.0,
+   "max_abs": 0.0,
+   "equal_frac": 1.0
+  },
+  "step130_large": {
+   "rel_l2": 0.0,
+   "max_abs": 0.0,
+   "equal_frac": 1.0
+  },
+  "note": "GELU forward y and backward dx are bit-exact for layers 6/10/11 in bf16; the step130 threshold crossing is accumulated divergence, not a GELU kernel error."
  }
 }

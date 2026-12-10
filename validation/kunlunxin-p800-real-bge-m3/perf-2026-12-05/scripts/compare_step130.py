@@ -1,11 +1,18 @@
 #!/usr/bin/env python3
-"""Compare step-130 compact captures: native / GELU / FAST GEMM / combo."""
+"""Rebuild the step-130 comparison from archived JSON only (CPU, no torch).
+
+Inputs:
+  --native / --gelu : compact captures (numerics_trajectory_capture.py)
+  --trajectory-step130 : aggregates for native/gemm/gelu/all at step 130
+  --out : comparison JSON
+
+Native/GELU are compared elementwise/statistically from the captures; GEMM and
+the final combo reference the 300-step trajectory aggregates from the same
+input fingerprint, because their tensor captures used a different FAST tune
+cache and are deliberately not mixed in.
+"""
+import argparse
 import json
-import sys
-
-
-def load(path):
-    return json.load(open(path))
 
 
 def rel(a, b):
@@ -13,86 +20,84 @@ def rel(a, b):
 
 
 def main():
-    paths = {
-        "native": sys.argv[1],
-        "gemm": sys.argv[2],
-        "gelu": sys.argv[3],
-        "all": sys.argv[4],
-        "out": sys.argv[5],
-    }
-    D = {k: load(v) for k, v in paths.items() if k != "out"}
-    native = D["native"]
-    fps = {k: v.get("input_fingerprint") for k, v in D.items()}
-    if len(set(fps.values())) != 1:
-        print("INPUT FINGERPRINT MISMATCH", fps)
-        return 2
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--native", required=True)
+    ap.add_argument("--gelu", required=True)
+    ap.add_argument("--trajectory-step130", required=True)
+    ap.add_argument("--out", required=True)
+    a = ap.parse_args()
+
+    native = json.load(open(a.native))
+    gelu = json.load(open(a.gelu))
+    traj = json.load(open(a.trajectory_step130))["configs"]
+    n, g = native, gelu
+
+    # sanity: captures must match the archived 300-step aggregates exactly
+    checks = {}
+    for label, cap in (("native", n), ("gelu", g)):
+        ref = traj[label]
+        checks[f"{label}_loss_match"] = abs(cap["step_loss_mean"] - ref["loss"]) < 1e-6
+        checks[f"{label}_grad_match"] = abs(cap["grad_global"]["sum_norm"] - ref["grad_norm_preclip"]) < 1e-4
+        checks[f"{label}_update_match"] = abs(cap["param_global"]["delta_norm"] - ref["update_norm"]) < 1e-6
+
     out = {
-        "step": native["step"],
-        "input_fingerprint": native["input_fingerprint"],
-        "optimizer": {k: v.get("optimizer_impl") for k, v in D.items()},
-        "summary": {},
+        "step": n["step"],
+        "input_fingerprint_native": n["input_fingerprint"],
+        "input_fingerprint_gelu": g["input_fingerprint"],
+        "input_fingerprint_equal": n["input_fingerprint"] == g["input_fingerprint"],
+        "source": {
+            "native/gelu": "compact captures in results/trainer-3card-recovered/numerics-step130/",
+            "gemm/all": "300-step trajectory aggregates in numerics-step130/trajectory-step130.json",
+        },
+        "attribution_note": "native/GELU at step 130 are two already-diverged parameter states; this table is a state comparison, not a GELU kernel attribution. Same-state replay (gelu-backward-replay/) shows GELU fwd/bwd bit-exact.",
+        "checks": checks,
+        "summary": {
+            "native": {"loss": n["step_loss_mean"], "grad_norm_preclip": n["grad_global"]["sum_norm"],
+                       "update_norm": n["param_global"]["delta_norm"], "fused": n["optimizer_impl"]["fused"]},
+            "gelu": {"loss": g["step_loss_mean"], "loss_rel": round(rel(g["step_loss_mean"], n["step_loss_mean"]), 6),
+                     "grad_norm_preclip": g["grad_global"]["sum_norm"],
+                     "grad_rel": round(rel(g["grad_global"]["sum_norm"], n["grad_global"]["sum_norm"]), 6),
+                     "update_norm": g["param_global"]["delta_norm"],
+                     "update_rel": round(rel(g["param_global"]["delta_norm"], n["param_global"]["delta_norm"]), 6),
+                     "fused": g["optimizer_impl"]["fused"]},
+            "gemm_300step": traj["gemm"],
+            "all_300step": traj["all"],
+        },
         "logits": {},
-        "top_grad_outliers": {},
-        "top_param_outliers": {},
+        "top_grad": [],
+        "top_param": [],
     }
-    for k, v in D.items():
-        out["summary"][k] = {
-            "loss": v["step_loss_mean"],
-            "loss_abs": round(abs(v["step_loss_mean"] - native["step_loss_mean"]), 6),
-            "loss_rel": round(rel(v["step_loss_mean"], native["step_loss_mean"]), 6),
-            "grad_norm": v["grad_global"]["sum_norm"],
-            "grad_rel": round(rel(v["grad_global"]["sum_norm"], native["grad_global"]["sum_norm"]), 6),
-            "update_norm": v["param_global"]["delta_norm"],
-            "update_rel": round(rel(v["param_global"]["delta_norm"], native["param_global"]["delta_norm"]), 6),
-            "fused": v["optimizer_impl"]["fused"],
+    for i, (ln, lg) in enumerate(zip(n["logits"], g["logits"])):
+        out["logits"][f"micro{i}"] = {
+            "native": ln["logits"], "gelu": lg["logits"],
+            "native_anchor": ln["anchors"], "gelu_anchor": lg["anchors"],
+            "logits_norm_rel": round(rel(lg["logits"]["norm"], ln["logits"]["norm"]), 6),
         }
-        # logits stats per micro-batch
-        out["logits"][k] = [
-            {"loss": None, "logits_norm": x["logits"]["norm"], "logits_mean": x["logits"]["mean"],
-             "logits_std": x["logits"]["std"], "logits_max_abs": x["logits"]["max_abs"],
-             "anchor_norm": x["anchor_embedding"]["norm"], "logits_sha16": x["logits"]["sha16"]}
-            for x in v["logits"]
-        ]
-        if k == "native":
-            continue
-        grad = {r["name"]: r for r in v["grad_rows"]}
-        ngrad = {r["name"]: r for r in native["grad_rows"]}
-        rows = []
-        for name, r in grad.items():
-            if name in ngrad:
-                rows.append({"name": name, "grad_norm": r["norm"],
-                             "native_grad_norm": ngrad[name]["norm"],
-                             "grad_rel": round(rel(r["norm"], ngrad[name]["norm"]), 6),
-                             "grad_max_abs": r["max_abs"],
-                             "native_grad_max_abs": ngrad[name]["max_abs"]})
-        out["top_grad_outliers"][k] = sorted(rows, key=lambda x: x["grad_rel"], reverse=True)[:10]
-        param = {r["name"]: r for r in v["param_rows"]}
-        nparam = {r["name"]: r for r in native["param_rows"]}
-        rows = []
-        for name, r in param.items():
-            if name in nparam:
-                rows.append({"name": name, "delta_norm": r["delta_norm"],
-                             "native_delta_norm": nparam[name]["delta_norm"],
-                             "delta_rel": round(rel(r["delta_norm"], nparam[name]["delta_norm"]), 6),
-                             "delta_max_abs": r["delta_max_abs"],
-                             "native_delta_max_abs": nparam[name]["delta_max_abs"]})
-        out["top_param_outliers"][k] = sorted(rows, key=lambda x: x["delta_rel"], reverse=True)[:10]
-    # logits rel per micro-batch
-    out["logits_rel_vs_native"] = {}
-    for k in ("gemm", "gelu", "all"):
-        out["logits_rel_vs_native"][k] = [
-            {"micro": i,
-             "logits_norm_rel": round(rel(a["logits_norm"], b["logits_norm"]), 6),
-             "logits_max_abs": a["logits_max_abs"],
-             "native_logits_max_abs": b["logits_max_abs"]}
-            for i, (a, b) in enumerate(zip(out["logits"][k], out["logits"]["native"]))
-        ]
-    json.dump(out, open(paths["out"], "w"), indent=1)
-    print(json.dumps(out["summary"], indent=1))
-    print("top GELU grad outliers:", out["top_grad_outliers"]["gelu"][:3])
-    print("top GELU param outliers:", out["top_param_outliers"]["gelu"][:3])
-    return 0
+    ng = {r["name"]: r for r in n["grad_rows"]}
+    gg = {r["name"]: r for r in g["grad_rows"]}
+    rows = []
+    for name, x in gg.items():
+        if name in ng:
+            rows.append({"name": name, "native_norm": ng[name]["norm"], "gelu_norm": x["norm"],
+                         "rel": round(rel(x["norm"], ng[name]["norm"]), 6),
+                         "native_max_abs": ng[name]["max_abs"], "gelu_max_abs": x["max_abs"]})
+    out["top_grad"] = sorted(rows, key=lambda x: x["rel"], reverse=True)[:10]
+    np = {r["name"]: r for r in n["param_rows"]}
+    gp = {r["name"]: r for r in g["param_rows"]}
+    rows = []
+    for name, x in gp.items():
+        if name in np:
+            rows.append({"name": name, "native_delta": np[name]["delta_norm"], "gelu_delta": x["delta_norm"],
+                         "rel": round(rel(x["delta_norm"], np[name]["delta_norm"]), 6),
+                         "native_max_abs": np[name]["delta_max_abs"], "gelu_max_abs": x["delta_max_abs"]})
+    out["top_param"] = sorted(rows, key=lambda x: x["rel"], reverse=True)[:10]
+
+    json.dump(out, open(a.out, "w"), indent=1)
+    print(json.dumps({"checks": checks, "summary": out["summary"],
+                      "logits_micro0_rel": out["logits"]["micro0"]["logits_norm_rel"],
+                      "top_grad": out["top_grad"][:3]}, indent=1))
+    return 0 if all(checks.values()) else 1
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    raise SystemExit(main())

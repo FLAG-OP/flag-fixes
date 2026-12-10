@@ -1,10 +1,20 @@
 {
  "step": 130,
- "input_fingerprint_300step": "3b1d68c2266f2e0e",
- "exact_capture": {
-  "native": "native",
-  "gelu": "gelu",
-  "note": "native/GELU captures reproduce the 300-step step-130 loss, pre-clip grad norm and update norm exactly; GEMM/all captures used a different FAST cache and are not used for exact tensor comparison."
+ "input_fingerprint_native": "2e0d4afa6f1a9b5f",
+ "input_fingerprint_gelu": "2e0d4afa6f1a9b5f",
+ "input_fingerprint_equal": true,
+ "source": {
+  "native/gelu": "compact captures in results/trainer-3card-recovered/numerics-step130/",
+  "gemm/all": "300-step trajectory aggregates in numerics-step130/trajectory-step130.json"
+ },
+ "attribution_note": "native/GELU at step 130 are two already-diverged parameter states; this table is a state comparison, not a GELU kernel attribution. Same-state replay (gelu-backward-replay/) shows GELU fwd/bwd bit-exact.",
+ "checks": {
+  "native_loss_match": true,
+  "native_grad_match": true,
+  "native_update_match": true,
+  "gelu_loss_match": true,
+  "gelu_grad_match": true,
+  "gelu_update_match": true
  },
  "summary": {
   "native": {

@@ -1,0 +1,481 @@
+{
+ "mapping": {
+  "0": 6,
+  "1": 3,
+  "2": 2
+ },
+ "slice": "first 256 elements of each local shard",
+ "grad_sampling": "pre-clip",
+ "optimizer": "fused=False both ranks",
+ "per_rank": {
+  "rank0": {
+   "input_fingerprint": "3e01e75774af8841",
+   "input_fingerprint_equal": true,
+   "loss_rel": 0.001037,
+   "grad_norm_rel": 0.17625,
+   "update_norm_rel": 0.000425,
+   "optimizer_fused": false,
+   "grad_slice": null,
+   "grad_elementwise_preclip": {
+    "rel_l2_slice_max": 2.126335,
+    "rel_l2_slice_median": 0.346831,
+    "count": 391,
+    "top": [
+     {
+      "name": "backbone.encoder.layer.16.attention.self.key.bias",
+      "rel_l2_slice": 2.706373,
+      "max_abs_slice": 5.412e-05,
+      "slice_len": 256
+     },
+     {
+      "name": "backbone.encoder.layer.10.attention.self.key.bias",
+      "rel_l2_slice": 2.346077,
+      "max_abs_slice": 1.591e-05,
+      "slice_len": 256
+     },
+     {
+      "name": "backbone.encoder.layer.8.attention.self.key.bias",
+      "rel_l2_slice": 1.971777,
+      "max_abs_slice": 1.866e-05,
+      "slice_len": 256
+     },
+     {
+      "name": "backbone.encoder.layer.4.attention.self.query.bias",
+      "rel_l2_slice": 1.750168,
+      "max_abs_slice": 0.00262451,
+      "slice_len": 256
+     },
+     {
+      "name": "backbone.encoder.layer.18.attention.self.key.bias",
+      "rel_l2_slice": 1.720874,
+      "max_abs_slice": 7.33e-06,
+      "slice_len": 256
+     },
+     {
+      "name": "backbone.encoder.layer.11.attention.self.key.bias",
+      "rel_l2_slice": 1.715846,
+      "max_abs_slice": 1.38e-05,
+      "slice_len": 256
+     },
+     {
+      "name": "backbone.encoder.layer.9.attention.self.key.bias",
+      "rel_l2_slice": 1.640037,
+      "max_abs_slice": 2.006e-05,
+      "slice_len": 256
+     },
+     {
+      "name": "backbone.encoder.layer.15.attention.self.key.bias",
+      "rel_l2_slice": 1.595298,
+      "max_abs_slice": 2.599e-05,
+      "slice_len": 256
+     },
+     {
+      "name": "backbone.encoder.layer.7.attention.self.key.bias",
+      "rel_l2_slice": 1.591303,
+      "max_abs_slice": 5.22e-06,
+      "slice_len": 256
+     },
+     {
+      "name": "backbone.encoder.layer.23.attention.self.key.bias",
+      "rel_l2_slice": 1.575418,
+      "max_abs_slice": 2.08e-05,
+      "slice_len": 256
+     }
+    ],
+    "global_slice": {
+     "params": 389,
+     "elements": 99584,
+     "rel_l2": 0.497941,
+     "max_abs": 0.02984619
+    }
+   },
+   "param_delta_elementwise": {
+    "rel_l2_slice_max": 2.126335,
+    "rel_l2_slice_median": 0.346831,
+    "count": 391,
+    "top": [
+     {
+      "name": "backbone.encoder.layer.7.attention.self.key.bias",
+      "rel_l2_slice": 2.126335,
+      "max_abs_slice": 3.052e-05,
+      "slice_len": 256
+     },
+     {
+      "name": "backbone.encoder.layer.3.attention.output.LayerNorm.bias",
+      "rel_l2_slice": 2.0,
+      "max_abs_slice": 6.104e-05,
+      "slice_len": 256
+     },
+     {
+      "name": "backbone.encoder.layer.11.attention.self.key.bias",
+      "rel_l2_slice": 1.85164,
+      "max_abs_slice": 6.104e-05,
+      "slice_len": 256
+     },
+     {
+      "name": "backbone.encoder.layer.14.attention.self.key.bias",
+      "rel_l2_slice": 1.815508,
+      "max_abs_slice": 6.104e-05,
+      "slice_len": 256
+     },
+     {
+      "name": "backbone.encoder.layer.11.attention.output.LayerNorm.bias",
+      "rel_l2_slice": 1.788854,
+      "max_abs_slice": 6.104e-05,
+      "slice_len": 256
+     },
+     {
+      "name": "backbone.encoder.layer.15.attention.self.key.bias",
+      "rel_l2_slice": 1.779513,
+      "max_abs_slice": 6.104e-05,
+      "slice_len": 256
+     },
+     {
+      "name": "backbone.encoder.layer.17.attention.self.key.bias",
+      "rel_l2_slice": 1.705606,
+      "max_abs_slice": 6.104e-05,
+      "slice_len": 256
+     },
+     {
+      "name": "backbone.encoder.layer.22.attention.self.key.bias",
+      "rel_l2_slice": 1.672068,
+      "max_abs_slice": 6.104e-05,
+      "slice_len": 256
+     },
+     {
+      "name": "backbone.encoder.layer.23.attention.self.key.bias",
+      "rel_l2_slice": 1.670043,
+      "max_abs_slice": 3.815e-05,
+      "slice_len": 256
+     },
+     {
+      "name": "backbone.encoder.layer.16.attention.self.key.bias",
+      "rel_l2_slice": 1.614999,
+      "max_abs_slice": 6.104e-05,
+      "slice_len": 256
+     }
+    ],
+    "global_slice": {
+     "params": 391,
+     "elements": 100096,
+     "rel_l2": 0.575854,
+     "max_abs": 6.104e-05
+    }
+   },
+   "loss_rel_pct": 0.1037
+  },
+  "rank1": {
+   "input_fingerprint": "da7d1788e2eb5152",
+   "input_fingerprint_equal": true,
+   "loss_rel": 0.003079,
+   "grad_norm_rel": 0.177818,
+   "update_norm_rel": 0.000476,
+   "optimizer_fused": false,
+   "grad_slice": null,
+   "grad_elementwise_preclip": {
+    "rel_l2_slice_max": 2.0,
+    "rel_l2_slice_median": 0.400394,
+    "count": 390,
+    "top": [
+     {
+      "name": "backbone.encoder.layer.12.attention.self.key.bias",
+      "rel_l2_slice": 2.589913,
+      "max_abs_slice": 2.098e-05,
+      "slice_len": 256
+     },
+     {
+      "name": "backbone.encoder.layer.3.output.LayerNorm.weight",
+      "rel_l2_slice": 2.480078,
+      "max_abs_slice": 0.14941406,
+      "slice_len": 256
+     },
+     {
+      "name": "backbone.encoder.layer.10.attention.self.key.bias",
+      "rel_l2_slice": 2.447348,
+      "max_abs_slice": 2.518e-05,
+      "slice_len": 256
+     },
+     {
+      "name": "backbone.encoder.layer.9.attention.self.key.bias",
+      "rel_l2_slice": 2.366547,
+      "max_abs_slice": 2.02e-05,
+      "slice_len": 256
+     },
+     {
+      "name": "backbone.encoder.layer.4.output.LayerNorm.weight",
+      "rel_l2_slice": 2.232628,
+      "max_abs_slice": 0.05578613,
+      "slice_len": 256
+     },
+     {
+      "name": "backbone.encoder.layer.0.output.LayerNorm.weight",
+      "rel_l2_slice": 2.033185,
+      "max_abs_slice": 0.09204102,
+      "slice_len": 256
+     },
+     {
+      "name": "backbone.encoder.layer.15.attention.self.key.bias",
+      "rel_l2_slice": 1.989584,
+      "max_abs_slice": 2.938e-05,
+      "slice_len": 256
+     },
+     {
+      "name": "backbone.encoder.layer.11.attention.self.key.bias",
+      "rel_l2_slice": 1.856208,
+      "max_abs_slice": 3.26e-05,
+      "slice_len": 256
+     },
+     {
+      "name": "backbone.encoder.layer.7.attention.self.key.bias",
+      "rel_l2_slice": 1.732924,
+      "max_abs_slice": 1.001e-05,
+      "slice_len": 256
+     },
+     {
+      "name": "backbone.encoder.layer.16.attention.self.key.bias",
+      "rel_l2_slice": 1.526061,
+      "max_abs_slice": 1.68e-05,
+      "slice_len": 256
+     }
+    ],
+    "global_slice": {
+     "params": 388,
+     "elements": 99328,
+     "rel_l2": 0.508563,
+     "max_abs": 0.14941406
+    }
+   },
+   "param_delta_elementwise": {
+    "rel_l2_slice_max": 2.0,
+    "rel_l2_slice_median": 0.400394,
+    "count": 390,
+    "top": [
+     {
+      "name": "backbone.encoder.layer.7.attention.output.LayerNorm.bias",
+      "rel_l2_slice": 2.0,
+      "max_abs_slice": 3.052e-05,
+      "slice_len": 256
+     },
+     {
+      "name": "backbone.encoder.layer.9.attention.self.key.bias",
+      "rel_l2_slice": 1.986327,
+      "max_abs_slice": 4.578e-05,
+      "slice_len": 256
+     },
+     {
+      "name": "backbone.encoder.layer.4.attention.self.key.bias",
+      "rel_l2_slice": 1.870337,
+      "max_abs_slice": 6.104e-05,
+      "slice_len": 256
+     },
+     {
+      "name": "backbone.encoder.layer.18.attention.self.key.bias",
+      "rel_l2_slice": 1.804752,
+      "max_abs_slice": 3.052e-05,
+      "slice_len": 256
+     },
+     {
+      "name": "backbone.embeddings.LayerNorm.bias",
+      "rel_l2_slice": 1.696121,
+      "max_abs_slice": 6.104e-05,
+      "slice_len": 256
+     },
+     {
+      "name": "backbone.encoder.layer.12.attention.self.key.bias",
+      "rel_l2_slice": 1.612452,
+      "max_abs_slice": 4.578e-05,
+      "slice_len": 256
+     },
+     {
+      "name": "backbone.encoder.layer.1.attention.self.key.bias",
+      "rel_l2_slice": 1.602884,
+      "max_abs_slice": 6.104e-05,
+      "slice_len": 256
+     },
+     {
+      "name": "backbone.encoder.layer.6.attention.self.key.bias",
+      "rel_l2_slice": 1.58801,
+      "max_abs_slice": 3.433e-05,
+      "slice_len": 256
+     },
+     {
+      "name": "backbone.encoder.layer.8.attention.self.key.bias",
+      "rel_l2_slice": 1.572336,
+      "max_abs_slice": 6.104e-05,
+      "slice_len": 256
+     },
+     {
+      "name": "backbone.encoder.layer.5.attention.self.key.bias",
+      "rel_l2_slice": 1.56001,
+      "max_abs_slice": 6.104e-05,
+      "slice_len": 256
+     }
+    ],
+    "global_slice": {
+     "params": 390,
+     "elements": 99840,
+     "rel_l2": 0.595598,
+     "max_abs": 6.104e-05
+    }
+   },
+   "loss_rel_pct": 0.3079
+  },
+  "rank2": {
+   "input_fingerprint": "3026cb4aba5eccb4",
+   "input_fingerprint_equal": true,
+   "loss_rel": 2.2e-05,
+   "grad_norm_rel": 0.185919,
+   "update_norm_rel": 0.000443,
+   "optimizer_fused": false,
+   "grad_slice": null,
+   "grad_elementwise_preclip": {
+    "rel_l2_slice_max": 2.657321,
+    "rel_l2_slice_median": 0.366642,
+    "count": 390,
+    "top": [
+     {
+      "name": "backbone.encoder.layer.14.attention.self.key.bias",
+      "rel_l2_slice": 2.52836,
+      "max_abs_slice": 6.318e-05,
+      "slice_len": 256
+     },
+     {
+      "name": "backbone.encoder.layer.7.attention.self.key.bias",
+      "rel_l2_slice": 2.294627,
+      "max_abs_slice": 3.278e-05,
+      "slice_len": 256
+     },
+     {
+      "name": "backbone.encoder.layer.12.attention.self.key.bias",
+      "rel_l2_slice": 2.055844,
+      "max_abs_slice": 1.177e-05,
+      "slice_len": 256
+     },
+     {
+      "name": "backbone.encoder.layer.9.attention.self.key.bias",
+      "rel_l2_slice": 1.898527,
+      "max_abs_slice": 1.222e-05,
+      "slice_len": 256
+     },
+     {
+      "name": "backbone.encoder.layer.6.attention.self.key.bias",
+      "rel_l2_slice": 1.62281,
+      "max_abs_slice": 7.44e-06,
+      "slice_len": 256
+     },
+     {
+      "name": "backbone.encoder.layer.17.attention.self.key.bias",
+      "rel_l2_slice": 1.608789,
+      "max_abs_slice": 8.63e-06,
+      "slice_len": 256
+     },
+     {
+      "name": "backbone.encoder.layer.4.attention.self.key.bias",
+      "rel_l2_slice": 1.571671,
+      "max_abs_slice": 1.32e-05,
+      "slice_len": 256
+     },
+     {
+      "name": "backbone.encoder.layer.15.attention.self.key.bias",
+      "rel_l2_slice": 1.490947,
+      "max_abs_slice": 1.389e-05,
+      "slice_len": 256
+     },
+     {
+      "name": "backbone.encoder.layer.11.attention.self.key.bias",
+      "rel_l2_slice": 1.458414,
+      "max_abs_slice": 1.702e-05,
+      "slice_len": 256
+     },
+     {
+      "name": "backbone.encoder.layer.2.attention.self.key.bias",
+      "rel_l2_slice": 1.453468,
+      "max_abs_slice": 1.419e-05,
+      "slice_len": 256
+     }
+    ],
+    "global_slice": {
+     "params": 388,
+     "elements": 99328,
+     "rel_l2": 0.425021,
+     "max_abs": 0.03414917
+    }
+   },
+   "param_delta_elementwise": {
+    "rel_l2_slice_max": 2.657321,
+    "rel_l2_slice_median": 0.366642,
+    "count": 390,
+    "top": [
+     {
+      "name": "backbone.encoder.layer.12.attention.self.key.bias",
+      "rel_l2_slice": 2.657321,
+      "max_abs_slice": 3.052e-05,
+      "slice_len": 256
+     },
+     {
+      "name": "backbone.encoder.layer.15.attention.self.key.bias",
+      "rel_l2_slice": 2.031366,
+      "max_abs_slice": 3.147e-05,
+      "slice_len": 256
+     },
+     {
+      "name": "backbone.encoder.layer.1.attention.output.LayerNorm.bias",
+      "rel_l2_slice": 1.897367,
+      "max_abs_slice": 6.104e-05,
+      "slice_len": 256
+     },
+     {
+      "name": "backbone.encoder.layer.0.attention.output.LayerNorm.bias",
+      "rel_l2_slice": 1.788854,
+      "max_abs_slice": 6.104e-05,
+      "slice_len": 256
+     },
+     {
+      "name": "backbone.encoder.layer.8.attention.self.key.bias",
+      "rel_l2_slice": 1.655462,
+      "max_abs_slice": 3.052e-05,
+      "slice_len": 256
+     },
+     {
+      "name": "backbone.encoder.layer.20.attention.self.key.bias",
+      "rel_l2_slice": 1.615378,
+      "max_abs_slice": 3.052e-05,
+      "slice_len": 256
+     },
+     {
+      "name": "backbone.encoder.layer.5.attention.self.key.bias",
+      "rel_l2_slice": 1.525692,
+      "max_abs_slice": 6.104e-05,
+      "slice_len": 256
+     },
+     {
+      "name": "backbone.encoder.layer.0.output.LayerNorm.bias",
+      "rel_l2_slice": 1.473577,
+      "max_abs_slice": 6.104e-05,
+      "slice_len": 256
+     },
+     {
+      "name": "backbone.encoder.layer.18.attention.self.key.bias",
+      "rel_l2_slice": 1.471514,
+      "max_abs_slice": 3.052e-05,
+      "slice_len": 256
+     },
+     {
+      "name": "backbone.encoder.layer.6.attention.self.key.bias",
+      "rel_l2_slice": 1.463913,
+      "max_abs_slice": 6.104e-05,
+      "slice_len": 256
+     }
+    ],
+    "global_slice": {
+     "params": 390,
+     "elements": 99840,
+     "rel_l2": 0.623124,
+     "max_abs": 6.104e-05
+    }
+   },
+   "loss_rel_pct": 0.0022
+  }
+ },
+ "conclusion": "Same per-rank input fingerprints; pre-clip grad and post-step param delta compared elementwise on the first 256 elements of each same-name local shard. fused AdamW is false on both sides. This replaces the earlier norm-magnitude comparison for per-element precision."
+}
