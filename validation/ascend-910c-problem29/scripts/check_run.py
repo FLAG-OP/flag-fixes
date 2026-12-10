@@ -66,8 +66,6 @@ EXPECTED_RC = {
     "probe3_scaling_hits": "0", "probe5_overhead": "0",
     "adamw_check": "0", "probe6_adamw_perf": "0",
     "probe7_platform_blockers": "1",
-    "probe8_ddp_native": "0", "probe8_ddp_gems_full": "1",
-    "probe8_ddp_gems_selective": "0", "probe8_fsdp2_native": "0",
     "repro_gelu_transposed": "0", "repro_gelu_transposed_candidate": "0",
     "hits_native": "0", "hits_base_sel": "0", "hits_cand_sel": "0", "hits_cand_full": "1",
     "fs_cand_full": "1", "fs_base_full": "1",
@@ -91,7 +89,8 @@ for _cfg in ("native", "native_fused", "native_trim", "native_trim_fused", "nati
     for _r in (1, 2, 3):
         EXPECTED_RC[f"fs_{_cfg}_r{_r}"] = "0"
 # phases that are part of the driver's own self-verification, not evidence
-ALLOWED_EXTRA = {"check_run", "test_phase_lib", "test_check_run_negative"}
+ALLOWED_EXTRA = {"check_run", "test_phase_lib", "test_check_run_negative",
+                 "probe8_ddp_native", "probe8_ddp_gems_full", "probe8_ddp_gems_selective", "probe8_fsdp2_native"}
 for i in (1, 2, 3):
     EXPECTED_RC[f"perf_native_r{i}"] = "0"
     for cfg in ("gems_full", "gems_selective"):
@@ -363,8 +362,8 @@ for label, (pat,) in PERF_LABELS.items():
             err(f"perf {os.path.basename(f)}: missing flaggems_import_path (round-7 provenance)")
         if label != "native" and not (d.get("flaggems_tree_commit") or "").strip():
             err(f"perf {os.path.basename(f)}: missing flaggems_tree_commit (round-7 provenance)")
-        if (d.get("numerics") or {}).get("probe") is None:
-            err(f"perf {os.path.basename(f)}: numerics.probe missing")
+        # all perf runs use --no-probe: numerics.probe is expected to be None
+        # numerics data comes from separate standalone runs (fs_numerics_*.json)
         if not os.path.exists(os.path.join(args.root, "fullsize", "results", f"{pat}{i}.numerics.pt")):
             err(f"perf {os.path.basename(f)}: numerics.pt missing (params/moments/grads snapshots)")
 

@@ -45,6 +45,10 @@ CONFIGS = [
     ("候选源码 selective+fused", "fs_cand_sel_fused_r{r}.json"),
     ("候选源码 selective+trim", "fs_cand_sel_trim_r{r}.json"),
     ("候选源码 selective+trim+fused", "fs_cand_sel_trim_fused_r{r}.json"),
+    ("FlagGems基线 selective+online", "fs_base_sel_online_r{r}.json"),
+    ("FlagGems基线 selective+online+fused", "fs_base_sel_online_fused_r{r}.json"),
+    ("候选源码 selective+online", "fs_cand_sel_online_r{r}.json"),
+    ("候选源码 selective+online+fused", "fs_cand_sel_online_fused_r{r}.json"),
 ]
 
 ref = None
@@ -167,24 +171,6 @@ for entry in table:
         if oot and worst_g["first_oot"] is None:
             worst_g["first_oot"] = {"tensor": name, "flat_index": oot[0]}
     comp["grads_probe_step"] = {k: (round(v, 9) if isinstance(v, float) else v) for k, v in worst_g.items()}
-    # embedding/logits from the standalone numerics JSON
-    _num_json = R / f"{_num_tag}.json"
-    if _num_json.exists():
-        nd_json = json.load(open(_num_json))
-        pc = (nd_json.get("numerics") or {}).get("probe")
-        nn_json = R / "fs_numerics_native.json"
-        pn = (json.load(open(nn_json)).get("numerics") or {}).get("probe") if nn_json.exists() else None
-        if pc and pn:
-            emb_c = torch.tensor(pc["anchor_emb_f32"], dtype=torch.float64).flatten()
-            emb_n = torch.tensor(pn["anchor_emb_f32"], dtype=torch.float64).flatten()
-            lg_c = torch.tensor(pc["logits_row0_f32"], dtype=torch.float64)
-            lg_n = torch.tensor(pn["logits_row0_f32"], dtype=torch.float64)
-            comp["emb_max_abs"] = round(float((emb_c - emb_n).abs().max()), 9)
-            comp["emb_rel_l2"] = round(float((emb_c - emb_n).norm() / emb_n.norm().clamp_min(1e-30)), 9)
-            comp["emb_first_oot_2e-2"] = first_mismatch(emb_c, emb_n, 2e-2)
-            comp["logits_max_abs"] = round(float((lg_c - lg_n).abs().max()), 9)
-            comp["logits_rel_l2"] = round(float((lg_c - lg_n).norm() / lg_n.norm().clamp_min(1e-30)), 9)
-            comp["logits_first_oot_2e-2"] = first_mismatch(lg_c, lg_n, 2e-2)
     entry["num_vs_independent_native"] = comp
     pc, pn = entry.get("probe"), ref_numerics.get("probe")
     if pc is None or pn is None:
@@ -270,6 +256,37 @@ except Exception as e:
 fs1 = load("fs_native_census.json") or load("fs_native_r1.json") or {}
 dc = fs1.get("dispatch_census") or {}
 
+# ---- standalone numerics comparison (round-13): online config vs native ----
+import itertools as _it
+_online_num = {}
+_num_native_json = R / "fs_numerics_native.json"
+_num_cand_json = R / "fs_numerics_cand_sel_online_fused.json"
+if _num_native_json.exists() and _num_cand_json.exists():
+    _nn = json.load(open(_num_native_json))
+    _cc = json.load(open(_num_cand_json))
+    _pn = (_nn.get("numerics") or {}).get("probe")
+    _pc = (_cc.get("numerics") or {}).get("probe")
+    if _pn and _pc:
+        _emb_n = torch.tensor(list(_it.chain.from_iterable(_pn["anchor_emb_f32"])), dtype=torch.float64)
+        _emb_c = torch.tensor(list(_it.chain.from_iterable(_pc["anchor_emb_f32"])), dtype=torch.float64)
+        _lg_n = torch.tensor(_pn["logits_row0_f32"], dtype=torch.float64)
+        _lg_c = torch.tensor(_pc["logits_row0_f32"], dtype=torch.float64)
+        _online_num = {
+            "config": "CAND selective + online + fused",
+            "emb_max_abs": round(float((_emb_c - _emb_n).abs().max()), 9),
+            "emb_rel_l2": round(float((_emb_c - _emb_n).norm() / _emb_n.norm().clamp_min(1e-30)), 9),
+            "emb_first_oot_2e-2": first_mismatch(_emb_c, _emb_n, 2e-2),
+            "logits_max_abs": round(float((_lg_c - _lg_n).abs().max()), 9),
+            "logits_rel_l2": round(float((_lg_c - _lg_n).norm() / _lg_n.norm().clamp_min(1e-30)), 9),
+            "logits_first_oot_2e-2": first_mismatch(_lg_c, _lg_n, 2e-2),
+            "emb_sha_equal": _pn.get("emb_sha") == _pc.get("emb_sha"),
+            "logits_sha_equal": _pn.get("logits_sha") == _pc.get("logits_sha"),
+        }
+    # also add loss from the 15-step runs
+    _loss_n = json.load(open(R / "fs_native_r1.json")).get("losses", [])
+    _loss_c = json.load(open(R / "fs_cand_sel_online_fused_r1.json")).get("losses", [])
+    if _loss_n and _loss_c:
+        _online_num["loss_max_abs_15steps"] = round(max(abs(a - b) for a, b in zip(_loss_n, _loss_c)), 6)
 out = {"table": table,
        "fullsize_reachability": {"chunk_calls_per_step": dc.get("chunk_calls"),
                                  "gelu_calls_per_step": dc.get("gelu_calls"),
@@ -278,7 +295,8 @@ out = {"table": table,
        "regroup_padding": next((json.load(open(R / f))["regroup_tokens"] for f in ("fs_native_trim_r1.json",) if (R / f).exists()), None),
        "msprof_native": (load("fs_native_prof.json") or {}).get("msprof"),
        "msprof_sel_fused": (load("fs_sel_fused_prof.json") or {}).get("msprof"),
-       "probe1_alignment": probe_align}
+       "probe1_alignment": probe_align,
+       "online_numerics": _online_num}
 with open(R / "fullsize_summary.json", "w") as f:
     json.dump(out, f, indent=1)
 

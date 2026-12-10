@@ -4,7 +4,7 @@
   warnings.warn(f"You can set the device capability via the environment variable TORCH_NPU_DEVICE_CAPABILITY. {warning_str}")
 /root/FlagGems/src/flag_gems/utils/device_info.py:58: UserWarning: [device_info] torch_device_fn.get_device_capability returned None for device_id=0, fallback to (0, 0).
   warnings.warn(
-[W1210 14:58:43.617955866 ArgSortKernelNpuOpApi.cpp:26] Warning: Warning: kernel [ArgSort] can not support dtype int32 or int64 on AiCore, Now this kernel is running on AiCpu.If you are more concerned about high-performance execution,please cast dtype to float32. (function operator())
+[W1210 22:10:14.825622077 ArgSortKernelNpuOpApi.cpp:26] Warning: Warning: kernel [ArgSort] can not support dtype int32 or int64 on AiCore, Now this kernel is running on AiCpu.If you are more concerned about high-performance execution,please cast dtype to float32. (function operator())
 /usr/local/python3.11.15/lib/python3.11/site-packages/torch/autograd/__init__.py:230: UserWarning: Cannot create tensor with interal format while allow_internel_format=False, tensor will be created with base format. (Triggered internally at ../torch_npu/csrc/aten/common/TensorFactories.cpp:340.)
   torch.ones_like(out, memory_format=torch.preserve_format)
 {
@@ -13,20 +13,20 @@
  "regroup": "online",
  "perf": {
   "steps_measured": 10,
-  "step_p50_ms": 1196.895,
-  "step_p95_ms": 1300.67,
-  "step_mean_ms": 1196.85,
-  "fwd_p50_ms": 405.75,
-  "bwd_p50_ms": 736.1600000000001,
-  "opt_p50_ms": 40.894999999999996,
+  "step_p50_ms": 1163.125,
+  "step_p95_ms": 1256.73,
+  "step_mean_ms": 1161.86,
+  "fwd_p50_ms": 386.345,
+  "bwd_p50_ms": 726.26,
+  "opt_p50_ms": 40.785,
   "peak_mem_gb": 17.0
  },
  "throughput": {
   "window_queries": 400,
   "window_tokens": 255518,
-  "window_ms": 11968.4,
-  "queries_per_s": 33.42,
-  "tokens_per_s": 21349.0
+  "window_ms": 11618.6,
+  "queries_per_s": 34.43,
+  "tokens_per_s": 21992.0
  },
  "first_error": null
 }

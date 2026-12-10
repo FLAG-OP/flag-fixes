@@ -1,13 +1,13 @@
 {
  "config": "gems_selective",
  "adamw_fused": true,
- "regroup": "trim",
- "flaggems_import_path": "/root/FlagGems/src/flag_gems/__init__.py",
+ "regroup": "online",
+ "flaggems_import_path": "/root/FlagGems-candidate/src/flag_gems/__init__.py",
  "flaggems_tree_commit": "c107b318c80a1b3d667795c92370b0f4ca334ec1",
- "flaggems_tree_dirty": false,
- "flaggems_tree_diff_sha16": null,
- "gelu_file_path": "/root/FlagGems/src/flag_gems/ops/gelu.py",
- "gelu_file_sha16": "57549257ef74a72c",
+ "flaggems_tree_dirty": true,
+ "flaggems_tree_diff_sha16": "6486606e3726f115",
+ "gelu_file_path": "/root/FlagGems-candidate/src/flag_gems/ops/gelu.py",
+ "gelu_file_sha16": "3eca1d7f7c615000",
  "steps": 1,
  "warmup": 5,
  "temperature": 0.05,
@@ -20,13 +20,13 @@
  "note": "wall starts at first branch forward enqueue (device-side inputs ready); regroup trim preprocessing happens BEFORE timing; --regroup online does it INSIDE; steps 1-5 warmup, 6-15 measured",
  "total_wall_s": 3.3,
  "losses": [
-  14.338223
+  14.338222
  ],
  "grad_norms": [
   7.34375
  ],
  "step_walls_ms": [
-  3309.24
+  3302.18
  ],
  "first_error": null,
  "dispatch_census": null,
@@ -34,7 +34,7 @@
  "numerics": {
   "probe_step": 1,
   "probe": {
-   "loss": 3.6390063762664795,
+   "loss": 3.6390058994293213,
    "anchor_emb_f32": [
     [
      0.025266548618674278,
@@ -4260,13 +4260,5 @@
     }
    }
   }
- },
- "regroup_tokens": {
-  "neg_valid": 246641,
-  "neg_padded_base": 616390,
-  "neg_padded_trim": 389490,
-  "padding_ratio_base": 0.5999,
-  "padding_ratio_trim": 0.3668,
-  "timing_note": "trim preprocessing done BEFORE the timed window (--regroup online does it inside)"
  }
 }
