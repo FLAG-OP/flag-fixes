@@ -272,30 +272,54 @@ loss/param/grad 摘要逐项相同，噪声底为 0。
   **修正**：此前 CPU 上的 `rel_l2=0` 是张量留在 CPU/回退的假象，不能用于
   P800 判定；P800 上有 ~1e-5 的 GELU fwd/bwd 差异。它仍远小于 step130 的
   12.5× 梯度比，step130 是累计状态差异而非 GELU backward 爆炸；“GELU
-  backward 最早放大器”仍撤回，但 GELU 是小贡献项，不能说完全无差异。
+  backward 最早放大器”仍撤回，但 GELU 不能说完全无差异。
   卡 6 上同形状随机 bf16 GELU backward 会 299/挂起，已排除为设备故障；上述
   结果来自健康卡 3。
+- **同树 step0 单变量对照**（`results/trainer-3card-recovered/step0-same-tree/compare.json`）：
+  同一 FlagScale 源码、同一模型/优化器初态、同一 4 个 batch/RNG，FAST 关闭、
+  AdamW 固定 fused=0；独立进程只切换 native vs fixed GELU。结果复现历史
+  seed42 step0 差异：loss **1.257288 → 1.256592**（abs 6.96e-4，rel
+  0.0554%），pre-clip grad norm **12.0858 → 12.2735**（rel 1.55%）；4 个
+  micro-batch 的 logits rel_L2 **0.263–0.300%**、max_abs 0.125；
+  pre-clip grad 全量 diff rel_L2 **22.76%**、max_abs 0.409；参数增量
+  rel_L2 **43.41%**、max_abs 6.1e-5、equal_frac 99.37%。**只切 GELU
+  就复现了 step0 分歧，GELU 实现是 step0 的真实来源**；单个 GELU 调用
+  ~1e-5 的差通过整网/损失放大到 0.3% logits、22.8% 梯度差。step130 的
+  12.5× 仍是 130 步累计状态差，不是单步 backward 爆炸。
+- **首次差异层**（`step0-same-tree/layer_trace_compare.json`）：embedding 完全
+  相同；layer0 rel_L2 5.5e-5–6.8e-5，**layer1 0.0010–0.00126**、max_abs
+  0.026–0.085，layer15 0.7–1.76%。五个字段的第一个 >1e-4 层都是 layer1。
+  layer1 backward（`layer1_backward_compare.json`）：grad_output rel_L2
+  2.69%、grad_input 2.37%，max_abs 1.53e-4/1.18e-4。
+- **局部回退尝试**（`step0-same-tree/fallback_compare.json`）：仅 layer1 用
+  纯 `erf` GELU 表达式、其余层 fixed，step0 反而更差：loss 1.254736
+  （rel 0.203%）、pre-clip grad 12.5477（rel 3.82%）、logits rel 0.29%。
+  该表达式不是忠实的 vendor 原生 GELU，**不采用**；需要按层调用真正的
+  native vendor GELU 或由 vendor 修 kernel，再跑同批整步验证。严格 FAIL 保留。
 - P800 重放元数据：trajectory input fingerprint `3b1d68c2266f2e0e`、
   device `cuda:0`（物理卡 3，PCI `0000:2e:00`）、dtype bf16、shape
   [10,512,4096]（large）/ [10,12,4096]（small）、source hashes 与
   `flaggems_actual` 均写入 `gelu-backward-replay/p800_replay_summary.json`。
-  CUPTI/profiler 在该运行时不可用，`kernel_names` 仅记录
-  `aten::gelu`/`aten::gelu_backward` 分派，不是 vendor kernel symbol；
-  该限制已显式标注。卡 6 上同形状随机 bf16 GELU backward 出现 299/挂起，
+  CUPTI/profiler 在该运行时不可用，`expected_aten_calls` 仅记录
+  `aten::gelu`/`aten::gelu_backward` 预期分派，实际 CUDA 注册日志
+  （`new kernel: registered at ...`）在 per-run log 中另列，不是 vendor
+  kernel symbol；该限制已显式标注。卡 6 上同形状随机 bf16 GELU backward 出现 299/挂起，
   已作为设备故障排除。
 - step130 的 native/GELU 紧凑捕获（loss 0.823709 / 0.852860、pre-clip grad
   10.234 / 128.218、update 0.0143542 / 0.0126196）是**两个已分叉参数状态**
   之间的比较，只说明累计差异；LayerNorm weight 39× 等 outlier 不是 GELU
   backward 的 kernel 归因。GEMM/combo 的 step130 aggregate 仍来自同一 300 步
   轨迹（gemm 0.825919/12.3226/0.014210；combo 0.823547/39.8741/0.012763）。
-- 首个可观察差异在 step0；P800 重放显示 GELU 仅有 ~1e-5 的小差异，远小于
-  step0 loss 0.055% 的差异，剩余候选是 GELU 之外的算子/tree 差异。严格 FAIL
-  仍保留，需 vendor/FlagGems 按 step0 逐算子继续定位。
+- 首个可观察差异在 step0；同树单变量对照证明只切 GELU 就复现 step0 的
+  loss/grad/logits/参数增量差异，因此 GELU 实现是 step0 的真实来源，而不是
+  GELU 之外的 tree 差异。step130 的 12.5× 是累计状态差；下一步按首次有差异
+  的层做前向/反向定位与局部回退验证。严格 FAIL 仍保留。
 - 证据：`results/trainer-3card-recovered/numerics-300step-divergence.json`、
   `numerics-step130/`、`gelu-backward-replay/`（step0/step130 forward/backward
   compare）；脚本 `numerics_trajectory_capture.py`、`compare_step130.py`、
   `numerics_gelu_replay_capture.py`、`numerics_gelu_backward_replay.py`、
-  `numerics_gelu_forward_compare.py`。
+  `numerics_gelu_forward_compare.py`、`step0_prepare.py`、`step0_run.py`、
+  `step0_compare.py`、`step0_layer_trace.py`、`step0_layer1_backward.py`。
 - **step130 比较表 CPU 重建**（干净检出，无需 GPU）：
 
   ```bash
@@ -313,8 +337,9 @@ loss/param/grad 摘要逐项相同，噪声底为 0。
   不存在的 `gemm.json`/`all.json` 捕获。
 
 - quality-v1 点估计 PASS（9/9，见 §4.1）与严格轨迹 FAIL 并存；quality-v1 用于
-  端到端任务质量，严格轨迹保留为 kernel 级数值诊断。同状态重放已排除 GELU
-  fwd/bwd，剩余归因改为 step0 起的非 GELU 差异。
+  端到端任务质量，严格轨迹保留为 kernel 级数值诊断。P800 同状态重放显示
+  GELU 有 ~1e-5 小差；同树 step0 单变量对照证明只切 GELU 就能复现 step0
+  分歧，GELU 是 step0 来源；step130 的 12.5× 是累计状态差。
 
 **3 卡训练/验证结果与输入划分**：
 
@@ -723,7 +748,7 @@ python3 scripts/perf_summarize.py --root results --out results/summary.json
   `group_table.json`、`first_divergence.json`、`failure_localization.json`、
   `same_input_compare.json`、`same_input_compare_final.json`、
   `fsdp2_same_input_compare.json`、`numerics-300step-divergence.json`、
-  `numerics-step130/`、`gelu-backward-replay/`、
+  `numerics-step130/`、`gelu-backward-replay/`、`step0-same-tree/`、
   `fsdp2_same_input_compare_elementwise.json`、`input-trace/`、
   `input-trace-632/`、`input-trace-632-final/`、`collective-trace/`；
   日志 `logs/trainer-3card-recovered/`（native 10 份含 102.0/99.9/102.2、

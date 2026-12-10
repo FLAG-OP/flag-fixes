@@ -722,6 +722,10 @@
   "max_abs_y": "1.5e-5",
   "max_abs_dx": "1.5e-8-1.2e-7",
   "equal_frac": "0.93-0.99",
-  "conclusion": "not bit-exact; bf16 last-bit; CPU zero invalid; GELU small contributor, step130 accumulated divergence"
- }
+  "conclusion": "P800 per-call diff ~1e-5; same-tree step0 switch reproduces historical divergence, so GELU is a step0 source; step130 is accumulated state divergence."
+ },
+ "step0_same_tree": "step0-same-tree/compare.json: only GELU switch reproduces step0; layer1 first >1e-4; fallback worsened",
+ "step0_layer_trace": "results/trainer-3card-recovered/step0-same-tree/layer_trace_compare.json",
+ "step0_layer1_backward": "results/trainer-3card-recovered/step0-same-tree/layer1_backward_compare.json",
+ "step0_fallback": "results/trainer-3card-recovered/step0-same-tree/fallback_compare.json"
 }

@@ -2,7 +2,7 @@
  "trajectory_input_fingerprint": "3b1d68c2266f2e0e",
  "device_card": "3 (PCI 0000:2e:00)",
  "dtype": "bf16",
- "note": "GPU replay on healthy card 3. Card 6 produced error 299/hang even for a random bf16 [10,512,4096] GELU backward, so it is excluded as a device fault. CUPTI/profiler is unavailable; kernel_names are operator-level aten dispatches, not vendor kernel symbols.",
+ "note": "GPU replay on healthy card 3. Card 6 produced error 299/hang even for a random bf16 [10,512,4096] GELU backward, so it is excluded as a device fault. CUPTI/profiler is unavailable; expected_aten_calls are operator-level aten dispatches; actual CUDA registration lines are in the per-run logs, not vendor kernel symbols.",
  "replays": {
   "step0_large": {
    "capture": "native_gelu_step0",
@@ -62,9 +62,6 @@
      "flagscale/models/retrieval/transformer_encoder.py": "88a7b1bcb1b068595635f083a0eb110f8ee3376f48242a5d2da24246a201e36b"
     }
    },
-   "operator_names": [
-    "aten::gelu"
-   ],
    "y": {
     "6": {
      "rel_l2": 1.2642598449019715e-05,
@@ -98,6 +95,13 @@
      "max_abs": 2.9802322387695312e-08,
      "equal_frac": 0.9679653644561768
     }
+   },
+   "expected_aten_calls": [
+    "aten::gelu"
+   ],
+   "registration_log": {
+    "native": "logs/trainer-3card-recovered/gpu3_dx_native_native_gelu_step0.log",
+    "fixed": "logs/trainer-3card-recovered/gpu3_dx_fixed_native_gelu_step0.log"
    }
   },
   "step0_small": {
@@ -158,9 +162,6 @@
      "flagscale/models/retrieval/transformer_encoder.py": "88a7b1bcb1b068595635f083a0eb110f8ee3376f48242a5d2da24246a201e36b"
     }
    },
-   "operator_names": [
-    "aten::gelu"
-   ],
    "y": {
     "6": {
      "rel_l2": 1.2590052392624784e-05,
@@ -194,6 +195,13 @@
      "max_abs": 1.1920928955078125e-07,
      "equal_frac": 0.9295186400413513
     }
+   },
+   "expected_aten_calls": [
+    "aten::gelu"
+   ],
+   "registration_log": {
+    "native": "logs/trainer-3card-recovered/gpu3_dx_native_native_gelu_step0_small.log",
+    "fixed": "logs/trainer-3card-recovered/gpu3_dx_fixed_native_gelu_step0_small.log"
    }
   },
   "step130_large": {
@@ -254,9 +262,6 @@
      "flagscale/models/retrieval/transformer_encoder.py": "88a7b1bcb1b068595635f083a0eb110f8ee3376f48242a5d2da24246a201e36b"
     }
    },
-   "operator_names": [
-    "aten::gelu"
-   ],
    "y": {
     "6": {
      "rel_l2": 1.2523167242761701e-05,
@@ -290,6 +295,13 @@
      "max_abs": 1.4901161193847656e-08,
      "equal_frac": 0.969857394695282
     }
+   },
+   "expected_aten_calls": [
+    "aten::gelu"
+   ],
+   "registration_log": {
+    "native": "logs/trainer-3card-recovered/gpu3_dx_native_native_gelu_replay.log",
+    "fixed": "logs/trainer-3card-recovered/gpu3_dx_fixed_native_gelu_replay.log"
    }
   }
  },

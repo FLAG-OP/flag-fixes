@@ -157,7 +157,7 @@
   }
  },
  "layer_trace_note": "Archived layer trace at batch 23. GELU/all differ above 1e-4 at layer 1 and above 1e-2 at layer 15, while GEMM stays below 1e-4. P800 replay shows GELU fwd/bwd only ~1e-5 last-bit differences, so most of these layer-trace differences are outside GELU; the trace is not a GELU-only attribution.",
- "conclusion": "GELU-only first crosses the 2% loss threshold at step130, but trajectories already differ at step0. P800 GPU replay shows GELU fwd/bwd differs only at bf16 last-bit level (y/dx rel_L2 ~1e-5), not a 12.5x backward explosion; the CPU zero result is invalid. GELU is a small contributor; step130 is accumulated state divergence. The step0 0.055% loss gap still needs per-operator attribution outside GELU. Strict FAIL remains.",
+ "conclusion": "GELU-only first crosses the 2% loss threshold at step130, but trajectories already differ at step0. Same-tree single-variable step0 (same initial state/batches/RNG, FAST off, AdamW fixed) reproduces the historical step0 difference by switching only GELU: loss 1.257288->1.256592, pre-clip grad 12.086->12.273, logits rel L2 0.26-0.30%, grad diff 22.76%, param delta 43.41%. Thus GELU implementation is a genuine step0 source; the 12.5x step130 gradient ratio is accumulated state divergence, not a single-call backward explosion. Strict FAIL remains; next step is per-layer forward/backward localization and local fallback.",
  "layer_trace_sample": {
   "gemm": {
    "first_layer_above": {
@@ -265,5 +265,27 @@
    "dx_equal_frac": "0.969-0.979"
   },
   "conclusion": "Not bit-exact on P800; differences are bf16 last-bit (~1e-5), not the 12.5x step130 grad ratio. CPU zero result was a fallback artifact and is invalid. GELU is a small contributor; step130 is accumulated state divergence; remaining step0 gap needs per-op attribution outside GELU."
+ },
+ "step0_same_tree": {
+  "tree": "/workspace/FlagScale",
+  "input_fingerprint": "e35c08498bd855bb",
+  "loss": {
+   "native": 1.257288,
+   "fixed": 1.256592,
+   "abs": 0.000696,
+   "rel": 0.000554
+  },
+  "grad_norm_preclip": {
+   "native": 12.08579471,
+   "fixed": 12.27349478,
+   "rel": 0.015531
+  },
+  "logits_rel_l2": "0.00263-0.00300",
+  "logits_max_abs": 0.125,
+  "grad_diff_rel_l2": 0.22762522,
+  "grad_diff_max_abs": 0.40917969,
+  "param_delta_rel_l2": 0.43414429,
+  "param_delta_max_abs": 6.104e-05,
+  "conclusion": "Switching only GELU in the same tree reproduces the step0 historical loss/grad/logits/param delta difference; GELU is the step0 source. Step130 12.5x is accumulated state divergence, not single-step backward explosion."
  }
 }
