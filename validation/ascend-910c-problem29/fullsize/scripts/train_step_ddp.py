@@ -19,8 +19,8 @@ import torch.distributed as dist
 import torch.nn.functional as F
 
 ap = argparse.ArgumentParser()
-ap.add_argument("--config", default="native", choices=["native"])
-ap.add_argument("--regroup", default="trim", choices=["base", "trim"])
+ap.add_argument("--config", default="native", choices=["native", "gems_selective"])
+ap.add_argument("--regroup", default="trim", choices=["base", "trim", "online"])
 ap.add_argument("--steps", type=int, default=2)
 ap.add_argument("--out", required=True)
 args = ap.parse_args()
@@ -66,6 +66,14 @@ for mb in MB_ORDER:
 _neg_index_cache = {}
 
 
+def restore_neg_order_from_current(current_order, neg_grouped):
+    """Restore production column order using the CURRENT grouping's row indices."""
+    inv = [0] * len(current_order)
+    for pos, orig in enumerate(current_order):
+        inv[orig] = pos
+    return neg_grouped[torch.tensor(inv, device=dev, dtype=torch.long)]
+
+
 def restore_neg_order(mb, neg_grouped):
     order = []
     for _gi, _gm, idx in micro_batches[mb]["neg_groups"]:
@@ -80,17 +88,35 @@ opt = torch.optim.AdamW(params, lr=2e-5, weight_decay=0.01, fused=True)
 
 
 def branch_encode(ids, mask):
-    out = wrapper(input_ids=ids, attention_mask=mask).last_hidden_state  # DDP hooks MUST run (round-6)
-    m = mask.unsqueeze(-1).to(out.dtype)
-    emb = (out * m).sum(dim=1) / m.sum(dim=1).clamp_min(1)
-    return F.normalize(emb, dim=-1)
+    # CLS + fp32 normalize — matches single-card (round-7: unified pooling)
+    out = wrapper(input_ids=ids, attention_mask=mask).last_hidden_state
+    dense = out[:, 0]
+    return F.normalize(dense.float(), dim=-1)
 
 
 def micro_loss(mb):
     d = dev_inputs[mb]
     a = branch_encode(*d["anchor"])
     p = branch_encode(*d["positive"])
-    if args.regroup == "trim":
+    if args.regroup == "online":
+        # TRUE online: merge raw 3-way negatives, sort, group, trim, restore — all inside timing
+        # runtime pad to common width — part of the honest online cost (round-7/8)
+        neg_L = max(d[f"negative_{j}"][0].shape[1] for j in (1, 2, 3))
+        neg_ids = torch.cat([F.pad(d[f"negative_{j}"][0], (0, neg_L - d[f"negative_{j}"][0].shape[1]), value=1) for j in (1, 2, 3)], dim=0)
+        neg_mask = torch.cat([F.pad(d[f"negative_{j}"][1], (0, neg_L - d[f"negative_{j}"][1].shape[1]), value=0) for j in (1, 2, 3)], dim=0)
+        lens = neg_mask.sum(dim=1)
+        order = torch.argsort(lens, descending=True).tolist()
+        embs = []
+        current_order = []
+        for gi in range(3):
+            idx = sorted(order[gi * 10:(gi + 1) * 10])
+            gmax = max(int(lens[i]) for i in idx)
+            gids = torch.stack([neg_ids[i, :gmax] for i in idx])
+            gmask = torch.stack([neg_mask[i, :gmax] for i in idx])
+            embs.append(branch_encode(gids, gmask))
+            current_order.extend(idx)
+        neg = restore_neg_order_from_current(current_order, torch.cat(embs, dim=0))
+    elif args.regroup == "trim":
         neg = restore_neg_order(mb, torch.cat([branch_encode(gi, gm) for gi, gm, _ in d["neg_groups"]], dim=0))
     else:
         neg = torch.cat([branch_encode(*d[f"negative_{j}"]) for j in (1, 2, 3)], dim=0)
@@ -99,8 +125,10 @@ def micro_loss(mb):
     return F.cross_entropy(logits, labels)
 
 
-rec = {"config": f"native+{'trim+' if args.regroup == 'trim' else ''}AdamW fused (final combo, DDP re-test)",
-       "mode": "ddp-fullsize", "rank": rank, "world": world, "steps": args.steps, "backend": "hccl", "regroup": args.regroup}
+rec = {"config": args.config, "regroup": args.regroup,
+       "mode": "ddp-fullsize", "rank": rank, "world": world, "steps": args.steps, "backend": "hccl",
+       "adamw_fused": True, "pooling": "CLS + fp32 normalize (上游对齐)",
+       "flaggems_import_path": __import__("flag_gems").__file__ if args.config != "native" else None}
 # trim variant on DDP: rank-local regrouped negatives (same recipe as single-card)
 losses, step_ms = [], []
 for step in range(1, args.steps + 1):
@@ -131,9 +159,8 @@ rec["losses_per_rank"] = losses
 rec["step_ms_per_rank"] = step_ms
 rec["grads_all_finite"] = all(p.grad is None or torch.isfinite(p.grad).all().item() for p in params)
 rec["params_all_npu"] = all(p.device.type == "npu" for p in params)
-# NOTE: no explicit parameter broadcast anywhere — the only sync mechanism is
-# DDP's gradient allreduce; cross-rank param equality after opt.step is the
-# evidence (round-6).
+# NOTE: no explicit parameter broadcast — the only sync mechanism is DDP's
+# gradient allreduce; per-step cross-rank param sha equality is the evidence.
 buf = torch.ones(1024, device=dev) * (rank + 1)
 dist.all_reduce(buf)
 rec["allreduce_check"] = {"expected": float(world * (world + 1) / 2), "got": float(buf[0]), "ok": bool(abs(float(buf[0]) - world * (world + 1) / 2) < 1e-3)}

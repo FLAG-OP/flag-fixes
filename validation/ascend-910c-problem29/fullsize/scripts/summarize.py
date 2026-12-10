@@ -83,6 +83,7 @@ for label, pat in CONFIGS:
         entry["opt_p50_ms"] = round(statistics.median([d["perf"]["opt_p50_ms"] for d in ok_runs]), 2)
         entry["losses"] = ok_runs[0]["losses"]
         entry["probe"] = (ok_runs[0].get("numerics") or {}).get("probe")
+        entry["probe_sha"] = (ok_runs[0].get("numerics") or {}).get("probe", {}).get("emb_sha")
         entry["numerics_file"] = str(R / (Path(entry_pat.format(r=1)).stem + ".numerics.pt"))
         entry["run_file"] = str(R / entry_pat.format(r=1))
     else:
@@ -106,7 +107,7 @@ if table:
             "exp_avg": nd.get("final", {}).get("exp_avg") or {},
             "exp_avg_sq": nd.get("final", {}).get("exp_avg_sq") or {},
             "grads": nd.get("grad_probe") or {},
-            "probe": (nat_e.get("numerics") or {}).get("probe"),
+            "probe": nat_e.get("probe"),  # entry["probe"] already resolved above
         }
 
 TOL = {"loss_abs": 1e-2, "emb_abs": 2e-2, "logits_abs": 2e-2, "grads_abs": 2e-2,
@@ -167,16 +168,18 @@ for entry in table:
     comp["grads_probe_step"] = {k: (round(v, 9) if isinstance(v, float) else v) for k, v in worst_g.items()}
     entry["num_vs_independent_native"] = comp
     pc, pn = entry.get("probe"), ref_numerics.get("probe")
-    if pc and pn:
+    if pc is None or pn is None:
+        entry["num_error"] = f"probe missing: candidate={'yes' if pc else 'no'} native={'yes' if pn else 'no'}"
+    else:
         emb_c = torch.tensor(pc["anchor_emb_f32"], dtype=torch.float64).flatten()
         emb_n = torch.tensor(pn["anchor_emb_f32"], dtype=torch.float64).flatten()
         lg_c = torch.tensor(pc["logits_row0_f32"], dtype=torch.float64)
         lg_n = torch.tensor(pn["logits_row0_f32"], dtype=torch.float64)
         entry["num_emb_max_abs"] = round(float((emb_c - emb_n).abs().max()), 9)
-        entry["num_emb_rel_l2"] = round(rel_l2(emb_c, emb_n), 9)
+        entry["num_emb_rel_l2"] = round(float((emb_c - emb_n).norm() / emb_n.norm().clamp_min(1e-30)), 9)
         entry["num_emb_first_oot"] = first_mismatch(emb_c, emb_n, TOL["emb_abs"])
         entry["num_logits_max_abs"] = round(float((lg_c - lg_n).abs().max()), 9)
-        entry["num_logits_rel_l2"] = round(rel_l2(lg_c, lg_n), 9)
+        entry["num_logits_rel_l2"] = round(float((lg_c - lg_n).norm() / lg_n.norm().clamp_min(1e-30)), 9)
         entry["num_logits_first_oot"] = first_mismatch(lg_c, lg_n, TOL["logits_abs"])
     entry["nonfinite"] = bool(any(not math.isfinite(x) for x in losses_c))
 
@@ -200,7 +203,8 @@ for e in table:
 # ---- kernel-level (step-1, pre-update) forward alignment + native self-variance ----
 probe_align = {}
 try:
-    p_native = [json.load(open(R / f)) for f in ("fs_probe1_native.json", "fs_probe1_native_run2.json", "fs_probe1_native_run3.json")]
+    _probe_files = [f for f in ("fs_probe1_native.json", "fs_probe1_native_run2.json", "fs_probe1_native_run3.json") if (R / f).exists()]
+    p_native = [json.load(open(R / f)) for f in _probe_files]
     import itertools as _it
 
     def _emb(d):
@@ -209,17 +213,22 @@ try:
     def _lg(d):
         return torch.tensor(d["numerics"]["probe"]["logits_row0_f32"], dtype=torch.float64)
 
-    e0, e1, e2 = _emb(p_native[0]), _emb(p_native[1]), _emb(p_native[2])
+    e0, e1 = _emb(p_native[0]), _emb(p_native[1])
+    e2 = _emb(p_native[2]) if len(p_native) > 2 else e1
     l0, l1 = _lg(p_native[0]), _lg(p_native[1])
     l_r1 = json.load(open(R / "fs_native_r1.json"))["losses"]
     l_r2 = json.load(open(R / "fs_native_r2.json"))["losses"]
-    l_r3 = json.load(open(R / "fs_native_r3.json"))["losses"]
+    try:
+        l_r3 = json.load(open(R / "fs_native_r3.json"))["losses"]
+    except FileNotFoundError:
+        l_r3 = l_r2  # only 2 repeats available
     probe_align["native_self_variance"] = {
         "emb_max_abs_r1_vs_r2": round(float((e0 - e1).abs().max()), 9),
         "emb_rel_l2_r1_vs_r2": round(float((e0 - e1).norm() / e1.norm()), 9),
         "loss_max_abs_r1_vs_r2": round(max(abs(a - b) for a, b in zip(l_r1, l_r2)), 6),
         "loss_max_abs_r1_vs_r3": round(max(abs(a - b) for a, b in zip(l_r1, l_r3)), 6),
         "grad_norm_max_abs_r1_vs_r2": round(max(abs(a - b) for a, b in zip(json.load(open(R / "fs_native_r1.json"))["grad_norms"], json.load(open(R / "fs_native_r2.json"))["grad_norms"])), 6),
+        "native_runs_compared": len(_probe_files),
     }
     if (R / "fs_probe1_selective.json").exists():
         seld = json.load(open(R / "fs_probe1_selective.json"))

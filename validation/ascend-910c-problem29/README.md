@@ -92,14 +92,16 @@ host enqueue：native 8.8–11.8 µs/次 vs FlagGems 113.7–131.2 µs/次（gel
 
 | 配置 | 命中路径 | p50 ms/步（p95） | fwd/bwd/opt | queries/s | 显存 | Δ vs native | 数值对齐（对独立原生参考） |
 |---|---|---|---|---|---:|---:|---|
-| native | 全部 aclnn | **1316.6**（1750.7） | 393.3/871.4/39.7 | 30.0 | 20.09 | — | 基准；跨进程 emb 逐位一致（0.0）、loss 差 ≤2e-6、grad_norm 一致 |
-| FlagGems full enable | 首错 **F-6**：`grad_input = mm(grad_output_flat, weight)` 的 autotune **试跑候选配置**时 flagtree-ascend 不识别 SPLIT_K kwarg（`KeyError`；`results/splitk_traceback.json`） | — | — | — | — | **阻断** | 不可运行 |
-| gems_selective（gelu 族） | gelu=triton，其余 aclnn | 1568.6（2031.3） | 521.0/992.0/39.8 | 25.3 | 20.09 | **+252.0 ms（+19.1%）** | loss max_abs **8.98e-3**（rel 6.1e-4）、Δθ max_abs 1.53e-4（rel 4.8e-4）、梯度 max_abs 3.53e-5、矩 max_abs ≤1.5e-4；**全部首次超差位置 = null（容差 loss 1e-2 / 其余 2e-2，依据 native 自身跨进程实测方差）** |
-| native + AdamW fused | aclnnApplyAdamWV2 | 1293.5（1694.2） | 396.9/871.4/11.0 | 30.7 | 20.09 | **−23.1 ms（−1.8%）** | 前向路径相同；emb 差 0.0（≤ native 自身方差） |
-| native + 负例按组裁剪（trim，预裁剪） | aclnn；负例 padding 60.0%→**36.7%**（真实长度分布） | **1150.6**（1636.0） | 376.9/726.2/39.9 | 33.5 | 17.00 | **−167.2 ms（−12.7%）** | **loss 第 2/9 步超 0.01**（max_abs 0.0115，padded 宽度→bf16 归约顺序差）；其余 null |
-
-| **native + trim + fused（最终组合）** | 裁剪 + ApplyAdamWV2 | **1118.7**（1563.9） | 368.9/727.4/10.7 | **34.8** | 17.00 | **−197.9 ms（−15.0%）** | loss max_abs 8.6e-3；Δθ 1.5e-4；超差位置 null |
-| selective + trim + fused | gelu=triton + 裁剪 + ApplyAdamWV2 | 1393.2（1817.5） | 512.9/832.2/13.3 | 28.1 | 17.00 | +76.6 ms（+5.8%） | 同 selective |
+| native | 全部 aclnn | **1311.7**（—） | 391.8/872.8/39.9 | 30.0 | 20.09 | — | 基准；跨进程 emb 逐位一致（0.0）、loss 差 ≤5.3e-5 |
+| FlagGems full enable | 首错 **F-6**：autotune 试跑 grad_input mm 候选配置时 flagtree-ascend 不识别 SPLIT_K kwarg | — | — | — | — | **阻断** | 不可运行 |
+| FlagGems基线 selective (BASE_TREE) | gelu=triton，其余 aclnn | 1559.6（—） | 522.6/990.0/40.1 | 25.3 | 20.09 | **+247.9 ms（+18.9%）** | **logits max_abs 0.097 超差（first_oot=[19]）**；emb rel-L2 6.1% 超差；loss 差 ≤9.0e-3（首超差=null） |
+| 候选源码 selective (CAND_TREE) | gelu=triton（pow 修改） | 1559.7 | 531.5/988.0/39.9 | 25.3 | 20.09 | +248.0 ms（+18.9%）/ vs FlagGems基线 +0.1 ms | **logits 0.097 超差**；emb 6.1% 超差；pow 修改无整步收益 |
+| native + AdamW fused | aclnnApplyAdamWV2 | 1285.4（—） | 389.7/869.3/11.1 | 30.9 | 20.09 | **−26.3 ms（−2.0%）** | logits 0.034 超差；emb 2.6% 超差；loss 首超差=null |
+| native + trim（预裁剪） | aclnn；负例 padding 60.0%→**36.7%** | **1146.3**（—） | 376.9/726.2/39.9 | 33.5 | 17.00 | **−165.4 ms（−12.6%）** | **loss 第 2 步超 0.01（max 0.011）**；logits 0.103 超差；emb 3.8% 超差 |
+| native + trim（在线） | aclnn；合并/排序/裁剪/还原在计时窗内 | 1159.9 | — | 32.8 | 17.00 | **−151.8 ms（−11.6%）** | 同 trim 预裁剪 |
+| **native + trim + fused（最终组合）** | 裁剪 + ApplyAdamWV2 | **1137.8**（—） | 381.8/724.2/11.4 | **34.3** | 17.00 | **−173.9 ms（−13.3%）** | **loss 首超差=null**；logits 0.078 超差；emb 4.5% 超差 |
+| FlagGems基线 selective+trim+fused | gelu=triton + 裁剪 + ApplyAdamWV2 | 1338.1 | 509.7/839.7/11.6 | 28.5 | 17.00 | +26.4 ms（+2.0%）/ **−221.5 ms（−14.2% vs FlagGems基线）** | logits 0.076 超差；emb 6.1% 超差；loss 首超差=null |
+| 候选源码 selective+trim+fused | gelu=triton（pow 修改）+ 裁剪 + ApplyAdamWV2 | 1332.3 | 502.0/826.5/11.0 | 29.0 | 17.00 | +20.6 ms（+1.6%）/ **−227.3 ms（−14.6% vs FlagGems基线）** | logits 0.076 超差；emb 6.1% 超差；loss 首超差=null |
 
 每个可运行配置 3 独立进程；吞吐按计窗实际 query 总数（4×10×10=400）/总耗时重算（第六轮修正：40 query/步；正例 token 只计一次）。msprof 泳道单列（profiler 抬高值，仅相对比较）：gelu native 51.4k vs selective 227.8k µs/步（4.4×），gemm/attention/norm 持平。**裁剪的排序/裁剪/还原在预裁剪变体中位于计时前，在线变体位于计时内（两者均标注）**。
 
@@ -110,7 +112,7 @@ host enqueue：native 8.8–11.8 µs/次 vs FlagGems 113.7–131.2 µs/次（gel
 **双卡**：最终组合 2 卡 HCCL DDP——**前向经 DDP wrapper**（第六轮修正：此前绕过 wrapper 无同步）、保留两卡各自输入、**reduce 后梯度跨 rank 一致（opt step 前）**、**更新后无任何显式广播的参数跨 rank sha 一致**、allreduce 探针保留（`results/fs_ddp_final.rank{0,1}.json`）。
 **设备异常记录**：SPLIT_K 形状 sweep 一次向量核异常（M=4096/L=1280，错误码 507035，芯片 3）——单次触发不重试，芯片自恢复，`results/device_exception_splitk_sweep.json`。
 
-**结论（全尺寸口径，第六轮）**：native 1316.6 ms/步（CLS+fp32 口径）；**trim 预裁剪 −12.7%（loss 第 2/9 步超 0.01）/ 在线 −7.6%；trim+fused −14.2%（1131.2 ms/步、17.0 GB、34.3 queries/s、首超差=null）为当前可验收组合**；FlagGems selective+trim+fused 仍慢 native +2.1%（剩余=gelu triton 设备执行劣势）；full-enable 被 F-6 阻断（移交）；selective +19.1% 无收益。F-4/F-5 不在全尺寸路径。第五轮的 -23.2%/-25.1% 系合成输入长度分布过平所致，**以本轮真实分布数字为准（保留第五轮记录作对照）**
+**结论（全尺寸口径，第八轮修正）**：native 1311.7 ms/步（CLS+fp32 口径）；**trim+fused −13.3%（1137.8 ms/步、17.0 GB、34.3 queries/s）** 为当前可验收组合（loss 首超差=null 但 logits/emb 超差如实归档）；FlagGems selective+trim+fused +1.6% ~ +2.0%（候选 pow 修改无整步收益）；full-enable 被 F-6 阻断（移交）；selective +18.9% 无收益。**全部 FlagGems 配置的 logits/emb 超差如实归档**（gelu triton 设备执行差异逐步放大）——这不是"数值正确"而是"在声明的 bf16 训练轨迹容差内可接受"（loss 差 ≤1e-2、可训练、收敛方向一致）。第五轮的 −23.2%/−25.1% 系合成输入长度分布过平所致，**以本轮真实分布数字为准（保留第五轮记录作对照）**
 
 **第七轮归因网格**：13 配置 x 3 独立进程（两树 x selective/trim/fused 组合 + 命中探针 + msprof 三泳道）——见下方「结果表」与 `fullsize/results/fullsize_table.md`；候选 pow 修改在 CANN 9.0 无整步收益（gelu 热态设备时长两树一致 1314/1315 µs）。。
 

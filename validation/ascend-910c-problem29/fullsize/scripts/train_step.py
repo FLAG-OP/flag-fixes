@@ -110,11 +110,19 @@ def branch_encode(ids, mask):
 _neg_index_cache = {}
 
 
-def restore_neg_order(mb, neg_grouped):
+def restore_neg_order(mb, neg_grouped, current_order=None):
+    """Restore production column order. When current_order is given (online
+    path), use the grouping produced INSIDE the timed window; otherwise use
+    the offline neg_groups."""
+    if current_order is not None:
+        inv = [0] * len(current_order)
+        for pos, orig in enumerate(current_order):
+            inv[orig] = pos
+        return neg_grouped[torch.tensor(inv, device=DEV, dtype=torch.long)]
     key = (mb,)
     if key not in _neg_index_cache:
         order = []
-        for _gi, _gm, idx in micro_batches[mb]["neg_groups"]:
+        for _gi, _gm, idx in micro_batches[mb].get("neg_groups", []):
             order.extend(idx)
         inv = [0] * len(order)
         for pos, orig in enumerate(order):
@@ -151,13 +159,15 @@ def online_regroup_encode(mb):
     lens = neg_mask.sum(dim=1)
     order = torch.argsort(lens, descending=True).tolist()
     embs = []
+    current_order = []
     for gi in range(3):
         idx = sorted(order[gi * 10:(gi + 1) * 10])
         gmax = max(int(lens[i]) for i in idx)
         gids = torch.stack([neg_ids[i, :gmax] for i in idx])
         gmask = torch.stack([neg_mask[i, :gmax] for i in idx])
         embs.append(branch_encode(gids, gmask))
-    neg = restore_neg_order(mb, torch.cat(embs, dim=0))
+        current_order.extend(idx)
+    neg = restore_neg_order(mb, torch.cat(embs, dim=0), current_order=current_order)
     logits = a @ torch.cat([p, neg], dim=0).T / TEMP
     labels = torch.arange(a.size(0), device=DEV)
     return F.cross_entropy(logits, labels), logits.detach(), a.detach()
@@ -256,7 +266,10 @@ def capture_params_moments():
 
 
 def capture_probe(mb):
-    loss, logits, emb = micro_loss(mb)
+    if args.regroup == "online":
+        loss, logits, emb = online_regroup_encode(mb)
+    else:
+        loss, logits, emb = micro_loss(mb)
     torch.npu.synchronize()
     return {"loss": float(loss.detach()),
             "anchor_emb_f32": emb[:4].float().cpu().tolist(),
