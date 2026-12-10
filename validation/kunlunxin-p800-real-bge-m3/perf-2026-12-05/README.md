@@ -289,8 +289,10 @@ loss/param/grad 摘要逐项相同，噪声底为 0。
   ```
 
   预期 `checks` 六项全 true，`logits.micro0.logits_norm_rel=0.002146`。
-  GEMM/combo 只从 `trajectory-step130.json` 引用同一 FAST cache 的 300 步
-  aggregate，不再要求不存在的 `gemm.json`/`all.json` 捕获。
+  已在 PR 分支的干净归档（导出后无 `.git`/无现场缓存）执行同一命令，结果
+  checks 全 true、micro0 rel 0.002146，与归档一致。GEMM/combo 只从
+  `trajectory-step130.json` 引用同一 FAST cache 的 300 步 aggregate，不再要求
+  不存在的 `gemm.json`/`all.json` 捕获。
 
 - quality-v1 点估计 PASS（9/9，见 §4.1）与严格轨迹 FAIL 并存；quality-v1 用于
   端到端任务质量，严格轨迹保留为 kernel 级数值诊断。同状态重放已排除 GELU
