@@ -34,7 +34,7 @@
 |---|---|---|
 | 1. 原始 BGE-M3 入口、配置、版本、命令可复现 | **PASS** | §8 原始入口表、源码哈希、输入指纹、`scripts/run_trainer_entry.sh` |
 | 2. GELU/cast/GEMM 优化前后同批耗时与占差距比例 | **PASS（归因）** | §9 分类表：GELU -353.8 ms、GEMM -68.4 ms、cast +10.8 ms；GELU 占 device 降幅 81.2% |
-| 3. all-fixes 3 次独立运行稳定改善且正确性门槛通过 | **PASS（性能/quality-v1 点估计）**；严格数值 **FAIL** | 单卡原始入口 -12.9% 时间/+11.8% 吞吐（3 次，窗口 6–15）；quality-v1 9/9 PASS；严格 300 步 FAIL；连 vendor fused AdamW 也 FAIL，唯一 PASS 是全 native 基线 |
+| 3. all-fixes 3 次独立运行稳定改善且正确性门槛通过 | **PASS（性能/quality-v1 点估计）**；严格数值 **FAIL** | 单卡原始入口 -12.9% 时间/+11.8% 吞吐（3 次，窗口 6–15）；quality-v1 9/9 PASS；严格 300 步 FAIL；最小加速候选与 vendor fused 在 42/43/44 三 seed 全部 FAIL，唯一 PASS 是全 native 基线 |
 | 4. 未优化项、回退、适用 shape/dtype、多卡限制 | **PASS（3 卡 final 5/5；带平台事件记录）** | §4.4 native 10/10、最终 combo 5/5、完整 train/val/test；诊断 FAST/GELU 有平台 transient；§9 cast/transpose/attention 未融合 |
 
 **A–E 范围**：
@@ -498,6 +498,7 @@ AdamW unfused；`step0-same-tree/gelu_impl_isolation.json`）：
 | `gelu_bwd_only`（native fwd + fixed bwd，unfused，FAST off） | 8.16% | step 162（2.26%） | 1.63% | 1.52e-3 | FAIL |
 | `strict_safe_fused`（同上 + fused AdamW，FAST off） | 8.37% | step 133（2.17%） | 1.73% | 1.54e-3 | FAIL |
 | **`strict_native_fused`（全 native 算子 + fused AdamW，FAST off）** | **3.87%** | **step 150（2.33%）** | **1.47%** | **1.49e-3** | **FAIL** |
+| `all_bwd`（native fwd + fixed bwd + fused + FAST，seed42） | 10.19% | step 130（3.34%） | 1.62% | 1.41e-3 | FAIL |
 | 参考 `gemm_fast0`（native 算子，FAST off，unfused） | 0 | — | 0 | 0 | PASS（逐位相同） |
 | 参考 native（unfused，FAST off，本次同树） | 0（自身） | — | 0 | 0 | PASS（同 seed 逐位相同） |
 | 参考 `gelu`（fixed fwd+bwd，历史） | 9.19% | step130 | 1.42% | 1.55e-3 | FAIL |
@@ -522,6 +523,29 @@ AdamW unfused；`step0-same-tree/gelu_impl_isolation.json`）：
   但不能据此宣称 only FlagGems 数值不合格；quality-v1 9/9 与任务级结果仍是
   验收依据。
 
+**三 seed 复核（42/43/44，300 步）**：对最小加速候选 `gelu_bwd_only`
+（native fwd + fixed bwd，unfused，FAST off）和 vendor fused-only 对照
+（全 native 算子 + fused AdamW，FAST off）各跑三个 seed：
+
+| 候选 | seed | loss max rel | 首超 2% | param l2_rel | max_abs | verdict |
+|---|---:|---:|---:|---:|---:|---|
+| `gelu_bwd_only` | 42 | 8.16% | step 162 | 1.63% | 1.52e-3 | FAIL |
+| `gelu_bwd_only` | 43 | 3.42% | step 65 | 1.29% | 1.56e-3 | FAIL |
+| `gelu_bwd_only` | 44 | 4.05% | step 178 | 1.39% | 1.56e-3 | FAIL |
+| `strict_native_fused` | 42 | 3.87% | step 150 | 1.47% | 1.49e-3 | FAIL |
+| `strict_native_fused` | 43 | 16.51% | step 65 | 1.52% | 1.49e-3 | FAIL |
+| `strict_native_fused` | 44 | 3.05% | step 191 | 1.46% | 1.50e-3 | FAIL |
+
+- 历史 native 的 seed 43/44 同 seed 复跑同样逐位相同（noise floor 0）；本次
+  candidate 的 input fingerprint/initial param 与对应 native 一致。
+- 最小 GELU backward 候选在 **42/43/44 三个 seed 全部 FAIL**，first-over 分别在
+  step 162/65/178（2.26%/2.47%/2.09%），max loss 8.16%/3.42%/4.05%。vendor
+  fused-only 对照也在 **42/43/44 全部 FAIL**：first-over 150/65/191
+  （2.33%/2.71%/2.91%），max 3.87%/16.51%/3.05%。因此最小 GELU backward
+  加速本身就不满足严格 300 步；再叠加 FAST/fused 只会增加扰动，不会恢复精度。
+  `all_bwd`（seed42）也在 step 130 越过 2%，max 10.19%。唯一严格 PASS 仍是
+  全 native、unfused、FAST off 基线。
+
 **单卡三轮稳态**（原始 `train_retrieval.py` 入口，卡 3，600 samples/rank，
 eval/test 256，窗口 optimizer steps 6–15；同批 native 与候选）：
 
@@ -532,6 +556,10 @@ eval/test 256，窗口 optimizer steps 6–15；同批 native 与候选）：
 | `gelu_bwd + fused`（同 GELU，FAST off；即 `strict_safe` run label） | 3 | 2529.9 | **-10.5%** | **+15.5%** |
 | `all_bwd`（同 GELU，fused，FAST on） | 3 | 2491.1 | **-11.9%** | **+16.2%** |
 | `strict_native`（全 native GELU，fused，FAST off） | 3 | 2790.2 | **-1.3%** | **+5.3%** |
+
+按 median 计算每步节省：`all_bwd` **336.1 ms/step**、`gelu_bwd + fused`
+**297.3 ms/step**、`gelu_bwd` **269.6 ms/step**、全 native + fused
+**37.0 ms/step**。
 
 - `all_bwd`（仅把 final 的 fixed forward 换成 native forward）仍有 **-11.9%**
   时间 / **+16.2%** 吞吐，说明固定 GELU forward 只贡献约 1 个百分点；`gelu_bwd`
@@ -720,8 +748,9 @@ eval/test 256，窗口 optimizer steps 6–15；同批 native 与候选）：
    最终 combo 未出现。3 卡最终配置记 **PASS（带平台事件记录）**，3 卡不作为
    性能推荐；单卡 all_fixed 的 -12.9%/+11.8% 仍是主结果。3 卡不宣称质量。
 4. 严格 300 步数值判据仍 **FAIL**；quality-v1 点估计仍 **PASS**（见 #17）。
-   本轮补齐了关键对照：全 native 算子 + vendor `fused=True` AdamW（无
-   FlagGems/FAST）也在 step 150 越过 2%，最终 3.87%/1.47%/1.49e-3 FAIL。
+   本轮补齐了三 seed 关键对照：最小加速候选 `gelu_bwd_only` 与全 native 算子
+   + vendor `fused=True` AdamW（无 FlagGems/FAST）在 **42/43/44 三 seed 全部
+   FAIL**；first-over 在 65–191 之间漂移，`all_bwd` seed42 也在 step130 越界。
    因此严格阈值是 bf16 混沌放大的链路诊断，**不能作为 FlagGems GELU/FAST 的
    单独归因门槛**；唯一 PASS 是全 native/unfused/FAST off 基线。fixed FlagGems
    仍是性能 workaround，Issue #9 保持 open。
@@ -893,12 +922,13 @@ python3 scripts/perf_summarize.py --root results --out results/summary.json
   日志 `logs/trainer-entry/`
 - 3 卡原始入口/边界（历史）：`results/trainer-entry-3card/`、`logs/trainer-entry-3card/`
 - **GELU 前向/反向拆分与 300 步复测（2026-12-10）**：
-  `results/gelu-split-2026-12-10/summary.json`、`native_current.summary.json`、
-  `gelu_bwd_only.summary.json`、`strict_safe_fused.summary.json`、
-  `strict_native_fused.summary.json`、`final_compare_{gelu_bwd,strict_safe,
-  strict_native}.json`、`criteria_trajectory_v1.json`、card6 事件 JSON；
+  `results/gelu-split-2026-12-10/summary.json`、`three_seed_summary.json`、
+  `three_seed_gelu_bwd_only.json`、native/`gelu_bwd_only`/`strict_safe_fused`/
+  `strict_native_fused` 各 seed summary、`all_bwd_seed42.summary.json`、逐 seed
+  `final_compare_*.json`、`criteria_trajectory_v1.json`、card2/card6 事件 JSON；
   `logs/gelu-split-2026-12-10/`；脚本 `trajectory_candidate_compare.py`、
-  `numerics_trajectory.py`；step0 拆分 `step0-same-tree/gelu_impl_isolation.json`。
+  `compare_three_seeds.py`、`numerics_trajectory.py`；step0 拆分
+  `step0-same-tree/gelu_impl_isolation.json`。
 - **单卡 GELU 拆分性能（2026-12-10）**：
   `results/trainer-entry-gelu-bwd-2026-12-10/summary.json`、`run_envs/`、
   `configs/`；`logs/trainer-entry-gelu-bwd-2026-12-10/`（5 配置 × 3 runs，

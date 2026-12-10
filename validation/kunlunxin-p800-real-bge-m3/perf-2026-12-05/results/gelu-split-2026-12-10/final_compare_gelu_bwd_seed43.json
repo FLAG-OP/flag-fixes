@@ -1,0 +1,58 @@
+{
+ "criteria": "trajectory-v1",
+ "reference": "native",
+ "candidate": "candidate",
+ "reference_summary": "/tmp/opencode/three-seed-gelu_bwd_only-s43/native/summary.json",
+ "candidate_summary": "/tmp/opencode/three-seed-gelu_bwd_only-s43/candidate/summary.json",
+ "input_fingerprint": "3b1d68c2266f2e0e",
+ "consumed_micro_batches": 1200,
+ "steps": 300,
+ "candidate_optimizer": {
+  "type": "AdamW",
+  "fused": false,
+  "foreach": "None",
+  "param_groups": 1,
+  "lr": 1.0000000000000001e-07,
+  "weight_decay": 0.01,
+  "betas": [
+   0.9,
+   0.999
+  ],
+  "eps": 1e-08
+ },
+ "loss": {
+  "max_rel": 0.034161302893078324,
+  "first_over": {
+   "step": 65,
+   "native_loss": 0.986603,
+   "candidate_loss": 1.011017,
+   "rel": 0.024745515673477627
+  },
+  "step0_ref": 1.260327,
+  "step0_cand": 1.260327
+ },
+ "final": {
+  "params": 391,
+  "names_equal": true,
+  "reference_param_sha16": "9456996109c91291",
+  "candidate_param_sha16": "3e564cdbf76d86de",
+  "reference_matches_summary": true,
+  "candidate_matches_summary": true,
+  "param_l2_rel_max": 0.012869430173198505,
+  "worst_tensor": "backbone.encoder.layer.7.attention.self.value.bias",
+  "param_max_abs": 0.00156402587890625,
+  "max_abs_tensor": "backbone.encoder.layer.0.attention.self.key.weight"
+ },
+ "thresholds": {
+  "loss_rel_max_per_step": 0.02,
+  "param_l2_rel_max_per_tensor": 0.01,
+  "param_max_abs": 0.001
+ },
+ "notes": [],
+ "failures": [
+  "per-step loss rel max 0.034161 above 0.02",
+  "final param l2_rel max 0.012869 (backbone.encoder.layer.7.attention.self.value.bias) above 0.01",
+  "final param max_abs 0.001564 (backbone.encoder.layer.0.attention.self.key.weight) above 0.001"
+ ],
+ "verdict": "FAIL"
+}

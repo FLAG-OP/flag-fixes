@@ -348,5 +348,54 @@
   },
   "gemm_fast0": "bit-identical to native (historical)",
   "conclusion": "Even a fully native-kernel run with only vendor fused=True AdamW fails the strict 2%/1%/1e-3 300-step trajectory (first over at step 150). The strict gate is a bf16 chaos-amplified diagnostic, not a valid single-vendor-kernel attribution threshold. Only the fully native, unfused, FAST-off baseline passes. quality-v1 9/9 remains the task-level acceptance."
+ },
+ "three_seed_2026_12_10": {
+  "gelu_bwd_only": {
+   "42": {
+    "loss_max_rel": 0.081563,
+    "first_over": 162,
+    "param": 0.016298,
+    "abs": 0.00152
+   },
+   "43": {
+    "loss_max_rel": 0.034161,
+    "first_over": 65,
+    "param": 0.012869,
+    "abs": 0.001564
+   },
+   "44": {
+    "loss_max_rel": 0.040535,
+    "first_over": 178,
+    "param": 0.013875,
+    "abs": 0.001556
+   }
+  },
+  "strict_native_fused": {
+   "42": {
+    "loss_max_rel": 0.038707,
+    "first_over": 150,
+    "param": 0.014734,
+    "abs": 0.001492
+   },
+   "43": {
+    "loss_max_rel": 0.16506,
+    "first_over": 65,
+    "param": 0.015192,
+    "abs": 0.001492
+   },
+   "44": {
+    "loss_max_rel": 0.030489,
+    "first_over": 191,
+    "param": 0.014575,
+    "abs": 0.001496
+   }
+  },
+  "all_bwd_seed42": {
+   "loss_max_rel": 0.101874,
+   "first_over": 130,
+   "param": 0.016196,
+   "abs": 0.001407
+  },
+  "conclusion": "All accelerated candidates fail the strict 300-step gate on all tested seeds. The first-over step drifts 65-191 across seeds and configs, including a fully native-kernel + vendor fused AdamW control. Only the fully native, unfused, FAST-off baseline passes; the strict trajectory is chaos-amplified and cannot be used as a single FlagGems attribution threshold."
  }
 }

@@ -68,5 +68,8 @@
    ]
   }
  },
- "conclusion": "GELU forward accounts for the entire step-0 loss/logits difference; GELU backward contributes ~1% full-gradient vector difference and no step-0 loss. Over 300 steps, fixed backward alone still crosses the 2% loss threshold at step 162. A fully native-kernel run that only switches vendor stock AdamW to vendor fused=True also crosses at step 150 (max 3.87%). Therefore the strict 300-step 2%/1%/1e-3 trajectory is a bf16 chaos-amplified diagnostic, not a Gate that isolates FlagGems GELU/FAST; the only PASS is the fully native unfused FAST-off baseline. quality-v1 9/9 remains the task-level acceptance."
+ "conclusion": "GELU forward accounts for the entire step-0 loss/logits difference; GELU backward contributes ~1% full-gradient vector difference and no step-0 loss. Over 300 steps, fixed backward alone fails all three seeds (first over 65/162/178; loss max 3.42-8.16%), and a fully native-kernel run using only vendor fused=True AdamW also fails all three seeds (first over 65/150/191; max 3.05-16.51%). The full performance candidate all_bwd fails seed42 at step130 (max 10.19%). Therefore the strict 300-step 2%/1%/1e-3 trajectory is a bf16 chaos-amplified diagnostic, not a gate that isolates FlagGems GELU/FAST; the only PASS is the fully native unfused FAST-off baseline. quality-v1 9/9 remains the task-level acceptance.",
+ "three_seed": "three_seed_summary.json",
+ "all_bwd_seed42": "final_compare_all_bwd_seed42.json",
+ "three_seed_conclusion": "gelu_bwd_only and vendor fused-only both FAIL all three seeds 42/43/44; all_bwd fails seed42 at step130. First-over drifts 65-191, chaos-amplified. Only fully native/unfused/FAST-off baseline passes."
 }
