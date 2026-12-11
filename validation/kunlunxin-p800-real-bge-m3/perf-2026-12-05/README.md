@@ -26,7 +26,7 @@
 > SIGSEGV/KL_XID，最终 combo 5/5 未复现。** 恢复依赖
 > `XPU_EVENT_KL3_ENABLE=0` + FSDP2 单 stream 补丁 + phase sync；phase sync 实测
 > 0.0–0.2 ms，最终 combo 比 native 慢约 3.7%（整作业口径，含 val/test）。严格
-> kernel 数值判据仍 FAIL。Issue #9 待复审确认后结项。
+> kernel 数值判据仍 FAIL。Issue #9 待同一候选通过严格精度并确认稳定加速后申请结项。
 
 ## 0. Issue #9 整体验收摘要
 
@@ -34,7 +34,7 @@
 |---|---|---|
 | 1. 原始 BGE-M3 入口、配置、版本、命令可复现 | **PASS** | §8 原始入口表、源码哈希、输入指纹、`scripts/run_trainer_entry.sh` |
 | 2. GELU/cast/GEMM 优化前后同批耗时与占差距比例 | **PASS（归因）** | §9 分类表：GELU -353.8 ms、GEMM -68.4 ms、cast +10.8 ms；GELU 占 device 降幅 81.2% |
-| 3. all-fixes 3 次独立运行稳定改善且正确性门槛通过 | **PASS（性能/quality-v1 点估计）**；严格数值 **FAIL** | 单卡原始入口 -12.9% 时间/+11.8% 吞吐（3 次，窗口 6–15）；quality-v1 9/9 PASS 仅对应旧 `all_fixed`；新 `all_bwd` quality 待测；严格 300 步 FAIL；最小加速候选与 vendor fused 在 42/43/44 三 seed 全部 FAIL，唯一 PASS 是全 native 基线 |
+| 3. all-fixes 3 次独立运行稳定改善且正确性门槛通过 | **单卡性能通过，严格精度未通过** | 单卡原始入口 -12.9% 时间/+11.8% 吞吐（3 次，窗口 6–15）；quality-v1 9/9 仅对应旧 `all_fixed`，新 `all_bwd` quality 待测；严格 300 步 FAIL；已测加速候选与 vendor fused 在 42/43/44 三 seed 全部 FAIL，唯一 PASS 是全 native 基线 |
 | 4. 未优化项、回退、适用 shape/dtype、多卡限制 | **PASS（3 卡 final 5/5；带平台事件记录）** | §4.4 native 10/10、最终 combo 5/5、完整 train/val/test；诊断 FAST/GELU 有平台 transient；§9 cast/transpose/attention 未融合 |
 
 **A–E 范围**：
@@ -47,8 +47,9 @@
 | D GEMM | 小收益；严格数值 FAIL | FAST 1/1 device -68.4 ms；原始入口 gemm-only -0.7%；quality-v1 PASS |
 | E 组合/多卡 | 单卡 PASS；3 卡 **PASS（final 5/5）** | 单卡 all -12.9%；3 卡 native 10/10；最终 combo 5/5，103.1 s vs native 99.4 s（+3.7%） |
 
-**剩余阻断/协调**：严格 300 步阈值连 vendor fused AdamW 也 FAIL，任何加速配置
-都过不了；kernel 初始差异仍归 vendor/FlagGems，但严格阈值应改作链路诊断；3 卡 final 已由
+**剩余阻断/协调**：已测加速候选均未通过严格 300 步（连 vendor fused AdamW
+也 FAIL）；#9 严格验收条件仍按原约定执行，kernel 初始差异归 vendor/FlagGems，
+需要 bit-exact 实现或 owner 另行确认口径。3 卡 final 已由
 event + single-stream + phase sync 稳定 5/5，诊断 FAST-only/GELU-only 的间歇
 `CUDA error: no error` / `SIGSEGV` / `KL_XID_KERNEL_EXCEPTION` 仅作平台监控项；
 卡 0/1/7 仍故障，4/5 当时有共享负载，卡 2 空闲但首输入 6.066 s。
@@ -576,6 +577,13 @@ fused + FAST，当前树 `a6ee9d70…`）更换了 GELU 前向和训练脚本版
 为 PENDING，不能沿用旧 9/9**。若按任务质量验收，需用 `all_bwd` 补 42/43/44
 三 seed 的 quality-v1，并与本轮性能指向同一配置。
 
+**按配置的质量/任务状态**：
+
+| 配置 | quality-v1 | 3 卡/任务结果 |
+|---|---|---|
+| 旧 `all_fixed`（fixed GELU fwd+bwd + FAST + fused） | **9/9 PASS**（PR #17） | **3 卡 6/3/2 final 5/5** |
+| 新 `all_bwd`（native fwd + fixed bwd + fused + FAST） | **PENDING（未跑）** | **PENDING（未跑）** |
+
 **单卡三轮稳态**（原始 `train_retrieval.py` 入口，卡 3，600 samples/rank，
 eval/test 256，窗口 optimizer steps 6–15；同批 native 与候选）：
 
@@ -759,7 +767,7 @@ eval/test 256，窗口 optimizer steps 6–15；同批 native 与候选）：
 - 结论：**3 卡最终配置 PASS**（6/3/2 + event off + single-stream + phase sync，
   5/5 完整 train/val/test；native 10/10 作为回退）。最终 combo 比 native 慢约
   3.7%（整作业含 val/test；phase sync 实测 0.0–0.2 ms），3 卡不作为性能推荐；
-  单卡 all_fixed 的 -12.9%/+11.8% 仍是主结果。Issue #9 待复审确认后结项。
+  单卡 all_fixed 的 -12.9%/+11.8% 仍是主结果。Issue #9 待同一候选通过严格精度并确认稳定加速后申请结项。
 
 ## 5. 结论与建议
 
