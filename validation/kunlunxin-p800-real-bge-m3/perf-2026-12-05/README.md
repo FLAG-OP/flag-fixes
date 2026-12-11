@@ -17,8 +17,8 @@
 > 原始入口 **2450.6 ms vs native 2812.2 ms（-12.9% 时间，+11.8% 整窗口吞吐）**；
 > 三卡 **4809.1 ms vs native 4828.5 ms（-0.4% 时间，约 -0.05% 整窗口吞吐，中性）**。
 > 严格 300 步判据仍 FAIL，但本轮证明连 vendor `fused=True` AdamW 也 FAIL；
-> 唯一 PASS 是全 native、unfused、FAST off 基线。quality-v1 点估计 PASS。
-> Issue #9 保持 open。
+> 唯一 PASS 是全 native、unfused、FAST off 基线。quality-v1 9/9 仅对应旧
+> `all_fixed`；新 `all_bwd` quality 待测。Issue #9 保持 open。
 
 > **Status**: `draft / deployable=false / hardware_status=unverified`。单卡 final 配置有
 > 稳定的原始入口收益。**3 卡：native 10/10；最终 combo（6/3/2 + phase sync）5/5
@@ -34,7 +34,7 @@
 |---|---|---|
 | 1. 原始 BGE-M3 入口、配置、版本、命令可复现 | **PASS** | §8 原始入口表、源码哈希、输入指纹、`scripts/run_trainer_entry.sh` |
 | 2. GELU/cast/GEMM 优化前后同批耗时与占差距比例 | **PASS（归因）** | §9 分类表：GELU -353.8 ms、GEMM -68.4 ms、cast +10.8 ms；GELU 占 device 降幅 81.2% |
-| 3. all-fixes 3 次独立运行稳定改善且正确性门槛通过 | **PASS（性能/quality-v1 点估计）**；严格数值 **FAIL** | 单卡原始入口 -12.9% 时间/+11.8% 吞吐（3 次，窗口 6–15）；quality-v1 9/9 PASS；严格 300 步 FAIL；最小加速候选与 vendor fused 在 42/43/44 三 seed 全部 FAIL，唯一 PASS 是全 native 基线 |
+| 3. all-fixes 3 次独立运行稳定改善且正确性门槛通过 | **PASS（性能/quality-v1 点估计）**；严格数值 **FAIL** | 单卡原始入口 -12.9% 时间/+11.8% 吞吐（3 次，窗口 6–15）；quality-v1 9/9 PASS 仅对应旧 `all_fixed`；新 `all_bwd` quality 待测；严格 300 步 FAIL；最小加速候选与 vendor fused 在 42/43/44 三 seed 全部 FAIL，唯一 PASS 是全 native 基线 |
 | 4. 未优化项、回退、适用 shape/dtype、多卡限制 | **PASS（3 卡 final 5/5；带平台事件记录）** | §4.4 native 10/10、最终 combo 5/5、完整 train/val/test；诊断 FAST/GELU 有平台 transient；§9 cast/transpose/attention 未融合 |
 
 **A–E 范围**：
@@ -294,11 +294,16 @@ loss/param/grad 摘要逐项相同，噪声底为 0。
   0.026–0.085，layer15 0.7–1.76%。五个字段的第一个 >1e-4 层都是 layer1。
   layer1 backward（`layer1_backward_compare.json`）：grad_output rel_L2
   2.69%、grad_input 2.37%，max_abs 1.53e-4/1.18e-4。
-- **按调用配对（layer0/1）**（`step0-same-tree/gelu_calls_compare.json`）：
-  按 micro0/字段/层/调用序号配对 layer0、layer1 的 5 个字段（共 10 个 call），
-  保存 x/y/dy/dx；用同一 x/dy 在 P800 上重放 native/fixed：y rel_L2
-  3.8e-6–7.6e-6、dx 2.0e-6–5.9e-6，max_abs 1.5e-5/1.2e-7，equal_frac
-  0.91–0.98。layer0 输出已有差异，layer1 首次超过 1e-4。
+- **按调用配对（layer0/1）**（`results/step0-gelu-calls-gpu-2026-12-11/gelu_calls_compare.json`）：
+  按 micro0/字段/层/调用序号配对 layer0、layer1 的 5 个字段（共 10 个 call）。
+  **修正**：此前 `dx rel_L2 2.0e-6–5.9e-6` 是 CPU-native vs GPU-fixed 的混合
+  比较（native 在 CPU 上算），已撤回。现在同一组捕获的 x/dy 在同一张 P800 上
+  分别计算 native `F.gelu`/autograd 与 fixed FlagGems，并在计算前断言
+  device=cuda、dtype=bf16、x/dy 指纹不变；反向记录按字段+调用序号绑定。
+  结果：y rel_L2 **3.79e-6–7.62e-6**、equal **0.9737–0.9789**；dx rel_L2
+  **5.33e-6–2.26e-5**、max_abs **4.77e-7**、equal **0.7986–0.9474**。
+  10/10 call 的 `y_model_sha16` 与 GPU native replay 相同。layer0 输出已有
+  差异，layer1 首次超过 1e-4。
 - **真正的按层 native 回退**（`step0-same-tree/fallback_variants.json`）：
   FlagGems off + 仅指定层保留 native、其余层显式调用 fixed FlagGems GELU。
   - layer1 native：loss 1.253308（rel 0.3166%，更差），完整梯度向量差
@@ -352,6 +357,12 @@ loss/param/grad 摘要逐项相同，噪声底为 0。
     --fixed-state .../gelu_calls_fixed.pt --out .../gelu_calls_compare.json
   ```
 
+  `step0_gelu_calls.py` 的 native 分支只捕获 x/y/dy；fixed 分支复用同一组
+  x/dy，在同一张 P800 上同时计算 native `F.gelu`/autograd 和 fixed FlagGems，
+  计算前断言 device=cuda、dtype=bf16、x/dy 指纹不变；`step0_calls_compare.py`
+  会校验 layer/call/field 绑定、shape 和输入指纹。此前 CPU-native vs GPU-fixed
+  的 dx 比较已撤回。
+
   `step0_compare.py` 会报 key/shape/call-count 不一致；零参考范数且候选非零
   计入 `zero_ref_nonzero` 并保留绝对差。汇总区分
   `grad_norm_rel`（范数大小）、`grad_vector_rel_l2`（完整梯度向量）和
@@ -402,7 +413,8 @@ loss/param/grad 摘要逐项相同，噪声底为 0。
   `trajectory-step130.json` 引用同一 FAST cache 的 300 步 aggregate，不再要求
   不存在的 `gemm.json`/`all.json` 捕获。
 
-- quality-v1 点估计 PASS（9/9，见 §4.1）与严格轨迹 FAIL 并存；quality-v1 用于
+- 旧 `all_fixed` 的 quality-v1 9/9（见 §4.1）与严格轨迹 FAIL 并存；新
+  `all_bwd` 的 quality 尚未运行，需单独补测；quality-v1 用于
   端到端任务质量，严格轨迹保留为 kernel 级数值诊断。P800 同状态重放显示
   GELU 有 ~1e-5 小差；同树 step0 单变量对照证明只切 GELU 就能复现 step0
   分歧，GELU 是 step0 来源；step130 的 12.5× 是累计状态差。
@@ -490,10 +502,13 @@ AdamW unfused；`step0-same-tree/gelu_impl_isolation.json`）：
   fixed forward 174.6 ms / backward 231.9 ms。**forward 省 102.4 ms，backward
   省 251.4 ms**；仅用 fixed backward 可保留 GELU 总节省 353.8 ms 的 71%。
 
+> 上一节及下面“按层 native 回退”均为 **step0 单步**结果，不代表 300 步轨迹；
+> 300 步结论以本节表格为准。
+
 **300 步严格轨迹**（seed 42，当前树 `a6ee9d70…`，input fingerprint
 `3b1d68c2266f2e0e`，trajectory-v1 阈值；原生 baseline 本次同树重跑）：
 
-| 配置 | loss max rel | 首超 2% | final param l2_rel | max_abs | verdict |
+| 配置 | loss max rel | 首超 2% | final param l2_rel (max/391) | max_abs | verdict |
 |---|---:|---:|---:|---:|---|
 | `gelu_bwd_only`（native fwd + fixed bwd，unfused，FAST off） | 8.16% | step 162（2.26%） | 1.63% | 1.52e-3 | FAIL |
 | `strict_safe_fused`（同上 + fused AdamW，FAST off） | 8.37% | step 133（2.17%） | 1.73% | 1.54e-3 | FAIL |
@@ -503,6 +518,8 @@ AdamW unfused；`step0-same-tree/gelu_impl_isolation.json`）：
 | 参考 native（unfused，FAST off，本次同树） | 0（自身） | — | 0 | 0 | PASS（同 seed 逐位相同） |
 | 参考 `gelu`（fixed fwd+bwd，历史） | 9.19% | step130 | 1.42% | 1.55e-3 | FAIL |
 
+- `all_bwd` seed42 已在 step 130 越过 2%，按“任一 seed 越界即未通过”即可判定
+  该配置未通过三 seed 验收，未再跑 43/44。
 - `gelu_bwd_only` step0 loss/logits 与 native 完全相同，但 300 步内 loss 相对差
   仍在 **step 162 首次超过 2%**（2.26%），最终 max 8.16%、param l2_rel 1.63%、
   max_abs 1.52e-3，三项均 FAIL。forward 只决定 step0 的初始分歧；backward 的
@@ -518,7 +535,7 @@ AdamW unfused；`step0-same-tree/gelu_impl_isolation.json`）：
   digest **逐项相同**，噪声底仍为 0；`gemm_fast0`（native 算子、FAST off、
   unfused）也与 native 逐位相同。
 - 结论：唯一能通过严格 300 步的配置是 **全 native、unfused、FAST off** 的
-  基线本身；任何加速（fixed GELU fwd/bwd、fixed GELU bwd、FAST、fused AdamW）
+  基线本身；已测加速候选（fixed GELU fwd/bwd、fixed GELU bwd、FAST、fused AdamW 及其组合）
   都会因 bf16 末位差在 300 步内越过阈值。严格 FAIL 保留为 kernel 级诊断，
   但不能据此宣称 only FlagGems 数值不合格；quality-v1 9/9 与任务级结果仍是
   验收依据。
@@ -527,7 +544,7 @@ AdamW unfused；`step0-same-tree/gelu_impl_isolation.json`）：
 （native fwd + fixed bwd，unfused，FAST off）和 vendor fused-only 对照
 （全 native 算子 + fused AdamW，FAST off）各跑三个 seed：
 
-| 候选 | seed | loss max rel | 首超 2% | param l2_rel | max_abs | verdict |
+| 候选 | seed | loss max rel | 首超 2% | param l2_rel (max/391) | max_abs | verdict |
 |---|---:|---:|---:|---:|---:|---|
 | `gelu_bwd_only` | 42 | 8.16% | step 162 | 1.63% | 1.52e-3 | FAIL |
 | `gelu_bwd_only` | 43 | 3.42% | step 65 | 1.29% | 1.56e-3 | FAIL |
@@ -545,6 +562,19 @@ AdamW unfused；`step0-same-tree/gelu_impl_isolation.json`）：
   加速本身就不满足严格 300 步；再叠加 FAST/fused 只会增加扰动，不会恢复精度。
   `all_bwd`（seed42）也在 step 130 越过 2%，max 10.19%。唯一严格 PASS 仍是
   全 native、unfused、FAST off 基线。
+
+- 表中 `param l2_rel` 是 **391 个可训练张量中最大的逐张量相对 L2**；`max_abs`
+  是所有张量的最大绝对差。4.5 GB/份的 `final.pt` 不入库，由
+  `numerics_trajectory.py --save-final <path>` 生成；归档的
+  `final_compare_*.json` 记录逐张量最大值和 last-step `param_sha_16`，平台侧
+  可用同一 seed/脚本重建并用该 digest 校验；本轮逐 seed `final.pt` 路径见
+  `results/gelu-split-2026-12-10/final_state_paths.json`。
+
+**质量映射**：旧 `all_fixed`（fixed GELU fwd+bwd + FAST + fused，PR #17 配置）
+的 quality-v1 9/9 有明确配置映射；本轮新 `all_bwd`（native fwd + fixed bwd +
+fused + FAST，当前树 `a6ee9d70…`）更换了 GELU 前向和训练脚本版本，**质量状态
+为 PENDING，不能沿用旧 9/9**。若按任务质量验收，需用 `all_bwd` 补 42/43/44
+三 seed 的 quality-v1，并与本轮性能指向同一配置。
 
 **单卡三轮稳态**（原始 `train_retrieval.py` 入口，卡 3，600 samples/rank，
 eval/test 256，窗口 optimizer steps 6–15；同批 native 与候选）：
@@ -572,7 +602,7 @@ eval/test 256，窗口 optimizer steps 6–15；同批 native 与候选）：
 - 性能前沿：fixed fwd+bwd+FAST **-12.9%**（strict FAIL）→ fixed bwd+FAST
   **-11.9%**（strict FAIL）→ fixed bwd+FAST off **-10.5%**（strict FAIL）→
   fully native+fused+FAST off **-1.3%**（**strict 也 FAIL**，见上表）。
-  因此 **没有加速配置通过严格 300 步**；唯一 PASS 是全 native、unfused、FAST off
+  因此 **已测加速候选均未通过严格 300 步**；唯一 PASS 是全 native、unfused、FAST off
   的基线。最终 3 卡 6/3/2 的 5/5 结论不变；任务级验收仍以 quality-v1 和
   train/val/test 为准。
 
