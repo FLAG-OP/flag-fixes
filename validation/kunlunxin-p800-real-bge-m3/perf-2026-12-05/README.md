@@ -47,6 +47,10 @@
 | D GEMM | 小收益；严格数值 FAIL | FAST 1/1 device -68.4 ms；原始入口 gemm-only -0.7%；quality-v1 PASS |
 | E 组合/多卡 | 单卡 PASS；3 卡 **PASS（final 5/5）** | 单卡 all -12.9%；3 卡 native 10/10；最终 combo 5/5，103.1 s vs native 99.4 s（+3.7%） |
 
+**最新候选（§4.2.2）**：tokenization 预取在健康卡 4 上做 2 对 A/B，15 个 step
+的 loss/lr 完全相同，但整步 **+5.3–5.6% 慢**，已 **REJECTED**；下一步转向有
+trace 依据的 cast/transpose/copy 生产-消费者对或 worker-process tokenization。
+
 **剩余阻断/协调**：已测加速候选均未通过严格 300 步（连 vendor fused AdamW
 也 FAIL）；#9 严格验收条件仍按原约定执行，kernel 初始差异归 vendor/FlagGems，
 需要同一加速候选通过既定数值容差；逐位一致（bit-exact）只用于诊断，
@@ -616,6 +620,36 @@ eval/test 256，窗口 optimizer steps 6–15；同批 native 与候选）：
   train/val/test 为准。
 
 
+#### 4.2.2 数据准备候选：tokenization 预取（2026-12-11，REJECTED）
+
+从全 native GELU、unfused AdamW、FAST off 的严格安全基线出发，试了第一个非数值
+候选：一 batch 提前的 tokenization 线程 + 按文本 tuple 精确缓存。
+
+- 改动：`train_retrieval.py` 加 `FLAGSCALE_TOKEN_PREFETCH`（默认 0）；在
+  `nxt = next(stream)` 后启动后台线程 tokenize 下一 micro-batch 的 5 个字段，
+  主线程按同一 text tuple 命中缓存。缓存只复用 tokenizer 输出，不改变 batch
+  顺序、token、mask 或模型调用。补丁 `scripts/token_prefetch.patch`；源码哈希
+  `bdb5e91d…`（相对 `a6ee9d70…` 只加默认关闭的 prefetch 代码，native/off 的
+  步时与旧树一致）。
+- 成本探针（`scripts/probe_tokenization_cost.py`）：60 个 micro-batch 的
+  tokenization 共 1.652 s，**27.53 ms/micro-batch、110.14 ms/optimizer step
+  (accum4)**；首个 epoch 的 300 个 text tuple 全部唯一，缓存只在跨 epoch 命中，
+  本次测的是线程重叠。
+- A/B（健康卡 4，同初态/输入，2 对独立运行，窗口 steps 6–15）：
+
+| 运行 | off median (ms) | on median (ms) | Δ |
+|---|---:|---:|---:|
+| pair 1 | 2820.3 | 2977.3 | **+157.0 ms（+5.57%）** |
+| pair 2 | 2849.0 | 2999.0 | **+150.0 ms（+5.26%）** |
+
+- 15 个 step 的 `window_loss` 和 lr 在 off/on 两边**逐项相同**（例如 step15
+  都是 0.826209 / lr 1.6e-6），说明精度保持；但整步**稳定慢 5.3–5.6%**。
+  结论：该 step 是 CPU-bound，后台 tokenizer 与主线程争用，不能靠线程重叠
+  省下这 110 ms；`tokenization prefetch` **REJECTED**，不再进入 300 步。
+- 下一个候选应转向有 trace 依据的冗余 cast/transpose/copy 生产-消费者对，
+  或 worker-process tokenization；必须先有可重复的整步收益，再跑 seed42。
+
+
 ### 4.3 多卡边界与回退
 
 - 3 卡逐 rank wall 的 max spread 为 1.7 ms（native_reset）到 28.4 ms
@@ -972,6 +1006,10 @@ python3 scripts/perf_summarize.py --root results --out results/summary.json
   `results/trainer-entry-gelu-bwd-2026-12-10/summary.json`、`run_envs/`、
   `configs/`；`logs/trainer-entry-gelu-bwd-2026-12-10/`（5 配置 × 3 runs，
   native/gelu_bwd/all_bwd/strict_safe/strict_native）。
+- **数据准备候选（2026-12-11，REJECTED）**：
+  `results/token-prefetch-ab-2026-12-11/summary.json`、
+  `logs/token-prefetch-ab-2026-12-11/`；脚本 `probe_tokenization_cost.py`、
+  补丁 `token_prefetch.patch`。
 - **3 卡恢复（2026-12-08/09）**：`results/trainer-3card-recovered/summary.json`、
   `group_table.json`、`first_divergence.json`、`failure_localization.json`、
   `same_input_compare.json`、`same_input_compare_final.json`、

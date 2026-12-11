@@ -1,0 +1,44 @@
+{
+ "date": "2026-12-11",
+ "card": 4,
+ "tree": "/workspace/FlagScale modified with env-gated token prefetch; env off for baseline, on for candidate",
+ "method": "one-batch-ahead tokenization thread + exact text-tuple cache; train_retrieval.py FLAGSCALE_TOKEN_PREFETCH=1",
+ "tokenization_cost": {
+  "micro_batches": 60,
+  "total_s": 1.652,
+  "mean_ms_per_micro": 27.53,
+  "mean_ms_per_optimizer_step_accum4": 110.14,
+  "unique_text_tuples": 300,
+  "note": "all 300 text tuples in the first 60 micro-batches are unique; cache hits only across epochs, thread overlap is the tested mechanism"
+ },
+ "ab": {
+  "off": [
+   2820.3,
+   2849.0
+  ],
+  "on": [
+   2977.3,
+   2999.0
+  ],
+  "off_sps": [
+   14.554,
+   14.406
+  ],
+  "on_sps": [
+   13.714,
+   12.703
+  ],
+  "delta_ms": [
+   157.0,
+   150.0
+  ],
+  "time_pct": [
+   5.57,
+   5.26
+  ],
+  "losses_identical": true,
+  "lr_identical": true
+ },
+ "verdict": "REJECTED: tokenization prefetch preserves the exact 15-step loss/lr sequence but is 5.3-5.6% slower; the step is CPU-bound and the background tokenizer contends rather than overlaps.",
+ "next": "Try a redundant cast/transpose/copy producer-consumer pair or worker-process tokenization; a candidate must show a repeatable full-step gain before seed42 300-step."
+}
