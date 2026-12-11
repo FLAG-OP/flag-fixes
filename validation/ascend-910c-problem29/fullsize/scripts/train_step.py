@@ -46,7 +46,7 @@ import torch
 import torch.nn.functional as F
 
 ap = argparse.ArgumentParser()
-ap.add_argument("--config", required=True, choices=["native", "gems_full", "gems_selective"])
+ap.add_argument("--config", required=True, choices=["native", "gems_full", "gems_selective", "gems_bwd_only", "gems_bwd_ext"])
 ap.add_argument("--adamw-fused", action="store_true")
 ap.add_argument("--regroup", default="base", choices=["base", "trim", "online"])
 ap.add_argument("--dispatch-count", action="store_true")
@@ -66,6 +66,15 @@ if args.config != "native":
     import flag_gems
     if args.config == "gems_selective":
         flag_gems.only_enable(include=["gelu", "gelu_backward", "gelu_and_mul"])
+    elif args.config == "gems_bwd_only":
+        # native GELU forward + FlagGems backward (round-14: isolate GELU forward impact)
+        flag_gems.only_enable(include=["gelu_backward"])
+    elif args.config == "gems_bwd_ext":
+        # extended backward: gelu_backward + layer_norm_backward + mm_backward + more
+        flag_gems.only_enable(include=[
+            "gelu_backward", "native_layer_norm_backward", "mm", "addmm",
+            "bmm", "sum.dim_IntList", "mean.dim", "adaptive_avg_pool2d_backward",
+        ])
     else:
         flag_gems.enable()
 

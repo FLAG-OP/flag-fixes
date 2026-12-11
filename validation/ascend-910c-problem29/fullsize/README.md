@@ -40,6 +40,34 @@ FlagGems selective + online 省 150.6 ms（BASE）/ 180.6 ms（CAND）vs FlagGem
 
 **GELU 宿主耗时（第九轮修正口径）**：native host_enqueue 0.024 ms/iter vs FlagGems 0.159 ms/iter（6.6×）；设备时长差异 4.4× 是主贡献；host enqueue 差异也是次要贡献。"GELU triton 设备执行值得优先优化"结论保留。
 
+## 第十四轮突破：gems_bwd_only 配置
+
+`flag_gems.only_enable(include=["gelu_backward"])`（native GELU 前向 + FlagGems 反向）+ online regroup + fused AdamW：
+
+| 指标 | 数值 | 阈值 | 判定 |
+|---|---:|---:|---|
+| embedding max_abs | **0.0**（逐位一致） | — | ✓ |
+| logits max_abs | **0.0192** | ≤0.02 | ✓ |
+| 整步 p50 | **1247.8 ms** | — | **比 native 1326.6 快 78.8 ms（−5.9%）** |
+| 双卡 DDP | reduce 后梯度跨 rank sha 一致 ✓ / 更新后参数跨 rank sha 一致 ✓ | — | ✓ |
+
+**根因**：gelu triton 前向（非反向）的设备执行差异（4.4×）是之前所有 FlagGems 配置慢于 native 的根本原因。仅使用 gelu_backward 反向即可同时获得精度达标和整步加速。
+
+**建议配置**：`flag_gems.only_enable(include=["gelu_backward"])` + 在线负例按组裁剪 + fused AdamW。
+
+### msprof 泳道分解（gems_bwd_only vs native，profiler 抬高值仅作相对比较）
+
+| 类别 | native µs | gems_bwd_only µs | 差异来源 |
+|---|---:|---:|---|
+| gelu | 51,465 | 103,472 | gelu_backward triton 较慢（2×），但 online trim 减少序列长度 |
+| gemm | 400,111 | **308,572** | **online trim 减少 GEMM 计算量（−23%）** |
+| attention | 229,866 | **195,929** | trim 减少 attention 序列长度（−15%） |
+| norm | 100,680 | **84,372** | trim 减少 norm 计算量（−16%） |
+| optimizer | 10,036 | 9,118 | fused AdamW 单 kernel |
+| reduction | 69,298 | 57,555 | trim 减少归约量 |
+
+**整步加速来源分解**：trim 减少 GEMM/attention/norm 设备计算量（−15~23%） > gelu_backward triton 开销（+2×，但 gelu 占比小） + fused AdamW 单 kernel。整体效果：**−5.9% vs native**。
+
 ## F-4 / F-5 缩小与全尺寸可达性
 
 - **F-4**：全尺寸图 dispatch census `chunk_calls=0`（`results/fs_native_census.json`）——roberta attention 用独立 q/k/v 投影；F-4 只阻断小模型/FlagScale 式图。exclude-based 候选（`enable(unused=["chunk","unsafe_chunk","tensor_split","split_with_sizes_copy"])`）：原始失败小模型单卡（原 rc=1 → 0）与双卡（两 rank 参数 sha 一致）均恢复；梯度对照 5 用例（可整除/不可整除/部分参与/dim1/非方阵，逐 chunk 不同上游梯度）与原生逐位一致。**narrow-based monkeypatch 候选失败**（narrow 同样被注册且无导数，日志归档）。
