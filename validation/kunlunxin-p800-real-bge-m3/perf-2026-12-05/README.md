@@ -34,7 +34,7 @@
 |---|---|---|
 | 1. 原始 BGE-M3 入口、配置、版本、命令可复现 | **PASS** | §8 原始入口表、源码哈希、输入指纹、`scripts/run_trainer_entry.sh` |
 | 2. GELU/cast/GEMM 优化前后同批耗时与占差距比例 | **PASS（归因）** | §9 分类表：GELU -353.8 ms、GEMM -68.4 ms、cast +10.8 ms；GELU 占 device 降幅 81.2% |
-| 3. all-fixes 3 次独立运行稳定改善且正确性门槛通过 | **单卡性能通过，严格精度未通过** | 单卡原始入口 -12.9% 时间/+11.8% 吞吐（3 次，窗口 6–15）；quality-v1 9/9 仅对应旧 `all_fixed`，新 `all_bwd` quality 待测；严格 300 步 FAIL；已测加速候选与 vendor fused 在 42/43/44 三 seed 全部 FAIL，唯一 PASS 是全 native 基线 |
+| 3. all-fixes 3 次独立运行稳定改善且正确性门槛通过 | **单卡性能通过，严格精度未通过** | 旧 `all_fixed` 单卡原始入口 -12.9% 时间/+11.8% 吞吐（3 次，窗口 6–15），quality-v1 9/9；新 `all_bwd` quality 待测。严格 300 步：`gelu_bwd_only` 与 vendor fused-only 分别在 **seed 42/43/44 全部越界**；`all_bwd` **只跑了 seed 42**，step 130 首次越界（max loss 10.19%、worst tensor rel L2 1.62%、max_abs 1.407e-3），因此该配置未通过三 seed 验收；唯一 PASS 是全 native 基线 |
 | 4. 未优化项、回退、适用 shape/dtype、多卡限制 | **PASS（3 卡 final 5/5；带平台事件记录）** | §4.4 native 10/10、最终 combo 5/5、完整 train/val/test；诊断 FAST/GELU 有平台 transient；§9 cast/transpose/attention 未融合 |
 
 **A–E 范围**：
@@ -49,7 +49,8 @@
 
 **剩余阻断/协调**：已测加速候选均未通过严格 300 步（连 vendor fused AdamW
 也 FAIL）；#9 严格验收条件仍按原约定执行，kernel 初始差异归 vendor/FlagGems，
-需要 bit-exact 实现或 owner 另行确认口径。3 卡 final 已由
+需要同一加速候选通过既定数值容差；逐位一致（bit-exact）只用于诊断，
+不作为验收门槛。3 卡 final 已由
 event + single-stream + phase sync 稳定 5/5，诊断 FAST-only/GELU-only 的间歇
 `CUDA error: no error` / `SIGSEGV` / `KL_XID_KERNEL_EXCEPTION` 仅作平台监控项；
 卡 0/1/7 仍故障，4/5 当时有共享负载，卡 2 空闲但首输入 6.066 s。
