@@ -1,0 +1,46 @@
+1796729561.170249055 XCCL /root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch_xmlir/libbkcl.so loaded
+1796729561.659371592 [35mSYMBOL_REWRITE [0m[32mtorch success[0m
+1796729562.052596819 [rank-map] RANK=None LOCAL_RANK=None CUDA_VISIBLE_DEVICES=3,6 current=0 name=GPU
+1796729562.057790197 [faulthandler] /workspace/evidence/results-clean/trainer-2card-36-trace-2026-12-08/native_36_trace/r1/faulthandler.log
+1796729562.062242186 /root/miniconda/envs/python310_torch29_cuda/lib/python3.10/runpy.py:126: RuntimeWarning: 'torch.distributed.run' found in sys.modules after import of package 'torch.distributed', but prior to execution of 'torch.distributed.run'; this may result in unpredictable behaviour
+1796729562.066141389   warn(RuntimeWarning(msg))
+1796729563.203840828 XCCL /root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch_xmlir/libbkcl.so loaded
+1796729563.207648360 XCCL /root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch_xmlir/libbkcl.so loaded
+1796729563.683181900 [35mSYMBOL_REWRITE [0m[32mtorch success[0m
+1796729563.691286917 [35mSYMBOL_REWRITE [0m[32mtorch success[0m
+1796729564.075231751 [rank-map] RANK=0 LOCAL_RANK=0 CUDA_VISIBLE_DEVICES=3,6 current=0 name=GPU
+1796729564.079019624 [faulthandler] /workspace/evidence/results-clean/trainer-2card-36-trace-2026-12-08/native_36_trace/r1/faulthandler.log
+1796729564.083322908 [collective-trace] coalesced all-gather shim installed on ProcessGroupXCCL, ProcessGroupGloo: per-tensor _allgather_base fallback
+1796729564.085540394 [collective-trace] funcol.all_gather_tensor overridden (per-tensor fallback for this backend)
+1796729564.088957294 [rank-map] RANK=1 LOCAL_RANK=1 CUDA_VISIBLE_DEVICES=3,6 current=0 name=GPU
+1796729564.092051485 [faulthandler] /workspace/evidence/results-clean/trainer-2card-36-trace-2026-12-08/native_36_trace/r1/faulthandler.log
+1796729564.095824600 [collective-trace] coalesced all-gather shim installed on ProcessGroupXCCL, ProcessGroupGloo: per-tensor _allgather_base fallback
+1796729564.099478667 [collective-trace] funcol.all_gather_tensor overridden (per-tensor fallback for this backend)
+1796729567.590040315 [pg-timeout] init_process_group kwargs={'backend': 'nccl', 'init_method': 'env://'} TORCH_XCCL_HEARTBEAT_TIMEOUT_SEC=1800 TORCH_XCCL_WAIT_TIMEOUT_DUMP_MILSEC=None
+1796729567.593084591 reproducibility: seed=42 per_rank=42 deterministic=False world_size=2 platform=cuda
+1796729567.612307922 [pg-timeout] init_process_group kwargs={'backend': 'nccl', 'init_method': 'env://'} TORCH_XCCL_HEARTBEAT_TIMEOUT_SEC=1800 TORCH_XCCL_WAIT_TIMEOUT_DUMP_MILSEC=None
+1796729569.342267777 `torch_dtype` is deprecated! Use `dtype` instead!
+1796729569.369082275 `torch_dtype` is deprecated! Use `dtype` instead!
+1796729571.520958304 coalesced all-gather shim: nothing to patch (ProcessGroupXCCL, ProcessGroupGloo); the backend already provides it
+1796729571.765377006 FSDP2 sharded 24 transformer blocks, 0 oversized leaf module(s) and the root over 2 rank(s); compute dtype torch.bfloat16, reduce dtype torch.bfloat16, max param group 1024 MiB
+1796729571.791476613 moved FSDP2 shards to cuda:0 in master dtype bf16
+1796729571.795263737 parallelism=fsdp2 master_dtype=bf16 compute_dtype=bf16
+1796729571.798704974 lr schedule: cosine 2e-05 -> 2e-06 (total_steps=estimated after epoch 1), warmup 200 steps
+1796729571.802442733 WANDB_API_KEY is not set; continuing without W&B logging
+1796729571.812056063 [19:32:51][VM-20-4-ubuntu][2997789:2997789][INFO][XCCL][globals.cpp:346] xccl version: 101c420 [rdma] [[fix] all2allv nranks=1 precision issue] build data: Apr 14 2026 04:43:53
+1796729571.990520551 [19:32:51][VM-20-4-ubuntu][2997790:2997790][INFO][XCCL][globals.cpp:346] xccl version: 101c420 [rdma] [[fix] all2allv nranks=1 precision issue] build data: Apr 14 2026 04:43:53
+1796729572.077164875 /**************************************************************************************/
+1796729572.081158669 WARNING! Fallback to PCIE, because no XPULINK ring found.
+1796729572.084982940 XCCL performance may be degraded.
+1796729572.087019873 
+1796729572.089616092 For further details, contact KLX XCCL team for help
+1796729572.092518811 /**************************************************************************************/
+1796729577.986457805 epoch=1 optimizer_step=1 running_loss=0.981024 window_loss=0.981024 lr=2.000e-07
+1796729582.659732321 epoch=1 optimizer_step=2 running_loss=1.009543 window_loss=1.038062 lr=3.000e-07
+1796729582.667666644 lr schedule anchored at epoch 1: 2 steps so far -> total 2 for 1 epochs
+1796729583.046551457 epoch=1/1 train_loss=0.992679 validation_loss=2.274902 device=cuda:0
+1796729583.051014246 /root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch/distributed/distributed_c10d.py:4876: UserWarning: barrier(): using the device under current context. You can specify `device_id` in `init_process_group` to mute this warning.
+1796729583.054845295   warnings.warn(  # warn only once
+1796729584.469665595 saved epoch 1 checkpoint to /workspace/evidence/results-clean/trainer-2card-36-trace-2026-12-08/native_36_trace/r1/checkpoint-epoch-1
+1796729584.872612502 test_loss=1.012852 epochs=1 elapsed=13.1s
+1796729586.047211094 saved checkpoint to /workspace/evidence/results-clean/trainer-2card-36-trace-2026-12-08/native_36_trace/r1

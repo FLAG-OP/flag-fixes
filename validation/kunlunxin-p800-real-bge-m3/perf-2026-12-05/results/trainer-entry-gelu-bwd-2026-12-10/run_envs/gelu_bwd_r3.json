@@ -1,0 +1,44 @@
+{
+ "config": "/workspace/evidence/results-clean/trainer-entry-gelu-bwd-2026-12-10/gelu_bwd/r3/config.yaml",
+ "config_sha256": "d40a30451d18e1c863e3c260fbef72ba33d5374d32f36729ccfa40a27b78a691",
+ "flagscale_tree": "/workspace/FlagScale",
+ "flaggems_tree": "/workspace/FlagGems-fixed/src",
+ "source_sha256": {
+  "flagscale/train/train_retrieval.py": "a6ee9d70d1b9ef0870062f50f53f5a4d46c83702364743b98b17713e163efd35",
+  "flagscale/train/utils/flaggems.py": "725d26f9af01ccd70316ed3fa00289f541719b43e932e6fdb5ece23f4ef47e13",
+  "flagscale/train/losses/retrieval.py": "cd84e26f077dd6f5b292423f7a15a459240ad692bcb923da694b375ffe7bc3e1",
+  "flagscale/train/datasets/retrieval.py": "f129d8e47e5d94a4480fc8b0b041f9a194700990d25a04b33706f5e6e4845c22",
+  "flagscale/models/retrieval/bge_m3.py": "fe220b489287a30f6b301ed780dfcd1634acfafe9c9423b133a03cf2089a59f4",
+  "flagscale/models/retrieval/transformer_encoder.py": "88a7b1bcb1b068595635f083a0eb110f8ee3376f48242a5d2da24246a201e36b"
+ },
+ "fixed_gelu_sha256": "e9c72e110834d1f040b82541e6f50b3793eb809a5db3af06e3d11b0e3f286048",
+ "command": "python3 -m torch.distributed.run --standalone --nproc_per_node=1 -m flagscale.train.train_retrieval --config-file /workspace/evidence/results-clean/trainer-entry-gelu-bwd-2026-12-10/gelu_bwd/r3/config.yaml",
+ "card": "3",
+ "env": {
+  "PYTHONPATH": "/tmp/opencode/pydeps:/workspace/FlagScale:/workspace/FlagGems-fixed/src",
+  "GEMS_VENDOR": "kunlunxin",
+  "FLAGSCALE_ADAMW_FUSED": "0",
+  "XMLIR_MATMUL_FAST_MODE": null,
+  "XMLIR_MATMUL_FAST_TUNE": null,
+  "XMLIR_ENABLE_LINEAR_FC_FUSION": null,
+  "USE_FLAGGEMS_CFG": "true",
+  "FLAGGEMS_INCLUDE": "gelu_backward",
+  "MAX_SAMPLES": "600",
+  "EVAL_MAX_SAMPLES": "256",
+  "TRITON_CACHE_DIR": "/workspace/evidence/results-clean/trainer-entry-gelu-bwd-2026-12-10/gelu_bwd/cache/triton",
+  "FLAGGEMS_CACHE_DIR": "/workspace/evidence/results-clean/trainer-entry-gelu-bwd-2026-12-10/gelu_bwd/cache/flaggems",
+  "TORCH_EXTENSIONS_DIR": "/workspace/evidence/results-clean/trainer-entry-gelu-bwd-2026-12-10/gelu_bwd/cache/ext"
+ },
+ "extra": {
+  "name": "gelu_bwd",
+  "rep": 3,
+  "nproc": 1,
+  "parallel": "ddp",
+  "max_samples": 600,
+  "eval_max_samples": 256
+ },
+ "flaggems_actual": {
+  "module": "/workspace/FlagGems-fixed/src/flag_gems/__init__.py",
+  "gelu_sha256": "e9c72e110834d1f040b82541e6f50b3793eb809a5db3af06e3d11b0e3f286048"
+ }
+}

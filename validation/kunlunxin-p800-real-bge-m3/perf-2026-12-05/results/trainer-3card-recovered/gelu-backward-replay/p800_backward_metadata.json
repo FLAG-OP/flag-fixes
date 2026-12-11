@@ -1,0 +1,455 @@
+{
+ "note": "Backward replay metadata. expected_aten_calls are the expected dispatch path, not vendor kernel symbols; CUPTI unavailable. registration_log points to the actual FlagGems/vendor log for each run.",
+ "replays": {
+  "step0_large": {
+   "native": {
+    "device": "cuda:0",
+    "cuda_visible_devices": "3",
+    "dtype": "torch.bfloat16",
+    "source_hashes": {
+     "flagscale": {
+      "flagscale/train/train_retrieval.py": "ebce397a15da187c3aa776538c2882027e44137139cc76239c3ef8b5e41d171f",
+      "flagscale/train/utils/flaggems.py": "cff9890b022a8ec548619a5302f0e38a9ddd4a949665bffa82dd4702b20a1cd2",
+      "flagscale/train/losses/retrieval.py": "cd84e26f077dd6f5b292423f7a15a459240ad692bcb923da694b375ffe7bc3e1",
+      "flagscale/train/datasets/retrieval.py": "f129d8e47e5d94a4480fc8b0b041f9a194700990d25a04b33706f5e6e4845c22",
+      "flagscale/models/retrieval/bge_m3.py": "fe220b489287a30f6b301ed780dfcd1634acfafe9c9423b133a03cf2089a59f4",
+      "flagscale/models/retrieval/transformer_encoder.py": "88a7b1bcb1b068595635f083a0eb110f8ee3376f48242a5d2da24246a201e36b"
+     }
+    },
+    "flaggems_actual": {
+     "module": "/root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/flag_gems/__init__.py",
+     "gelu_sha256": "6c53c738d15695ab974489f98ac703dbb9e0908e3364969055185f6c5c8b762c"
+    },
+    "registration_log": "logs/trainer-3card-recovered/gpu3_dx_native_native_gelu_step0.log",
+    "layers": {
+     "6": {
+      "shape": [
+       10,
+       492,
+       4096
+      ],
+      "device": "cuda:0",
+      "dtype": "torch.bfloat16",
+      "x_sha16": "7fb2d44bc315d9ba",
+      "dy_sha16": "b7bd1f634cbc3241",
+      "y_sha16": "0f92136669a974f1",
+      "dx_sha16": "08666c5f9c7feca2",
+      "expected_aten_calls": [
+       "aten::gelu",
+       "aten::gelu_backward"
+      ]
+     },
+     "10": {
+      "shape": [
+       10,
+       492,
+       4096
+      ],
+      "device": "cuda:0",
+      "dtype": "torch.bfloat16",
+      "x_sha16": "93fdc02130f1cbc3",
+      "dy_sha16": "7198692f0297b71a",
+      "y_sha16": "54a01f97398e4687",
+      "dx_sha16": "3527e5ef028ff1e4",
+      "expected_aten_calls": [
+       "aten::gelu",
+       "aten::gelu_backward"
+      ]
+     },
+     "11": {
+      "shape": [
+       10,
+       492,
+       4096
+      ],
+      "device": "cuda:0",
+      "dtype": "torch.bfloat16",
+      "x_sha16": "5be2beb1934f6679",
+      "dy_sha16": "84b871f59f9eec5f",
+      "y_sha16": "0e6f8372355d7dd1",
+      "dx_sha16": "3a872c6da876ac5d",
+      "expected_aten_calls": [
+       "aten::gelu",
+       "aten::gelu_backward"
+      ]
+     }
+    },
+    "registration_line": ""
+   },
+   "fixed": {
+    "device": "cuda:0",
+    "cuda_visible_devices": "3",
+    "dtype": "torch.bfloat16",
+    "source_hashes": {
+     "flagscale": {
+      "flagscale/train/train_retrieval.py": "a6ee9d70d1b9ef0870062f50f53f5a4d46c83702364743b98b17713e163efd35",
+      "flagscale/train/utils/flaggems.py": "725d26f9af01ccd70316ed3fa00289f541719b43e932e6fdb5ece23f4ef47e13",
+      "flagscale/train/losses/retrieval.py": "cd84e26f077dd6f5b292423f7a15a459240ad692bcb923da694b375ffe7bc3e1",
+      "flagscale/train/datasets/retrieval.py": "f129d8e47e5d94a4480fc8b0b041f9a194700990d25a04b33706f5e6e4845c22",
+      "flagscale/models/retrieval/bge_m3.py": "fe220b489287a30f6b301ed780dfcd1634acfafe9c9423b133a03cf2089a59f4",
+      "flagscale/models/retrieval/transformer_encoder.py": "88a7b1bcb1b068595635f083a0eb110f8ee3376f48242a5d2da24246a201e36b"
+     }
+    },
+    "flaggems_actual": {
+     "module": "/workspace/FlagGems-fixed/src/flag_gems/__init__.py",
+     "gelu_sha256": "e9c72e110834d1f040b82541e6f50b3793eb809a5db3af06e3d11b0e3f286048"
+    },
+    "registration_log": "logs/trainer-3card-recovered/gpu3_dx_fixed_native_gelu_step0.log",
+    "layers": {
+     "6": {
+      "shape": [
+       10,
+       492,
+       4096
+      ],
+      "device": "cuda:0",
+      "dtype": "torch.bfloat16",
+      "x_sha16": "7fb2d44bc315d9ba",
+      "dy_sha16": "b7bd1f634cbc3241",
+      "y_sha16": "661f36972d21b561",
+      "dx_sha16": "70073b08e562ae26",
+      "expected_aten_calls": [
+       "aten::gelu",
+       "aten::gelu_backward"
+      ]
+     },
+     "10": {
+      "shape": [
+       10,
+       492,
+       4096
+      ],
+      "device": "cuda:0",
+      "dtype": "torch.bfloat16",
+      "x_sha16": "93fdc02130f1cbc3",
+      "dy_sha16": "7198692f0297b71a",
+      "y_sha16": "bbacc95a3df9b3ce",
+      "dx_sha16": "705a4f964b3c9f41",
+      "expected_aten_calls": [
+       "aten::gelu",
+       "aten::gelu_backward"
+      ]
+     },
+     "11": {
+      "shape": [
+       10,
+       492,
+       4096
+      ],
+      "device": "cuda:0",
+      "dtype": "torch.bfloat16",
+      "x_sha16": "5be2beb1934f6679",
+      "dy_sha16": "84b871f59f9eec5f",
+      "y_sha16": "3b4a0a638404954d",
+      "dx_sha16": "a73dbf65a086b8a3",
+      "expected_aten_calls": [
+       "aten::gelu",
+       "aten::gelu_backward"
+      ]
+     }
+    },
+    "registration_line": "new kernel: registered at /workspace/FlagGems-fixed/src/flag_gems/__init__.py:20 (Triggered internally at /pytorch/aten/src/ATen/core/dispatch/OperatorEntry.cpp:218.)"
+   }
+  },
+  "step0_small": {
+   "native": {
+    "device": "cuda:0",
+    "cuda_visible_devices": "3",
+    "dtype": "torch.bfloat16",
+    "source_hashes": {
+     "flagscale": {
+      "flagscale/train/train_retrieval.py": "ebce397a15da187c3aa776538c2882027e44137139cc76239c3ef8b5e41d171f",
+      "flagscale/train/utils/flaggems.py": "cff9890b022a8ec548619a5302f0e38a9ddd4a949665bffa82dd4702b20a1cd2",
+      "flagscale/train/losses/retrieval.py": "cd84e26f077dd6f5b292423f7a15a459240ad692bcb923da694b375ffe7bc3e1",
+      "flagscale/train/datasets/retrieval.py": "f129d8e47e5d94a4480fc8b0b041f9a194700990d25a04b33706f5e6e4845c22",
+      "flagscale/models/retrieval/bge_m3.py": "fe220b489287a30f6b301ed780dfcd1634acfafe9c9423b133a03cf2089a59f4",
+      "flagscale/models/retrieval/transformer_encoder.py": "88a7b1bcb1b068595635f083a0eb110f8ee3376f48242a5d2da24246a201e36b"
+     }
+    },
+    "flaggems_actual": {
+     "module": "/root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/flag_gems/__init__.py",
+     "gelu_sha256": "6c53c738d15695ab974489f98ac703dbb9e0908e3364969055185f6c5c8b762c"
+    },
+    "registration_log": "logs/trainer-3card-recovered/gpu3_dx_native_native_gelu_step0_small.log",
+    "layers": {
+     "6": {
+      "shape": [
+       10,
+       12,
+       4096
+      ],
+      "device": "cuda:0",
+      "dtype": "torch.bfloat16",
+      "x_sha16": "f07642aba1709cc4",
+      "dy_sha16": "790ad05a157d31ae",
+      "y_sha16": "4774b2d8fe82f688",
+      "dx_sha16": "3e02df2fe1e0a829",
+      "expected_aten_calls": [
+       "aten::gelu",
+       "aten::gelu_backward"
+      ]
+     },
+     "10": {
+      "shape": [
+       10,
+       12,
+       4096
+      ],
+      "device": "cuda:0",
+      "dtype": "torch.bfloat16",
+      "x_sha16": "434cbcb72f3377f7",
+      "dy_sha16": "ab4cd10fea126024",
+      "y_sha16": "311532e1f5b730d8",
+      "dx_sha16": "50a35d5fd79b4c8f",
+      "expected_aten_calls": [
+       "aten::gelu",
+       "aten::gelu_backward"
+      ]
+     },
+     "11": {
+      "shape": [
+       10,
+       12,
+       4096
+      ],
+      "device": "cuda:0",
+      "dtype": "torch.bfloat16",
+      "x_sha16": "f91e98e4a4282ab9",
+      "dy_sha16": "b60d75d4cab49722",
+      "y_sha16": "15f7b5bb6624c23e",
+      "dx_sha16": "034265a1bf6d8466",
+      "expected_aten_calls": [
+       "aten::gelu",
+       "aten::gelu_backward"
+      ]
+     }
+    },
+    "registration_line": ""
+   },
+   "fixed": {
+    "device": "cuda:0",
+    "cuda_visible_devices": "3",
+    "dtype": "torch.bfloat16",
+    "source_hashes": {
+     "flagscale": {
+      "flagscale/train/train_retrieval.py": "a6ee9d70d1b9ef0870062f50f53f5a4d46c83702364743b98b17713e163efd35",
+      "flagscale/train/utils/flaggems.py": "725d26f9af01ccd70316ed3fa00289f541719b43e932e6fdb5ece23f4ef47e13",
+      "flagscale/train/losses/retrieval.py": "cd84e26f077dd6f5b292423f7a15a459240ad692bcb923da694b375ffe7bc3e1",
+      "flagscale/train/datasets/retrieval.py": "f129d8e47e5d94a4480fc8b0b041f9a194700990d25a04b33706f5e6e4845c22",
+      "flagscale/models/retrieval/bge_m3.py": "fe220b489287a30f6b301ed780dfcd1634acfafe9c9423b133a03cf2089a59f4",
+      "flagscale/models/retrieval/transformer_encoder.py": "88a7b1bcb1b068595635f083a0eb110f8ee3376f48242a5d2da24246a201e36b"
+     }
+    },
+    "flaggems_actual": {
+     "module": "/workspace/FlagGems-fixed/src/flag_gems/__init__.py",
+     "gelu_sha256": "e9c72e110834d1f040b82541e6f50b3793eb809a5db3af06e3d11b0e3f286048"
+    },
+    "registration_log": "logs/trainer-3card-recovered/gpu3_dx_fixed_native_gelu_step0_small.log",
+    "layers": {
+     "6": {
+      "shape": [
+       10,
+       12,
+       4096
+      ],
+      "device": "cuda:0",
+      "dtype": "torch.bfloat16",
+      "x_sha16": "f07642aba1709cc4",
+      "dy_sha16": "790ad05a157d31ae",
+      "y_sha16": "381c90cd07c80df2",
+      "dx_sha16": "1a3380bfa9271231",
+      "expected_aten_calls": [
+       "aten::gelu",
+       "aten::gelu_backward"
+      ]
+     },
+     "10": {
+      "shape": [
+       10,
+       12,
+       4096
+      ],
+      "device": "cuda:0",
+      "dtype": "torch.bfloat16",
+      "x_sha16": "434cbcb72f3377f7",
+      "dy_sha16": "ab4cd10fea126024",
+      "y_sha16": "025c682a9c88cce7",
+      "dx_sha16": "0c307de1a0b1670c",
+      "expected_aten_calls": [
+       "aten::gelu",
+       "aten::gelu_backward"
+      ]
+     },
+     "11": {
+      "shape": [
+       10,
+       12,
+       4096
+      ],
+      "device": "cuda:0",
+      "dtype": "torch.bfloat16",
+      "x_sha16": "f91e98e4a4282ab9",
+      "dy_sha16": "b60d75d4cab49722",
+      "y_sha16": "27e9957f121622b3",
+      "dx_sha16": "a5d9661fdb97ceaf",
+      "expected_aten_calls": [
+       "aten::gelu",
+       "aten::gelu_backward"
+      ]
+     }
+    },
+    "registration_line": "new kernel: registered at /workspace/FlagGems-fixed/src/flag_gems/__init__.py:20 (Triggered internally at /pytorch/aten/src/ATen/core/dispatch/OperatorEntry.cpp:218.)"
+   }
+  },
+  "step130_large": {
+   "native": {
+    "device": "cuda:0",
+    "cuda_visible_devices": "3",
+    "dtype": "torch.bfloat16",
+    "source_hashes": {
+     "flagscale": {
+      "flagscale/train/train_retrieval.py": "ebce397a15da187c3aa776538c2882027e44137139cc76239c3ef8b5e41d171f",
+      "flagscale/train/utils/flaggems.py": "cff9890b022a8ec548619a5302f0e38a9ddd4a949665bffa82dd4702b20a1cd2",
+      "flagscale/train/losses/retrieval.py": "cd84e26f077dd6f5b292423f7a15a459240ad692bcb923da694b375ffe7bc3e1",
+      "flagscale/train/datasets/retrieval.py": "f129d8e47e5d94a4480fc8b0b041f9a194700990d25a04b33706f5e6e4845c22",
+      "flagscale/models/retrieval/bge_m3.py": "fe220b489287a30f6b301ed780dfcd1634acfafe9c9423b133a03cf2089a59f4",
+      "flagscale/models/retrieval/transformer_encoder.py": "88a7b1bcb1b068595635f083a0eb110f8ee3376f48242a5d2da24246a201e36b"
+     }
+    },
+    "flaggems_actual": {
+     "module": "/root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/flag_gems/__init__.py",
+     "gelu_sha256": "6c53c738d15695ab974489f98ac703dbb9e0908e3364969055185f6c5c8b762c"
+    },
+    "registration_log": "logs/trainer-3card-recovered/gpu3_dx_native_native_gelu_replay.log",
+    "layers": {
+     "6": {
+      "shape": [
+       10,
+       512,
+       4096
+      ],
+      "device": "cuda:0",
+      "dtype": "torch.bfloat16",
+      "x_sha16": "f29c6a4e65a948e5",
+      "dy_sha16": "acb05594a2e9ec37",
+      "y_sha16": "1eaa9c0d1cb9b0d7",
+      "dx_sha16": "42bff5cccee08659",
+      "expected_aten_calls": [
+       "aten::gelu",
+       "aten::gelu_backward"
+      ]
+     },
+     "10": {
+      "shape": [
+       10,
+       512,
+       4096
+      ],
+      "device": "cuda:0",
+      "dtype": "torch.bfloat16",
+      "x_sha16": "0a6c384ecbd9186d",
+      "dy_sha16": "16f17fa23ae7c9fe",
+      "y_sha16": "7d88e177e0379900",
+      "dx_sha16": "ad78db62c69eb313",
+      "expected_aten_calls": [
+       "aten::gelu",
+       "aten::gelu_backward"
+      ]
+     },
+     "11": {
+      "shape": [
+       10,
+       512,
+       4096
+      ],
+      "device": "cuda:0",
+      "dtype": "torch.bfloat16",
+      "x_sha16": "0eebe233e670a0fa",
+      "dy_sha16": "c9ae28908476dc7b",
+      "y_sha16": "a323875104f2ea49",
+      "dx_sha16": "1b21cfa5a22c3f98",
+      "expected_aten_calls": [
+       "aten::gelu",
+       "aten::gelu_backward"
+      ]
+     }
+    },
+    "registration_line": ""
+   },
+   "fixed": {
+    "device": "cuda:0",
+    "cuda_visible_devices": "3",
+    "dtype": "torch.bfloat16",
+    "source_hashes": {
+     "flagscale": {
+      "flagscale/train/train_retrieval.py": "a6ee9d70d1b9ef0870062f50f53f5a4d46c83702364743b98b17713e163efd35",
+      "flagscale/train/utils/flaggems.py": "725d26f9af01ccd70316ed3fa00289f541719b43e932e6fdb5ece23f4ef47e13",
+      "flagscale/train/losses/retrieval.py": "cd84e26f077dd6f5b292423f7a15a459240ad692bcb923da694b375ffe7bc3e1",
+      "flagscale/train/datasets/retrieval.py": "f129d8e47e5d94a4480fc8b0b041f9a194700990d25a04b33706f5e6e4845c22",
+      "flagscale/models/retrieval/bge_m3.py": "fe220b489287a30f6b301ed780dfcd1634acfafe9c9423b133a03cf2089a59f4",
+      "flagscale/models/retrieval/transformer_encoder.py": "88a7b1bcb1b068595635f083a0eb110f8ee3376f48242a5d2da24246a201e36b"
+     }
+    },
+    "flaggems_actual": {
+     "module": "/workspace/FlagGems-fixed/src/flag_gems/__init__.py",
+     "gelu_sha256": "e9c72e110834d1f040b82541e6f50b3793eb809a5db3af06e3d11b0e3f286048"
+    },
+    "registration_log": "logs/trainer-3card-recovered/gpu3_dx_fixed_native_gelu_replay.log",
+    "layers": {
+     "6": {
+      "shape": [
+       10,
+       512,
+       4096
+      ],
+      "device": "cuda:0",
+      "dtype": "torch.bfloat16",
+      "x_sha16": "f29c6a4e65a948e5",
+      "dy_sha16": "acb05594a2e9ec37",
+      "y_sha16": "c61ce3e752cf2c33",
+      "dx_sha16": "9f6eebfee32a4331",
+      "expected_aten_calls": [
+       "aten::gelu",
+       "aten::gelu_backward"
+      ]
+     },
+     "10": {
+      "shape": [
+       10,
+       512,
+       4096
+      ],
+      "device": "cuda:0",
+      "dtype": "torch.bfloat16",
+      "x_sha16": "0a6c384ecbd9186d",
+      "dy_sha16": "16f17fa23ae7c9fe",
+      "y_sha16": "70c36ae085aff1c0",
+      "dx_sha16": "0967bbc9c2f9b31f",
+      "expected_aten_calls": [
+       "aten::gelu",
+       "aten::gelu_backward"
+      ]
+     },
+     "11": {
+      "shape": [
+       10,
+       512,
+       4096
+      ],
+      "device": "cuda:0",
+      "dtype": "torch.bfloat16",
+      "x_sha16": "0eebe233e670a0fa",
+      "dy_sha16": "c9ae28908476dc7b",
+      "y_sha16": "a8fc0575400a125d",
+      "dx_sha16": "22a656a35876dbde",
+      "expected_aten_calls": [
+       "aten::gelu",
+       "aten::gelu_backward"
+      ]
+     }
+    },
+    "registration_line": "new kernel: registered at /workspace/FlagGems-fixed/src/flag_gems/__init__.py:20 (Triggered internally at /pytorch/aten/src/ATen/core/dispatch/OperatorEntry.cpp:218.)"
+   }
+  }
+ }
+}

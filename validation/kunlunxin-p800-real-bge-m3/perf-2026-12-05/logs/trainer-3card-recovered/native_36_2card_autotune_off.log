@@ -1,0 +1,72 @@
+1796729822.696924992 XCCL /root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch_xmlir/libbkcl.so loaded
+1796729823.186006953 [35mSYMBOL_REWRITE [0m[32mtorch success[0m
+1796729823.579514013 [rank-map] RANK=None LOCAL_RANK=None CUDA_VISIBLE_DEVICES=3,6 current=0 name=GPU
+1796729823.582229710 [faulthandler] /workspace/evidence/results-clean/iso-B_autotune_off/native_36_B_autotune_off/r1/faulthandler.log
+1796729823.585922613 /root/miniconda/envs/python310_torch29_cuda/lib/python3.10/runpy.py:126: RuntimeWarning: 'torch.distributed.run' found in sys.modules after import of package 'torch.distributed', but prior to execution of 'torch.distributed.run'; this may result in unpredictable behaviour
+1796729823.589631245   warn(RuntimeWarning(msg))
+1796729824.788791642 XCCL /root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch_xmlir/libbkcl.so loaded
+1796729824.791253944 XCCL /root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch_xmlir/libbkcl.so loaded
+1796729825.283108676 [35mSYMBOL_REWRITE [0m[32mtorch success[0m
+1796729825.286050962 [35mSYMBOL_REWRITE [0m[32mtorch success[0m
+1796729825.675993306 [rank-map] RANK=1 LOCAL_RANK=1 CUDA_VISIBLE_DEVICES=3,6 current=0 name=GPU
+1796729825.679488928 [faulthandler] /workspace/evidence/results-clean/iso-B_autotune_off/native_36_B_autotune_off/r1/faulthandler.log
+1796729825.682824626 [rank-map] RANK=0 LOCAL_RANK=0 CUDA_VISIBLE_DEVICES=3,6 current=0 name=GPU
+1796729825.686055464 [faulthandler] /workspace/evidence/results-clean/iso-B_autotune_off/native_36_B_autotune_off/r1/faulthandler.log
+1796729829.205451264 [pg-timeout] init_process_group kwargs={'backend': 'nccl', 'init_method': 'env://', 'timeout': datetime.timedelta(seconds=60)} TORCH_XCCL_HEARTBEAT_TIMEOUT_SEC=1800 TORCH_XCCL_WAIT_TIMEOUT_DUMP_MILSEC=None
+1796729829.220234345 [pg-timeout] init_process_group kwargs={'backend': 'nccl', 'init_method': 'env://', 'timeout': datetime.timedelta(seconds=60)} TORCH_XCCL_HEARTBEAT_TIMEOUT_SEC=1800 TORCH_XCCL_WAIT_TIMEOUT_DUMP_MILSEC=None
+1796729829.224451188 reproducibility: seed=42 per_rank=42 deterministic=False world_size=2 platform=cuda
+1796729830.999802825 `torch_dtype` is deprecated! Use `dtype` instead!
+1796729831.026633111 `torch_dtype` is deprecated! Use `dtype` instead!
+1796729833.312212465 coalesced all-gather shim installed on ProcessGroupXCCL, ProcessGroupGloo: per-tensor _allgather_base fallback
+1796729833.315620275 funcol.all_gather_tensor overridden (per-tensor fallback for this backend)
+1796729833.561690768 FSDP2 sharded 24 transformer blocks, 0 oversized leaf module(s) and the root over 2 rank(s); compute dtype torch.bfloat16, reduce dtype torch.bfloat16, max param group 1024 MiB
+1796729833.587833690 moved FSDP2 shards to cuda:0 in master dtype bf16
+1796729833.591286437 parallelism=fsdp2 master_dtype=bf16 compute_dtype=bf16
+1796729833.595239474 lr schedule: cosine 2e-05 -> 2e-06 (total_steps=estimated after epoch 1), warmup 200 steps
+1796729833.598612828 WANDB_API_KEY is not set; continuing without W&B logging
+1796729833.610583661 [19:37:13][VM-20-4-ubuntu][2998548:2998548][INFO][XCCL][globals.cpp:346] xccl version: 101c420 [rdma] [[fix] all2allv nranks=1 precision issue] build data: Apr 14 2026 04:43:53
+1796729833.614777016 [19:37:13][VM-20-4-ubuntu][2998549:2998549][INFO][XCCL][globals.cpp:346] xccl version: 101c420 [rdma] [[fix] all2allv nranks=1 precision issue] build data: Apr 14 2026 04:43:53
+1796729833.687613695 /**************************************************************************************/
+1796729833.691184249 WARNING! Fallback to PCIE, because no XPULINK ring found.
+1796729833.693810376 XCCL performance may be degraded.
+1796729833.697359373 
+1796729833.700684671 For further details, contact KLX XCCL team for help
+1796729833.703756734 /**************************************************************************************/
+1796729953.981181264 [rank1]:[W1208 19:39:13.459343204 ProcessGroupXCCL.cpp:575] Warning: ProcessGroupXCCL.WorkXCCL.handleException (function operator())
+1796729953.985404136 terminate called after throwing an instance of 'c10::DistBackendError'
+1796729953.990394103   what():  [PG ID 0 PG GUID 0(default_pg) Rank 1] Process group watchdog thread terminated with exception: [Rank 1] Watchdog caught collective operation timeout: WorkXCCL(SeqNum=2, OpType=_ALLGATHER_BASE, NumelIn=6298112, NumelOut=12596224, Timeout(ms)=60000) ran for 60013 milliseconds before timing out.
+1796729953.994864541 Exception raised from checkTimeout at /home/agent/xpytorch/workspace/d70b21d9-c373-41eb-b662-6b8b1f5d3ad0/XMLIR/python/torch_xmlir/csrc/xccl/ProcessGroupXCCL.cpp:529 (most recent call first):
+1796729953.999494933 frame #0: c10::Error::Error(c10::SourceLocation, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >) + 0x80 (0x73f79f58bb80 in /root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch/lib/libc10.so)
+1796729954.003528873 frame #1: torch_xmlir::kccl::ProcessGroupXCCL::WorkXCCL::checkTimeout(std::optional<std::chrono::duration<long, std::ratio<1l, 1000l> > >) + 0x2d4 (0x73f6e4f45ab4 in /root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch_xmlir/libxpytorch.so)
+1796729954.006877149 frame #2: torch_xmlir::kccl::ProcessGroupXCCL::Watchdog::runLoop() + 0xa5a (0x73f6e4f5a2ea in /root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch_xmlir/libxpytorch.so)
+1796729954.010478581 frame #3: torch_xmlir::kccl::ProcessGroupXCCL::Watchdog::run() + 0x1db (0x73f6e4f58c0b in /root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch_xmlir/libxpytorch.so)
+1796729954.014150436 frame #4: <unknown function> + 0xdc253 (0x73f81c4f3253 in /lib/x86_64-linux-gnu/libstdc++.so.6)
+1796729954.017801223 frame #5: <unknown function> + 0x949e3 (0x73f81d2759e3 in /lib/x86_64-linux-gnu/libc.so.6)
+1796729954.020436248 frame #6: <unknown function> + 0x126860 (0x73f81d307860 in /lib/x86_64-linux-gnu/libc.so.6)
+1796729954.024048049 
+1796729954.027066517 Exception raised from run at /home/agent/xpytorch/workspace/d70b21d9-c373-41eb-b662-6b8b1f5d3ad0/XMLIR/python/torch_xmlir/csrc/xccl/ProcessGroupXCCL.cpp:1612 (most recent call first):
+1796729954.030961730 frame #0: c10::Error::Error(c10::SourceLocation, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >) + 0x80 (0x73f79f58bb80 in /root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch/lib/libc10.so)
+1796729954.034224394 frame #1: torch_xmlir::kccl::ProcessGroupXCCL::Watchdog::run() + 0xc53 (0x73f6e4f59683 in /root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch_xmlir/libxpytorch.so)
+1796729954.037468341 frame #2: <unknown function> + 0xdc253 (0x73f81c4f3253 in /lib/x86_64-linux-gnu/libstdc++.so.6)
+1796729954.040904498 frame #3: <unknown function> + 0x949e3 (0x73f81d2759e3 in /lib/x86_64-linux-gnu/libc.so.6)
+1796729954.044798352 frame #4: <unknown function> + 0x126860 (0x73f81d307860 in /lib/x86_64-linux-gnu/libc.so.6)
+1796729954.048259687 
+1796729954.051959459 [rank0]:[W1208 19:39:13.466152195 ProcessGroupXCCL.cpp:575] Warning: ProcessGroupXCCL.WorkXCCL.handleException (function operator())
+1796729954.055472540 terminate called after throwing an instance of 'c10::DistBackendError'
+1796729954.058850303   what():  [PG ID 0 PG GUID 0(default_pg) Rank 0] Process group watchdog thread terminated with exception: [Rank 0] Watchdog caught collective operation timeout: WorkXCCL(SeqNum=2, OpType=_ALLGATHER_BASE, NumelIn=6298112, NumelOut=12596224, Timeout(ms)=60000) ran for 60020 milliseconds before timing out.
+1796729954.061834854 Exception raised from checkTimeout at /home/agent/xpytorch/workspace/d70b21d9-c373-41eb-b662-6b8b1f5d3ad0/XMLIR/python/torch_xmlir/csrc/xccl/ProcessGroupXCCL.cpp:529 (most recent call first):
+1796729954.065150604 frame #0: c10::Error::Error(c10::SourceLocation, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >) + 0x80 (0x71c9dad8bb80 in /root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch/lib/libc10.so)
+1796729954.068758705 frame #1: torch_xmlir::kccl::ProcessGroupXCCL::WorkXCCL::checkTimeout(std::optional<std::chrono::duration<long, std::ratio<1l, 1000l> > >) + 0x2d4 (0x71c920745ab4 in /root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch_xmlir/libxpytorch.so)
+1796729954.071977063 frame #2: torch_xmlir::kccl::ProcessGroupXCCL::Watchdog::runLoop() + 0xa5a (0x71c92075a2ea in /root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch_xmlir/libxpytorch.so)
+1796729954.074972484 frame #3: torch_xmlir::kccl::ProcessGroupXCCL::Watchdog::run() + 0x1db (0x71c920758c0b in /root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch_xmlir/libxpytorch.so)
+1796729954.078480075 frame #4: <unknown function> + 0xdc253 (0x71ca57cf2253 in /lib/x86_64-linux-gnu/libstdc++.so.6)
+1796729954.082094505 frame #5: <unknown function> + 0x949e3 (0x71ca58a749e3 in /lib/x86_64-linux-gnu/libc.so.6)
+1796729954.085248430 frame #6: <unknown function> + 0x126860 (0x71ca58b06860 in /lib/x86_64-linux-gnu/libc.so.6)
+1796729954.087963097 
+1796729954.091063798 Exception raised from run at /home/agent/xpytorch/workspace/d70b21d9-c373-41eb-b662-6b8b1f5d3ad0/XMLIR/python/torch_xmlir/csrc/xccl/ProcessGroupXCCL.cpp:1612 (most recent call first):
+1796729954.094316523 frame #0: c10::Error::Error(c10::SourceLocation, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >) + 0x80 (0x71c9dad8bb80 in /root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch/lib/libc10.so)
+1796729954.097347580 frame #1: torch_xmlir::kccl::ProcessGroupXCCL::Watchdog::run() + 0xc53 (0x71c920759683 in /root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch_xmlir/libxpytorch.so)
+1796729954.100433071 frame #2: <unknown function> + 0xdc253 (0x71ca57cf2253 in /lib/x86_64-linux-gnu/libstdc++.so.6)
+1796729954.103817404 frame #3: <unknown function> + 0x949e3 (0x71ca58a749e3 in /lib/x86_64-linux-gnu/libc.so.6)
+1796729954.106687097 frame #4: <unknown function> + 0x126860 (0x71ca58b06860 in /lib/x86_64-linux-gnu/libc.so.6)
+1796729954.110320295 

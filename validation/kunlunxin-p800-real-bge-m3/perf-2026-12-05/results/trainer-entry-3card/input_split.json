@@ -1,0 +1,39 @@
+{
+ "data_config": {
+  "max_samples": 600,
+  "eval_max_samples": 256,
+  "batch_size": 10,
+  "gradient_accumulation_steps": 4,
+  "split_modulo": 20,
+  "shuffle_buffer": 20000,
+  "length_sort_window": 256,
+  "seed": 42
+ },
+ "per_rank": {
+  "train": {
+   "rows": 600,
+   "batches": 60,
+   "optimizer_steps": 15
+  },
+  "validation": {
+   "rows": 256,
+   "batches": 26
+  },
+  "test": {
+   "rows": 256,
+   "batches": 26
+  }
+ },
+ "global": {
+  "train_rows": 1800,
+  "validation_rows": 768,
+  "test_rows": 768,
+  "samples_per_optimizer_step": 120
+ },
+ "note": "data.max_samples caps each rank after rank sharding; 3 ranks x 600 = 1800 global train rows; validation/test are also per-rank 256.",
+ "input_fingerprint_files": [
+  "results-clean/trainer-entry-3card-2026-12-07/input-fingerprint-rank0.json",
+  "results-clean/trainer-entry-3card-2026-12-07/input-fingerprint-rank1.json",
+  "results-clean/trainer-entry-3card-2026-12-07/input-fingerprint-rank2.json"
+ ]
+}

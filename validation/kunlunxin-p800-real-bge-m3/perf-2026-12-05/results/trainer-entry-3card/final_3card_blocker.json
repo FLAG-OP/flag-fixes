@@ -1,0 +1,11 @@
+{
+ "status": "BLOCKED",
+ "config": "all_reset_3card (fixed GELU + FAST GEMM + fused AdamW=auto; DTensor guard keeps fused=false)",
+ "entry": "flagscale.train.train_retrieval, parallel=fsdp2, cards 3/4/5",
+ "error": "XCCL all-gather watchdog timeout: WorkXCCL(SeqNum=26, OpType=_ALLGATHER_BASE, NumelIn=88...) after 600s",
+ "log": "logs-clean/trainer-entry-2026-12-07/all_reset_3card_r1.log",
+ "native_3card_entry": "completes 15 optimizer steps in ~97.7 s; train_loss 0.755804, validation_loss 1.272060, test_loss 1.276933",
+ "step_level_benchmark": "fsdp2_profile_step.py all_reset completes 6 warmup + 6 measured steps; throughput neutral; per-step losses finite",
+ "fused_adamw": false,
+ "needed": "XCCL/XPULINK owner to check the trainer gradient-accumulation path (gradient_sync_disabled) with fixed GELU/FAST; native 3-card same entry works, step-level benchmark works"
+}

@@ -1,0 +1,401 @@
+{
+ "seed": 42,
+ "input_fingerprint": "3b1d68c2266f2e0e",
+ "steps": 300,
+ "threshold_loss_rel": 0.02,
+ "first_over_threshold": {
+  "gemm": {
+   "step": 171,
+   "loss_rel": 0.029766,
+   "native_loss": 0.420915,
+   "target_loss": 0.408386
+  },
+  "gelu": {
+   "step": 130,
+   "loss_rel": 0.03539,
+   "native_loss": 0.823709,
+   "target_loss": 0.85286
+  },
+  "all": {
+   "step": 201,
+   "loss_rel": 0.029001,
+   "native_loss": 0.563949,
+   "target_loss": 0.580304
+  }
+ },
+ "context": {
+  "gemm": {
+   "native": {
+    "step": 171,
+    "loss": 0.420915,
+    "grad_norm": 8.634501457214355,
+    "update_norm": 0.020949316620579892,
+    "params_changed": 8003438,
+    "grad_sha16": "31f7a11162f6ffa7",
+    "param_sha16": "7da5b120a74c2c66"
+   },
+   "gemm": {
+    "step": 171,
+    "loss": 0.408386,
+    "grad_norm": 8.044919967651367,
+    "update_norm": 0.02098939502211354,
+    "params_changed": 8000364,
+    "grad_sha16": "1a5b66370b8b7d7d",
+    "param_sha16": "a7fb01d0869a0243"
+   },
+   "gelu": {
+    "step": 171,
+    "loss": 0.417826,
+    "grad_norm": 11.582773208618164,
+    "update_norm": 0.019687661117898075,
+    "params_changed": 7582244,
+    "grad_sha16": "29b86cdb9dc1f0e0",
+    "param_sha16": "86e4a36bd6777a42"
+   },
+   "all": {
+    "step": 171,
+    "loss": 0.415688,
+    "grad_norm": 8.897990226745605,
+    "update_norm": 0.02092790459460833,
+    "params_changed": 8007573,
+    "grad_sha16": "1e176e41662c54c7",
+    "param_sha16": "85f1b1ecad6fda83"
+   }
+  },
+  "gelu": {
+   "native": {
+    "step": 130,
+    "loss": 0.823709,
+    "grad_norm": 10.234244346618652,
+    "update_norm": 0.0143541885369337,
+    "params_changed": 6276191,
+    "grad_sha16": "451491da9891b8de",
+    "param_sha16": "7df462bb719e129f"
+   },
+   "gemm": {
+    "step": 130,
+    "loss": 0.825919,
+    "grad_norm": 12.322571754455566,
+    "update_norm": 0.014210316285570746,
+    "params_changed": 6237492,
+    "grad_sha16": "a9dc97e5d542744c",
+    "param_sha16": "5b6badaab22a7daa"
+   },
+   "gelu": {
+    "step": 130,
+    "loss": 0.85286,
+    "grad_norm": 128.2176055908203,
+    "update_norm": 0.012619586042903941,
+    "params_changed": 5751608,
+    "grad_sha16": "f468a8dd354318a7",
+    "param_sha16": "435f521ef21b85cc"
+   },
+   "all": {
+    "step": 130,
+    "loss": 0.823547,
+    "grad_norm": 39.874122619628906,
+    "update_norm": 0.012762913695399879,
+    "params_changed": 5774468,
+    "grad_sha16": "cfa509676a345580",
+    "param_sha16": "d5d6e4a6d1bfcad4"
+   }
+  },
+  "all": {
+   "native": {
+    "step": 201,
+    "loss": 0.563949,
+    "grad_norm": 9.660599708557129,
+    "update_norm": 0.025814065538148797,
+    "params_changed": 9179491,
+    "grad_sha16": "3decd12698b8d9e5",
+    "param_sha16": "0aa7d1751da61a49"
+   },
+   "gemm": {
+    "step": 201,
+    "loss": 0.574904,
+    "grad_norm": 10.828072547912598,
+    "update_norm": 0.025757661974387204,
+    "params_changed": 9172319,
+    "grad_sha16": "fa5b8c02f4b31b99",
+    "param_sha16": "68f07584338321d8"
+   },
+   "gelu": {
+    "step": 201,
+    "loss": 0.581159,
+    "grad_norm": 10.988104820251465,
+    "update_norm": 0.025080836968669973,
+    "params_changed": 9015824,
+    "grad_sha16": "80984692beafe448",
+    "param_sha16": "4b389e7afe9fc404"
+   },
+   "all": {
+    "step": 201,
+    "loss": 0.580304,
+    "grad_norm": 11.580690383911133,
+    "update_norm": 0.027196222906632164,
+    "params_changed": 9537227,
+    "grad_sha16": "acd2f4570c237979",
+    "param_sha16": "e4e3f412194cd921"
+   }
+  }
+ },
+ "layer_trace_first_layer_above": {
+  "gemm": {
+   "0.0001": null,
+   "0.001": null,
+   "0.01": null
+  },
+  "gelu": {
+   "0.0001": "backbone.encoder.layer.1",
+   "0.001": "backbone.encoder.layer.2",
+   "0.01": "backbone.encoder.layer.15"
+  },
+  "all": {
+   "0.0001": "backbone.encoder.layer.1",
+   "0.001": "backbone.encoder.layer.2",
+   "0.01": "backbone.encoder.layer.15"
+  }
+ },
+ "layer_trace_note": "Archived layer trace at batch 23. GELU/all differ above 1e-4 at layer 1 and above 1e-2 at layer 15, while GEMM stays below 1e-4. P800 replay shows GELU fwd/bwd only ~1e-5 last-bit differences, so most of these layer-trace differences are outside GELU; the trace is not a GELU-only attribution.",
+ "conclusion": "Step-0 loss/logits divergence is entirely GELU forward; backward contributes ~0.97% full-gradient vector difference. Over 300 steps, fixed backward alone still crosses 2% at step 162, and a fully native-kernel run using only vendor fused AdamW crosses at step 150 (max 3.87%). Therefore the strict 300-step trajectory amplifies any bf16 reduction-order difference, including vendor fused AdamW; it cannot isolate FlagGems GELU/FAST as the sole cause. Only the fully native/unfused/FAST-off baseline passes. quality-v1 9/9 remains the task-level acceptance.",
+ "layer_trace_sample": {
+  "gemm": {
+   "first_layer_above": {
+    "0.0001": null,
+    "0.001": null,
+    "0.01": null
+   },
+   "layers": {
+    "backbone.encoder.layer.1": {
+     "l2_rel": 0.0,
+     "max_abs": 0.0
+    },
+    "backbone.encoder.layer.2": {
+     "l2_rel": 0.0,
+     "max_abs": 0.0
+    },
+    "backbone.encoder.layer.15": {
+     "l2_rel": 0.0,
+     "max_abs": 0.0
+    }
+   },
+   "anchor": {
+    "l2_rel": 0.0,
+    "max_abs": 0.0
+   }
+  },
+  "gelu": {
+   "first_layer_above": {
+    "0.0001": "backbone.encoder.layer.1",
+    "0.001": "backbone.encoder.layer.2",
+    "0.01": "backbone.encoder.layer.15"
+   },
+   "layers": {
+    "backbone.encoder.layer.1": {
+     "l2_rel": 0.000975,
+     "max_abs": 0.027242
+    },
+    "backbone.encoder.layer.2": {
+     "l2_rel": 0.001599,
+     "max_abs": 0.030256
+    },
+    "backbone.encoder.layer.15": {
+     "l2_rel": 0.010865,
+     "max_abs": 1.036012
+    }
+   },
+   "anchor": {
+    "l2_rel": 0.00694,
+    "max_abs": 0.000951
+   }
+  },
+  "all": {
+   "first_layer_above": {
+    "0.0001": "backbone.encoder.layer.1",
+    "0.001": "backbone.encoder.layer.2",
+    "0.01": "backbone.encoder.layer.15"
+   },
+   "layers": {
+    "backbone.encoder.layer.1": {
+     "l2_rel": 0.000975,
+     "max_abs": 0.027242
+    },
+    "backbone.encoder.layer.2": {
+     "l2_rel": 0.001599,
+     "max_abs": 0.030256
+    },
+    "backbone.encoder.layer.15": {
+     "l2_rel": 0.010865,
+     "max_abs": 1.036012
+    }
+   },
+   "anchor": {
+    "l2_rel": 0.00694,
+    "max_abs": 0.000951
+   }
+  }
+ },
+ "first_observed_difference_step": 0,
+ "step0_difference": {
+  "native_loss": 1.257288,
+  "gelu_loss": 1.256592,
+  "loss_rel": 0.00055,
+  "native_grad_norm_preclip": 12.0879898,
+  "gelu_grad_norm_preclip": 12.275713,
+  "note": "all grad/param/optimizer-state digests differ at step 0"
+ },
+ "gelu_same_state_replay": {
+  "device": "P800 card 3 (PCI 0000:2e:00), bf16",
+  "step0_large": {
+   "y_rel_l2": "5.7e-6-1.3e-5",
+   "y_max_abs": "1.5e-5",
+   "y_equal_frac": "0.980-0.990",
+   "dx_rel_l2": "8.7e-6-1.65e-5",
+   "dx_max_abs": "1.5e-8-6.0e-8",
+   "dx_equal_frac": "0.967-0.977"
+  },
+  "step0_small": {
+   "y_rel_l2": "6.9e-6-1.3e-5",
+   "dx_rel_l2": "3.1e-6-1.5e-5",
+   "dx_equal_frac": "0.930-0.956"
+  },
+  "step130_large": {
+   "y_rel_l2": "5.7e-6-1.25e-5",
+   "dx_rel_l2": "7.9e-6-1.09e-5",
+   "dx_equal_frac": "0.969-0.979"
+  },
+  "conclusion": "Not bit-exact on P800; differences are bf16 last-bit (~1e-5), not the 12.5x step130 grad ratio. CPU zero result was a fallback artifact and is invalid. GELU is a small contributor; step130 is accumulated state divergence; remaining step0 gap needs per-op attribution outside GELU."
+ },
+ "step0_same_tree": {
+  "tree": "/workspace/FlagScale",
+  "input_fingerprint": "e35c08498bd855bb",
+  "loss": {
+   "native": 1.257288,
+   "fixed": 1.256592,
+   "abs": 0.000696,
+   "rel": 0.000554
+  },
+  "grad_norm_preclip": {
+   "native": 12.08579471,
+   "fixed": 12.27349478,
+   "rel": 0.015531
+  },
+  "logits_rel_l2": "0.00263-0.00300",
+  "logits_max_abs": 0.125,
+  "grad_diff_rel_l2": 0.22762522,
+  "grad_diff_max_abs": 0.40917969,
+  "param_delta_rel_l2": 0.43414429,
+  "param_delta_max_abs": 6.104e-05,
+  "conclusion": "Switching only GELU in the same tree reproduces the step0 historical loss/grad/logits/param delta difference; GELU is the step0 source. Step130 12.5x is accumulated state divergence, not single-step backward explosion."
+ },
+ "step0_fallback_variants": {
+  "fixed_global": "loss rel 0.0554%, grad vector 22.76%, param 43.41%",
+  "layer1_native": "loss rel 0.3166%, grad vector 14.80%, param 36.69%",
+  "layer0_native": "loss rel 0.0204%, grad vector 19.91%, param 40.67%",
+  "layer0_1_native": "loss rel 0.0457%, grad vector 12.82%, param 34.99%",
+  "erf_layer1": "loss rel 0.203%, grad vector 51.09%, param 56.82%",
+  "conclusion": "Per-layer native fallback reduces full-gradient and param-delta differences but does not restore loss/logits; multiple layers contribute. Faithful multi-layer fallback or vendor kernel fix is needed."
+ },
+ "gelu_forward_backward_isolation": {
+  "native_fwd_fixed_bwd": {
+   "loss_rel": 0.0,
+   "logits_rel_l2": 0.0,
+   "grad_vector_rel_l2": 0.00966874,
+   "param_delta_rel_l2": 0.07925547
+  },
+  "fixed_fwd_native_bwd": {
+   "loss_rel": 0.000554,
+   "logits_rel_l2_range": [
+    0.00263454,
+    0.00299509
+   ],
+   "grad_vector_rel_l2": 0.22833385,
+   "param_delta_rel_l2": 0.43473332
+  },
+  "conclusion": "Step-0 loss/logits divergence is entirely from GELU forward; GELU backward contributes ~0.97% full-gradient vector difference. Best config-level fallback: native forward + fixed backward (FLAGGEMS_INCLUDE=gelu_backward)."
+ },
+ "strict_300step_2026_12_10": {
+  "native_current": "same-tree 300 steps bit-identical to historical native (noise floor 0)",
+  "gelu_bwd_only": {
+   "loss_max_rel": 0.081563,
+   "first_over": {
+    "step": 162,
+    "rel": 0.022565
+   },
+   "param_l2_rel_max": 0.016298,
+   "param_max_abs": 0.00152,
+   "verdict": "FAIL"
+  },
+  "gelu_bwd_fused": {
+   "loss_max_rel": 0.083723,
+   "first_over": {
+    "step": 133,
+    "rel": 0.02167
+   },
+   "param_l2_rel_max": 0.017268,
+   "param_max_abs": 0.001541,
+   "verdict": "FAIL"
+  },
+  "native_fused_fastoff": {
+   "loss_max_rel": 0.038707,
+   "first_over": {
+    "step": 150,
+    "rel": 0.023268
+   },
+   "param_l2_rel_max": 0.014734,
+   "param_max_abs": 0.001492,
+   "verdict": "FAIL"
+  },
+  "gemm_fast0": "bit-identical to native (historical)",
+  "conclusion": "Even a fully native-kernel run with only vendor fused=True AdamW fails the strict 2%/1%/1e-3 300-step trajectory (first over at step 150). The strict gate is a bf16 chaos-amplified diagnostic, not a valid single-vendor-kernel attribution threshold. Only the fully native, unfused, FAST-off baseline passes. quality-v1 9/9 remains the task-level acceptance."
+ },
+ "three_seed_2026_12_10": {
+  "gelu_bwd_only": {
+   "42": {
+    "loss_max_rel": 0.081563,
+    "first_over": 162,
+    "param": 0.016298,
+    "abs": 0.00152
+   },
+   "43": {
+    "loss_max_rel": 0.034161,
+    "first_over": 65,
+    "param": 0.012869,
+    "abs": 0.001564
+   },
+   "44": {
+    "loss_max_rel": 0.040535,
+    "first_over": 178,
+    "param": 0.013875,
+    "abs": 0.001556
+   }
+  },
+  "strict_native_fused": {
+   "42": {
+    "loss_max_rel": 0.038707,
+    "first_over": 150,
+    "param": 0.014734,
+    "abs": 0.001492
+   },
+   "43": {
+    "loss_max_rel": 0.16506,
+    "first_over": 65,
+    "param": 0.015192,
+    "abs": 0.001492
+   },
+   "44": {
+    "loss_max_rel": 0.030489,
+    "first_over": 191,
+    "param": 0.014575,
+    "abs": 0.001496
+   }
+  },
+  "all_bwd_seed42": {
+   "loss_max_rel": 0.101874,
+   "first_over": 130,
+   "param": 0.016196,
+   "abs": 0.001407
+  },
+  "conclusion": "All accelerated candidates fail the strict 300-step gate on all tested seeds. The first-over step drifts 65-191 across seeds and configs, including a fully native-kernel + vendor fused AdamW control. Only the fully native, unfused, FAST-off baseline passes; the strict trajectory is chaos-amplified and cannot be used as a single FlagGems attribution threshold."
+ }
+}

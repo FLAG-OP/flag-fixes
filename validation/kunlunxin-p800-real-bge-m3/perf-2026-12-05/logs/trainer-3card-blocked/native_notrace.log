@@ -1,0 +1,223 @@
+1796710871.759055204 XCCL /root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch_xmlir/libbkcl.so loaded
+1796710872.214644824 [35mSYMBOL_REWRITE [0m[32mtorch success[0m
+1796710872.218833099 /root/miniconda/envs/python310_torch29_cuda/lib/python3.10/runpy.py:126: RuntimeWarning: 'torch.distributed.run' found in sys.modules after import of package 'torch.distributed', but prior to execution of 'torch.distributed.run'; this may result in unpredictable behaviour
+1796710872.222115062   warn(RuntimeWarning(msg))
+1796710873.540341161 XCCL /root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch_xmlir/libbkcl.so loaded
+1796710873.558228234 XCCL /root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch_xmlir/libbkcl.so loaded
+1796710873.561550583 XCCL /root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch_xmlir/libbkcl.so loaded
+1796710874.000210198 [35mSYMBOL_REWRITE [0m[32mtorch success[0m
+1796710874.034084946 [35mSYMBOL_REWRITE [0m[32mtorch success[0m
+1796710874.037851582 [35mSYMBOL_REWRITE [0m[32mtorch success[0m
+1796710880.534601345 reproducibility: seed=42 per_rank=42 deterministic=False world_size=3 platform=cuda
+1796710882.098573846 `torch_dtype` is deprecated! Use `dtype` instead!
+1796710882.246705476 `torch_dtype` is deprecated! Use `dtype` instead!
+1796710882.285327505 `torch_dtype` is deprecated! Use `dtype` instead!
+1796710884.550425656 coalesced all-gather shim installed on ProcessGroupXCCL, ProcessGroupGloo: per-tensor _allgather_base fallback
+1796710884.554430229 funcol.all_gather_tensor overridden (per-tensor fallback for this backend)
+1796710884.800459953 FSDP2 sharded 24 transformer blocks, 0 oversized leaf module(s) and the root over 3 rank(s); compute dtype torch.bfloat16, reduce dtype torch.bfloat16, max param group 1024 MiB
+1796710884.827136266 moved FSDP2 shards to cuda:0 in master dtype bf16
+1796710884.831044328 parallelism=fsdp2 master_dtype=bf16 compute_dtype=bf16
+1796710884.834892117 lr schedule: cosine 2e-05 -> 2e-06 (total_steps=estimated after epoch 1), warmup 200 steps
+1796710884.839177133 WANDB_API_KEY is not set; continuing without W&B logging
+1796710884.848940160 [14:21:24][VM-20-4-ubuntu][2943464:2943464][INFO][XCCL][globals.cpp:346] xccl version: 101c420 [rdma] [[fix] all2allv nranks=1 precision issue] build data: Apr 14 2026 04:43:53
+1796710884.852509205 [14:21:24][VM-20-4-ubuntu][2943465:2943465][INFO][XCCL][globals.cpp:346] xccl version: 101c420 [rdma] [[fix] all2allv nranks=1 precision issue] build data: Apr 14 2026 04:43:53
+1796710886.057005091 [14:21:26][VM-20-4-ubuntu][2943466:2943466][INFO][XCCL][globals.cpp:346] xccl version: 101c420 [rdma] [[fix] all2allv nranks=1 precision issue] build data: Apr 14 2026 04:43:53
+1796710886.148568096 /**************************************************************************************/
+1796710886.152610365 WARNING! Fallback to PCIE, because no XPULINK ring found.
+1796710886.156440185 XCCL performance may be degraded.
+1796710886.159720988 
+1796710886.163343168 For further details, contact KLX XCCL team for help
+1796710886.166669117 /**************************************************************************************/
+1796711156.619598509 XX: (pid 2943466,tid 139493569591104)cuda/src/cui/hal/kl3/kl3_gpfifo.cc:183:kl3ChannelCheckErrors kl3ChannelCheckErrors failed, error set to 1049290, status= 702
+1796711156.624160748 XX: (pid 2943466,tid 139493569591104)cuda/src/cui/hal/kl3/kl3_gpfifo.cc:184:kl3ChannelCheckErrors A kernel exception has occurred, please check dmesg for details.
+1796711156.627857701 XX: (pid 2943466,tid 139493569591104)cuda/src/cui/hal/kl3/kl3_gpfifo.cc:183:kl3ChannelCheckErrors kl3ChannelCheckErrors failed, error set to 1049290, status= 702
+1796711156.631906140 XX: (pid 2943466,tid 139493569591104)cuda/src/cui/hal/kl3/kl3_gpfifo.cc:184:kl3ChannelCheckErrors A kernel exception has occurred, please check dmesg for details.
+1796711156.635650909 XX: (pid 2943466,tid 139493569591104)cuda/src/api/apilaunch.cc:819:cuapi_xpu_launch_async cuapi_xpu_launch_async() failed in cuiInitCheckEx, status= 702
+1796711156.638886976     [RUNTIME ERROR] 714 (Exception in kernel execution)[/home/agent/xpytorch/workspace/d70b21d9-c373-41eb-b662-6b8b1f5d3ad0/XMLIR/xdnn_pytorch/src/kernel_wrapper/wrapper/layer_norm.cpp:43]
+1796711156.642999948 [ASSERT-FAIL](2==SUCCESS)[/home/agent/xpytorch/workspace/d70b21d9-c373-41eb-b662-6b8b1f5d3ad0/XMLIR/xdnn_pytorch/src/xdnn_pytorch_wrapper/native_layer_norm.cpp:74]
+1796711156.646869565 [rank2]: Traceback (most recent call last):
+1796711156.650534241 [rank2]:   File "/root/miniconda/envs/python310_torch29_cuda/lib/python3.10/runpy.py", line 196, in _run_module_as_main
+1796711156.654021134 [rank2]:     return _run_code(code, main_globals, None,
+1796711156.657466041 [rank2]:   File "/root/miniconda/envs/python310_torch29_cuda/lib/python3.10/runpy.py", line 86, in _run_code
+1796711156.661371714 [rank2]:     exec(code, run_globals)
+1796711156.665483227 [rank2]:   File "/workspace/FlagScale-stock/flagscale/train/train_retrieval.py", line 1399, in <module>
+1796711156.668887328 [rank2]:     main()
+1796711156.671964261 [rank2]:   File "/workspace/FlagScale-stock/flagscale/train/train_retrieval.py", line 1395, in main
+1796711156.675296989 [rank2]:     train(config)
+1796711156.678982613 [rank2]:   File "/workspace/FlagScale-stock/flagscale/train/train_retrieval.py", line 1279, in train
+1796711156.683430303 [rank2]:     train_loss = train_epoch(
+1796711156.686944363 [rank2]:   File "/workspace/FlagScale-stock/flagscale/train/train_retrieval.py", line 651, in train_epoch
+1796711156.690492941 [rank2]:     raw_loss = loss_for_batch(model, processor, task, batch, device, temperature)
+1796711156.694512042 [rank2]:   File "/workspace/FlagScale-stock/flagscale/train/losses/retrieval.py", line 168, in loss_for_batch
+1796711156.697779317 [rank2]:     return embedding_loss(model, batch, device, temperature)
+1796711156.700835002 [rank2]:   File "/workspace/FlagScale-stock/flagscale/train/losses/retrieval.py", line 63, in embedding_loss
+1796711156.703905165 [rank2]:     anchors = embedding_batch(model, batch["anchor"], device)
+1796711156.707155461 [rank2]:   File "/workspace/FlagScale-stock/flagscale/train/losses/retrieval.py", line 46, in embedding_batch
+1796711156.710613247 [rank2]:     output = model(features)
+1796711156.713739425 [rank2]:   File "/root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch/nn/modules/module.py", line 1775, in _wrapped_call_impl
+1796711156.715880878 [rank2]:     return self._call_impl(*args, **kwargs)
+1796711156.719653574 [rank2]:   File "/root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch/nn/modules/module.py", line 1881, in _call_impl
+1796711156.723032237 [rank2]:     return inner()
+1796711156.726482804 [rank2]:   File "/root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch/nn/modules/module.py", line 1829, in inner
+1796711156.730395666 [rank2]:     result = forward_call(*args, **kwargs)
+1796711156.733773010 [rank2]:   File "/workspace/FlagScale-stock/flagscale/models/retrieval/transformer_encoder.py", line 63, in forward
+1796711156.736776750 [rank2]:     outputs = self.backbone(**features, return_dict=True, **kwargs)
+1796711156.740425487 [rank2]:   File "/root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch/nn/modules/module.py", line 1775, in _wrapped_call_impl
+1796711156.743994092 [rank2]:     return self._call_impl(*args, **kwargs)
+1796711156.747068165 [rank2]:   File "/root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch/nn/modules/module.py", line 1786, in _call_impl
+1796711156.750397614 [rank2]:     return forward_call(*args, **kwargs)
+1796711156.754212285 [rank2]:   File "/root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/transformers/models/xlm_roberta/modeling_xlm_roberta.py", line 853, in forward
+1796711156.758325608 [rank2]:     encoder_outputs = self.encoder(
+1796711156.762772948 [rank2]:   File "/root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch/nn/modules/module.py", line 1775, in _wrapped_call_impl
+1796711156.766485900 [rank2]:     return self._call_impl(*args, **kwargs)
+1796711156.770274194 [rank2]:   File "/root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch/nn/modules/module.py", line 1786, in _call_impl
+1796711156.773711402 [rank2]:     return forward_call(*args, **kwargs)
+1796711156.776724271 [rank2]:   File "/root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/transformers/models/xlm_roberta/modeling_xlm_roberta.py", line 607, in forward
+1796711156.780339472 [rank2]:     layer_outputs = layer_module(
+1796711156.784322097 [rank2]:   File "/root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/transformers/modeling_layers.py", line 94, in __call__
+1796711156.788440299 [rank2]:     return super().__call__(*args, **kwargs)
+1796711156.792567180 [rank2]:   File "/root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch/nn/modules/module.py", line 1775, in _wrapped_call_impl
+1796711156.796127086 [rank2]:     return self._call_impl(*args, **kwargs)
+1796711156.799767125 [rank2]:   File "/root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch/nn/modules/module.py", line 1881, in _call_impl
+1796711156.803203723 [rank2]:     return inner()
+1796711156.806320772 [rank2]:   File "/root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch/nn/modules/module.py", line 1829, in inner
+1796711156.809589456 [rank2]:     result = forward_call(*args, **kwargs)
+1796711156.812521363 [rank2]:   File "/root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/transformers/utils/deprecation.py", line 172, in wrapped_func
+1796711156.816795960 [rank2]:     return func(*args, **kwargs)
+1796711156.820635459 [rank2]:   File "/root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/transformers/models/xlm_roberta/modeling_xlm_roberta.py", line 514, in forward
+1796711156.823758407 [rank2]:     self_attention_outputs = self.attention(
+1796711156.827500466 [rank2]:   File "/root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch/nn/modules/module.py", line 1775, in _wrapped_call_impl
+1796711156.831149053 [rank2]:     return self._call_impl(*args, **kwargs)
+1796711156.834879493 [rank2]:   File "/root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch/nn/modules/module.py", line 1786, in _call_impl
+1796711156.837839807 [rank2]:     return forward_call(*args, **kwargs)
+1796711156.841044877 [rank2]:   File "/root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/transformers/utils/deprecation.py", line 172, in wrapped_func
+1796711156.844460187 [rank2]:     return func(*args, **kwargs)
+1796711156.848035212 [rank2]:   File "/root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/transformers/models/xlm_roberta/modeling_xlm_roberta.py", line 450, in forward
+1796711156.851597978 [rank2]:     attention_output = self.output(self_outputs[0], hidden_states)
+1796711156.854894080 [rank2]:   File "/root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch/nn/modules/module.py", line 1775, in _wrapped_call_impl
+1796711156.858356785 [rank2]:     return self._call_impl(*args, **kwargs)
+1796711156.861850548 [rank2]:   File "/root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch/nn/modules/module.py", line 1786, in _call_impl
+1796711156.865575318 [rank2]:     return forward_call(*args, **kwargs)
+1796711156.869591760 [rank2]:   File "/root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/transformers/models/xlm_roberta/modeling_xlm_roberta.py", line 390, in forward
+1796711156.873289763 [rank2]:     hidden_states = self.LayerNorm(hidden_states + input_tensor)
+1796711156.876440198 [rank2]:   File "/root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch/nn/modules/module.py", line 1775, in _wrapped_call_impl
+1796711156.880244311 [rank2]:     return self._call_impl(*args, **kwargs)
+1796711156.883157909 [rank2]:   File "/root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch/nn/modules/module.py", line 1786, in _call_impl
+1796711156.887001698 [rank2]:     return forward_call(*args, **kwargs)
+1796711156.890115627 [rank2]:   File "/root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch/nn/modules/normalization.py", line 229, in forward
+1796711156.893702911 [rank2]:     return F.layer_norm(
+1796711156.896862655 [rank2]:   File "/root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch/nn/functional.py", line 2901, in layer_norm
+1796711156.899811121 [rank2]:     return torch.layer_norm(
+1796711156.903087104 [rank2]: RuntimeError: [RUNTIME ERROR]: error code= 702, the launch timed out and was terminated(at /home/agent/xpytorch/workspace/d70b21d9-c373-41eb-b662-6b8b1f5d3ad0/XMLIR/python/torch_xmlir/csrc/aten_capture/eager_customized/layer_norm.cpp:102)
+1796711156.906128680 XX: (pid 2943466,tid 139493569591104)cuda/src/api/apimem.cc:302:cuapiMemFree_common cuapiMemFree() failed in cuiInitCheckCtx, Incompatible context or Context error, status= 702
+1796711156.909400504 Exception ignored in atexit callback: <function _prepare_to_exit at 0x7edd2aed0b80>
+1796711156.912415843 Traceback (most recent call last):
+1796711156.915693216   File "/root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch_xmlir/__init__.py", line 144, in _prepare_to_exit
+1796711156.919086809     _XMLIRC._prepare_to_exit()
+1796711156.922409208 torch.AcceleratorError: CUDA error: the launch timed out and was terminated
+1796711156.925952725 Search for `cudaErrorLaunchTimeout' in https://docs.nvidia.com/cuda/cuda-runtime-api/group__CUDART__TYPES.html for more information.
+1796711156.929840830 CUDA kernel errors might be asynchronously reported at some other API call, so the stacktrace below might be incorrect.
+1796711156.933549991 For debugging consider passing CUDA_LAUNCH_BLOCKING=1
+1796711156.936568800 Compile with `TORCH_USE_CUDA_DSA` to enable device-side assertions.
+1796711156.938661778 
+1796711156.942222634 terminate called after throwing an instance of 'c10::DistBackendError'
+1796711156.945358091   what():  [PG ID 0 PG GUID 0(default_pg) Rank 2] Process group watchdog thread terminated with exception: CUDA error: the launch timed out and was terminated
+1796711156.948396117 Search for `cudaErrorLaunchTimeout' in https://docs.nvidia.com/cuda/cuda-runtime-api/group__CUDART__TYPES.html for more information.
+1796711156.951809387 CUDA kernel errors might be asynchronously reported at some other API call, so the stacktrace below might be incorrect.
+1796711156.954692179 For debugging consider passing CUDA_LAUNCH_BLOCKING=1
+1796711156.957441753 Compile with `TORCH_USE_CUDA_DSA` to enable device-side assertions.
+1796711156.960224625 
+1796711156.963145912 Exception raised from c10_cuda_check_implementation at /pytorch/c10/cuda/CUDAException.cpp:44 (most recent call first):
+1796711156.966401438 frame #0: c10::Error::Error(c10::SourceLocation, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >) + 0x80 (0x7ede5957cb80 in /root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch/lib/libc10.so)
+1796711156.969241314 frame #1: <unknown function> + 0x11fb7 (0x7ede5b566fb7 in /root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch/lib/libc10_cuda.so)
+1796711156.972857294 frame #2: torch_xmlir::kccl::ProcessGroupXCCL::WorkXCCL::isCompleted() + 0x8d (0x7edd28744e4d in /root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch_xmlir/libxpytorch.so)
+1796711156.976043557 frame #3: torch_xmlir::kccl::ProcessGroupXCCL::Watchdog::runLoop() + 0x10c9 (0x7edd2875a959 in /root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch_xmlir/libxpytorch.so)
+1796711156.979663067 frame #4: torch_xmlir::kccl::ProcessGroupXCCL::Watchdog::run() + 0x1db (0x7edd28758c0b in /root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch_xmlir/libxpytorch.so)
+1796711156.982874757 frame #5: <unknown function> + 0xdc253 (0x7ede5c0c0253 in /lib/x86_64-linux-gnu/libstdc++.so.6)
+1796711156.986488867 frame #6: <unknown function> + 0x949e3 (0x7ede60b389e3 in /lib/x86_64-linux-gnu/libc.so.6)
+1796711156.990282851 frame #7: <unknown function> + 0x126860 (0x7ede60bca860 in /lib/x86_64-linux-gnu/libc.so.6)
+1796711156.993022056 
+1796711156.995880160 Exception raised from run at /home/agent/xpytorch/workspace/d70b21d9-c373-41eb-b662-6b8b1f5d3ad0/XMLIR/python/torch_xmlir/csrc/xccl/ProcessGroupXCCL.cpp:1612 (most recent call first):
+1796711156.999491671 frame #0: c10::Error::Error(c10::SourceLocation, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >) + 0x80 (0x7ede5957cb80 in /root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch/lib/libc10.so)
+1796711157.002383842 frame #1: torch_xmlir::kccl::ProcessGroupXCCL::Watchdog::run() + 0xc53 (0x7edd28759683 in /root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch_xmlir/libxpytorch.so)
+1796711157.005144315 frame #2: <unknown function> + 0xdc253 (0x7ede5c0c0253 in /lib/x86_64-linux-gnu/libstdc++.so.6)
+1796711157.008765895 frame #3: <unknown function> + 0x949e3 (0x7ede60b389e3 in /lib/x86_64-linux-gnu/libc.so.6)
+1796711157.011854507 frame #4: <unknown function> + 0x126860 (0x7ede60bca860 in /lib/x86_64-linux-gnu/libc.so.6)
+1796711157.015529182 
+1796711157.018607895 terminate called recursively
+1796711546.959503933 [rank1]:[W1208 14:32:26.436819494 ProcessGroupXCCL.cpp:575] Warning: ProcessGroupXCCL.WorkXCCL.handleException (function operator())
+1796711546.963782630 terminate called after throwing an instance of 'c10::DistBackendError'
+1796711546.968030070   what():  [PG ID 0 PG GUID 0(default_pg) Rank 1] Process group watchdog thread terminated with exception: [Rank 1] Watchdog caught collective operation timeout: WorkXCCL(SeqNum=18, OpType=_ALLGATHER_BASE, NumelIn=4204892, NumelOut=12614676, Timeout(ms)=600000) ran for 600060 milliseconds before timing out.
+1796711546.972454612 Exception raised from checkTimeout at /home/agent/xpytorch/workspace/d70b21d9-c373-41eb-b662-6b8b1f5d3ad0/XMLIR/python/torch_xmlir/csrc/xccl/ProcessGroupXCCL.cpp:529 (most recent call first):
+1796711546.977176476 frame #0: c10::Error::Error(c10::SourceLocation, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >) + 0x80 (0x7c83fdf7cb80 in /root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch/lib/libc10.so)
+1796711546.982240877 frame #1: torch_xmlir::kccl::ProcessGroupXCCL::WorkXCCL::checkTimeout(std::optional<std::chrono::duration<long, std::ratio<1l, 1000l> > >) + 0x2d4 (0x7c82cb345ab4 in /root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch_xmlir/libxpytorch.so)
+1796711546.986565319 frame #2: torch_xmlir::kccl::ProcessGroupXCCL::Watchdog::runLoop() + 0xa5a (0x7c82cb35a2ea in /root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch_xmlir/libxpytorch.so)
+1796711546.990662103 frame #3: torch_xmlir::kccl::ProcessGroupXCCL::Watchdog::run() + 0x1db (0x7c82cb358c0b in /root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch_xmlir/libxpytorch.so)
+1796711546.994698213 frame #4: <unknown function> + 0xdc253 (0x7c83fec10253 in /lib/x86_64-linux-gnu/libstdc++.so.6)
+1796711546.998995958 frame #5: <unknown function> + 0x949e3 (0x7c84036839e3 in /lib/x86_64-linux-gnu/libc.so.6)
+1796711547.002298599 frame #6: <unknown function> + 0x126860 (0x7c8403715860 in /lib/x86_64-linux-gnu/libc.so.6)
+1796711547.005486051 
+1796711547.009372366 Exception raised from run at /home/agent/xpytorch/workspace/d70b21d9-c373-41eb-b662-6b8b1f5d3ad0/XMLIR/python/torch_xmlir/csrc/xccl/ProcessGroupXCCL.cpp:1612 (most recent call first):
+1796711547.013344852 frame #0: c10::Error::Error(c10::SourceLocation, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >) + 0x80 (0x7c83fdf7cb80 in /root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch/lib/libc10.so)
+1796711547.016170079 frame #1: torch_xmlir::kccl::ProcessGroupXCCL::Watchdog::run() + 0xc53 (0x7c82cb359683 in /root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch_xmlir/libxpytorch.so)
+1796711547.019856263 frame #2: <unknown function> + 0xdc253 (0x7c83fec10253 in /lib/x86_64-linux-gnu/libstdc++.so.6)
+1796711547.023429358 frame #3: <unknown function> + 0x949e3 (0x7c84036839e3 in /lib/x86_64-linux-gnu/libc.so.6)
+1796711547.027432471 frame #4: <unknown function> + 0x126860 (0x7c8403715860 in /lib/x86_64-linux-gnu/libc.so.6)
+1796711547.031457802 
+1796711547.035506941 [rank0]:[W1208 14:32:26.469998449 ProcessGroupXCCL.cpp:575] Warning: ProcessGroupXCCL.WorkXCCL.handleException (function operator())
+1796711547.039387716 terminate called after throwing an instance of 'c10::DistBackendError'
+1796711547.043965544   what():  [PG ID 0 PG GUID 0(default_pg) Rank 0] Process group watchdog thread terminated with exception: [Rank 0] Watchdog caught collective operation timeout: WorkXCCL(SeqNum=18, OpType=_ALLGATHER_BASE, NumelIn=4204892, NumelOut=12614676, Timeout(ms)=600000) ran for 600091 milliseconds before timing out.
+1796711547.047483734 Exception raised from checkTimeout at /home/agent/xpytorch/workspace/d70b21d9-c373-41eb-b662-6b8b1f5d3ad0/XMLIR/python/torch_xmlir/csrc/xccl/ProcessGroupXCCL.cpp:529 (most recent call first):
+1796711547.051346291 frame #0: c10::Error::Error(c10::SourceLocation, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >) + 0x80 (0x758e53f7cb80 in /root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch/lib/libc10.so)
+1796711547.054902968 frame #1: torch_xmlir::kccl::ProcessGroupXCCL::WorkXCCL::checkTimeout(std::optional<std::chrono::duration<long, std::ratio<1l, 1000l> > >) + 0x2d4 (0x758d21345ab4 in /root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch_xmlir/libxpytorch.so)
+1796711547.058821179 frame #2: torch_xmlir::kccl::ProcessGroupXCCL::Watchdog::runLoop() + 0xa5a (0x758d2135a2ea in /root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch_xmlir/libxpytorch.so)
+1796711547.062690725 frame #3: torch_xmlir::kccl::ProcessGroupXCCL::Watchdog::run() + 0x1db (0x758d21358c0b in /root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch_xmlir/libxpytorch.so)
+1796711547.066379769 frame #4: <unknown function> + 0xdc253 (0x758e54bf8253 in /lib/x86_64-linux-gnu/libstdc++.so.6)
+1796711547.070261114 frame #5: <unknown function> + 0x949e3 (0x758e596719e3 in /lib/x86_64-linux-gnu/libc.so.6)
+1796711547.074706934 frame #6: <unknown function> + 0x126860 (0x758e59703860 in /lib/x86_64-linux-gnu/libc.so.6)
+1796711547.077736392 
+1796711547.081651614 Exception raised from run at /home/agent/xpytorch/workspace/d70b21d9-c373-41eb-b662-6b8b1f5d3ad0/XMLIR/python/torch_xmlir/csrc/xccl/ProcessGroupXCCL.cpp:1612 (most recent call first):
+1796711547.085237107 frame #0: c10::Error::Error(c10::SourceLocation, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >) + 0x80 (0x758e53f7cb80 in /root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch/lib/libc10.so)
+1796711547.088857208 frame #1: torch_xmlir::kccl::ProcessGroupXCCL::Watchdog::run() + 0xc53 (0x758d21359683 in /root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch_xmlir/libxpytorch.so)
+1796711547.092581528 frame #2: <unknown function> + 0xdc253 (0x758e54bf8253 in /lib/x86_64-linux-gnu/libstdc++.so.6)
+1796711547.096391420 frame #3: <unknown function> + 0x949e3 (0x758e596719e3 in /lib/x86_64-linux-gnu/libc.so.6)
+1796711547.099978243 frame #4: <unknown function> + 0x126860 (0x758e59703860 in /lib/x86_64-linux-gnu/libc.so.6)
+1796711547.103459937 
+1796711552.244754077 W1208 14:32:32.238000 2943454 site-packages/torch/distributed/elastic/multiprocessing/api.py:908] Sending process 2943465 closing signal SIGTERM
+1796711552.248731023 W1208 14:32:32.241000 2943454 site-packages/torch/distributed/elastic/multiprocessing/api.py:908] Sending process 2943466 closing signal SIGTERM
+1796711552.252824788 terminate called recursively
+1796711582.246791297 W1208 14:33:02.242000 2943454 site-packages/torch/distributed/elastic/multiprocessing/api.py:927] Unable to shutdown process 2943466 via Signals.SIGTERM, forcefully exiting via Signals.SIGKILL
+1796711582.458926984 E1208 14:33:02.454000 2943454 site-packages/torch/distributed/elastic/multiprocessing/api.py:882] failed (exitcode: 1) local_rank: 0 (pid: 2943464) of binary: /root/miniconda/envs/python310_torch29_cuda/bin/python3
+1796711582.466302702 Traceback (most recent call last):
+1796711582.470543112   File "/root/miniconda/envs/python310_torch29_cuda/lib/python3.10/runpy.py", line 196, in _run_module_as_main
+1796711582.474694781     return _run_code(code, main_globals, None,
+1796711582.479640223   File "/root/miniconda/envs/python310_torch29_cuda/lib/python3.10/runpy.py", line 86, in _run_code
+1796711582.483691432     exec(code, run_globals)
+1796711582.488066989   File "/root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch/distributed/run.py", line 940, in <module>
+1796711582.491871572     main()
+1796711582.495811971   File "/root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch/distributed/elastic/multiprocessing/errors/__init__.py", line 357, in wrapper
+1796711582.500086658     return f(*args, **kwargs)
+1796711582.503864983   File "/root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch/distributed/run.py", line 936, in main
+1796711582.507590593     run(args)
+1796711582.511428823   File "/root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch/distributed/run.py", line 927, in run
+1796711582.515260442     elastic_launch(
+1796711582.518810429   File "/root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch/distributed/launcher/api.py", line 156, in __call__
+1796711582.522796874     return launch_agent(self._config, self._entrypoint, list(args))
+1796711582.526666491   File "/root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch/distributed/launcher/api.py", line 293, in launch_agent
+1796711582.530381712     raise ChildFailedError(
+1796711582.534196403 torch.distributed.elastic.multiprocessing.errors.ChildFailedError: 
+1796711582.537059657 ============================================================
+1796711582.540562838 flagscale.train.train_retrieval FAILED
+1796711582.544192228 ------------------------------------------------------------
+1796711582.547786890 Failures:
+1796711582.550704999   <NO_OTHER_FAILURES>
+1796711582.553754944 ------------------------------------------------------------
+1796711582.558057948 Root Cause (first observed failure):
+1796711582.561863721 [0]:
+1796711582.565023735   time      : 2026-12-08_14:32:32
+1796711582.568214727   host      : VM-20-4-ubuntu
+1796711582.571950526   rank      : 0 (local_rank: 0)
+1796711582.575892825   exitcode  : 1 (pid: 2943464)
+1796711582.579805867   error_file: <N/A>
+1796711582.583182831   traceback : To enable traceback see: https://pytorch.org/docs/stable/elastic/errors.html
+1796711582.587215392 ============================================================
