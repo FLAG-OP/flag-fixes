@@ -46,7 +46,7 @@ import torch
 import torch.nn.functional as F
 
 ap = argparse.ArgumentParser()
-ap.add_argument("--config", required=True, choices=["native", "gems_full", "gems_selective", "gems_bwd_only", "gems_bwd_ext"])
+ap.add_argument("--config", required=True, choices=["native", "gems_full", "gems_selective", "gems_bwd_only", "gems_bwd_ext", "gems_no_gelu_fwd"])
 ap.add_argument("--adamw-fused", action="store_true")
 ap.add_argument("--regroup", default="base", choices=["base", "trim", "online"])
 ap.add_argument("--dispatch-count", action="store_true")
@@ -75,6 +75,10 @@ if args.config != "native":
             "gelu_backward", "native_layer_norm_backward", "mm", "addmm",
             "bmm", "sum.dim_IntList", "mean.dim", "adaptive_avg_pool2d_backward",
         ])
+    elif args.config == "gems_no_gelu_fwd":
+        # round-15: enable ALL FlagGems EXCEPT gelu forward
+        # (gelu_backward still registered; gelu forward stays native)
+        flag_gems.enable(unused=["gelu"])
     else:
         flag_gems.enable()
 
@@ -277,14 +281,18 @@ def capture_params_moments():
 
 
 def capture_probe(mb):
+    # round-15: use the ACTUAL path being timed (match --config and --regroup)
     if args.regroup == "online":
         loss, logits, emb = online_regroup_encode(mb)
+    elif args.regroup == "trim":
+        loss, logits, emb = micro_loss(mb)
     else:
         loss, logits, emb = micro_loss(mb)
     torch.npu.synchronize()
     return {"loss": float(loss.detach()),
             "anchor_emb_f32": emb[:4].float().cpu().tolist(),
             "logits_row0_f32": logits.float().cpu()[0].tolist(),
+            "capture_path": f"config={args.config} regroup={args.regroup}",
             "emb_sha": sha16(emb.float().cpu()),
             "logits_sha": sha16(logits.float().cpu())}
 

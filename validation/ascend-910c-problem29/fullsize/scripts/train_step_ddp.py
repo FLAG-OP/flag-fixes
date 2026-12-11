@@ -20,7 +20,7 @@ import torch.distributed as dist
 import torch.nn.functional as F
 
 ap = argparse.ArgumentParser()
-ap.add_argument("--config", default="native", choices=["native", "gems_selective"])
+ap.add_argument("--config", default="native", choices=["native", "gems_selective", "gems_bwd_only"])
 ap.add_argument("--regroup", default="trim", choices=["base", "trim", "online"])
 ap.add_argument("--steps", type=int, default=2)
 ap.add_argument("--out", required=True)
