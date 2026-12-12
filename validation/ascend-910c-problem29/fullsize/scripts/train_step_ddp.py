@@ -34,6 +34,8 @@ if args.config != "native":
     import flag_gems
     if args.config == "gems_selective":
         flag_gems.only_enable(include=["gelu", "gelu_backward", "gelu_and_mul"])
+    elif args.config == "gems_bwd_only":
+        flag_gems.only_enable(include=["gelu_backward"])
     else:
         flag_gems.enable()
 

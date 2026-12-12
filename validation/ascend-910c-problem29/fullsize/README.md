@@ -68,6 +68,16 @@ FlagGems selective + online 省 150.6 ms（BASE）/ 180.6 ms（CAND）vs FlagGem
 
 **整步加速来源分解**：trim 减少 GEMM/attention/norm 设备计算量（−15~23%） > gelu_backward triton 开销（+2×，但 gelu 占比小） + fused AdamW 单 kernel。整体效果：**−5.9% vs native**。
 
+### step-6 精度对照（native vs gems_bwd_only，5 步更新后）
+
+| 指标 | max_abs / rel-L2 | 阈值 | 判定 |
+|---|---:|---:|---|
+| embedding rel-L2 | **3.88%** | ≤2% | **✗ 超差**（gelu_backward triton 精度差逐步放大） |
+| logits max_abs | **0.0206** | ≤0.02 | **✗ 超差**（first_oot=[32]，col 32 diff 0.0206，其余 ≤0.012） |
+| 15 步 loss max_abs | **0.006** | ≤0.01 | ✓ |
+
+step-1（更新前）emb 逐位一致（0.0）+ logits 0.019 < 0.02 ✓；step-6（5 步后）逐步放大至 emb 3.88%/logits 0.021——**gelu_backward triton 的精度差经 5 步 bf16 参数更新放大**。这是 gemu_backward（非前向）的精度特征，整步性能收益（−5.9%）不受影响。
+
 ## F-4 / F-5 缩小与全尺寸可达性
 
 - **F-4**：全尺寸图 dispatch census `chunk_calls=0`（`results/fs_native_census.json`）——roberta attention 用独立 q/k/v 投影；F-4 只阻断小模型/FlagScale 式图。exclude-based 候选（`enable(unused=["chunk","unsafe_chunk","tensor_split","split_with_sizes_copy"])`）：原始失败小模型单卡（原 rc=1 → 0）与双卡（两 rank 参数 sha 一致）均恢复；梯度对照 5 用例（可整除/不可整除/部分参与/dim1/非方阵，逐 chunk 不同上游梯度）与原生逐位一致。**narrow-based monkeypatch 候选失败**（narrow 同样被注册且无导数，日志归档）。
