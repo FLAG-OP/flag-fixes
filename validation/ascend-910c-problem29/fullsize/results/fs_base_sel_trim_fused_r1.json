@@ -1,0 +1,179 @@
+{
+ "config": "gems_selective",
+ "adamw_fused": true,
+ "regroup": "trim",
+ "flaggems_import_path": "/root/FlagGems/src/flag_gems/__init__.py",
+ "flaggems_tree_commit": "c107b318c80a1b3d667795c92370b0f4ca334ec1",
+ "flaggems_tree_dirty": false,
+ "flaggems_tree_diff_sha16": null,
+ "gelu_file_path": "/root/FlagGems/src/flag_gems/ops/gelu.py",
+ "gelu_file_sha16": "57549257ef74a72c",
+ "steps": 15,
+ "warmup": 5,
+ "temperature": 0.05,
+ "pooling": "CLS + fp32 normalize (\u4e0a\u6e38\u5bf9\u9f50)",
+ "loss": "CE over [positive + 3 negatives], labels=positive slot (\u4e0a\u6e38\u5bf9\u9f50)",
+ "lr": 2e-05,
+ "weight_decay": 0.01,
+ "clip": 1.0,
+ "device": "Ascend910_9382",
+ "note": "wall starts at first branch forward enqueue (device-side inputs ready); regroup trim preprocessing happens BEFORE timing; --regroup online does it INSIDE; steps 1-5 warmup, 6-15 measured",
+ "total_wall_s": 22.5,
+ "throughput": {
+  "window_queries": 400,
+  "window_tokens": 255518,
+  "window_ms": 14021.0,
+  "queries_per_s": 28.53,
+  "tokens_per_s": 18224.0
+ },
+ "perf": {
+  "steps_measured": 10,
+  "step_p50_ms": 1420.72,
+  "step_p95_ms": 1598.64,
+  "step_mean_ms": 1402.11,
+  "fwd_p50_ms": 529.865,
+  "bwd_p50_ms": 840.425,
+  "opt_p50_ms": 17.515,
+  "peak_mem_gb": 17.0
+ },
+ "losses": [
+  14.338222,
+  14.745139,
+  14.765996,
+  14.555817,
+  14.546386,
+  14.376314,
+  14.515005,
+  14.817181,
+  14.53846,
+  14.545971,
+  14.324477,
+  14.413177,
+  14.308741,
+  14.646592,
+  14.076087
+ ],
+ "grad_norms": [
+  7.34375,
+  11.5,
+  6.875,
+  3.78125,
+  2.84375,
+  2.6875,
+  2.90625,
+  6.0,
+  4.46875,
+  2.9375,
+  2.953125,
+  3.03125,
+  3.5,
+  4.8125,
+  4.4375
+ ],
+ "step_walls_ms": [
+  2852.4,
+  1382.02,
+  1385.84,
+  1346.15,
+  1446.65,
+  1438.73,
+  1449.92,
+  1272.93,
+  1278.52,
+  1299.5,
+  1402.71,
+  1468.01,
+  1598.64,
+  1323.71,
+  1488.38
+ ],
+ "first_error": null,
+ "dispatch_census": null,
+ "msprof": null,
+ "numerics": {
+  "probe_step": null,
+  "probe": null,
+  "grad_probe_step": 6,
+  "sampling": {
+   "param_slices": "flatten()[:4096] of embeddings.word_embeddings.weight; embeddings.position_embeddings.weight; encoder.layer.0.attention.output.dense.weight; encoder.layer.23.intermediate.dense.weight",
+   "grad_slices": "same tensors, wgrad after the probe-step micro-0 backward",
+   "moments": "exp_avg / exp_avg_sq same slices, final step"
+  },
+  "final": {
+   "params": {
+    "embeddings.word_embeddings.weight": {
+     "sha": "264bde9d3bcff3c7",
+     "max_abs": 0.0654296875,
+     "l2": 1.0955201387405396
+    },
+    "embeddings.position_embeddings.weight": {
+     "sha": "bd724b193d6416fe",
+     "max_abs": 0.08154296875,
+     "l2": 1.1096956729888916
+    },
+    "encoder.layer.0.attention.output.dense.weight": {
+     "sha": "ef3763a62e3cc4f5",
+     "max_abs": 0.0751953125,
+     "l2": 1.2673536539077759
+    },
+    "encoder.layer.23.intermediate.dense.weight": {
+     "sha": "6636667bbeac5b67",
+     "max_abs": 0.07666015625,
+     "l2": 1.2855956554412842
+    }
+   },
+   "exp_avg": {
+    "embeddings.word_embeddings.weight": {
+     "sha": "9f1dcbc35c350d60",
+     "max_abs": 0.0,
+     "l2": 0.0
+    },
+    "embeddings.position_embeddings.weight": {
+     "sha": "4279e3ed11979782",
+     "max_abs": 0.0021209716796875,
+     "l2": 0.026644522324204445
+    },
+    "encoder.layer.0.attention.output.dense.weight": {
+     "sha": "74f4b8ac25263f2d",
+     "max_abs": 6.580352783203125e-05,
+     "l2": 0.0009369179024361074
+    },
+    "encoder.layer.23.intermediate.dense.weight": {
+     "sha": "9ae127378ac354c9",
+     "max_abs": 1.0073184967041016e-05,
+     "l2": 0.00014112333883531392
+    }
+   },
+   "exp_avg_sq": {
+    "embeddings.word_embeddings.weight": {
+     "sha": "9f1dcbc35c350d60",
+     "max_abs": 0.0,
+     "l2": 0.0
+    },
+    "embeddings.position_embeddings.weight": {
+     "sha": "de8cac889131e612",
+     "max_abs": 7.487833499908447e-07,
+     "l2": 6.742323876096634e-06
+    },
+    "encoder.layer.0.attention.output.dense.weight": {
+     "sha": "0acada467afefff3",
+     "max_abs": 1.0695657692849636e-09,
+     "l2": 1.0705412556433203e-08
+    },
+    "encoder.layer.23.intermediate.dense.weight": {
+     "sha": "dc4628341d0e6570",
+     "max_abs": 2.8762769943568856e-11,
+     "l2": 2.5717242224665426e-10
+    }
+   }
+  }
+ },
+ "regroup_tokens": {
+  "neg_valid": 246641,
+  "neg_padded_base": 616390,
+  "neg_padded_trim": 389490,
+  "padding_ratio_base": 0.5999,
+  "padding_ratio_trim": 0.3668,
+  "timing_note": "trim preprocessing done BEFORE the timed window (--regroup online does it inside)"
+ }
+}

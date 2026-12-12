@@ -1,0 +1,116 @@
+{
+ "native": {
+  "scaling": {
+   "1.2M": {
+    "gelu_fp32": 0.0441,
+    "add_fp32": 0.0409,
+    "gelu_bf16": 0.0386,
+    "cast_fp16": 0.0428
+   },
+   "12.25M": {
+    "gelu_fp32": 0.0461,
+    "add_fp32": 0.0493,
+    "gelu_bf16": 0.0515,
+    "cast_fp16": 0.0491
+   },
+   "98M": {
+    "gelu_fp32": 0.6191,
+    "add_fp32": 0.641,
+    "gelu_bf16": 0.3525,
+    "cast_fp16": 0.4845
+   }
+  },
+  "mode": "native",
+  "gelu_bf16_kernels": [
+   "Enqueue@aclnnGelu"
+  ],
+  "findmax_kernels": [
+   "Enqueue@aclnnMaxDim",
+   "Computing",
+   "Free",
+   "aclnnMaxDim_CastAiCore_Cast"
+  ],
+  "add_bf16_kernels": [
+   "Enqueue@aclnnAdd",
+   "Computing",
+   "Free",
+   "aclnnAdd_AddAiCore_Add"
+  ]
+ },
+ "full": {
+  "scaling": {
+   "1.2M": {
+    "gelu_fp32": 0.0299,
+    "add_fp32": 0.1977,
+    "gelu_bf16": 0.1765,
+    "cast_fp16": 0.0568
+   },
+   "12.25M": {
+    "gelu_fp32": 0.268,
+    "add_fp32": 0.198,
+    "gelu_bf16": 0.2792,
+    "cast_fp16": 0.0408
+   },
+   "98M": {
+    "gelu_fp32": 2.1209,
+    "add_fp32": 1.1184,
+    "gelu_bf16": 2.2098,
+    "cast_fp16": 0.4839
+   }
+  },
+  "mode": "full",
+  "gelu_bf16_kernels": [
+   "Enqueue@gelu_none_kernel_rank_1"
+  ],
+  "findmax_kernels": [
+   "Enqueue@max_kernel",
+   "Computing",
+   "Free",
+   "max_kernel"
+  ],
+  "add_bf16_kernels": [
+   "Enqueue@add_func_kernel_rank_1",
+   "Computing",
+   "Free",
+   "add_func_kernel_rank_1"
+  ]
+ },
+ "selective": {
+  "scaling": {
+   "1.2M": {
+    "gelu_fp32": 0.1927,
+    "add_fp32": 0.0391,
+    "gelu_bf16": 0.1561,
+    "cast_fp16": 0.0421
+   },
+   "12.25M": {
+    "gelu_fp32": 0.268,
+    "add_fp32": 0.0414,
+    "gelu_bf16": 0.2791,
+    "cast_fp16": 0.0436
+   },
+   "98M": {
+    "gelu_fp32": 2.1211,
+    "add_fp32": 0.6415,
+    "gelu_bf16": 2.2102,
+    "cast_fp16": 0.484
+   }
+  },
+  "mode": "selective",
+  "gelu_bf16_kernels": [
+   "Enqueue@gelu_none_kernel_rank_1"
+  ],
+  "findmax_kernels": [
+   "Enqueue@aclnnMaxDim",
+   "Computing",
+   "Free",
+   "aclnnMaxDim_CastAiCore_Cast"
+  ],
+  "add_bf16_kernels": [
+   "Enqueue@aclnnAdd",
+   "Computing",
+   "Free",
+   "aclnnAdd_AddAiCore_Add"
+  ]
+ }
+}

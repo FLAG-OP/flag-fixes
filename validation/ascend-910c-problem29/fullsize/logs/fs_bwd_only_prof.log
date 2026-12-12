@@ -1,0 +1,39 @@
+/root/FlagGems/src/flag_gems/utils/libentry.py:411: RuntimeWarning: active Triton backend does not provide a replay benchmarker; falling back to event timing
+  resolved_benchmark = resolve_benchmarker(
+/usr/local/python3.11.15/lib/python3.11/site-packages/torch_npu/npu/__init__.py:539: UserWarning: You can set the device capability via the environment variable TORCH_NPU_DEVICE_CAPABILITY. The return value of get_device_capability is only for compatibility with PyTorch and does not represent the actual capability of the NPU device.
+  warnings.warn(f"You can set the device capability via the environment variable TORCH_NPU_DEVICE_CAPABILITY. {warning_str}")
+/root/FlagGems/src/flag_gems/utils/device_info.py:58: UserWarning: [device_info] torch_device_fn.get_device_capability returned None for device_id=0, fallback to (0, 0).
+  warnings.warn(
+/usr/local/python3.11.15/lib/python3.11/site-packages/torch/autograd/__init__.py:230: UserWarning: Cannot create tensor with interal format while allow_internel_format=False, tensor will be created with base format. (Triggered internally at ../torch_npu/csrc/aten/common/TensorFactories.cpp:340.)
+  torch.ones_like(out, memory_format=torch.preserve_format)
+[2026-12-11 13:12:09] [WARNING] [3706616] profiler.py: Please use level1 or level2 if you want to collect aic metrics, reset aic metrics to None!
+[2026-12-11 13:12:09] [WARNING] [3706616] profiler.py: Please use level1 or level2 if you want to collect aic metrics, reset aic metrics to None!
+[2026-12-11 13:12:10] [WARNING] [3706616] profiler.py: Incorrect schedule: Stop profiler while current state is RECORD which may result in incomplete parsed data.
+[2026-12-11 13:12:11] [INFO] [3717600] profiler.py: Start parsing profiling data in sync mode at: /tmp/npu_prof_vq89ph6z/export_only_prof_dir/npu1-27_3706616_20261211131209249_ascend_pt
+|/-\|/-\[2026-12-11 13:12:19] [INFO] [3718328] profiler.py: CANN profiling data parsed in a total time of 0:00:08.078273
+|/-\|/-[2026-12-11 13:12:26] [INFO] [3717600] profiler.py: All profiling data parsed in a total time of 0:00:14.837073
+[W1211 13:12:29.771460798 ArgSortKernelNpuOpApi.cpp:26] Warning: Warning: kernel [ArgSort] can not support dtype int32 or int64 on AiCore, Now this kernel is running on AiCpu.If you are more concerned about high-performance execution,please cast dtype to float32. (function operator())
+msprof class totals (us, profiler-inflated): {"other": 2125802.1, "gemm": 308572.5, "attention": 195929.3, "gelu": 103472.2, "norm": 84371.8, "reduction": 57555.4, "cast_copy": 46824.8, "optimizer": 9117.5, "softmax": 45.6}
+{
+ "config": "gems_bwd_only",
+ "adamw_fused": true,
+ "regroup": "online",
+ "perf": {
+  "steps_measured": 10,
+  "step_p50_ms": 1260.9650000000001,
+  "step_p95_ms": 1823.42,
+  "step_mean_ms": 1311.89,
+  "fwd_p50_ms": 400.505,
+  "bwd_p50_ms": 829.385,
+  "opt_p50_ms": 14.805,
+  "peak_mem_gb": 17.04
+ },
+ "throughput": {
+  "window_queries": 400,
+  "window_tokens": 255518,
+  "window_ms": 13118.9,
+  "queries_per_s": 30.49,
+  "tokens_per_s": 19477.0
+ },
+ "first_error": null
+}

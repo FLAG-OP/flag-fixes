@@ -1,0 +1,76 @@
+/tmp/opencode/flag-fixes/validation/ascend-910c-problem29/fullsize/scripts/probe_f5.py:35: UserWarning: Cannot create tensor with interal format while allow_internel_format=False, tensor will be created with base format. (Triggered internally at ../torch_npu/csrc/aten/common/TensorFactories.cpp:340.)
+  x_t = base.t().contiguous().t().to("npu")  # stride (1, ROWS)
+/root/FlagGems/src/flag_gems/utils/libentry.py:411: RuntimeWarning: active Triton backend does not provide a replay benchmarker; falling back to event timing
+  resolved_benchmark = resolve_benchmarker(
+/usr/local/python3.11.15/lib/python3.11/site-packages/torch_npu/npu/__init__.py:539: UserWarning: You can set the device capability via the environment variable TORCH_NPU_DEVICE_CAPABILITY. The return value of get_device_capability is only for compatibility with PyTorch and does not represent the actual capability of the NPU device.
+  warnings.warn(f"You can set the device capability via the environment variable TORCH_NPU_DEVICE_CAPABILITY. {warning_str}")
+/root/FlagGems/src/flag_gems/utils/device_info.py:58: UserWarning: [device_info] torch_device_fn.get_device_capability returned None for device_id=0, fallback to (0, 0).
+  warnings.warn(
+/root/FlagGems/src/flag_gems/config.py:171: UserWarning: resolve_user_setting: no exclude ops found; returning empty list
+  warnings.warn(
+WARNING:root:Skipped registering operator: This is not allowed since there's already a kernel registered from python overriding ne_.Scalar's behavior for PrivateUse1 dispatch key and aten namespace.
+WARNING:root:Skipped registering operator: This is not allowed since there's already a kernel registered from python overriding ne_.Tensor's behavior for PrivateUse1 dispatch key and aten namespace.
+{
+ "native_contig_vs_transposed_max_diff": 0.0,
+ "gems_transposed_vs_native_max_diff": 3.659369,
+ "gems_contig_vs_native_max_diff": 0.000473319,
+ "first_wrong_logical_positions": [
+  [
+   0,
+   1
+  ],
+  [
+   0,
+   2
+  ],
+  [
+   0,
+   3
+  ],
+  [
+   0,
+   4
+  ],
+  [
+   0,
+   5
+  ]
+ ],
+ "wrong_position_count": 9444,
+ "strides": {
+  "contig": [
+   257,
+   1
+  ],
+  "transposed": [
+   1,
+   37
+  ]
+ },
+ "contig_copy_correct": true,
+ "contig_copy_vs_native_t_diff": 0.000473319,
+ "copy_cost_ms": 0.0403,
+ "gelu_cost_ms": 0.1752,
+ "nonuniform_grad": {
+  "contig": {
+   "layout": "contig",
+   "fwd_max_diff_vs_native": 0.000473,
+   "grad_max_diff_vs_native": 0.003107101,
+   "grad_rel_vs_native": 0.000424219
+  },
+  "transposed": {
+   "layout": "transposed",
+   "fwd_max_diff_vs_native": 3.659369,
+   "grad_max_diff_vs_native": 0.003013611,
+   "grad_rel_vs_native": 0.000423737
+  }
+ },
+ "fullsize_graph": {
+  "gelu_calls": null,
+  "gelu_noncontig_inputs": null,
+  "conclusion": "no transposed gelu inputs in the full-size BGE-M3 graph; F-5 does not affect the full-size step"
+ },
+ "conclusion": {
+  "f5": "forward misorder reproduces on non-square transposed inputs (first wrong positions recorded); explicit contiguous copy restores correctness \u2014 layout-handling defect in the ascend pointwise forward kernel; full-size BGE-M3 never feeds non-contiguous gelu inputs, so it is a hand-over fix for graphs that do"
+ }
+}

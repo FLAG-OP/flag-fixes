@@ -1,0 +1,171 @@
+{
+ "config": "native",
+ "adamw_fused": false,
+ "regroup": "base",
+ "flaggems_import_path": "/root/FlagGems/src/flag_gems/__init__.py",
+ "flaggems_tree_commit": "c107b318c80a1b3d667795c92370b0f4ca334ec1",
+ "flaggems_tree_dirty": false,
+ "flaggems_tree_diff_sha16": null,
+ "gelu_file_path": "/root/FlagGems/src/flag_gems/ops/gelu.py",
+ "gelu_file_sha16": "57549257ef74a72c",
+ "steps": 15,
+ "warmup": 5,
+ "temperature": 0.05,
+ "pooling": "CLS + fp32 normalize (\u4e0a\u6e38\u5bf9\u9f50)",
+ "loss": "CE over [positive + 3 negatives], labels=positive slot (\u4e0a\u6e38\u5bf9\u9f50)",
+ "lr": 2e-05,
+ "weight_decay": 0.01,
+ "clip": 1.0,
+ "device": "Ascend910_9382",
+ "note": "wall starts at first branch forward enqueue (device-side inputs ready); regroup trim preprocessing happens BEFORE timing; --regroup online does it INSIDE; steps 1-5 warmup, 6-15 measured",
+ "total_wall_s": 21.6,
+ "throughput": {
+  "window_queries": 400,
+  "window_tokens": 255518,
+  "window_ms": 13004.9,
+  "queries_per_s": 30.76,
+  "tokens_per_s": 19648.0
+ },
+ "perf": {
+  "steps_measured": 10,
+  "step_p50_ms": 1326.635,
+  "step_p95_ms": 1414.17,
+  "step_mean_ms": 1300.49,
+  "fwd_p50_ms": 398.245,
+  "bwd_p50_ms": 869.685,
+  "opt_p50_ms": 39.64,
+  "peak_mem_gb": 20.09
+ },
+ "losses": [
+  14.334325,
+  14.754775,
+  14.763208,
+  14.552142,
+  14.543942,
+  14.372601,
+  14.517305,
+  14.818298,
+  14.543041,
+  14.541202,
+  14.321227,
+  14.411634,
+  14.310664,
+  14.64872,
+  14.071548
+ ],
+ "grad_norms": [
+  7.34375,
+  11.625,
+  6.84375,
+  3.765625,
+  2.859375,
+  2.703125,
+  2.96875,
+  6.0625,
+  4.5625,
+  2.953125,
+  2.984375,
+  3.078125,
+  3.515625,
+  4.84375,
+  4.4375
+ ],
+ "step_walls_ms": [
+  2362.58,
+  1223.46,
+  1198.15,
+  1344.97,
+  2430.65,
+  1364.77,
+  1414.17,
+  1207.82,
+  1323.59,
+  1176.74,
+  1329.68,
+  1298.2,
+  1391.23,
+  1146.2,
+  1352.52
+ ],
+ "first_error": null,
+ "dispatch_census": null,
+ "msprof": null,
+ "numerics": {
+  "probe_step": null,
+  "probe": null,
+  "grad_probe_step": 6,
+  "sampling": {
+   "param_slices": "flatten()[:4096] of embeddings.word_embeddings.weight; embeddings.position_embeddings.weight; encoder.layer.0.attention.output.dense.weight; encoder.layer.23.intermediate.dense.weight",
+   "grad_slices": "same tensors, wgrad after the probe-step micro-0 backward",
+   "moments": "exp_avg / exp_avg_sq same slices, final step"
+  },
+  "final": {
+   "params": {
+    "embeddings.word_embeddings.weight": {
+     "sha": "264bde9d3bcff3c7",
+     "max_abs": 0.0654296875,
+     "l2": 1.0955201387405396
+    },
+    "embeddings.position_embeddings.weight": {
+     "sha": "c7f9e04ec0ec2ead",
+     "max_abs": 0.08154296875,
+     "l2": 1.109696626663208
+    },
+    "encoder.layer.0.attention.output.dense.weight": {
+     "sha": "74ade7200e201d29",
+     "max_abs": 0.0751953125,
+     "l2": 1.2673516273498535
+    },
+    "encoder.layer.23.intermediate.dense.weight": {
+     "sha": "757d032c7490ce30",
+     "max_abs": 0.07666015625,
+     "l2": 1.2855955362319946
+    }
+   },
+   "exp_avg": {
+    "embeddings.word_embeddings.weight": {
+     "sha": "9f1dcbc35c350d60",
+     "max_abs": 0.0,
+     "l2": 0.0
+    },
+    "embeddings.position_embeddings.weight": {
+     "sha": "03b06067f5b69019",
+     "max_abs": 0.002105712890625,
+     "l2": 0.02636486478149891
+    },
+    "encoder.layer.0.attention.output.dense.weight": {
+     "sha": "78da96082977832e",
+     "max_abs": 7.104873657226562e-05,
+     "l2": 0.0009665582911111414
+    },
+    "encoder.layer.23.intermediate.dense.weight": {
+     "sha": "94a0c8560b3f11dc",
+     "max_abs": 1.0371208190917969e-05,
+     "l2": 0.00015291720046661794
+    }
+   },
+   "exp_avg_sq": {
+    "embeddings.word_embeddings.weight": {
+     "sha": "9f1dcbc35c350d60",
+     "max_abs": 0.0,
+     "l2": 0.0
+    },
+    "embeddings.position_embeddings.weight": {
+     "sha": "4da0f2f5f25bdf6a",
+     "max_abs": 7.450580596923828e-07,
+     "l2": 6.783836852264358e-06
+    },
+    "encoder.layer.0.attention.output.dense.weight": {
+     "sha": "d1a5e3002c7159e3",
+     "max_abs": 1.0913936421275139e-09,
+     "l2": 1.1093146845553292e-08
+    },
+    "encoder.layer.23.intermediate.dense.weight": {
+     "sha": "5ff16e7af93c4d8f",
+     "max_abs": 3.0240698833949864e-11,
+     "l2": 2.665768161769222e-10
+    }
+   }
+  }
+ }
+}
