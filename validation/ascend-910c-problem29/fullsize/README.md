@@ -46,14 +46,14 @@ FlagGems selective + online 省 150.6 ms（BASE）/ 180.6 ms（CAND）vs FlagGem
 
 | 指标 | 数值 | 阈值 | 判定 |
 |---|---:|---:|---|
-| embedding max_abs | **0.0**（逐位一致） | — | ✓ |
-| logits max_abs | **0.0192** | ≤0.02 | ✓ |
+| embedding max_abs | **0.0**（step-1 逐位一致；step-6 rel-L2 3.88% 超差） | step-6 ≤2% | **step-6 ✗** |
+| logits max_abs | **0.0192**（step-1）；step-6 max_abs 0.0206 | step-6 ≤0.02 | **step-6 ✗**（first_oot=[32]） |
 | 整步 p50 | **1247.8 ms** | — | **比 native 1326.6 快 78.8 ms（−5.9%）** |
 | 双卡 DDP | reduce 后梯度跨 rank sha 一致 ✓ / 更新后参数跨 rank sha 一致 ✓ | — | ✓ |
 
-**根因**：gelu triton 前向（非反向）的设备执行差异（4.4×）是之前所有 FlagGems 配置慢于 native 的根本原因。仅使用 gelu_backward 反向即可同时获得精度达标和整步加速。
+**根因**：gelu triton 前向（非反向）的设备执行差异（4.4×）是之前所有 FlagGems 配置慢于 native 的根本原因。仅使用 gelu_backward 反向可改善整步性能（−5.9% vs native）但**反向梯度精度差经 bf16 参数更新逐步放大**（step-6 emb rel-L2 3.88%、logits 0.021 超 0.02），**精度未完全达标**。
 
-**建议配置**：`flag_gems.only_enable(include=["gelu_backward"])` + 在线负例按组裁剪 + fused AdamW。
+**当前最优 FlagGems 配置**：`flag_gems.only_enable(include=["gelu_backward"])` + 在线负例按组裁剪 + fused AdamW（整步 −5.9% vs native）——**但 step-6 logits/emb 超差未完全解决**。纯原生 + trim + fused = 1134.9 ms/步（−14.4% vs native）仍为最快配置。
 
 ### msprof 泳道分解（gems_bwd_only vs native，profiler 抬高值仅作相对比较）
 
@@ -85,7 +85,7 @@ step-1（更新前）emb 逐位一致（0.0）+ logits 0.019 < 0.02 ✓；step-6
 
 ## 双卡复测
 
-最终组合（native+trim+fused）2 卡 HCCL DDP × 2 步：两 rank 梯度有限、allreduce 校验通过、**跨 rank 参数 sha 一致**（`results/fs_ddp_final.rank{0,1}.json`）。
+最终组合（native+trim+fused）2 卡 HCCL DDP × 2 步：两 rank 梯度有限、allreduce 校验通过、**跨 rank 参数 sha 一致**（`results/fs_ddp_final.rank{0,1}.json`——配置为 **gems_selective + online + fused**；gems_bwd_only 版本见 `results/fs_ddp_bwd_only_base_stock.rank{0,1}.json`）。
 
 ## 设备异常记录
 
