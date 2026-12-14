@@ -23,6 +23,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--config", default="native", choices=["native", "gems_selective", "gems_bwd_only"])
 ap.add_argument("--regroup", default="trim", choices=["base", "trim", "online"])
 ap.add_argument("--steps", type=int, default=2)
+ap.add_argument("--no-fused", action="store_true", help="use stock AdamW (disable fused)")
 ap.add_argument("--out", required=True)
 args = ap.parse_args()
 
@@ -96,7 +97,7 @@ def restore_neg_order(mb, neg_grouped):
     return neg_grouped[torch.tensor(inv, device=dev, dtype=torch.long)]
 
 params = list(model.parameters())
-opt = torch.optim.AdamW(params, lr=2e-5, weight_decay=0.01, fused=True)
+opt = torch.optim.AdamW(params, lr=2e-5, weight_decay=0.01, fused=not args.no_fused)
 
 
 def branch_encode(ids, mask):
@@ -140,7 +141,7 @@ def micro_loss(mb):
 import flag_gems as _fg_mod
 rec = {"config": args.config, "regroup": args.regroup,
        "mode": "ddp-fullsize", "rank": rank, "world": world, "steps": args.steps, "backend": "hccl",
-       "adamw_fused": True, "pooling": "CLS + fp32 normalize (上游对齐)",
+       "adamw_fused": not getattr(args, "no_fused", True), "pooling": "CLS + fp32 normalize (上游对齐)",
        "flaggems_import_path": _fg_mod.__file__ if args.config != "native" else None,
        "flaggems_version": _fg_mod.__version__ if args.config != "native" else None}
 # trim variant on DDP: rank-local regrouped negatives (same recipe as single-card)
