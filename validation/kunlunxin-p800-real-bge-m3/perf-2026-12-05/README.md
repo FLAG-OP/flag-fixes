@@ -50,10 +50,10 @@
 **最新候选（§4.2.2/§4.2.3）**：tokenization 预取在健康卡 4 上做 2 对 A/B，
 20 个配对 step 全部变慢（p50 **+5.3–5.6%**），已 **REJECTED**；15 步
 `window_loss` 只在日志六位小数上相同、lr 相同，完整梯度/参数/输入指纹未直接
-对照，CPU-bound 归因待时间线数据。随后 Q/K/V 共享 cast 候选在 step0 即改变
-loss rel 0.206%、logits 0.285–0.330%、完整梯度 46.6%、参数增量 53.5%，
-**REJECTED**；布局 trace 显示大项为 vendor linear/attention 内部转换，需厂商
-bf16 直通支持。
+对照，CPU-bound 归因待时间线数据。随后 Q/K/V 预转候选（independent/shared）
+在 step0 即改变 loss rel 0.206%、logits 0.262–0.330%、完整梯度 46.4–46.6%、
+参数增量 53.4–53.5%，**REJECTED**；主因是 input dtype 预转，不是共享节点。
+布局 trace 显示大项为 vendor linear/attention 内部转换，需厂商 bf16 直通支持。
 
 **剩余阻断/协调**：已测加速候选均未通过严格 300 步（连 vendor fused AdamW
 也 FAIL）；#9 严格验收条件仍按原约定执行，kernel 初始差异归 vendor/FlagGems，
@@ -678,17 +678,54 @@ eval/test 256，窗口 optimizer steps 6–15；同批 native 与候选）：
   offset、version、shape/stride/dtype/device 和目标 dtype，完整记录在
   `records.jsonl`：
   - query/key/value 收到**同一个 float32 输入对象/version**，目标 dtype 都是
-    bf16；同一 LayerNorm 参数对象每个 micro-batch 被 bf16→fp32 转 **5 次**
-    （5 个字段各一次）。
+    bf16；改进分组得到 **120 个 attention call、每个 call 的 Q/K/V 3 次转换
+    共享同一 source_seq/version**；同一 LayerNorm 参数对象每个 micro-batch 被
+    bf16→fp32 转 **5 次**（5 个字段各一次）。
+  - 之前用 `id+version` 出现的 5 组同 id 不同形状是对象生命周期复用造成的误判；
+    现在用 weakref `ref() is t` 重新分配 source_seq，并按 attention_call+同层
+    Q/K/V 分组，误判已消除。
   - 本次 trace 的前向记录里 storage=0（可能是 dispatch/meta 路径）；普通 XPU
     bf16 张量测试的 storage/data_ptr 为非零（`x=275446235136`），所以 0 不是
     所有 XPU 张量的通例。本报告因此只用同一进程生命周期内的 `id(t)`+`_version`
     判断复用，完整 GPU 关联仍待厂商工具。
-- **Q/K/V 共享 cast 候选**（`step0_run.py --shared-qkv-cast`）：每层把 float32
-  注意力输入预先转一次 bf16、Q/K/V 共用。step0 结果：loss **1.254700 vs
-  1.257288（rel 0.206%）**、logits **0.285–0.330%**、完整梯度向量 **46.6%**、
-  参数增量 **53.5%**。该候选 **REJECTED**：linear 内部 cast 是精度路径的一部分，
-  不是可安全复用的纯值转换。
+- **Q/K/V 预转 cast 候选**（`step0_run.py --qkv-cast-mode shared|independent`）：
+  - **independent**：Q/K/V 各自把 float32 输入预转为 bf16 后调用原 linear；
+    step0 loss **1.254700 vs 1.257288（rel 0.206%）**、logits
+    **0.262–0.330%（micro1 0.261843%）**、完整梯度向量 **46.39%**、参数增量
+    **53.43%**。
+  - **shared**：每层只转一次、三路共用；loss/logits 与 independent **完全相同**，
+    完整梯度 **46.59%**、参数增量 **53.51%**。
+  - 实际命中：24 层全命中；4 micro-batch × 5 字段 × 24 层 × 3 投影 =
+    **1440 次**（shared 的 `shared_hits=1440` / independent 的
+    `independent_casts=1440`），记录在 `shared_qkv_v3.json` /
+    `independent_qkv_v3.json` 的 `qkv_cast` 字段。
+  - **单层探针**（layer0 attention，anchor `[10,12,1024]`，固定真实输入/
+    权重/三路上游梯度/RNG；`probe_qkv_layer.py`）：
+    - native replay 与模型现场捕获的 Q/K/V **完全一致**（rel 0）。
+    - native vs independent：q/k/v rel **2.16e-5 / 3.57e-5 / 2.06e-5**；
+      输入梯度 **0.239%**；三个权重梯度 7.3e-6 / 1.4e-5 / 8.9e-6。
+    - native vs shared：q/k/v 同一差异；输入梯度 **2.03e-6**；权重梯度相同。
+    - independent vs shared：q/k/v **完全相同（rel 0）**、权重梯度相同；
+      只有输入梯度差 **0.239%**。
+  - **单层 kernel 对照**（layer0 / shape `[10,492,1024]`，torch.profiler
+    CPU+CUDA，`profile_qkv_layer_kernels.py`）：
+
+| 变体 | calls | device us | 关键 kernel |
+|---|---:|---:|---|
+| native | 23 | 1128.8 | `transpose_021_sdnn_bsp<float16>` 3 次 111.7 us；`cluster_cast_kl3<float,bfloat16>` 1 次 20.8 us；`<bfloat16,float>` 1 次 18.8 us |
+| independent 预转 | 63 | 1094.0 | `cast_te` 15 次 158.5 us；`cluster_cast<bfloat16,float>` 6 次 112.8 us；`<float,bfloat16>` 6 次 68.3 us；`transpose_021` 消失 |
+| shared 预转 | 59 | 989.2 | `cast_te` 15 次 158.7 us；`cluster_cast<bfloat16,float>` 4 次 74.6 us；`<float,bfloat16>` 4 次 26.7 us；`transpose_021` 消失 |
+
+  这说明 82.44 ms 的 `transpose_021_sdnn_bsp<float16>` 来自 **float32 输入的
+  vendor linear 路径**（每个 layer/field 3 次）；把输入预转 bf16 会切换到
+  `cast_te` 路径，kernel 数从 23 增到 63/59，虽然单层 device 时间从 1128.8
+  降到 1094.0/989.2 us，但前向数值已经改变。shared 比 independent 少 4 次
+  cast，但仍走改变语义的 bf16 路径。
+  - 结论：前向分叉的主因是**把 Linear 输入从 float32 预转成 bf16**（vendor
+    linear 按输入 dtype 选择路径），不是共享转换节点；shared 只在反向输入
+    梯度汇合顺序/精度上带来约 0.2 个百分点差异。该预转实现 **REJECTED**。
+    这**不排除**在保留原始 float32 输入语义的前提下复用 vendor 内部转换；
+    后者需要 torch_xmlir 接口和单独实验。
 - 1D LayerNorm weight/bias 的重复 cast 只有 1024 元素；缓存它需要自定义 autograd
   并会改变参数梯度。41 ms 的 `<float,bfloat16>` 类别主要由大激活 cast 贡献，
   不是这 1D 参数。retrieval wrapper 中没有发现可安全删除的 Python 级重复
@@ -701,12 +738,17 @@ eval/test 256，窗口 optimizer steps 6–15；同批 native 与候选）：
   `logs/layout-trace-2026-12-15/layout-trace.log`、`layout-reuse.log`、
   `records.jsonl`、`results/layout-trace-2026-12-15/summary.json`、
   `results/layout-trace-2026-12-15/qkv_shared_cast.json`。
-- **当前待解阻（需厂商支持）**：最小复现为 `probe_layout_ops.py` + 现有
-  `results/profile-card5/native.json`；需要 torch_xmlir 提供 bf16 直通的
-  linear/attention layout 路径（避免每层 fp16/bf16 cast/transpose/copy），或
-  给出可用接口/新 kernel。验证方式：同一 trace 中对应转换调用数与设备时间
-  下降，先做固定 step0 的 logits/完整梯度/参数增量对照，再按 seed42→43/44
-  的 300 步与同配置三轮稳态验收。当前最佳加速配置仍为 `all_bwd`
+- **当前待解阻（需厂商支持）**：最小复现为 `probe_layout_reuse.py` 的单层
+  Q/K/V（float32 hidden_states `[10,L,1024]`，bf16 Q/K/V 权重，三个 projection
+  共享同一输入对象/version），以及 `results/profile-card5/native.json`。
+  需要 torch_xmlir 提供以下任一接口：
+  1. **fused QKV linear**：保留 float32 输入语义，内部只做一次
+     cast/layout/transpose，完成三路 GEMM；
+  2. **可复用的 preconvert handle**：允许把同一 float32 输入转换到 vendor
+     layout 后，供 Q/K/V 三个权重复用。
+  回归方法：同一单层 Q/K/V 的 forward 输出、输入梯度、三个权重梯度与 native
+  一致；再做固定 step0 的 logits/完整梯度/参数增量，最后按 seed42→43/44 的
+  300 步与同配置三轮稳态验收。当前最佳加速配置仍为 `all_bwd`
   （-11.9%/+16.2%/336.1 ms/step，strict FAIL）和旧 `all_fixed`
   （-12.9%/+11.8%，quality 9/9 + 3 卡 5/5）。
 
@@ -1072,9 +1114,11 @@ python3 scripts/perf_summarize.py --root results --out results/summary.json
   `logs/token-prefetch-ab-2026-12-11/`；脚本 `probe_tokenization_cost.py`、
   补丁 `token_prefetch.patch`。
 - **布局 trace（2026-12-15）**：`results/layout-trace-2026-12-15/summary.json`、
-  `qkv_shared_cast.json`、`records.jsonl`、`logs/layout-trace-2026-12-15/`；
-  脚本 `probe_layout_ops.py`、`probe_layout_reuse.py`；QKV 候选探针
-  `step0_run.py --shared-qkv-cast`。
+  `qkv_shared_cast.json`、`qkv_layer_summary.json`、`qkv_layer_kernels.json`、
+  `records.jsonl`、`logs/layout-trace-2026-12-15/`；脚本 `probe_layout_ops.py`、
+  `probe_layout_reuse.py`、`probe_qkv_layer.py`、
+  `profile_qkv_layer_kernels.py`；QKV 候选探针
+  `step0_run.py --qkv-cast-mode shared|independent`。
 - **3 卡恢复（2026-12-08/09）**：`results/trainer-3card-recovered/summary.json`、
   `group_table.json`、`first_divergence.json`、`failure_localization.json`、
   `same_input_compare.json`、`same_input_compare_final.json`、

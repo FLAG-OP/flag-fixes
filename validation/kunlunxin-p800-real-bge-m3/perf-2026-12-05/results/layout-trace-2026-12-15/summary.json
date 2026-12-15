@@ -140,7 +140,7 @@
   "The attention transposes in modeling_xlm_roberta.py are view ops (bfloat16), not the source of the 82.4 ms float16 transpose kernel.",
   "No safe Python-level cast/transpose/copy reuse candidate was found in this pass."
  ],
- "conclusion": "Improved trace confirms duplicate Q/K/V input casts and LayerNorm parameter casts, but the Q/K/V shared-cast candidate changes step0 numerics and is rejected. No safe Python-level layout/cast reuse remains; vendor bf16 linear/layout support is required.",
+ "conclusion": "Layout trace with weakref/source_seq and attention_call finds 120 same-layer Q/K/V groups (3 conversions each) and repeated 1D LayerNorm parameter casts. One-layer probe: independent and shared pre-cast have identical forwards differing from native; shared only changes input-grad accumulation. Single-layer kernel profile: native float32-input linear uses transpose_021_sdnn_bsp<float16> (3 calls, 111.7us); bf16 pre-cast switches to cast_te (15 calls, 158.5us) and changes numerics. Pre-conversion is rejected; internal reuse preserving float32 input semantics needs a torch_xmlir fused QKV/preconvert interface.",
  "improved_probe": "probe_layout_reuse.py with module/phase, input/output object id, version, shape/stride/dtype/device, target dtype; full records in records.jsonl",
  "duplicate_findings": [
   "query/key/value receive the same float32 input object/version and target bf16 (5 fields); sharing the cast changes step0 loss by 0.206%, logits 0.285-0.330%, grad vector 46.6%, param 53.5% -> rejected",
@@ -158,5 +158,7 @@
   ],
   "note": "ordinary XPU tensors have nonzero storage pointers; the forward trace records showed 0, likely a dispatch/meta path. Use id+version within one process lifetime; device correlation still needs vendor tooling.",
   "exit_event": "card4 process exit produced 299/kernel exception after the simple tensor probe; probe values were printed successfully."
- }
+ },
+ "qkv_layer_summary": "qkv_layer_summary.json",
+ "qkv_layer_kernels": "qkv_layer_kernels.json"
 }

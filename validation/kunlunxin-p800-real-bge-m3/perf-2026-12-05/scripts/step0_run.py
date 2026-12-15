@@ -28,6 +28,8 @@ def main():
     ap.add_argument("--gelu-mix", choices=["native_fwd_fixed_bwd", "fixed_fwd_native_bwd"], default=None)
     ap.add_argument("--shared-qkv-cast", action="store_true",
                     help="cast the attention input to bf16 once per Q/K/V group")
+    ap.add_argument("--qkv-cast-mode", choices=["none", "shared", "independent"], default=None,
+                    help="attention Q/K/V cast experiment: shared one cast or each projection independent")
     a = ap.parse_args()
 
     import sys
@@ -49,27 +51,36 @@ def main():
     task, temperature = str(cfg.task), float(cfg.temperature)
     from flagscale.train.train_retrieval import autocast_context
 
-    if a.shared_qkv_cast:
+    qkv_mode = a.qkv_cast_mode or ("shared" if a.shared_qkv_cast else "none")
+    qkv_stats = {"mode": qkv_mode, "layers": 0, "shared_hits": 0, "independent_casts": 0} if qkv_mode != "none" else None
+    if qkv_mode != "none":
         from transformers.models.xlm_roberta.modeling_xlm_roberta import XLMRobertaSdpaSelfAttention
 
         def install(module):
             if getattr(module, "_shared_qkv_installed", False):
                 return
+            qkv_stats["layers"] += 1
             for child_name in ("query", "key", "value"):
                 lin = getattr(module, child_name, None)
                 if lin is None:
                     continue
                 orig_linear = lin.forward
-                def linear_forward(x, orig_linear=orig_linear, owner=module):
+                def linear_forward(x, orig_linear=orig_linear, owner=module, mode=qkv_mode):
                     shared = getattr(owner, "_shared_qkv_cast", None)
                     if shared is not None and shared[0] is x and shared[1] == x._version:
                         x = shared[2]
+                        if qkv_stats is not None:
+                            qkv_stats["shared_hits"] += 1
+                    elif mode == "independent" and x.dtype == torch.float32:
+                        x = x.to(torch.bfloat16)
+                        if qkv_stats is not None:
+                            qkv_stats["independent_casts"] += 1
                     return orig_linear(x)
                 lin.forward = linear_forward
             orig_attn = module.forward
             def attn_forward(hidden_states, *args, **kwargs):
                 module._shared_qkv_cast = None
-                if hidden_states.dtype == torch.float32:
+                if qkv_mode == "shared" and hidden_states.dtype == torch.float32:
                     module._shared_qkv_cast = (hidden_states, hidden_states._version,
                                                hidden_states.to(torch.bfloat16))
                 try:
@@ -181,6 +192,7 @@ def main():
         "source_hashes": source_hashes(a.tree, None),
         "registration_log": a.log,
         "layers": {"logits": [list(l.shape) for l in logits]},
+        "qkv_cast": qkv_stats,
     }
     os.makedirs(os.path.dirname(a.out), exist_ok=True)
     json.dump(out, open(a.out, "w"), indent=1)
