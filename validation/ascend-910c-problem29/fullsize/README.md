@@ -100,6 +100,46 @@ step-1（更新前）emb 逐位一致（0.0）+ logits 0.019 < 0.02 ✓；step-6
 - **FlagGems 比原生 ACLNN 更接近精确数学**：BF16 舍入的 FP64 参考与 FlagGems dx 几乎完全一致（每调用 0~4 个位差），与 native ACLNN dx 每调用有 ~6.8K 位差——即偏差主要来自原生 kernel 相对精确数学的 1 ulp 偏离，而不是 FlagGems。BASE 与 CAND 两树的 gelu_backward 输出**逐位一致**（48,824,320 位全同）——该差异与候选修改无关。
 - 训练路径放大效应不变：每层每次调用 ~6.8K 个 1-ulp 位差 × 24 层 × 5 分支 × 4 累积，经 bf16 参数更新逐步放大（第十四轮 step-6 emb rel-L2 3.88% / logits 0.0206 超差数据仍有效）。
 
+## 第二十三轮：同初态受控反向替换 + 双侧采集验证（issue #4 实验分支）
+
+### 双侧采集验证（原生与 FlagGems 各自还原现场）
+
+同一训练场景（首步首个 micro-batch，layer-23，五分支真实损失）做两次独立采集：
+
+| 采集 | 配置 | (x, dy) 指纹 | 重放还原现场 dx |
+|---|---|---|---|
+| FlagGems 采集 | gems_bwd_only（CAND 树） | x/dy sha16 与原生采集**完全一致**（前向与 dy 均由原生路径产生） | **5/5 调用逐位一致** |
+| 原生采集 | native | 同上 | **5/5 调用逐位一致**（`results/gelu_bwd_compare_native_capture.json`） |
+
+两次采集的 (x, dy) 指纹一致 → 差异唯一来源是 gelu_backward 实现。三路对照（同一对 x、dy）在两份样本上数字相同：native vs FlagGems 33,793/48,824,320 位不一致（0.069%，max ≤1.9e-06）；BF16 舍入 FP64 参考 vs FlagGems 每调用 0~4 位差、vs native 每调用 ~6.8K 位差。
+
+### 同初态受控反向替换（base 布局 + stock AdamW，仅 gelu_backward 注册）
+
+`results/ctrl_{native,bwd_only_base}_{s1,s6}.json(.numerics.pt)`：
+
+| 追踪点 | 结果 |
+|---|---|
+| step-1 前向探针（更新前） | emb/logits sha **逐位一致** ✓（前向全原生） |
+| 首步梯度（wgrad 切片） | layer0 attn dense rel-L2 1.40%、layer23 intermediate dense rel-L2 0.29% |
+| 首步参数增量 Δθ₁ | position_emb 差 max 1.9e-05（rel-L2 3.3%）、layer23 dense 差 max 3.1e-05（= 1 bf16 ulp，rel-L2 3.5%）——Δθ₁ 本身仅 1~2 ulp，单 ulp 级种子已进入参数 |
+| step-6 探针（5 步更新后） | embedding rel-L2 **3.97%**（阈值 ≤2% **✗**）、logits max_abs **0.0487**（阈值 ≤0.02 **✗**） |
+| 15 步 loss max_abs（归档 fs_bwd_only_online_fused_r1 vs native r1） | **0.0051** ≤0.01 ✓ |
+
+### 因果链（回答"真实训练的第一次梯度分叉发生在哪里"）
+
+1. step-1 前向：逐位一致（前向全原生，无 FlagGems 命中）
+2. **首个分叉 = layer-23 gelu_backward 输出（反向链中第一个 FlagGems 命中点）**：0.069% 元素 1-ulp 位差，每次调用首差在第 1~8 个元素
+3. 首步梯度：wgrad 切片 rel-L2 0.3%~1.4%
+4. 首步参数增量：1-ulp 级差进入参数
+5. step-6：经 5 次 bf16 AdamW 更新混沌放大至 emb rel-L2 3.97% / logits 0.0487，超差
+6. 15 步 loss 仍在 0.01 内
+
+### 精度门判定与兼容策略（回答"怎样同时满足多步精度和整步性能"）
+
+相对普通 native（base 布局 + stock AdamW）：step-1 ✓（逐位）、step-6 **✗**（3.97%/0.0487）、15 步 loss ✓（0.0051）——**精度门未达标，无 FlagGems 命中配置可进入第 3 项的三进程性能收敛**（gelu 前向 4.4× 慢且前向输出有差异；其余 pointwise 命中更慢且各带 1-ulp 差）。
+
+**兼容策略判断**：FlagGems gelu_backward 数学上**更准确**（BF16 舍入 FP64 参考对照 0~4 位差/调用 vs native ~6.8K 位差/调用）——轨迹偏离不是 FlagGems 正确性缺陷，而是两实现各距精确数学 ~1.7e-3、彼此差 0.069% 的 1-ulp 种子经 bf16 更新的混沌放大。可行路径：(a) **平台侧修复原生 ACLNN gelu_backward 的 1-ulp 偏离**（两实现同时贴合精确数学后轨迹门自然通过，最小复现 = 本轮重放脚本）；(b) 训练精度门改按数学参考判定（kernel 级 rel-L2 ≤2e-3）+ 明示轨迹混沌放大不可比；(c) 维持现门 → gelu 族训练不可部署。本轮维持 (c) 口径，`deployable=false` 不变；建议平台方按 (a) 跟进原生 kernel。
+
 ## F-4 / F-5 缩小与全尺寸可达性
 
 - **F-4**：全尺寸图 dispatch census `chunk_calls=0`（`results/fs_native_census.json`）——roberta attention 用独立 q/k/v 投影；F-4 只阻断小模型/FlagScale 式图。exclude-based 候选（`enable(unused=["chunk","unsafe_chunk","tensor_split","split_with_sizes_copy"])`）：原始失败小模型单卡（原 rc=1 → 0）与双卡（两 rank 参数 sha 一致）均恢复；梯度对照 5 用例（可整除/不可整除/部分参与/dim1/非方阵，逐 chunk 不同上游梯度）与原生逐位一致。**narrow-based monkeypatch 候选失败**（narrow 同样被注册且无导数，日志归档）。
@@ -113,6 +153,20 @@ step-1（更新前）emb 逐位一致（0.0）+ logits 0.019 < 0.02 ✓；step-6
 - **gems_bwd_only + base + stock**（BASE_TREE，`results/fs_ddp_bwd_only_base_stock.rank{0,1}.json` + 复跑 `results/repro/bwd_only_base_stock.rank{0,1}.json`）：同上 ✓。
 
 第 22 轮诊断运行（`--profile-first-step`）：profiler 包住真实 step-1 前向+反向（梯度累积次数/更新次数/通信顺序不变），每 rank 实际内核事件归档于 `results/repro/*.prof.rank{0,1}.json`——gems_selective 命中 `gelu_none_kernel` + `gelu_backward_none_kernel`（前反向均 triton）；gems_bwd_only 命中 `Enqueue@aclnnGelu`（前向原生）+ `gelu_backward_none_kernel`（反向 triton），路径拆分与配置声明一致。
+
+### 同候选双卡两步证据汇总（gems_bwd_only，BASE_TREE c107b318）
+
+| 项 | 值 / 文件 |
+|---|---|
+| 源码 / 开关 | BASE_TREE c107b31（无本地改动）· `--config gems_bwd_only --regroup base --no-fused --steps 2` |
+| 复现命令 | README 复现节（torchrun 2 卡，输出 `results/repro/bwd_only_base_stock.json`） |
+| 每 rank 内核命中 | `Enqueue@aclnnGelu`（前向原生）+ `gelu_backward_none_kernel_rank_1`（反向 triton），`results/repro/bwd_only_base_stock_prof.prof.rank{0,1}.json`（诊断运行 `--profile-first-step`） |
+| 每步 reduce 后梯度 | 跨 rank sha 逐步一致 ✓（rank json `grad_sha_after_reduce`） |
+| 更新后参数 | 跨 rank sha 逐步一致 ✓（`param_sha_after_step`），梯度有限 ✓，allreduce ✓ |
+| 历史同配置 | `results/fs_ddp_bwd_only_base_stock.rank{0,1}.json`（第 10 轮，结论同） |
+| 诊断运行的 sync | `results/repro/bwd_only_base_stock_prof.rank{0,1}.json`（profiler 内同步亦全 ✓） |
+
+gems_selective 候选同口径证据：`results/repro/selective_online_fused{,_prof}.rank{0,1}.json` + `results/fs_ddp_final.rank{0,1}.json`。
 
 ## 设备异常记录
 
