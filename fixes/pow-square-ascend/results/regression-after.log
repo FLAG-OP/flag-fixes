@@ -1,0 +1,102 @@
+--- native phase rc=0
+native phase done: 64/64 cases
+--- gems phase rc=0
+gems phase done: 64/64 cases
+routing exp=2: ['pow2_square_func_tensor_scalar_kernel_rank_1']
+routing exp=3: ['pow_func_tensor_scalar_kernel_rank_1']
+[        PASS] dtype=torch.float32 exp=2
+[        PASS] dtype=torch.float32 exp=2.0
+[        PASS] dtype=torch.float16 exp=2
+[        PASS] dtype=torch.float16 exp=2.0
+[        PASS] dtype=torch.bfloat16 exp=2
+[        PASS] dtype=torch.bfloat16 exp=2.0
+[        PASS] dtype=torch.int64 exp=2
+[        PASS] dtype=torch.int64 exp=2.0
+[        PASS] dtype=torch.int32 exp=2
+[        PASS] dtype=torch.int32 exp=2.0
+[        PASS] dtype=torch.bool exp=2
+[        PASS] dtype=torch.bool exp=2.0
+[    DIVERGES] dtype=torch.float32 exp=3
+[        PASS] dtype=torch.float32 exp=2.5
+[    DIVERGES] dtype=torch.float32 exp=-2
+[    DIVERGES] dtype=torch.float32 exp=-1
+[        PASS] dtype=torch.float32 exp=0
+[        PASS] dtype=torch.float32 exp=1
+[    DIVERGES] dtype=torch.float32 exp=0.5
+[    DIVERGES] dtype=torch.float32 exp=-0.5
+[        PASS] dtype=torch.float32 exp=7
+[        PASS] dtype=torch.float16 exp=3
+[        PASS] dtype=torch.float16 exp=2.5
+[    DIVERGES] dtype=torch.float16 exp=-2
+[        PASS] dtype=torch.float16 exp=-1
+[        PASS] dtype=torch.float16 exp=0
+[        PASS] dtype=torch.float16 exp=1
+[    DIVERGES] dtype=torch.float16 exp=0.5
+[    DIVERGES] dtype=torch.float16 exp=-0.5
+[        PASS] dtype=torch.float16 exp=7
+[    DIVERGES] dtype=torch.bfloat16 exp=3
+[        PASS] dtype=torch.bfloat16 exp=2.5
+[        PASS] dtype=torch.bfloat16 exp=-2
+[        PASS] dtype=torch.bfloat16 exp=-1
+[        PASS] dtype=torch.bfloat16 exp=0
+[        PASS] dtype=torch.bfloat16 exp=1
+[        PASS] dtype=torch.bfloat16 exp=0.5
+[        PASS] dtype=torch.bfloat16 exp=-0.5
+[        PASS] dtype=torch.bfloat16 exp=7
+[        PASS] in-place fp32 exp=2
+[        PASS] in-place fp32 exp=2.0
+[        PASS] in-place fp32 exp=3 (control)
+[        PASS] special=pos-zero exp=2
+[        PASS] special=pos-zero exp=2.0
+[        PASS] special=neg-zero exp=2
+[        PASS] special=neg-zero exp=2.0
+[        PASS] special=nan exp=2
+[        PASS] special=nan exp=2.0
+[        PASS] special=inf exp=2
+[        PASS] special=inf exp=2.0
+[        PASS] special=tiny-denormal exp=2
+[        PASS] special=tiny-denormal exp=2.0
+[        PASS] special=tiny-normal exp=2
+[        PASS] special=tiny-normal exp=2.0
+[        PASS] special=near-overflow exp=2
+[        PASS] special=near-overflow exp=2.0
+[        PASS] special=probe exp=2
+[        PASS] special=probe exp=2.0
+[        PASS] noncontig=slice exp=2
+[        PASS] noncontig=slice exp=2.0
+[    DIVERGES] noncontig=transpose exp=2
+[    DIVERGES] noncontig=transpose exp=2.0
+[        PASS] noncontig=flip exp=2
+[        PASS] noncontig=flip exp=2.0
+{
+  "summary": {
+    "total": 64,
+    "pass": 53,
+    "strict_fail": 0,
+    "diverges": 11,
+    "errors": 0,
+    "diverge_cases": [
+      "dtype=torch.float32 exp=3",
+      "dtype=torch.float32 exp=-2",
+      "dtype=torch.float32 exp=-1",
+      "dtype=torch.float32 exp=0.5",
+      "dtype=torch.float32 exp=-0.5",
+      "dtype=torch.float16 exp=-2",
+      "dtype=torch.float16 exp=0.5",
+      "dtype=torch.float16 exp=-0.5",
+      "dtype=torch.bfloat16 exp=3",
+      "noncontig=transpose exp=2",
+      "noncontig=transpose exp=2.0"
+    ],
+    "error_cases": [],
+    "routing": {
+      "exp=2": [
+        "pow2_square_func_tensor_scalar_kernel_rank_1"
+      ],
+      "exp=3": [
+        "pow_func_tensor_scalar_kernel_rank_1"
+      ]
+    }
+  }
+}
+VERDICT: PASS

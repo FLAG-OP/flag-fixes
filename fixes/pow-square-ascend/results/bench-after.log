@@ -1,0 +1,59 @@
+--- native phase rc=0
+native phase done: {
+  "pow_scalar_fp32": {
+    "p50_ms": 0.06186749988046358,
+    "p95_ms": 0.47103700035222573,
+    "mean_ms": 0.12271607499769743,
+    "iters": 200
+  },
+  "mul_reference": {
+    "p50_ms": 0.03936600023735082,
+    "p95_ms": 0.049121999836643226,
+    "mean_ms": 0.03972418001467304,
+    "iters": 200
+  },
+  "rmsnorm_block": {
+    "p50_ms": 0.11402900008761208,
+    "p95_ms": 1.6755729993747082,
+    "mean_ms": 0.33556076497916365,
+    "iters": 200
+  }
+}
+--- gems phase rc=0
+gems phase done: {
+  "pow_scalar_fp32": {
+    "p50_ms": 0.15675599979658728,
+    "p95_ms": 0.6923159999132622,
+    "mean_ms": 0.24355566501071735,
+    "iters": 200
+  },
+  "mul_reference": {
+    "p50_ms": 0.03669199986688909,
+    "p95_ms": 0.29759100016235607,
+    "mean_ms": 0.07842807000997709,
+    "iters": 200
+  },
+  "rmsnorm_block": {
+    "p50_ms": 0.3115770000476914,
+    "p95_ms": 2.4009810003917664,
+    "mean_ms": 0.6410160600080417,
+    "iters": 200
+  }
+}
+{
+  "pow_scalar_fp32": {
+    "native_p50_ms": 0.06186749988046358,
+    "gems_p50_ms": 0.15675599979658728,
+    "ratio_gems_over_native": 2.5337
+  },
+  "mul_reference": {
+    "native_p50_ms": 0.03936600023735082,
+    "gems_p50_ms": 0.03669199986688909,
+    "ratio_gems_over_native": 0.9321
+  },
+  "rmsnorm_block": {
+    "native_p50_ms": 0.11402900008761208,
+    "gems_p50_ms": 0.3115770000476914,
+    "ratio_gems_over_native": 2.7324
+  }
+}
