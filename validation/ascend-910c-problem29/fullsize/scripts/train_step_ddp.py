@@ -185,12 +185,17 @@ def _export_first_step_profile(prof, base, rank, rec, tmpdir):
     with open(trace_path) as f:
         t = json.load(f)
     events = t["traceEvents"] if isinstance(t, dict) else t
+    # memory-management/metadata rows (Free, allocations, notifications) are not
+    # compute kernels — exclude them from the device-kernel summary (round-26)
+    _mem_mgmt = ("free", "malloc", "allocation", "release", "notify", "event_wait",
+                 "computing", "communication", "memset", "memcpy", "sqe")
     for e in events:
         name = e.get("name", "")
         cat = e.get("cat")
         if cat == "enqueue":
             enqueue_names.append(name)
-        elif cat is None and name and not name.startswith("torch_to_npu") and e.get("dur") is not None:
+        elif cat is None and name and not name.startswith("torch_to_npu") and e.get("dur") is not None \
+                and not any(k in name.lower() for k in _mem_mgmt):
             device_durs[name] = device_durs.get(name, 0.0) + e["dur"]
     kernels = sorted(device_durs.items(), key=lambda kv: -kv[1])
     os.makedirs(os.path.dirname(base) or ".", exist_ok=True)
@@ -202,7 +207,7 @@ def _export_first_step_profile(prof, base, rank, rec, tmpdir):
         "top_device_kernels": [{"name": k, "total_dur_us": round(v, 1)} for k, v in kernels[:12]],
         "gelu_enqueue_hits": sorted({n for n in enqueue_names if "gelu" in n.lower()}),
         "aclnn_enqueue_sample": sorted({n for n in enqueue_names if "aclnn" in n.lower()})[:8],
-        "triton_enqueue_sample": sorted({n for n in enqueue_names if "Kernel" in n or "triton" in n.lower()})[:8],
+        "triton_enqueue_sample": sorted({n for n in enqueue_names if "kernel" in n.lower() or "triton" in n.lower()})[:8],
         "prof_file": f"{base}.prof.rank{rank}.json",
     }
 

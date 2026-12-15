@@ -279,7 +279,10 @@ if args.dispatch_count:
         loss, _lg, _a = micro_loss(MB_ORDER[0])
         loss.backward()
         model.zero_grad(set_to_none=True)
-    dispatch_census = {"counts": {k: v for k, v in sorted(census.counts.items(), key=lambda kv: -kv[1])[:60]},
+    # round-26: census scope is ONE micro-batch (fwd+bwd of MB_ORDER[0]) — a full
+    # optimizer step runs 4 micro-batches (grad accum x4); per-step counts are 4x
+    dispatch_census = {"scope": "one micro-batch (fwd+bwd of MB_ORDER[0]); full optimizer step = x4 (grad accum)",
+                       "counts": {k: v for k, v in sorted(census.counts.items(), key=lambda kv: -kv[1])[:60]},
                        "gelu_noncontig_inputs": census.transposed_gelu_inputs[:10],
                        "chunk_calls": sum(v for k, v in census.counts.items() if "chunk" in k),
                        "gelu_calls": sum(v for k, v in census.counts.items() if "gelu" in k.lower())}

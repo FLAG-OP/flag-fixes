@@ -11,55 +11,55 @@
  "flaggems_import_path": "/root/FlagGems/src/flag_gems/__init__.py",
  "flaggems_version": "5.3.5",
  "step1_profile": {
-  "n_device_kernel_names": 111,
+  "n_device_kernel_names": 97,
   "top_device_kernels": [
    {
-    "name": "Free",
-    "total_dur_us": 2453707.9
-   },
-   {
-    "name": "Computing",
-    "total_dur_us": 581074.1
-   },
-   {
-    "name": "EVENT_WAIT",
-    "total_dur_us": 495588.8
-   },
-   {
-    "name": "NOTIFY_WAIT_SQE",
-    "total_dur_us": 158248.1
+    "name": "aclnnIndex_IndexAiCpu_Index",
+    "total_dur_us": 153762.4
    },
    {
     "name": "aclnnMm_MatMulV3Common_MatMulV3",
-    "total_dur_us": 78186.4
+    "total_dur_us": 78228.0
    },
    {
     "name": "aclnnMm_MatMulCommon_MatMulV2",
-    "total_dur_us": 67887.7
+    "total_dur_us": 68012.0
    },
    {
     "name": "aclnnFlashAttentionScoreGrad_FlashAttentionScoreGrad_FlashAttentionScoreGrad",
-    "total_dur_us": 65156.0
-   },
-   {
-    "name": "NOTIFY_WAIT",
-    "total_dur_us": 58086.9
-   },
-   {
-    "name": "Communication",
-    "total_dur_us": 56453.5
+    "total_dur_us": 64999.0
    },
    {
     "name": "aclnnAdd_AddAiCore_Add",
-    "total_dur_us": 47785.2
+    "total_dur_us": 47420.1
    },
    {
     "name": "aclnnLayerNormBackward_LayerNormGradV3_LayerNormGradV3",
-    "total_dur_us": 38968.7
+    "total_dur_us": 38993.1
    },
    {
     "name": "aclnnReduceSum_ReduceSumOpAiCore_ReduceSum",
-    "total_dur_us": 34872.5
+    "total_dur_us": 34727.3
+   },
+   {
+    "name": "aclnnAddmm_MatMulV3Common_MatMulV3",
+    "total_dur_us": 33029.3
+   },
+   {
+    "name": "aclnnAddmm_MatMulCommon_MatMulV2",
+    "total_dur_us": 31417.3
+   },
+   {
+    "name": "aclnnFlashAttentionScore_FlashAttentionScore_FlashAttentionScore",
+    "total_dur_us": 31394.4
+   },
+   {
+    "name": "hcom_allReduce__612_3_1",
+    "total_dur_us": 26631.3
+   },
+   {
+    "name": "aclnnFlashAttentionScoreGrad_TransposeAiCore_Transpose",
+    "total_dur_us": 19404.2
    }
   ],
   "gelu_enqueue_hits": [
@@ -76,7 +76,11 @@
    "Enqueue@aclnnCat",
    "Enqueue@aclnnClamp"
   ],
-  "triton_enqueue_sample": [],
+  "triton_enqueue_sample": [
+   "Enqueue@mul_broadcast_2d_kernel",
+   "Enqueue@mul_kernel",
+   "Enqueue@mul_scalar_kernel"
+  ],
   "prof_file": "/tmp/opencode/flag-fixes/validation/ascend-910c-problem29/fullsize/results/repro/mul_base_stock_prof.prof.rank0.json"
  },
  "grad_sha_after_reduce": [
@@ -1653,8 +1657,8 @@
   7.170771
  ],
  "step_ms_per_rank": [
-  22335.25,
-  4899.4
+  18423.27,
+  3886.53
  ],
  "grads_all_finite": true,
  "params_all_npu": true,

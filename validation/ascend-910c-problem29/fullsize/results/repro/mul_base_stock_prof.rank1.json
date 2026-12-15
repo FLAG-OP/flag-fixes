@@ -11,55 +11,55 @@
  "flaggems_import_path": "/root/FlagGems/src/flag_gems/__init__.py",
  "flaggems_version": "5.3.5",
  "step1_profile": {
-  "n_device_kernel_names": 111,
+  "n_device_kernel_names": 97,
   "top_device_kernels": [
    {
-    "name": "Free",
-    "total_dur_us": 2484336.4
-   },
-   {
-    "name": "Computing",
-    "total_dur_us": 584579.4
-   },
-   {
-    "name": "EVENT_WAIT",
-    "total_dur_us": 560386.1
-   },
-   {
-    "name": "NOTIFY_WAIT_SQE",
-    "total_dur_us": 199681.4
-   },
-   {
     "name": "aclnnMm_MatMulV3Common_MatMulV3",
-    "total_dur_us": 76133.9
+    "total_dur_us": 76130.5
    },
    {
     "name": "aclnnMm_MatMulCommon_MatMulV2",
-    "total_dur_us": 75954.1
+    "total_dur_us": 75986.3
+   },
+   {
+    "name": "aclnnIndex_IndexAiCpu_Index",
+    "total_dur_us": 67043.5
    },
    {
     "name": "aclnnFlashAttentionScoreGrad_FlashAttentionScoreGrad_FlashAttentionScoreGrad",
-    "total_dur_us": 66593.6
-   },
-   {
-    "name": "NOTIFY_WAIT",
-    "total_dur_us": 50496.1
-   },
-   {
-    "name": "Communication",
-    "total_dur_us": 49044.7
+    "total_dur_us": 66149.0
    },
    {
     "name": "aclnnAdd_AddAiCore_Add",
-    "total_dur_us": 46846.4
-   },
-   {
-    "name": "Communication(Not Overlapped)",
-    "total_dur_us": 41671.4
+    "total_dur_us": 47610.7
    },
    {
     "name": "aclnnLayerNormBackward_LayerNormGradV3_LayerNormGradV3",
-    "total_dur_us": 38355.8
+    "total_dur_us": 39815.6
+   },
+   {
+    "name": "aclnnReduceSum_ReduceSumOpAiCore_ReduceSum",
+    "total_dur_us": 36119.3
+   },
+   {
+    "name": "aclnnAddmm_MatMulCommon_MatMulV2",
+    "total_dur_us": 31895.7
+   },
+   {
+    "name": "aclnnAddmm_MatMulV3Common_MatMulV3",
+    "total_dur_us": 31893.9
+   },
+   {
+    "name": "aclnnFlashAttentionScore_FlashAttentionScore_FlashAttentionScore",
+    "total_dur_us": 29264.3
+   },
+   {
+    "name": "aclnnFlashAttentionScoreGrad_TransposeAiCore_Transpose",
+    "total_dur_us": 19611.3
+   },
+   {
+    "name": "aclnnInplaceCopy_TransposeAiCore_Transpose",
+    "total_dur_us": 18483.4
    }
   ],
   "gelu_enqueue_hits": [
@@ -76,7 +76,11 @@
    "Enqueue@aclnnCat",
    "Enqueue@aclnnClamp"
   ],
-  "triton_enqueue_sample": [],
+  "triton_enqueue_sample": [
+   "Enqueue@mul_broadcast_2d_kernel",
+   "Enqueue@mul_kernel",
+   "Enqueue@mul_scalar_kernel"
+  ],
   "prof_file": "/tmp/opencode/flag-fixes/validation/ascend-910c-problem29/fullsize/results/repro/mul_base_stock_prof.prof.rank1.json"
  },
  "grad_sha_after_reduce": [
@@ -1653,8 +1657,8 @@
   7.582525
  ],
  "step_ms_per_rank": [
-  22110.78,
-  4981.48
+  17790.45,
+  4456.51
  ],
  "grads_all_finite": true,
  "params_all_npu": true,

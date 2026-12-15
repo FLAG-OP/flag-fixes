@@ -179,7 +179,7 @@ step-1（更新前）emb 逐位一致（0.0）+ logits 0.019 < 0.02 ✓；step-6
 | gems_bwd_only + fp32_state | 诊断 | ✓ | 3.67% **✗** | 0.0117 ✗ | +12 ms、+2.2 GB | 不缩小差距 |
 | gems_selective（CAND）+ online + fused | 历史组合 | — | — | — | +3.8%（慢） | gelu 前向 triton 4.4× 慢 |
 
-**结论：现有路径均无法同时满足"实际命中 FlagGems + 多步精度门 + 稳定快于旧 selective（1565.4 ms）"**——最佳命中配置（bwd_only+online+fused，−5.9%）精度门失败，唯一精度接近的配置（最小配置）反而更慢。
+**结论（第二十六轮更新）：`gems_mul`（仅 mul + 原生 GELU/AdamW + 原始布局）已通过当前选择性注册验收**——三种子 step-6 逐位一致、15 步 loss 低于 native 重复运行噪声带、3 进程每轮 p50 均低于旧 selective 1565.4 ms（中位 1327.1，−238.3 ms/步）、双卡两步跨 rank 一致并命中 triton mul kernel（详见第二十五轮）。bwd_only / gelu 前向 / fp32 更新精度等路线的淘汰结论保留作探索记录；**GELU 前向、GELU 反向、F-4 full-enable 阻断、业务质量验证作为后续跟踪项，单独跟踪**（不与 gems_mul 验收混合）。
 
 ### 需要平台方确认的具体问题（保留 Issue 跟踪）
 
@@ -196,13 +196,13 @@ step-1（更新前）emb 逐位一致（0.0）+ logits 0.019 < 0.02 ✓；step-6
 
 ### 候选 1：gems_add_mul（add+mul）——淘汰
 
-`only_enable(include=["add", "mul"])`。单步 dispatch 普查：`aten.add.Tensor` **2,311 次/步**、`aten.mul.Tensor` 15 次/步（`results/addmul_base_s1.json`）。精度：step-1 前向逐位一致、step-6 emb/logits 逐位一致、15 步 loss max_abs 0.000054（主种子）——**与 native-vs-native 噪声带持平**（0.000053，`results/native_noise_s15.json` 双进程复跑）。性能（3 进程 × `--no-probe` × 5 预热 + 10 计时）：p50 中位 **1568.7 ms = native +19.2%、旧 selective +0.2%（不满足稳定更快）**。淘汰原因：**2,311 次/步的 add 命中 × ~110µs host enqueue ≈ +252 ms/步**——pointwise 高频命中在该栈 host 开销下不可行。 kernel 命中证据与逐轮 p50/p95 已归档（`results/perf_addmul_base_r{1,2,3}.json`）。
+`only_enable(include=["add", "mul"])`。dispatch 普查（**口径 = 单 micro-batch fwd+bwd，`results/addmul_base_s1.json` 含 scope 字段；完整 optimizer step ×4 累积**）：`aten.add.Tensor` 2,311 次/micro（**9,244 次/step**）、`aten.mul.Tensor` 15 次/micro（60 次/step）。精度：step-1 前向逐位一致、step-6 emb/logits 逐位一致、15 步 loss max_abs 0.000054（主种子）——**与 native-vs-native 噪声带持平**（0.000053，`results/native_noise_s15.json` 双进程复跑）。性能（3 进程 × `--no-probe` × 5 预热 + 10 计时）：p50 中位 **1568.7 ms = native +19.2%、旧 selective +0.2%（不满足稳定更快）**。淘汰原因：**9,244 次/step 的 add 命中下净增 +252 ms/step（≈ +27µs/次 有效均值；12.25M 微基准的单次 host enqueue 114-131µs 在训练 shape 下不直接适用，提交与设备执行有重叠）**——pointwise 高频命中在该栈不可行。kernel 命中证据与逐轮 p50/p95 已归档（`results/perf_addmul_base_r{1,2,3}.json`）。
 
 ### 候选 2：gems_mul（仅 mul）——入选
 
 `only_enable(include=["mul"])`，add 保持原生。
 
-- **命中**：`aten.mul.Tensor` 15 次/步（前向+反向）；DDP `--profile-first-step` 两 rank 均命中 `Enqueue@mul_broadcast_2d_kernel`（triton）+ 原生 `aclnnInplaceMul`/`aclnnMuls`（inplace/scalar 变体未注册，保持原生）——覆盖范围 = pointwise mul.Tensor 全部 15 次调用（`results/repro/mul_base_stock_prof.prof.rank{0,1}.json`）。
+- **命中**：`aten.mul.Tensor` 15 次/micro（**60 次/step**，前向+反向）；DDP `--profile-first-step` 两 rank 均命中 triton `mul_broadcast_2d_kernel` / `mul_kernel` / `mul_scalar_kernel`（第二十六轮大小写不敏感过滤后补齐 `mul_kernel`）+ 原生 `aclnnInplaceMul`/`aclnnMuls`（inplace/scalar 变体未注册，保持原生）——覆盖范围 = pointwise mul.Tensor 全部调用（`results/repro/mul_base_stock_prof.prof.rank{0,1}.json`，device kernel 汇总已排除 Free/内存管理事件）。
 - **精度（3 种子全过）**：step-1 前向 sha 逐位一致；step-6 emb rel-L2 = 0.0000%、logits = 0.00000（**逐位一致**，3 种子同）；15 步 loss max_abs 0.000001~0.000002 @ 各步（**低于 native-vs-native 噪声带 0.000053**）。
 - **性能（3 独立进程 × `--no-probe` × 5 预热 + 10 计时，`results/perf_mul_base_r{1,2,3}.json` vs `perf_native_addmul_ref_r{1,2,3}.json`）**：
 
@@ -226,7 +226,18 @@ step-1（更新前）emb 逐位一致（0.0）+ logits 0.019 < 0.02 ✓；step-6
 | 原始记录 | `results/mul_base_s{1,15}.json(.numerics.pt)`、`assets_seed{2,3}_mul_base_s15.json`、`results/perf_mul_base_r{1,2,3}.json`、`results/perf_native_addmul_ref_r{1,2,3}.json`、`results/repro/mul_base_stock{,_prof}.*` |
 | 收益性质 | 收益来自"selective 只启用低频、逐位一致算子 + 保留原生 GELU"，即对旧 selective（gelu 族启用致慢 +19%）的修正；FlagGems mul 本身 ≈ native（单次正确舍入位级一致）。**相对普通 native 无加速**（FlagGems 在本栈无快于原生的 kernel——host enqueue 114-131µs/次 vs native 9-12µs） |
 
-已测路线淘汰清单：add_mul（host enqueue × 2,311 次 = +19.2%）、gelu 前向（4.4× 慢 + 前向差异）、gelu_backward（1-ulp 种子 × 24 层 × 5 分支 × 4 累积 → step-6 超差，三种子复核）、fp32 更新精度（不缩小差距 + 显存/步时成本）、gems_full（F-4 阻断）。
+已测路线淘汰清单：add_mul（9,244 add/step，净增 +19.2%）、gelu 前向（4.4× 慢 + 前向差异）、gelu_backward（1-ulp 种子 × 24 层 × 5 分支 × 4 累积 → step-6 超差，三种子复核）、fp32 更新精度（不缩小差距 + 显存/步时成本）、gems_full（F-4 阻断）。
+
+### FlagGems 生命周期验证（安装 / 启用 / 回退 / 禁用，第二十六轮补齐）
+
+`scripts/verify_flaggems_lifecycle.py`（结果 `results/flaggems_lifecycle.json`，5/5 检查通过）：
+
+| 阶段 | 验证内容 | 结果 |
+|---|---|---|
+| 安装 | PYTHONPATH 源码树接入（无 pip install），version 5.3.5 / tree commit c107b31 入档 | ✓ |
+| 启用 | 模块级 `only_enable(include=["mul"])`：mul.Tensor 命中 triton kernel（无 aclnnMul） | ✓ |
+| 回退 | `use_gems(include=["mul"])` 作用域内命中 triton；**退出（lib._destroy）后 mul 回落 aclnn 原生** | ✓ |
+| 禁用 | 从不注册：mul 全部走 aclnn 原生 | ✓ |
 
 ## F-4 / F-5 缩小与全尺寸可达性
 
