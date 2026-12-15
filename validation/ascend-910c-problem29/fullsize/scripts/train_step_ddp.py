@@ -20,7 +20,7 @@ import torch.distributed as dist
 import torch.nn.functional as F
 
 ap = argparse.ArgumentParser()
-ap.add_argument("--config", default="native", choices=["native", "gems_selective", "gems_bwd_only"])
+ap.add_argument("--config", default="native", choices=["native", "gems_selective", "gems_bwd_only", "gems_add_mul", "gems_mul"])
 ap.add_argument("--regroup", default="trim", choices=["base", "trim", "online"])
 ap.add_argument("--steps", type=int, default=2)
 ap.add_argument("--no-fused", action="store_true", help="use stock AdamW (disable fused)")
@@ -42,6 +42,10 @@ if args.config != "native":
         flag_gems.only_enable(include=["gelu", "gelu_backward", "gelu_and_mul"])
     elif args.config == "gems_bwd_only":
         flag_gems.only_enable(include=["gelu_backward"])
+    elif args.config == "gems_add_mul":
+        flag_gems.only_enable(include=["add", "mul"])
+    elif args.config == "gems_mul":
+        flag_gems.only_enable(include=["mul"])
     else:
         flag_gems.enable()
 
@@ -163,6 +167,10 @@ if args.profile_first_step:
     import torch_npu.profiler as msprof
     first_step_prof = msprof.profile(activities=[msprof.ProfilerActivity.CPU, msprof.ProfilerActivity.NPU])
     _prof_tmpdir = tempfile.mkdtemp(prefix=f"npu_prof_rank{rank}_")
+    # the profiled window runs with cwd=_prof_tmpdir (torch_npu writes parse
+    # dirs under cwd) — resolve the output base to an ABSOLUTE path before
+    # chdir so the exported per-rank kernel file survives the tmpdir cleanup
+    _out_base_abs = os.path.abspath(args.out[:-5] if args.out.endswith(".json") else args.out)
 
 
 def _export_first_step_profile(prof, base, rank, rec, tmpdir):
@@ -218,8 +226,7 @@ for step in range(1, args.steps + 1):
     torch.npu.synchronize()
     if use_prof:
         first_step_prof.__exit__(None, None, None)
-        _export_first_step_profile(first_step_prof, args.out[:-5] if args.out.endswith(".json") else args.out,
-                                   rank, rec, _prof_tmpdir)
+        _export_first_step_profile(first_step_prof, _out_base_abs, rank, rec, _prof_tmpdir)
         os.chdir(_cwd0)
         shutil.rmtree(_prof_tmpdir, ignore_errors=True)
     # round-6: compare the DDP-REDUCED gradients across ranks BEFORE the step

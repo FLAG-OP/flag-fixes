@@ -153,19 +153,19 @@ step-1（更新前）emb 逐位一致（0.0）+ logits 0.019 < 0.02 ✓；step-6
 | fp32_master | 3.05e-05（rel-L2 3.5%，不变） | 6.34% ✗ | 0.0412 ✗ | 0.0234 @12 ✗ | 26.8 GB（+6.7） | 1353.4 / 1468.0 ms |
 | fp32_state | 3.05e-05（rel-L2 3.5%，不变） | 3.67% ✗ | 0.0224 ✗ | 0.0117 @2 ✗ | 22.3 GB（+2.2） | 1334.0 / 1456.6 ms |
 
-**结论**：Δθ₁ 差在三个变体下完全不变（种子在**反向梯度**里，不在更新精度里）；提高更新精度**不缩小**轨迹差距（fp32_master 反而更大——混沌路径不同但幅度不降；fp32_state 边缘改善仍全面超差），且显存 +2.2~6.7 GB、步时 +10~23 ms。**无成本可接受的更新精度策略**——按实测维持"轨迹门不通过"结论，update-precision 实验仅作诊断，正式对照仍为普通 native 基线。
+**结论（第二十五轮归因修正）**：Δθ₁ 差在三个变体下完全不变（种子在**反向梯度**里，不在更新精度里）。**`fp32_state` 同时切换到了手写 AdamW——更新算子序列与调度开销也随之改变**，现有数据支持的结论是"**两种已测 FP32 变体均未通过精度门槛**"；若要单独量化状态精度成本，需在同一更新实现中只切换状态 dtype（本轮诊断结论已足够，未继续）。步时列（1344.2/1444.7 等）为**诊断运行 6-15 步均值**，第 6 步计时窗含探针前向与梯度采样，仅说明该次候选慢于原生，**不作性能结论**（性能结论一律以 `--no-probe` 三进程 p50/p95 为准，见第二十五轮）。诊断实验结束，update-precision 路线终止。
 
-### 多 seed 任务影响（issue 第 3 项；无带相关性标注的检索验证集，本机不可得——loss 曲线为唯一任务级指标）
+### 多 seed 任务影响（issue 第 3 项；无带相关性标注的检索验证集，本机不可得——合成输入短程 loss 为唯一现有指标）
 
-三个固定种子（20261208 主资产 / 20261209 / 20261210，输入固定），native vs gems_bwd_only（base+stock）15 步配对：
+三个固定种子（20261208 主资产 / 20261209 / 20261210，输入固定），native vs gems_bwd_only（base+stock）15 步配对——**第 6 步三项指标逐种子全录**（第二十五轮补齐，口径 = logits 取最大绝对差、anchor embedding 前 4 行合并 rel-L2）：
 
-| 种子 | 15 步 loss max_abs | 出现步 | 两侧收敛趋势 |
-|---|---:|---:|---|
-| 20261208 | 0.0059 | 15 | 同步下降（14.33→14.07） |
-| 20261209 | 0.0071 | 15 | 同步下降（14.68→13.98） |
-| 20261210 | **0.0128** | 14 | 同步下降（14.13→14.11） |
+| 种子 | 第 6 步 embedding rel-L2 | 第 6 步 logits max_abs | 15 步 loss max_abs | 所在步 |
+|---|---:|---:|---:|---:|
+| 20261208 | 3.97% | 0.04865 | 0.005868 | 15 |
+| 20261209 | **2.67%** | 0.07072 | 0.007137 | 15 |
+| 20261210 | **2.48%** | 0.02729 | **0.012824** | 14 |
 
-loss 曲线趋势三个种子均同步（差值 ≤0.0128，远小于 seed 间差异与步间波动 ±0.3）——任务级影响小，但 **0.0128 > 0.01**：按现判据仍不达标。Recall@K/MRR 等检索指标因无标注验证集**无法提供**，如需请平台方提供数据集。
+**三个种子的第 6 步 emb 与 logits 全部超限**（不只是主种子），seed3 的 15 步 loss 也超 0.01。**任务影响口径更正**：合成输入上的短程 loss 变化已量化（≤0.0128、趋势同步），**检索质量（Recall@K/MRR）待验证**——无标注集不可测，需要时请平台方提供数据与评估入口。若建议调整门槛，将单列任务证据、建议值与适用范围另行提请确认；现门槛继续有效。
 
 ### 已测候选汇总（同一候选 = BASE_TREE c107b318 + gems_bwd_only）
 
@@ -189,6 +189,44 @@ loss 曲线趋势三个种子均同步（差值 ≤0.0128，远小于 seed 间�
 4. **F-4（chunk 反向无 autograd 导数）** 仍阻断 full-enable 训练——最小复现与 exclude-based 候选在案，修复后可用现有单卡/双卡 full-enable 用例回归。
 
 所有条目维持 `draft / deployable=false / hardware_status=unverified`。
+
+## 第二十五轮：保留原生 GELU 的命中路径探索（add/mul → mul 入选）
+
+按 issue 结项路线：保留原生 GELU 前反向，从已有 dispatch 普查选实际执行的 FlagGems 算子，每次只变动一项（固定种子/输入，base 布局 + stock AdamW）。
+
+### 候选 1：gems_add_mul（add+mul）——淘汰
+
+`only_enable(include=["add", "mul"])`。单步 dispatch 普查：`aten.add.Tensor` **2,311 次/步**、`aten.mul.Tensor` 15 次/步（`results/addmul_base_s1.json`）。精度：step-1 前向逐位一致、step-6 emb/logits 逐位一致、15 步 loss max_abs 0.000054（主种子）——**与 native-vs-native 噪声带持平**（0.000053，`results/native_noise_s15.json` 双进程复跑）。性能（3 进程 × `--no-probe` × 5 预热 + 10 计时）：p50 中位 **1568.7 ms = native +19.2%、旧 selective +0.2%（不满足稳定更快）**。淘汰原因：**2,311 次/步的 add 命中 × ~110µs host enqueue ≈ +252 ms/步**——pointwise 高频命中在该栈 host 开销下不可行。 kernel 命中证据与逐轮 p50/p95 已归档（`results/perf_addmul_base_r{1,2,3}.json`）。
+
+### 候选 2：gems_mul（仅 mul）——入选
+
+`only_enable(include=["mul"])`，add 保持原生。
+
+- **命中**：`aten.mul.Tensor` 15 次/步（前向+反向）；DDP `--profile-first-step` 两 rank 均命中 `Enqueue@mul_broadcast_2d_kernel`（triton）+ 原生 `aclnnInplaceMul`/`aclnnMuls`（inplace/scalar 变体未注册，保持原生）——覆盖范围 = pointwise mul.Tensor 全部 15 次调用（`results/repro/mul_base_stock_prof.prof.rank{0,1}.json`）。
+- **精度（3 种子全过）**：step-1 前向 sha 逐位一致；step-6 emb rel-L2 = 0.0000%、logits = 0.00000（**逐位一致**，3 种子同）；15 步 loss max_abs 0.000001~0.000002 @ 各步（**低于 native-vs-native 噪声带 0.000053**）。
+- **性能（3 独立进程 × `--no-probe` × 5 预热 + 10 计时，`results/perf_mul_base_r{1,2,3}.json` vs `perf_native_addmul_ref_r{1,2,3}.json`）**：
+
+| 配置 | 每轮 p50 | 每轮 p95 | p50 中位 | vs native | vs 旧 selective (1565.4) |
+|---|---|---|---:|---:|---:|
+| native（普通） | 1316.1 / 1316.3 / 1318.6 | 1402.9 / 1402.9 / 1401.3 | 1316.3 ms | — | −15.9% |
+| **gems_mul（mul 命中）** | 1327.1 / 1363.3 / 1317.9 | 1427.2 / 1435.1 / 1395.8 | **1327.1 ms** | **+0.82%**（≈噪声） | **−15.2%（−238.3 ms/步，每轮 p50 均低于 1565.4 → 稳定更快）** |
+
+- **双卡两步**（BASE 树同版本同开关，torchrun 2 卡）：reduce 后梯度跨 rank sha 逐步一致 ✓、更新后参数跨 rank sha 逐步一致 ✓、梯度有限 ✓、allreduce ✓（`results/repro/mul_base_stock{,_prof}.rank{0,1}.json`）。
+
+### 入选候选汇总表
+
+| 项 | 值 |
+|---|---|
+| 版本 | FlagGems BASE_TREE c107b31（无本地改动）· torch 2.10.0+cpu / torch_npu 2.10.0 / CANN 9.0.0 / flagtree 3.5.1 |
+| 开关 | `flag_gems.only_enable(include=["mul"])` + 原生 GELU 前反向 + 原生 AdamW（stock）+ 原始布局 |
+| 复现命令 | `PYTHONPATH=/root/FlagGems/src python3 scripts/train_step.py --config gems_mul --regroup base --steps 15 --no-probe --out <out>.json`；双卡 `torchrun --nproc_per_node=2 scripts/train_step_ddp.py --config gems_mul --regroup base --no-fused --steps 2 --out <out>.json` |
+| 精度 | step-1 逐位 ✓；step-6 逐位（3 种子）✓；15 步 loss ≤2e-06 ✓（噪声带 5.3e-05 内） |
+| 性能 | p50 中位 1327.1 ms（3 进程）= +0.82% vs native、**−15.2% vs 旧 selective（−238.3 ms/步）**；每轮 p50 全部 < 1565.4 |
+| 双卡 | 2 步 reduce 后梯度/更新后参数跨 rank sha 一致 ✓；两 rank 命中 `mul_broadcast_2d_kernel` ✓ |
+| 原始记录 | `results/mul_base_s{1,15}.json(.numerics.pt)`、`assets_seed{2,3}_mul_base_s15.json`、`results/perf_mul_base_r{1,2,3}.json`、`results/perf_native_addmul_ref_r{1,2,3}.json`、`results/repro/mul_base_stock{,_prof}.*` |
+| 收益性质 | 收益来自"selective 只启用低频、逐位一致算子 + 保留原生 GELU"，即对旧 selective（gelu 族启用致慢 +19%）的修正；FlagGems mul 本身 ≈ native（单次正确舍入位级一致）。**相对普通 native 无加速**（FlagGems 在本栈无快于原生的 kernel——host enqueue 114-131µs/次 vs native 9-12µs） |
+
+已测路线淘汰清单：add_mul（host enqueue × 2,311 次 = +19.2%）、gelu 前向（4.4× 慢 + 前向差异）、gelu_backward（1-ulp 种子 × 24 层 × 5 分支 × 4 累积 → step-6 超差，三种子复核）、fp32 更新精度（不缩小差距 + 显存/步时成本）、gems_full（F-4 阻断）。
 
 ## F-4 / F-5 缩小与全尺寸可达性
 
