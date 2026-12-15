@@ -1,0 +1,144 @@
+{
+ "date": "2026-12-15",
+ "tree": "/workspace/FlagScale baseline a6ee9d70 (token prefetch reverted)",
+ "probe": "probe_layout_ops.py one micro-batch forward+backward; aten ops filtered to transpose/to_copy/copy/clone/contiguous; log in logs/layout-trace-2026-12-15/layout-trace.log",
+ "forward_sites": [
+  {
+   "op": "aten._to_copy.default",
+   "site": "torch.nn.modules.normalization.py:229 -> torch.nn.functional.layer_norm:2901",
+   "count": 490,
+   "shape_dtype": "((1024,), torch.bfloat16)",
+   "roundtrip": "(1024,) bf16 <-> fp32 weight/bias cast per LayerNorm call"
+  },
+  {
+   "op": "aten._to_copy.default",
+   "site": "torch_xmlir/nn/linear.py:244/167/114",
+   "count": 96,
+   "shape_dtype": "((10,L,1024), torch.float32) and ((10,L,1024), torch.bfloat16)",
+   "L": [
+    12,
+    40,
+    228,
+    371,
+    492
+   ],
+   "note": "per field/linear projection set; input/weight dtype conversion inside vendor linear"
+  },
+  {
+   "op": "aten.transpose.int",
+   "site": "transformers modeling_xlm_roberta.py:314/340/345/373",
+   "count": 24,
+   "shape_dtype": "((10,16,L,64), torch.bfloat16)",
+   "note": "view-only transpose per layer for attention scores; no copy kernel"
+  }
+ ],
+ "device_profile_kernels": [
+  {
+   "calls": 1936,
+   "device_ms": 82.44,
+   "name": "void xpukernel_xpu3::transpose_021_sdnn_bsp<float16>(float16 const*, float16*, long, long, long)"
+  },
+  {
+   "calls": 4800,
+   "device_ms": 56.24,
+   "name": "hydra_internal_kernel::cast_te(bfloat16 const*, float const*, float16*, float*, long)"
+  },
+  {
+   "calls": 6610,
+   "device_ms": 41.42,
+   "name": "void xpukernel_xpu3::cluster_cast_kl3<bfloat16, float>(bfloat16 const*, float*, long)"
+  },
+  {
+   "calls": 5789,
+   "device_ms": 40.96,
+   "name": "void xpukernel_xpu3::cluster_cast_kl3<float, bfloat16>(float const*, bfloat16*, long)"
+  },
+  {
+   "calls": 2880,
+   "device_ms": 27.88,
+   "name": "void xpukernel_xpu3::transpose_0213_cluster<float16>(float16 const*, float16*, long, long, long, long)"
+  },
+  {
+   "calls": 2120,
+   "device_ms": 19.5,
+   "name": "xpukernel_xpu3::broadcast_mtn_kl3(signed char const*, signed char*, long, long, long)"
+  },
+  {
+   "calls": 996,
+   "device_ms": 5.87,
+   "name": "xpukernel_xpu3::strided_slice_copy2d(signed char const*, signed char*, long, long, long, long)"
+  },
+  {
+   "calls": 20,
+   "device_ms": 0.39,
+   "name": "void xpukernel_xpu3::cluster_cast_kl3<long, float>(long const*, float*, long)"
+  },
+  {
+   "calls": 60,
+   "device_ms": 0.14,
+   "name": "void xpukernel_xpu3::cluster_cast_kl3<long, int>(long const*, int*, long)"
+  },
+  {
+   "calls": 20,
+   "device_ms": 0.09,
+   "name": "void xpukernel_xpu3::cluster_cast_kl3<float, bool>(float const*, bool*, long)"
+  },
+  {
+   "calls": 40,
+   "device_ms": 0.08,
+   "name": "void xpukernel_xpu3::cluster_cast_kl3<int, long>(int const*, long*, long)"
+  },
+  {
+   "calls": 12,
+   "device_ms": 0.06,
+   "name": "void xpukernel_xpu3::transpose_021_sdnn_bsp<float>(float const*, float*, long, long, long)"
+  },
+  {
+   "calls": 20,
+   "device_ms": 0.04,
+   "name": "void xpukernel_xpu3::cluster_cast_kl3<bool, int>(bool const*, int*, long)"
+  },
+  {
+   "calls": 10412,
+   "device_ms": 0.0,
+   "name": "aten::_to_copy"
+  },
+  {
+   "calls": 18236,
+   "device_ms": 0.0,
+   "name": "aten::copy_"
+  },
+  {
+   "calls": 12480,
+   "device_ms": 0.0,
+   "name": "aten::transpose"
+  },
+  {
+   "calls": 3912,
+   "device_ms": 0.0,
+   "name": "autograd::engine::evaluate_function: ToCopyBackward0"
+  },
+  {
+   "calls": 3912,
+   "device_ms": 0.0,
+   "name": "ToCopyBackward0"
+  },
+  {
+   "calls": 1920,
+   "device_ms": 0.0,
+   "name": "autograd::engine::evaluate_function: TransposeBackward0"
+  },
+  {
+   "calls": 1920,
+   "device_ms": 0.0,
+   "name": "TransposeBackward0"
+  }
+ ],
+ "findings": [
+  "The large device-time transpose/cast kernels are fp16/bf16 layout conversions inside vendor torch_xmlir linear/attention/layer_norm, not Python-level redundant conversions in the retrieval wrapper.",
+  "The only repeated same-tensor cast is the 1D (1024,) LayerNorm weight/bias bf16->fp32 cast (490 calls/micro-batch including backward); caching it would need a custom autograd function to preserve parameter gradients and exact numerics.",
+  "The attention transposes in modeling_xlm_roberta.py are view ops (bfloat16), not the source of the 82.4 ms float16 transpose kernel.",
+  "No safe Python-level cast/transpose/copy reuse candidate was found in this pass."
+ ],
+ "conclusion": "The layout route now points at vendor-internal dtype/layout conversions. A speedup that preserves the native trajectory needs a vendor bf16 linear/layout path or a new kernel; the retrieval wrapper does not contain an obvious redundant conversion to remove."
+}

@@ -47,9 +47,10 @@
 | D GEMM | 小收益；严格数值 FAIL | FAST 1/1 device -68.4 ms；原始入口 gemm-only -0.7%；quality-v1 PASS |
 | E 组合/多卡 | 单卡 PASS；3 卡 **PASS（final 5/5）** | 单卡 all -12.9%；3 卡 native 10/10；最终 combo 5/5，103.1 s vs native 99.4 s（+3.7%） |
 
-**最新候选（§4.2.2）**：tokenization 预取在健康卡 4 上做 2 对 A/B，15 个 step
-的 loss/lr 完全相同，但整步 **+5.3–5.6% 慢**，已 **REJECTED**；下一步转向有
-trace 依据的 cast/transpose/copy 生产-消费者对或 worker-process tokenization。
+**最新候选（§4.2.2）**：tokenization 预取在健康卡 4 上做 2 对 A/B，20 个配对
+step 全部变慢（p50 **+5.3–5.6%**），已 **REJECTED**；15 步 `window_loss` 只在
+日志六位小数上相同、lr 相同，完整梯度/参数/输入指纹未直接对照，CPU-bound 归因
+待时间线数据。布局 trace（§4.2.3）显示大项为 vendor linear/attention 内部转换。
 
 **剩余阻断/协调**：已测加速候选均未通过严格 300 步（连 vendor fused AdamW
 也 FAIL）；#9 严格验收条件仍按原约定执行，kernel 初始差异归 vendor/FlagGems，
@@ -642,12 +643,48 @@ eval/test 256，窗口 optimizer steps 6–15；同批 native 与候选）：
 | pair 1 | 2820.3 | 2977.3 | **+157.0 ms（+5.57%）** |
 | pair 2 | 2849.0 | 2999.0 | **+150.0 ms（+5.26%）** |
 
-- 15 个 step 的 `window_loss` 和 lr 在 off/on 两边**逐项相同**（例如 step15
-  都是 0.826209 / lr 1.6e-6），说明精度保持；但整步**稳定慢 5.3–5.6%**。
-  结论：该 step 是 CPU-bound，后台 tokenizer 与主线程争用，不能靠线程重叠
-  省下这 110 ms；`tokenization prefetch` **REJECTED**，不再进入 300 步。
-- 下一个候选应转向有 trace 依据的冗余 cast/transpose/copy 生产-消费者对，
-  或 worker-process tokenization；必须先有可重复的整步收益，再跑 seed42。
+- 四次运行的 15 个 step 中，`window_loss` 在日志保留的**六位小数**上相同、
+  学习率相同（例如 step15 都是 0.826209 / lr 1.6e-6）。**完整梯度、更新后
+  参数、token/mask 指纹尚无直接对照**，不能据此扩大为“精度完全保持”。
+- 20 个配对步骤全部变慢（两对 p50 +5.57% / +5.26%），当前结果能确认这个
+  实现退化；**整步是否受 CPU 限制仍需时间线或锁等待数据验证**，不能仅凭
+  总耗时归因。
+- 实现限制：主线程处理当前批次前已启动下一批线程，两者共用 tokenizer 锁，
+  后续批次可能抢先占锁；全局字典也会持续保留文本和张量。该补丁已归档为
+  rejected；若继续探索数据准备，应改用独立 worker + 有界队列，消费后释放，
+  分别记录主线程等待、预取命中和内存峰值，核对顺序/token/mask 并计入预处理
+  成本。
+
+#### 4.2.3 布局 trace 与当前阻塞（2026-12-15）
+
+- 已回退 `train_retrieval.py` 的 prefetch 代码，基线恢复为 `a6ee9d70…`。
+- `probe_layout_ops.py` 对单个 micro-batch 前反向做 TorchDispatch 级 trace，
+  过滤 transpose/to_copy/copy/clone/contiguous：
+  - 前向 `_to_copy` 的高频位点是 `F.layer_norm`（`(1024,)` bf16 weight/bias
+    每次 LayerNorm 都转 float32，约 490 次/micro-batch，含反向）和
+    `torch_xmlir/nn/linear.py:244/167/114`（5 个字段的 `(10,L,1024)` 输入在
+    linear 内做 dtype 转换，每个形状 96 次）。
+  - `modeling_xlm_roberta.py:314/340/345/373` 的 24 层 attention transpose 是
+    **bf16 view**，不产生 82.4 ms 的 float16 transpose kernel。
+  - profile 中的大项是 vendor `torch_xmlir` linear/attention 内部的 fp16/bf16
+    布局转换：`transpose_021_sdnn_bsp<float16>` 82.4 ms / 1936 calls、
+    `cast_te` 56.2 ms / 4800、`cluster_cast_kl3<bfloat16,float>` 41.4 ms /
+    6610、`<float,bfloat16>` 41.0 ms / 5789、`transpose_0213_cluster<float16>`
+    27.9 ms / 2880、`broadcast_mtn_kl3` 19.5 ms / 2120。
+- 结论：retrieval wrapper 中没有发现可安全删除的 Python 级重复
+  cast/transpose/copy；唯一重复转同一张量的是 1D LayerNorm weight/bias，
+  缓存它需要自定义 autograd 以保持参数梯度和数值，代价/风险高。布局路线下一步
+  需要 vendor 的 bf16 linear/layout 路径或新 kernel，而不是直接改 wrapper。
+- 证据：`probe_layout_ops.py`、`logs/layout-trace-2026-12-15/layout-trace.log`、
+  `results/layout-trace-2026-12-15/summary.json`。
+- **当前待解阻（需厂商支持）**：最小复现为 `probe_layout_ops.py` + 现有
+  `results/profile-card5/native.json`；需要 torch_xmlir 提供 bf16 直通的
+  linear/attention layout 路径（避免每层 fp16/bf16 cast/transpose/copy），或
+  给出可用接口/新 kernel。验证方式：同一 trace 中对应转换调用数与设备时间
+  下降，先做固定 step0 的 logits/完整梯度/参数增量对照，再按 seed42→43/44
+  的 300 步与同配置三轮稳态验收。当前最佳加速配置仍为 `all_bwd`
+  （-11.9%/+16.2%/336.1 ms/step，strict FAIL）和旧 `all_fixed`
+  （-12.9%/+11.8%，quality 9/9 + 3 卡 5/5）。
 
 
 ### 4.3 多卡边界与回退
@@ -1010,6 +1047,8 @@ python3 scripts/perf_summarize.py --root results --out results/summary.json
   `results/token-prefetch-ab-2026-12-11/summary.json`、
   `logs/token-prefetch-ab-2026-12-11/`；脚本 `probe_tokenization_cost.py`、
   补丁 `token_prefetch.patch`。
+- **布局 trace（2026-12-15）**：`results/layout-trace-2026-12-15/summary.json`、
+  `logs/layout-trace-2026-12-15/layout-trace.log`、脚本 `probe_layout_ops.py`。
 - **3 卡恢复（2026-12-08/09）**：`results/trainer-3card-recovered/summary.json`、
   `group_table.json`、`first_divergence.json`、`failure_localization.json`、
   `same_input_compare.json`、`same_input_compare_final.json`、

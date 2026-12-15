@@ -39,6 +39,11 @@
   "losses_identical": true,
   "lr_identical": true
  },
- "verdict": "REJECTED: tokenization prefetch preserves the exact 15-step loss/lr sequence but is 5.3-5.6% slower; the step is CPU-bound and the background tokenizer contends rather than overlaps.",
- "next": "Try a redundant cast/transpose/copy producer-consumer pair or worker-process tokenization; a candidate must show a repeatable full-step gain before seed42 300-step."
+ "verdict": "REJECTED: the implementation is slower in both paired A/Bs (20/20 paired steps slower; p50 +5.57%/+5.26%). The 15-step window_loss matches at the six decimals retained in logs and lr is identical; full gradient, updated parameters and token/mask fingerprints were not directly compared. Whether the step is CPU-bound still needs timeline/lock-wait data.",
+ "next": "Token prefetch route ended. Layout trace (probe_layout_ops.py) shows the large cast/transpose kernels are vendor torch_xmlir linear/attention internal conversions; no safe Python-level redundant conversion found.",
+ "limitations": [
+  "main thread starts the next-batch tokenization thread before processing the current batch; both share a tokenizer lock, so later batches may grab the lock first",
+  "the global dict retains texts and tensors for the process lifetime",
+  "if data preparation is revisited: independent worker + bounded queue, release after consumption, record main-thread wait, prefetch hits and peak memory, verify order/token/mask, count preprocessing cost"
+ ]
 }
