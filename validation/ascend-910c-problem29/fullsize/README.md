@@ -239,7 +239,9 @@ step-1（更新前）emb 逐位一致（0.0）+ logits 0.019 < 0.02 ✓；step-6
 | 回退 | `use_gems(include=["mul"])` 作用域内命中 triton；**退出（lib._destroy）后 mul 回落 aclnn 原生** | ✓ |
 | 禁用 | 从不注册：mul 全部走 aclnn 原生 | ✓ |
 
-## 第二十七轮：低频逐位一致算子的收益探索（收敛：无正收益候选，探索结束）
+第二十八轮补充：脚本增加 `--phase selftest` 离线回归（无 NPU）——覆盖全部通过 / 启用未命中 / 退出作用域后仍命中 triton / 缺失关键字段四场景，校验退出码与缺失字段命名一致（4/4 PASS）；`--phase all` 失败时**退出码非零**并输出 `missing_fields`（原实现无条件 exit 0，审阅指出后修正）。安装说明限定为 **PYTHONPATH 源码导入验证**（非 pip 安装）。普查归档对齐：`results/addmul_base_s1.json` 为旧记录（无 scope 字段，保留作来源标注），**scope 版本见 `results/addmul_base_s1_v2.json`**（counts 与 v1 完全一致：2,311 add / 15 mul 每 micro）；README 中 15 与 2,311 为单 micro 实测、60 与 9,244 为 ×4 估算。
+
+## 第二十七轮→二十八轮：低频算子收益探索（执行路径修正后的最终收敛：无正收益候选，探索结束）
 
 按结项第 5 项"找到相对 gems_mul 和 native 都有稳定收益的低频、逐位一致算子"：以训练图 dispatch 普查（54 个不同 aten 算子/17106 次/micro）为候选池，全部低频候选在**训练代表 shape** 上做设备时长 + wall + 逐位一致性 A/B（`scripts/probe_op_device_ab.py`，30 热迭代，`results/op_device_ab.json`；use_gems 作用域注册，命名空间零污染）：
 
@@ -262,6 +264,45 @@ step-1（更新前）emb 逐位一致（0.0）+ logits 0.019 < 0.02 ✓；step-6
 3. **端到端短跑 A/B（唯一 wall 中性 + 逐位一致候选 gems_sum）**：p50 = 1334.3/1317.3 ms（2 进程），落在 native（1316.1~1318.6）与 gems_mul（1317.9~1363.3）噪声带内——**端到端中性，无收益**。
 
 **结论：探索收敛——当前 kernel 集下不存在"低频 + 逐位一致 + 相对 gems_mul 和 native 均有稳定收益"的算子**。正收益的两个前置条件（设备端 kernel 优势、host 调用路径开销消除）均需平台方介入；`gems_mul` 维持为当前昇腾选择性注册基线。后续新候选若出现（如平台修复 host 包装层后），按既定流程复筛：两组短跑 A/B → 三种子多步精度 → 三轮稳态性能。
+
+### 第二十八轮修正：执行路径确认推翻第二轮两组结论（审阅指出后复核）
+
+**根因**：include 名称必须匹配 FlagGems **impl 函数名**（FULL_CONFIG_BY_FUNC 按 `func.__name__` 匹配）——第二轮的 `div`/`where`/`linalg_vector_norm`/`sum` 实际 impl 名为 `true_divide`/`where_self`/`vector_norm`/`sum_dim`，**四个候选从未注册成功**，A/B 两侧记录同名 ACLNN 内核即此原因（审阅复算指出，`op_device_ab.json` 原始记录保留作教训）。修正 include 名后全部 10 个候选确认 triton-hit（`results/op_device_ab_v2.json`，含注册状态/命中分类/仅 gems 侧 kernel 名单）：
+
+| 候选（频次/micro） | include 名（impl 函数名） | 设备时长比 | wall 开销/次 | 逐位一致 | 分类 |
+|---|---|---:|---:|---|---|
+| div.Tensor（27） | `true_divide` | **0.62×** | **+152µs** | ✓ | triton-hit |
+| where.self（5） | `where_self` | 1.75× | +234µs | ✓ | triton-hit |
+| linalg_vector_norm（5） | `vector_norm` | 1.09× | +79µs | ✓ | triton-hit |
+| sum.dim_IntList（725） | `sum_dim` | **5.22×** | +66µs | ✓ | triton-hit |
+| clamp_min（5） | `clamp_min` | 0.93× | +108µs | ✓ | triton-hit |
+| nll_loss_forward（1） | `nll_loss_forward` | **0.61×** | +64µs | ✓ | triton-hit |
+| log_softmax（1） | `log_softmax` | 0.84× | +61µs | ✗ | triton-hit |
+| tanh（5） | `tanh` | 0.81× | +74µs | ✗ | triton-hit |
+| neg（5） | `neg` | 1.23× | +111µs | ✓ | triton-hit |
+| mul.Tensor（15，对照） | `mul` | 0.93× | +139µs | ✓ | triton-hit |
+
+**两组第二轮结论更正**：
+
+1. **"wall 开销位于 pointwise_dynamic 包装层、sum 豁免"不成立**：修正后全部命中算子（含 sum 归约路径）wall 开销 +61~234µs/次，量级一致——更正为统一假设："FlagGems 调用链每调用开销 ~60-230µs，与算子族无关"（无法隔离包装层，保留为假设；已列入平台清单）。
+2. **第二轮 gems_sum"端到端中性"无效**：当时 `include=["sum"]` 未注册，两次 p50（1334.3/1317.3）实为 native-vs-native。修正注册（`sum_dim`）后重跑：p50 = **1524.2/1404.8 = native +7.2%/+6.7%**（`results/perf_sum_base_r{1,2}_v2.json`）——与 op 级 5.22× 设备比一致。完整训练步诊断（`results/sumdiag_base_s1.json`：census 725 次/micro 带 scope 字段 + msprof 确认 `sum_dim_kernel_non_inner` 45.7ms/micro 真实命中）关联两条关闭探针性能记录。
+
+**设备耗时收益 vs 整步收益区分**（口径示例）：div.Tensor 设备端 0.62×（省 ~162µs/step），但 108 次/step × +152µs wall = **+16.4ms/step，约 100:1 逆向**；nll_loss_forward 设备 6.8→4.2µs/次，wall 28.1→104.5µs/次——设备端收益全部被 wall 开销淹没。
+
+### 最终淘汰表（全部基于真实命中证据）
+
+| 候选 | 命中证据 | 淘汰原因 | 复测条件 |
+|---|---|---|---|
+| div.Tensor | triton-hit，逐位一致 | wall 100:1 逆_DEVICE 收益 | 平台 host 调用链 <10µs/次 |
+| where.self | triton-hit，逐位一致 | 设备 1.75× + wall +234µs | kernel 设备端 <1× 且 host 修复 |
+| linalg_vector_norm | triton-hit，逐位一致 | wall +79µs × 低频 | 同上 |
+| sum.dim_IntList | triton-hit（训练步确认） | 设备 5.22× → 整步 +7% | kernel 设备端重写 |
+| clamp_min / neg | triton-hit，逐位一致 | wall 开销 × 低频 | 同 div |
+| nll_loss_forward | triton-hit，逐位一致 | 设备 0.61× 但 wall 100:1 逆 | 同 div |
+| log_softmax / tanh | triton-hit | 逐位不一致 | 无（精度门不可过） |
+| mul（gems_mul 基线） | triton-hit，逐位一致，3 种子 | 整步 +0.82%（基线保留） | — |
+
+**覆盖范围**：训练图全部 54 个 aten 算子中的 9 个低频候选 + mul 对照（高频 add/mm/layer_norm/sdpa 等已在第二至九轮覆盖：add 2,311/micro × host 开销 = +19.2%；mm/sdpa 未被替换；layer_norm 归约类未逐位一致）。**最佳结果**：gems_mul（基线，+0.82% vs native、−15.2% vs 旧 selective）。**剩余限制**：FlagGems 调用链每调用 ~60-230µs（假设，待平台隔离定位）；无任何候选同时具备设备端优势与可忽略 wall 开销。**本轮结束：确认命中的候选均无稳定收益，gems_mul 保留，已淘汰方案不再重跑。**
 
 ## F-4 / F-5 缩小与全尺寸可达性
 

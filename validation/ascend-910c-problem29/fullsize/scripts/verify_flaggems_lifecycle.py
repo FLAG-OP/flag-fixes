@@ -1,14 +1,19 @@
 """FlagGems lifecycle verification for the 910C selective-registration baseline
-(issue #4 closing item: 补充安装、启用、回退和禁用 FlagGems 的验证记录).
+(issue #4 closing item: 安装、启用、回退、禁用 FlagGems 的验证记录).
 
-Phases (each `--phase` runs standalone; `--phase all` orchestrates subprocesses
-and merges results into results/flaggems_lifecycle.json):
+Phases (each `--phase` runs standalone; `--phase all` orchestrates subprocesses,
+merges results into results/flaggems_lifecycle.json, and EXITS NON-ZERO if any
+check fails — round-28 fix; previously exit code was always 0):
 
   enabled   — module-level only_enable(["mul"]): mul.Tensor must dispatch to the
               FlagGems triton kernel (Enqueue@mul_*_kernel, no Enqueue@aclnnMul)
   fallback  — scoped `use_gems(include=["mul"])`: INSIDE the context mul hits
               triton; AFTER exit (lib._destroy()) mul falls back to aclnn native
   disabled  — never registered: mul stays aclnn native
+
+Offline selftest (--phase selftest, no NPU): feeds synthetic result dicts to
+the shared validator covering all-pass / enable-miss / fallback-leak / missing-
+field scenarios and asserts the exit-code semantics and missing-field naming.
 
 Run: ASCEND_RT_VISIBLE_DEVICES=2 PYTHONPATH=/root/FlagGems/src \
      python3 scripts/verify_flaggems_lifecycle.py --phase all
@@ -19,29 +24,55 @@ import subprocess
 import sys
 from pathlib import Path
 
-import torch
-import torch_npu  # noqa: F401
-
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent / "scripts"))
-import npuprof  # noqa: E402
-
-DEV = "npu"
-ARGS = {"mul_a": None, "mul_b": None, "add_a": None, "add_b": None}
+REQUIRED_FIELDS = {"enabled": ["mul_triton_hit", "mul_aclnn_hit"],
+                   "fallback": ["inside", "after"],
+                   "disabled": ["mul_triton_hit", "mul_aclnn_hit"],
+                   "install": ["flaggems_version", "tree_commit", "method"]}
 
 
-def _init_tensors():
-    torch.manual_seed(0)
-    ARGS["mul_a"] = torch.randn(1024, 1024, device=DEV, dtype=torch.bfloat16)
-    ARGS["mul_b"] = torch.randn(1024, 1024, device=DEV, dtype=torch.bfloat16)
-    ARGS["add_a"] = torch.randn(1024, 1024, device=DEV, dtype=torch.bfloat16)
-    ARGS["add_b"] = torch.randn(1024, 1024, device=DEV, dtype=torch.bfloat16)
+def validate(results):
+    """Pure validator (CPU-only, offline-testable): returns (checks, missing, all_pass).
+
+    checks values are True/False; missing lists required fields absent from the
+    input. all_pass is False when any check is False OR any field is missing —
+    callers must exit non-zero in that case and name the missing fields.
+    """
+    missing = []
+    for phase, fields in REQUIRED_FIELDS.items():
+        blob = results.get(phase)
+        if not isinstance(blob, dict):
+            missing.append(f"{phase}:missing-section")
+            continue
+        for f in fields:
+            if f not in blob:
+                missing.append(f"{phase}.{f}")
+    checks = {
+        "enabled_mul_triton_hit": bool(isinstance(results.get("enabled"), dict) and results["enabled"].get("mul_triton_hit")),
+        "enabled_mul_not_aclnn": bool(isinstance(results.get("enabled"), dict) and not results["enabled"].get("mul_aclnn_hit")),
+        "fallback_inside_triton_hit": bool(isinstance(results.get("fallback"), dict)
+                                           and results["fallback"].get("inside", {}).get("mul_triton_hit")),
+        "fallback_after_aclnn_restored": bool(isinstance(results.get("fallback"), dict)
+                                              and results["fallback"].get("after", {}).get("mul_aclnn_hit")
+                                              and not results["fallback"].get("after", {}).get("mul_triton_hit")),
+        "disabled_aclnn_only": bool(isinstance(results.get("disabled"), dict)
+                                    and results["disabled"].get("mul_aclnn_hit")
+                                    and not results["disabled"].get("mul_triton_hit")),
+    }
+    all_pass = all(checks.values()) and not missing
+    return checks, missing, all_pass
 
 
 def _probe(tag):
-    """Profile one mul + one add; return enqueue/device evidence."""
-    ks = npuprof.profile_kernels(
-        lambda: (ARGS["mul_a"] * ARGS["mul_b"], ARGS["add_a"] + ARGS["add_b"]),
-        iters=1, warmup=1)
+    import torch  # noqa: F401
+
+    import torch_npu  # noqa: F401
+
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent / "scripts"))
+    import npuprof
+
+    a = torch.randn(1024, 1024, device="npu", dtype=torch.bfloat16)
+    b = torch.randn(1024, 1024, device="npu", dtype=torch.bfloat16)
+    ks = npuprof.profile_kernels(lambda: (a * b, a + b), iters=1, warmup=1)
     return {
         "tag": tag,
         "mul_enqueue": sorted({n for n in ks["enqueue_names"] if "mul" in n.lower()}),
@@ -55,9 +86,36 @@ def _probe(tag):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--phase", required=True, choices=["enabled", "fallback", "disabled", "all"])
+    ap.add_argument("--phase", required=True, choices=["enabled", "fallback", "disabled", "all", "selftest"])
     ap.add_argument("--out", default="results/flaggems_lifecycle.json")
     args = ap.parse_args()
+
+    if args.phase == "selftest":
+        # offline regression of the validator + exit-code semantics (no NPU)
+        base = {"enabled": {"mul_triton_hit": True, "mul_aclnn_hit": False},
+                "fallback": {"inside": {"mul_triton_hit": True}, "after": {"mul_aclnn_hit": True, "mul_triton_hit": False}},
+                "disabled": {"mul_triton_hit": False, "mul_aclnn_hit": True},
+                "install": {"flaggems_version": "x", "tree_commit": "y", "method": "PYTHONPATH source import"}}
+        scenarios = {
+            "all_pass": (dict(base), 0, []),
+            "enable_miss": ({**base, "enabled": {"mul_triton_hit": False, "mul_aclnn_hit": False}}, 1, []),
+            "fallback_leak": ({**base, "fallback": {"inside": {"mul_triton_hit": True},
+                                                    "after": {"mul_aclnn_hit": False, "mul_triton_hit": True}}}, 1, []),
+            "missing_fields": ({"enabled": {"mul_triton_hit": True}}, 1,
+                               ["enabled.mul_aclnn_hit", "fallback:missing-section",
+                                "disabled:missing-section", "install:missing-section"]),
+        }
+        ok = True
+        for name, (results, want_code, want_missing) in scenarios.items():
+            checks, missing, all_pass = validate(results)
+            got_code = 0 if all_pass else 1
+            field_ok = missing == want_missing
+            verdict = "PASS" if (got_code == want_code and field_ok) else "FAIL"
+            if verdict == "FAIL":
+                ok = False
+            print(f"selftest {name}: exit={got_code} (want {want_code}) missing={missing} -> {verdict}")
+        print(f"selftest {'ALL PASS' if ok else 'FAILED'}")
+        sys.exit(0 if ok else 1)
 
     if args.phase == "all":
         results = {}
@@ -66,34 +124,30 @@ def main():
                 [sys.executable, str(Path(__file__).resolve()), "--phase", ph],
                 capture_output=True, text=True, check=True)
             results[ph] = json.loads(r.stdout.strip().splitlines()[-1])
-        # install provenance
         import flag_gems
         tree = str(Path(flag_gems.__file__).resolve().parents[2])
         commit = (subprocess.run(["git", "-C", tree, "rev-parse", "HEAD"],
                                  capture_output=True, text=True).stdout or "").strip()
         results["install"] = {
-            "method": "source tree via PYTHONPATH (no pip install)",
+            "method": "PYTHONPATH source import verification (no pip install)",
             "flaggems_version": flag_gems.__version__,
             "import_path": flag_gems.__file__,
             "tree_commit": commit,
         }
-        results["checks"] = {
-            "enabled_mul_triton_hit": results["enabled"]["mul_triton_hit"],
-            "enabled_mul_not_aclnn": not results["enabled"]["mul_aclnn_hit"],
-            "fallback_inside_triton_hit": results["fallback"]["inside"]["mul_triton_hit"],
-            "fallback_after_aclnn_restored": results["fallback"]["after"]["mul_aclnn_hit"]
-                                             and not results["fallback"]["after"]["mul_triton_hit"],
-            "disabled_aclnn_only": results["disabled"]["mul_aclnn_hit"]
-                                   and not results["disabled"]["mul_triton_hit"],
-        }
-        results["all_checks_pass"] = all(results["checks"].values())
+        checks, missing, all_pass = validate(results)
+        results["checks"] = checks
+        results["missing_fields"] = missing
+        results["all_checks_pass"] = all_pass
         Path(args.out).parent.mkdir(parents=True, exist_ok=True)
         Path(args.out).write_text(json.dumps(results, indent=1))
-        print(json.dumps({"checks": results["checks"], "all_checks_pass": results["all_checks_pass"]}, indent=1))
-        sys.exit(0)
+        print(json.dumps({"checks": checks, "missing_fields": missing, "all_checks_pass": all_pass}, indent=1))
+        sys.exit(0 if all_pass else 1)
 
-    _init_tensors()
-    out = {}
+    # single device phases
+    import torch
+    import torch_npu  # noqa: F401
+
+    torch.npu.set_device("npu")
     if args.phase == "enabled":
         import flag_gems
         flag_gems.only_enable(include=["mul"])
@@ -102,7 +156,7 @@ def main():
         import flag_gems
         with flag_gems.use_gems(include=["mul"]):
             torch.npu.synchronize()
-            out["inside"] = _probe("inside_use_gems")
+            out = {"inside": _probe("inside_use_gems")}
         torch.npu.synchronize()
         out["after"] = _probe("after_exit")
     else:  # disabled

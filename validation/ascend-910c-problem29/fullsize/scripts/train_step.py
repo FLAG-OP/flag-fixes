@@ -90,10 +90,10 @@ if args.config != "native":
         # +19.2% vs native: 2311 calls x ~110us host enqueue is fatal)
         flag_gems.only_enable(include=["mul"])
     elif args.config == "gems_sum":
-        # round-27: sum.dim_IntList only — the one op family whose FlagGems
-        # wrapper carries ~zero extra wall time (op_device_ab) and is bitwise-
-        # consistent; short A/B to confirm end-to-end neutrality
-        flag_gems.only_enable(include=["sum"])
+        # round-28: sum.dim_IntList only — include must match the IMPL function
+        # name (sum_dim); the round-27 "sum" name never registered, so those
+        # short A/B runs were native-vs-native (results kept, reclassified)
+        flag_gems.only_enable(include=["sum_dim"])
     elif args.config == "gems_no_gelu_fwd":
         # round-15: enable ALL FlagGems EXCEPT gelu forward
         # (gelu_backward still registered; gelu forward stays native)
