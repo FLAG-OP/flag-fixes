@@ -22,12 +22,55 @@
     1024,
     1
    ],
+   "h_sha16": "cac4ff51b0983990",
+   "gq_sha16": "d4f53516ce1cf5b2",
+   "weight_sha16": "5c5e38fcf9f18f09",
+   "logical_gemm": {
+    "dX": {
+     "M": 120,
+     "N": 1024,
+     "K": 1024,
+     "note": "grad_out @ weight"
+    },
+    "dW": {
+     "M": 1024,
+     "N": 1024,
+     "K": 120,
+     "note": "grad_out^T @ input"
+    }
+   },
+   "actual_device_layout": "unknown (torch_xmlir internal)",
+   "direct_comparison": {
+    "dX_only_vs_both_dX": {
+     "shape": [
+      10,
+      12,
+      1024
+     ],
+     "dtype": "torch.float32",
+     "finite": true,
+     "equal_frac": 1.0,
+     "max_abs": 0.0,
+     "rel_l2": 0.0
+    },
+    "dW_only_vs_both_dW": {
+     "shape": [
+      1024,
+      1024
+     ],
+     "dtype": "torch.bfloat16",
+     "finite": true,
+     "equal_frac": 1.0,
+     "max_abs": 0.0,
+     "rel_l2": 0.0
+    }
+   },
    "modes": {
     "dX": {
      "grad_norms": [
       0.017089
      ],
-     "device_us_total": 15.6,
+     "device_us_total": 15.8,
      "kernel_calls": 2,
      "transpose_calls": 0,
      "transpose_us": 0,
@@ -37,7 +80,7 @@
       {
        "name": "void xblas_xpu3::fc_bf16_rn_one_loop<ArgsJL1_7478687724941877419>(gemm::algo9::MMArgsBase<ArgsJL1_7478687724941877419>, gemm::algo9::GlobalBlockArgs<ArgsJL1_7478687724941877419>, gemm::algo9::FragmentArgs<ArgsJL1_7478687724941877419>, gemm::algo9::UnisramArgs<ArgsJL1_7478687724941877419>, gemm::algo9::L1inArgs<ArgsJL1_7478687724941877419>)",
        "calls": 1,
-       "device_us": 13.2,
+       "device_us": 13.4,
        "input_shapes": "[]"
       }
      ],
@@ -45,7 +88,7 @@
       {
        "name": "void xblas_xpu3::fc_bf16_rn_one_loop<ArgsJL1_7478687724941877419>(gemm::algo9::MMArgsBase<ArgsJL1_7478687724941877419>, gemm::algo9::GlobalBlockArgs<ArgsJL1_7478687724941877419>, gemm::algo9::FragmentArgs<ArgsJL1_7478687724941877419>, gemm::algo9::UnisramArgs<ArgsJL1_7478687724941877419>, gemm::algo9::L1inArgs<ArgsJL1_7478687724941877419>)",
        "calls": 1,
-       "device_us": 13.2,
+       "device_us": 13.4,
        "input_shapes": "[]"
       },
       {
@@ -94,7 +137,7 @@
       0.017089,
       0.387685
      ],
-     "device_us_total": 32.7,
+     "device_us_total": 32.9,
      "kernel_calls": 4,
      "transpose_calls": 1,
      "transpose_us": 7.0,
@@ -104,7 +147,7 @@
       {
        "name": "void xblas_xpu3::fc_bf16_rn_one_loop<ArgsJL1_7478687724941877419>(gemm::algo9::MMArgsBase<ArgsJL1_7478687724941877419>, gemm::algo9::GlobalBlockArgs<ArgsJL1_7478687724941877419>, gemm::algo9::FragmentArgs<ArgsJL1_7478687724941877419>, gemm::algo9::UnisramArgs<ArgsJL1_7478687724941877419>, gemm::algo9::L1inArgs<ArgsJL1_7478687724941877419>)",
        "calls": 2,
-       "device_us": 23.3,
+       "device_us": 23.5,
        "input_shapes": "[]"
       }
      ],
@@ -112,7 +155,7 @@
       {
        "name": "void xblas_xpu3::fc_bf16_rn_one_loop<ArgsJL1_7478687724941877419>(gemm::algo9::MMArgsBase<ArgsJL1_7478687724941877419>, gemm::algo9::GlobalBlockArgs<ArgsJL1_7478687724941877419>, gemm::algo9::FragmentArgs<ArgsJL1_7478687724941877419>, gemm::algo9::UnisramArgs<ArgsJL1_7478687724941877419>, gemm::algo9::L1inArgs<ArgsJL1_7478687724941877419>)",
        "calls": 2,
-       "device_us": 23.3,
+       "device_us": 23.5,
        "input_shapes": "[]"
       },
       {
@@ -153,22 +196,65 @@
     1024,
     1
    ],
+   "h_sha16": "ff377e34e68f8fff",
+   "gq_sha16": "8192f119e39a150d",
+   "weight_sha16": "5c5e38fcf9f18f09",
+   "logical_gemm": {
+    "dX": {
+     "M": 4920,
+     "N": 1024,
+     "K": 1024,
+     "note": "grad_out @ weight"
+    },
+    "dW": {
+     "M": 1024,
+     "N": 1024,
+     "K": 4920,
+     "note": "grad_out^T @ input"
+    }
+   },
+   "actual_device_layout": "unknown (torch_xmlir internal)",
+   "direct_comparison": {
+    "dX_only_vs_both_dX": {
+     "shape": [
+      10,
+      492,
+      1024
+     ],
+     "dtype": "torch.float32",
+     "finite": true,
+     "equal_frac": 1.0,
+     "max_abs": 0.0,
+     "rel_l2": 0.0
+    },
+    "dW_only_vs_both_dW": {
+     "shape": [
+      1024,
+      1024
+     ],
+     "dtype": "torch.bfloat16",
+     "finite": true,
+     "equal_frac": 1.0,
+     "max_abs": 0.0,
+     "rel_l2": 0.0
+    }
+   },
    "modes": {
     "dX": {
      "grad_norms": [
       0.005042
      ],
-     "device_us_total": 104.7,
+     "device_us_total": 104.3,
      "kernel_calls": 2,
      "transpose_calls": 0,
      "transpose_us": 0,
      "cast_calls": 1,
-     "cast_us": 18.7,
+     "cast_us": 18.4,
      "gemm_rows": [
       {
        "name": "void xblas_xpu3::fc_bf16_rn_one_loop<ArgsJL1_7478687724941877419>(gemm::algo9::MMArgsBase<ArgsJL1_7478687724941877419>, gemm::algo9::GlobalBlockArgs<ArgsJL1_7478687724941877419>, gemm::algo9::FragmentArgs<ArgsJL1_7478687724941877419>, gemm::algo9::UnisramArgs<ArgsJL1_7478687724941877419>, gemm::algo9::L1inArgs<ArgsJL1_7478687724941877419>)",
        "calls": 1,
-       "device_us": 86.0,
+       "device_us": 85.9,
        "input_shapes": "[]"
       }
      ],
@@ -176,13 +262,13 @@
       {
        "name": "void xblas_xpu3::fc_bf16_rn_one_loop<ArgsJL1_7478687724941877419>(gemm::algo9::MMArgsBase<ArgsJL1_7478687724941877419>, gemm::algo9::GlobalBlockArgs<ArgsJL1_7478687724941877419>, gemm::algo9::FragmentArgs<ArgsJL1_7478687724941877419>, gemm::algo9::UnisramArgs<ArgsJL1_7478687724941877419>, gemm::algo9::L1inArgs<ArgsJL1_7478687724941877419>)",
        "calls": 1,
-       "device_us": 86.0,
+       "device_us": 85.9,
        "input_shapes": "[]"
       },
       {
        "name": "void xpukernel_xpu3::cluster_cast_kl3<bfloat16, float>(bfloat16 const*, float*, long)",
        "calls": 1,
-       "device_us": 18.7,
+       "device_us": 18.4,
        "input_shapes": "[]"
       }
      ]
@@ -191,17 +277,17 @@
      "grad_norms": [
       0.132497
      ],
-     "device_us_total": 145.7,
+     "device_us_total": 146.1,
      "kernel_calls": 2,
      "transpose_calls": 1,
-     "transpose_us": 37.1,
+     "transpose_us": 37.2,
      "cast_calls": 0,
      "cast_us": 0,
      "gemm_rows": [
       {
        "name": "void xblas_xpu3::fc_bf16_rn_mn_kmn<ArgsJL1_7478687724941877419>(gemm::algo9::MMArgsBase<ArgsJL1_7478687724941877419>, gemm::algo9::GlobalBlockArgs<ArgsJL1_7478687724941877419>, gemm::algo9::FragmentArgs<ArgsJL1_7478687724941877419>, gemm::algo9::UnisramArgs<ArgsJL1_7478687724941877419>, gemm::algo9::L1inArgs<ArgsJL1_7478687724941877419>)",
        "calls": 1,
-       "device_us": 108.6,
+       "device_us": 108.9,
        "input_shapes": "[]"
       }
      ],
@@ -209,13 +295,13 @@
       {
        "name": "void xblas_xpu3::fc_bf16_rn_mn_kmn<ArgsJL1_7478687724941877419>(gemm::algo9::MMArgsBase<ArgsJL1_7478687724941877419>, gemm::algo9::GlobalBlockArgs<ArgsJL1_7478687724941877419>, gemm::algo9::FragmentArgs<ArgsJL1_7478687724941877419>, gemm::algo9::UnisramArgs<ArgsJL1_7478687724941877419>, gemm::algo9::L1inArgs<ArgsJL1_7478687724941877419>)",
        "calls": 1,
-       "device_us": 108.6,
+       "device_us": 108.9,
        "input_shapes": "[]"
       },
       {
        "name": "void xpukernel_xpu3::transpose_021_sdnn_bsp<float16>(float16 const*, float16*, long, long, long)",
        "calls": 1,
-       "device_us": 37.1,
+       "device_us": 37.2,
        "input_shapes": "[]"
       }
      ]
@@ -225,23 +311,23 @@
       0.005042,
       0.132497
      ],
-     "device_us_total": 250.9,
+     "device_us_total": 250.2,
      "kernel_calls": 4,
      "transpose_calls": 1,
      "transpose_us": 37.3,
      "cast_calls": 1,
-     "cast_us": 18.3,
+     "cast_us": 18.4,
      "gemm_rows": [
       {
        "name": "void xblas_xpu3::fc_bf16_rn_mn_kmn<ArgsJL1_7478687724941877419>(gemm::algo9::MMArgsBase<ArgsJL1_7478687724941877419>, gemm::algo9::GlobalBlockArgs<ArgsJL1_7478687724941877419>, gemm::algo9::FragmentArgs<ArgsJL1_7478687724941877419>, gemm::algo9::UnisramArgs<ArgsJL1_7478687724941877419>, gemm::algo9::L1inArgs<ArgsJL1_7478687724941877419>)",
        "calls": 1,
-       "device_us": 108.9,
+       "device_us": 108.3,
        "input_shapes": "[]"
       },
       {
        "name": "void xblas_xpu3::fc_bf16_rn_one_loop<ArgsJL1_7478687724941877419>(gemm::algo9::MMArgsBase<ArgsJL1_7478687724941877419>, gemm::algo9::GlobalBlockArgs<ArgsJL1_7478687724941877419>, gemm::algo9::FragmentArgs<ArgsJL1_7478687724941877419>, gemm::algo9::UnisramArgs<ArgsJL1_7478687724941877419>, gemm::algo9::L1inArgs<ArgsJL1_7478687724941877419>)",
        "calls": 1,
-       "device_us": 86.4,
+       "device_us": 86.2,
        "input_shapes": "[]"
       }
      ],
@@ -249,13 +335,13 @@
       {
        "name": "void xblas_xpu3::fc_bf16_rn_mn_kmn<ArgsJL1_7478687724941877419>(gemm::algo9::MMArgsBase<ArgsJL1_7478687724941877419>, gemm::algo9::GlobalBlockArgs<ArgsJL1_7478687724941877419>, gemm::algo9::FragmentArgs<ArgsJL1_7478687724941877419>, gemm::algo9::UnisramArgs<ArgsJL1_7478687724941877419>, gemm::algo9::L1inArgs<ArgsJL1_7478687724941877419>)",
        "calls": 1,
-       "device_us": 108.9,
+       "device_us": 108.3,
        "input_shapes": "[]"
       },
       {
        "name": "void xblas_xpu3::fc_bf16_rn_one_loop<ArgsJL1_7478687724941877419>(gemm::algo9::MMArgsBase<ArgsJL1_7478687724941877419>, gemm::algo9::GlobalBlockArgs<ArgsJL1_7478687724941877419>, gemm::algo9::FragmentArgs<ArgsJL1_7478687724941877419>, gemm::algo9::UnisramArgs<ArgsJL1_7478687724941877419>, gemm::algo9::L1inArgs<ArgsJL1_7478687724941877419>)",
        "calls": 1,
-       "device_us": 86.4,
+       "device_us": 86.2,
        "input_shapes": "[]"
       },
       {
@@ -267,7 +353,7 @@
       {
        "name": "void xpukernel_xpu3::cluster_cast_kl3<bfloat16, float>(bfloat16 const*, float*, long)",
        "calls": 1,
-       "device_us": 18.3,
+       "device_us": 18.4,
        "input_shapes": "[]"
       }
      ]

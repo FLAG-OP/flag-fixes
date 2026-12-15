@@ -47,13 +47,13 @@
 | D GEMM | 小收益；严格数值 FAIL | FAST 1/1 device -68.4 ms；原始入口 gemm-only -0.7%；quality-v1 PASS |
 | E 组合/多卡 | 单卡 PASS；3 卡 **PASS（final 5/5）** | 单卡 all -12.9%；3 卡 native 10/10；最终 combo 5/5，103.1 s vs native 99.4 s（+3.7%） |
 
-**最新候选（§4.2.2/§4.2.3）**：tokenization 预取在健康卡 4 上做 2 对 A/B，
-20 个配对 step 全部变慢（p50 **+5.3–5.6%**），已 **REJECTED**；15 步
-`window_loss` 只在日志六位小数上相同、lr 相同，完整梯度/参数/输入指纹未直接
-对照，CPU-bound 归因待时间线数据。随后 Q/K/V 预转候选（independent/shared）
-在 step0 即改变 loss rel 0.206%、logits 0.262–0.330%、完整梯度 46.4–46.6%、
-参数增量 53.4–53.5%，**REJECTED**；主因是 input dtype 预转，不是共享节点。
-布局 trace 显示大项为 vendor linear/attention 内部转换，需厂商 bf16 直通支持。
+**最新候选（§4.2.2/§4.2.3/§4.2.4）**：tokenization 线程预取已 **REJECTED**
+（20 个配对 step 全部变慢 5.3–5.6%；仅窗口 loss 六位小数相同）；Q/K/V 预转
+候选 **REJECTED**（step0 loss rel 0.206%、logits 0.262–0.330%、完整梯度
+46.4–46.6%、参数增量 53.4–53.5%；主因是 input dtype 预转）；反向拆分确认
+transpose 只在 dW 分支（dX/dW/both 直接比较逐元素等于 both）。独立分词 worker
+首对 off 3161.3/on 2826.25 ms 但 off 基线异常，后续堆叠平台负载/299/挂起，
+**INCONCLUSIVE**，需健康卡重放两对。布局路线需厂商 bf16 直通或 dW GEMM 接口。
 
 **剩余阻断/协调**：已测加速候选均未通过严格 300 步（连 vendor fused AdamW
 也 FAIL）；#9 严格验收条件仍按原约定执行，kernel 初始差异归 vendor/FlagGems，
@@ -745,22 +745,32 @@ eval/test 256，窗口 optimizer steps 6–15；同批 native 与候选）：
 
 | shape | 分支 | device us | calls | transpose_021 | 真 cast | 梯度范数 |
 |---|---|---:|---:|---:|---:|---|
-| `[10,12,1024]` | dX | 15.6 | 2 | 0 | 1 次 2.4 us | 0.017089 |
+| `[10,12,1024]` | dX | 15.8 | 2 | 0 | 1 次 2.4 us | 0.017089 |
 | | dW | 17.4 | 2 | 1 次 7.0 us | 0 | 0.387685 |
-| | both | 32.7 | 4 | 1 次 7.0 us | 1 次 2.4 us | 与分开一致 |
-| `[10,492,1024]` | dX | 104.7 | 2 | **0** | 1 次 18.7 us | 0.005042 |
-| | dW | 145.7 | 2 | **1 次 37.1 us** | 0 | 0.132497 |
-| | both | 250.9 | 4 | 1 次 37.3 us | 1 次 18.3 us | 与分开一致 |
+| | both | 32.9 | 4 | 1 次 7.0 us | 1 次 2.4 us | 0.017089, 0.387685 |
+| `[10,492,1024]` | dX | 104.3 | 2 | **0** | 1 次 18.4 us | 0.005042 |
+| | dW | 146.1 | 2 | **1 次 37.2 us** | 0 | 0.132497 |
+| | both | 250.2 | 4 | 1 次 37.3 us | 1 次 18.4 us | 0.005042, 0.132497 |
 
-  - 结论：**物理 transpose 只在 dW（权重梯度）分支，dX 分支只有 cast**。用
-    `autograd.grad` 分别指定 inputs 可以把 dX/dW 拆开并得到与 both 相同的梯度；
-    但 `hydra_linear` 没有暴露 dW GEMM 的 transpose/布局参数。要在保持数值的
-    前提下消除该 transpose，需要厂商提供 dW 的 transpose-free GEMM，或
-    fused QKV 反向接口（一次转换/转置服务三路 dX/dW）。
+  - **梯度直接比较（profiler 窗口外）**：短/长两种 shape 下，dX-only vs
+    both.dX、dW-only vs both.dW 均 shape/dtype 一致、`finite=True`、
+    **`equal_frac=1.0`、`max_abs=0`、`rel_l2=0`**（逐元素完全相同）。
+  - 结论范围：仅**layer0 query**、已捕获长度 **12/492**；dX 无该转置，dW 和
+    both 各有 1 次。长序列 dW 的 37.2 us 占该次 dW 146.1 us 的 **25.5%**，
+    整步潜在收益仍未实测。`hydra_linear` 没有暴露 dW GEMM 的 transpose/布局
+    参数；最小复现的输入/权重/上游梯度指纹及逻辑 M/N/K 记录在
+    `backward_branches.json`（h12 `cac4ff51…`、gq12 `d4f53516…`、w
+    `5c5e38fc…`、h492 `ff377e34…`、gq492 `8192f119…`；dX M/N/K 120/1024/1024
+    与 4920/1024/1024，dW 1024/1024/120 与 1024/1024/4920；实际设备布局未知）。
 - 1D LayerNorm weight/bias 的重复 cast 只有 1024 元素；缓存它需要自定义 autograd
   并会改变参数梯度。41 ms 的 `<float,bfloat16>` 类别主要由大激活 cast 贡献，
   不是这 1D 参数。retrieval wrapper 中没有发现可安全删除的 Python 级重复
   cast/transpose/copy。
+- **Linear clone/copy 审计**：归档 9078 条记录中，前向 clone/copy 共 360 条，
+  全部位于 `attention.output.dense`（24 层 × 5 字段 × 3 次：bf16 clone、fp16
+  clone、fp16 copy_），是 vendor linear 内部布局转换（stride 如
+  `[12288,64,1024,1]` → `[12288,768,64,1]`），不是 wrapper 可安全删除的重复
+  物化。
 
   ```bash
   # 单层 Q/K/V 最小复现（初态 -> 数值对照 -> kernel profile）
@@ -777,6 +787,7 @@ eval/test 256，窗口 optimizer steps 6–15；同批 native 与候选）：
   python3 scripts/summarize_layout_reuse.py \
     --records results/layout-trace-2026-12-15/records.jsonl --out /tmp/reuse-summary.json
   python3 scripts/test_layout_reuse_summary.py
+  python3 scripts/test_linear_groups_summary.py
   ```
 
   期望输出：`native_replay_vs_captured` q/k/v rel 0；`independent_vs_shared`
@@ -789,6 +800,9 @@ eval/test 256，窗口 optimizer steps 6–15；同批 native 与候选）：
   `probe_qkv_layer.py`、`profile_qkv_layer_kernels.py`、`probe_layout_reuse.py`
   均可启动并给出相同单层数值（kernel 单次采样略有波动）；`step0_prepare.py`
   记录绝对 `tree/config/flagscale_file` 并自动创建输出父目录。
+  `probe_metadata.json` 保留采集版本：脚本 `f05397ac…` / commit `3b955cf3`，
+  records `7acd0591…`；当前脚本 `0ca91c62…` / commit `101fc4fa` 的干净树复测
+  单列在 `repro_clean_test.json`。
 - 平台不提供 CUPTI 关联事件，本报告不把 490 次 CPU 调用强行配成 490 个 device
   kernel；设备时间来自 `profile-card5/native.json` 的 kernel 聚合，CPU→device
   的逐调用对应仍待厂商工具。单点开关（Q/K/V 共享 cast）已验证该复用点会改变
@@ -812,6 +826,32 @@ eval/test 256，窗口 optimizer steps 6–15；同批 native 与候选）：
   300 步与同配置三轮稳态验收。当前最佳加速配置仍为 `all_bwd`
   （-11.9%/+16.2%/336.1 ms/step，strict FAIL）和旧 `all_fixed`
   （-12.9%/+11.8%，quality 9/9 + 3 卡 5/5）。
+
+
+#### 4.2.4 独立分词 worker 候选（2026-12-15/16，INCONCLUSIVE / 平台阻塞）
+
+在 baseline `a6ee9d70…` 上实现独立分词 **worker 进程**（`spawn`）+ 有界输入/输出
+队列：worker 独占 tokenizer，主线程只投递下一 micro-batch 的 5 个字段文本并按
+text tuple 取回 CPU tensor；`FLAGSCALE_TOKEN_WORKER=1`，patch
+`scripts/token_worker.patch`（已从工作树回退，基线仍为 `a6ee9d70…`）。这是对
+此前共享 tokenizer 线程方案（已 REJECTED）的独立进程版本。
+
+- **唯一有效配对**（卡 4，先 off 后 on，窗口 steps 6–15）：
+  - off median **3161.3 ms**；on median **2826.25 ms**（-335.1 ms / -10.6%）；
+  - 15 步 `window_loss` 六位小数与 lr 完全一致；
+  - 但 off 比健康历史 native **2820 ms** 慢 12%，on 恰好接近 2820 ms，因此这
+    一对的“收益”无法与平台负载区分，**不能作为加速结论**。
+- **后续配对失败/失效**：
+  - 卡 4 第 2/3 对：off 4762.8 / 4930.1 ms，on 5092.6 / 4980.5 ms（平台负载，
+    两边同慢）；
+  - 卡 5：off 在 model load 报 299；on 超时；
+  - 卡 2/7/0：model load 超时；卡 3/4 出现 11 GB phantom 占用与 33–100% util；
+  - 多个 card 上的 `train_retrieval` 进程在 model load 挂起，已清理。
+- 结论：**INCONCLUSIVE / 不接收**。第一对 on 更快但同期 off 基线异常，且无法
+  获得第二对干净交替 A/B；需要在健康卡静默窗口重放 off/on 两对（可重新应用
+  `scripts/token_worker.patch`）。平台阻塞的最小复现：`run_trainer_entry.sh`
+  `FLAGSCALE_TOKEN_WORKER=0/1` 在 model load 阶段 299 或挂起；需要可用的健康
+  P800 卡窗口。
 
 
 ### 4.3 多卡边界与回退
@@ -1174,6 +1214,9 @@ python3 scripts/perf_summarize.py --root results --out results/summary.json
   `results/token-prefetch-ab-2026-12-11/summary.json`、
   `logs/token-prefetch-ab-2026-12-11/`；脚本 `probe_tokenization_cost.py`、
   补丁 `token_prefetch.patch`。
+- **独立分词 worker 候选（2026-12-15/16，INCONCLUSIVE/平台阻塞）**：
+  `results/token-worker-ab-2026-12-15/summary.json`、
+  `logs/token-worker-ab-2026-12-15/`、补丁 `scripts/token_worker.patch`。
 - **布局 trace（2026-12-15）**：`results/layout-trace-2026-12-15/summary.json`、
   `qkv_shared_cast.json`、`qkv_layer_summary.json`、`qkv_layer_kernels.json`、
   `linear_groups.json`、`backward_branches.json`、`probe_metadata.json`、

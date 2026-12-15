@@ -2,11 +2,15 @@ XCCL /root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/to
 [35mSYMBOL_REWRITE [0m[32mtorch success[0m
 `torch_dtype` is deprecated! Use `dtype` instead!
 shape (10, 12, 1024) h torch.float32 w torch.bfloat16 [1024, 1024]
-  dX total_us 15.6 calls 2 transpose 0 0 cast 1 2.4 norms [0.017089]
+  dX total_us 15.8 calls 2 transpose 0 0 cast 1 2.4 norms [0.017089]
   dW total_us 17.4 calls 2 transpose 1 7.0 cast 0 0 norms [0.387685]
-  both total_us 32.7 calls 4 transpose 1 7.0 cast 1 2.4 norms [0.017089, 0.387685]
+  both total_us 32.9 calls 4 transpose 1 7.0 cast 1 2.4 norms [0.017089, 0.387685]
+  dX_only_vs_both_dX shape [10, 12, 1024] dtype torch.float32 finite True equal 1.0 max_abs 0.0 rel_l2 0.0
+  dW_only_vs_both_dW shape [1024, 1024] dtype torch.bfloat16 finite True equal 1.0 max_abs 0.0 rel_l2 0.0
 shape (10, 492, 1024) h torch.float32 w torch.bfloat16 [1024, 1024]
-  dX total_us 104.7 calls 2 transpose 0 0 cast 1 18.7 norms [0.005042]
-  dW total_us 145.7 calls 2 transpose 1 37.1 cast 0 0 norms [0.132497]
-  both total_us 250.9 calls 4 transpose 1 37.3 cast 1 18.3 norms [0.005042, 0.132497]
+  dX total_us 104.3 calls 2 transpose 0 0 cast 1 18.4 norms [0.005042]
+  dW total_us 146.1 calls 2 transpose 1 37.2 cast 0 0 norms [0.132497]
+  both total_us 250.2 calls 4 transpose 1 37.3 cast 1 18.4 norms [0.005042, 0.132497]
+  dX_only_vs_both_dX shape [10, 492, 1024] dtype torch.float32 finite True equal 1.0 max_abs 0.0 rel_l2 0.0
+  dW_only_vs_both_dW shape [1024, 1024] dtype torch.bfloat16 finite True equal 1.0 max_abs 0.0 rel_l2 0.0
 saved /workspace/evidence/results-clean/qkv-layer-2026-12-15/backward_branches.json
