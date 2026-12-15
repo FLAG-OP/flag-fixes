@@ -1,0 +1,23 @@
+# rollback check for pow-square-ascend (2026-12-15, worktree /tmp/opencode/pow30/rollback)
+# patch: fixes/pow-square-ascend/patches/pow-square-ascend.patch sha256=f3d69cffaf64a099a8dc636df80c678c9ecd86f7ee9c182a993c5fedea0fa3f9
+
+== baseline (pristine)
+6d919451a2abef5e9c78f95db0a8ba3dd074824bb80ec7bf88faf10a98f4db4b  src/flag_gems/runtime/backend/_ascend/ops/pow.py
+
+== git apply --check (forward)
+forward-check OK
+
+== git apply (forward)
+forward-applied
+488c26eec6bef729bd836f26ae6618b817cbdcb397d2d2e8714c45fefe63a596  src/flag_gems/runtime/backend/_ascend/ops/pow.py
+expected after: 488c26eec6bef729bd836f26ae6618b817cbdcb397d2d2e8714c45fefe63a596
+matches fix src/ snapshot
+
+== git apply --check -R (reverse)
+reverse-check OK
+
+== git apply -R (rollback)
+rolled-back
+6d919451a2abef5e9c78f95db0a8ba3dd074824bb80ec7bf88faf10a98f4db4b  src/flag_gems/runtime/backend/_ascend/ops/pow.py
+expected before: 6d919451a2abef5e9c78f95db0a8ba3dd074824bb80ec7bf88faf10a98f4db4b
+matches pristine baseline byte-for-byte

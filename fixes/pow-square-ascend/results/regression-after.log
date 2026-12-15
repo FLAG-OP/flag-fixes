@@ -1,19 +1,23 @@
 --- native phase rc=0
-native phase done: 64/64 cases
+native phase done: 68/68 cases
 --- gems phase rc=0
-gems phase done: 64/64 cases
-routing exp=2: ['pow2_square_func_tensor_scalar_kernel_rank_1']
-routing exp=3: ['pow_func_tensor_scalar_kernel_rank_1']
+gems phase done: 68/68 cases
+routing pow exp=2: ['pow2_square_func_tensor_scalar_kernel_rank_1']
+routing pow exp=2.0: ['pow2_square_func_tensor_scalar_kernel_rank_1']
+routing pow exp=3: ['pow_func_tensor_scalar_kernel_rank_1']
+routing pow_ exp=2: ['pow2_square_func_tensor_scalar_kernel_rank_1']
+routing pow_ exp=2.0: ['pow2_square_func_tensor_scalar_kernel_rank_1']
+routing pow_ exp=3: ['pow_func_tensor_scalar_kernel_rank_1']
 [        PASS] dtype=torch.float32 exp=2
 [        PASS] dtype=torch.float32 exp=2.0
-[        PASS] dtype=torch.float16 exp=2
-[        PASS] dtype=torch.float16 exp=2.0
-[        PASS] dtype=torch.bfloat16 exp=2
-[        PASS] dtype=torch.bfloat16 exp=2.0
-[        PASS] dtype=torch.int64 exp=2
-[        PASS] dtype=torch.int64 exp=2.0
-[        PASS] dtype=torch.int32 exp=2
-[        PASS] dtype=torch.int32 exp=2.0
+[    DIVERGES] dtype=torch.float16 exp=2
+[    DIVERGES] dtype=torch.float16 exp=2.0
+[    DIVERGES] dtype=torch.bfloat16 exp=2
+[    DIVERGES] dtype=torch.bfloat16 exp=2.0
+[    DIVERGES] dtype=torch.int64 exp=2
+[    DIVERGES] dtype=torch.int64 exp=2.0
+[    DIVERGES] dtype=torch.int32 exp=2
+[    DIVERGES] dtype=torch.int32 exp=2.0
 [        PASS] dtype=torch.bool exp=2
 [        PASS] dtype=torch.bool exp=2.0
 [    DIVERGES] dtype=torch.float32 exp=3
@@ -43,9 +47,13 @@ routing exp=3: ['pow_func_tensor_scalar_kernel_rank_1']
 [        PASS] dtype=torch.bfloat16 exp=0.5
 [        PASS] dtype=torch.bfloat16 exp=-0.5
 [        PASS] dtype=torch.bfloat16 exp=7
+[    DIVERGES] int-big=4097 exp=2
+[    DIVERGES] int-big=4097 exp=2.0
+[    DIVERGES] int-big=4097 exp=3
 [        PASS] in-place fp32 exp=2
 [        PASS] in-place fp32 exp=2.0
-[        PASS] in-place fp32 exp=3 (control)
+[    DIVERGES] in-place fp32 exp=3 (control)
+[    DIVERGES] in-place bf16 exp=2 (out of scope)
 [        PASS] special=pos-zero exp=2
 [        PASS] special=pos-zero exp=2.0
 [        PASS] special=neg-zero exp=2
@@ -70,12 +78,20 @@ routing exp=3: ['pow_func_tensor_scalar_kernel_rank_1']
 [        PASS] noncontig=flip exp=2.0
 {
   "summary": {
-    "total": 64,
-    "pass": 53,
+    "total": 68,
+    "pass": 44,
     "strict_fail": 0,
-    "diverges": 11,
+    "diverges": 24,
     "errors": 0,
     "diverge_cases": [
+      "dtype=torch.float16 exp=2",
+      "dtype=torch.float16 exp=2.0",
+      "dtype=torch.bfloat16 exp=2",
+      "dtype=torch.bfloat16 exp=2.0",
+      "dtype=torch.int64 exp=2",
+      "dtype=torch.int64 exp=2.0",
+      "dtype=torch.int32 exp=2",
+      "dtype=torch.int32 exp=2.0",
       "dtype=torch.float32 exp=3",
       "dtype=torch.float32 exp=-2",
       "dtype=torch.float32 exp=-1",
@@ -85,15 +101,32 @@ routing exp=3: ['pow_func_tensor_scalar_kernel_rank_1']
       "dtype=torch.float16 exp=0.5",
       "dtype=torch.float16 exp=-0.5",
       "dtype=torch.bfloat16 exp=3",
+      "int-big=4097 exp=2",
+      "int-big=4097 exp=2.0",
+      "int-big=4097 exp=3",
+      "in-place fp32 exp=3 (control)",
+      "in-place bf16 exp=2 (out of scope)",
       "noncontig=transpose exp=2",
       "noncontig=transpose exp=2.0"
     ],
     "error_cases": [],
     "routing": {
-      "exp=2": [
+      "pow exp=2": [
         "pow2_square_func_tensor_scalar_kernel_rank_1"
       ],
-      "exp=3": [
+      "pow exp=2.0": [
+        "pow2_square_func_tensor_scalar_kernel_rank_1"
+      ],
+      "pow exp=3": [
+        "pow_func_tensor_scalar_kernel_rank_1"
+      ],
+      "pow_ exp=2": [
+        "pow2_square_func_tensor_scalar_kernel_rank_1"
+      ],
+      "pow_ exp=2.0": [
+        "pow2_square_func_tensor_scalar_kernel_rank_1"
+      ],
+      "pow_ exp=3": [
         "pow_func_tensor_scalar_kernel_rank_1"
       ]
     }

@@ -16,11 +16,11 @@ target:
   baseline_commit: c107b318c80a1b3d667795c92370b0f4ca334ec1
 patches:
 - path: patches/pow-square-ascend.patch
-  sha256: 9a27beae118477a59dbe6910d4afc04abc8c993d36eb631d2c680cecc7b10048
+  sha256: f3d69cffaf64a099a8dc636df80c678c9ecd86f7ee9c182a993c5fedea0fa3f9
 targets:
 - path: src/flag_gems/runtime/backend/_ascend/ops/pow.py
   before_sha256: 6d919451a2abef5e9c78f95db0a8ba3dd074824bb80ec7bf88faf10a98f4db4b
-  after_sha256: 252098a0bac39d87f556f6ef19697c67b41106a39b7a8218efad57de6816ff77
+  after_sha256: 488c26eec6bef729bd836f26ae6618b817cbdcb397d2d2e8714c45fefe63a596
   before_source: src/flag_gems/runtime/backend/_ascend/ops/pow.py.before
   after_source: src/flag_gems/runtime/backend/_ascend/ops/pow.py
 backends:
@@ -37,87 +37,126 @@ validation:
     对可精确表示平方的输入（BF16 值提升 FP32，平方 ≤16 位有效尾数 < FP32 的
     24 位），原生 pow 与乘法逐位精确，FlagGems 输出偏离精确乘积。原始模型证据
     见 problem30 材料（2026-10-29 封存记录：230413/262144 偏差、最大 14 ULP、
-    探针元素 0x3360fff2 vs 精确 0x33610000）。
+    探针元素 0x3360fff2 vs 精确 0x33610000）；本机合成样本最大 22 ULP，两批
+    数字分开报告，不混用。
   - |-
-    本机复现（910C 8×Ascend910 64GB，CANN 9.0.0，torch 2.10.0+cpu +
+    本机复现（910C 8×Ascend910 64GB 单卡，CANN 9.0.0，torch 2.10.0+cpu +
     torch_npu 2.10.0，triton 3.5.1，目标树 FlagGems c107b31 =
     v5.3.5-3-gc107b31，pow.py before sha256=6d919451… 与 problem30 实测基线
     同字节）：issue 固定反例（seed 30 确定性 BF16→FP32 [1,256,1024]，嵌入
     展开索引 2331 原始样例 -0.0002288818359375）修复前
     results/repro-before.log——mul/square/native pow(2)/pow(2.0) 全部
     max_ulp=0 逐位精确；FlagGems pow 2 与 2.0 均 231700/262144（88.4%）偏离、
-    最大 22 ULP、探针元素 0x3360fff2（正是 problem30 的 14 ULP 样例）；
-    整数 2 与浮点 2.0 结果完全相同，证实两者同走通用幂路径。与 problem30 的
-    数字差异（231700 vs 230413、22 vs 14 ULP）源于本脚本使用确定性合成输入
-    （仅嵌入同一探针值），非原始封存张量，issue 明确允许此口径并要求标注
-    数据来源。
+    最大 22 ULP、探针元素 0x3360fff2；整数 2 与浮点 2.0 结果完全相同，证实
+    两者同走通用幂路径。修复后 repro-after.log：两者 mismatch=0、max_ulp=0、
+    探针 0x33610000。与 problem30 的数字差异源于确定性合成输入（仅嵌入同一
+    探针值），非原始封存张量，issue 明确允许此口径并要求标注数据来源
+    （provenance 见 results/provenance-loaded-files.log）。
   - |-
-    路由确认（issue 条件 1）：torch.profiler 事件显示修复前 exp=2 与 exp=3
-    均命中 pow_func_tensor_scalar_kernel_rank_1（通用幂）；修复后 exp=2 命中
-    pow2_square_func_tensor_scalar_kernel_rank_1，exp=3 仍命中
-    pow_func_tensor_scalar_kernel_rank_1（results/regression-before/after.log
-    routing 节）。编译产物核对：results/ttir-pow2-square-after.ttir 仅含单条
-    arith.mulf、不含 __hmf_powf；results/ttir-pow3-generic-after.ttir 仍含
-    __hmf_powf——平方分支确实不再经过通用幂，其他指数行为保留。
+    路由确认（issue 条件 1，评审第 3 项扩展到原地）：torch.profiler 事件
+    分别记录 torch.pow 与 torch.pow_ 在 exp=2/2.0/控制 exp=3 的命中——
+    修复前 pow/pow_ 的 exp=2 与 exp=3 全部命中 pow_func_tensor_scalar_kernel_
+    rank_1（通用幂）；修复后 pow 与 pow_ 的 exp=2/2.0 均命中
+    pow2_square_func_tensor_scalar_kernel_rank_1、exp=3 仍命中通用 kernel
+    （results/regression-after.log routing 节，registration 映射
+    __init__.py:894-896，include 用实现名 pow_tensor_scalar/pow_tensor_scalar_
+    ——only_enable fast path 按 FULL_CONFIG_BY_FUNC 的函数名匹配，
+    op_registrar.py:67-96；首轮把 op 名 "pow_.Scalar" 混入 include 导致
+    原地从未注册、原地用例为 native-vs-native 假对照，已修正并重采）。
+    原地返回值/存储语义：pow_ 返回输入张量对象本身（returns_input=true）且
+    内容与 native 逐位一致（regression-results-after.json）。
   - |-
-    修复实现：_ascend/ops/pow.py 的 pow_tensor_scalar / pow_tensor_scalar_
-    包装层对 Python int 2 与 float 2.0 特化为新 kernel
-    pow2_square_func_tensor_scalar（复用 pow 路径完全相同的
-    pointwise_dynamic is_tensor=[True, False] 与
-    promotion_methods=[(0, 1, BOOL_TO_LONG)] 装饰，kernel 体 x.to(fp32) 自乘，
-    store 处由 pointwise 机制 cast 回输出 dtype，pointwise_dynamic.py:463），
-    输出 dtype 语义与通用路径逐位一致（含 bool→long 提升）。其余指数、
-    张量指数（pow.Tensor_Tensor）与标量底数（pow.Scalar）不改动。
+    编译产物核对（issue 条件 1"避免平方分支仍计算通用 pow"）：
+    results/ttir-pow2-square-after.ttir 仅含单条 arith.mulf、不含
+    __hmf_powf，ttadapter（results/ttiradapter-pow2-square-after.ttadapter）
+    函数符号 pow2_square_func_tensor_scalar_kernel_rank_1 亦无 __hmf_powf；
+    results/ttir-pow3-generic-after.ttir 仍含 __hmf_powf——平方分支不再
+    经过通用幂，控制指数行为保留。
   - |-
-    精度验收（issue 条件 2）：修复后 results/repro-after.log——固定反例
-    mismatch=0、max_ulp=0、探针元素回到精确平方 0x33610000。回归矩阵
-    tests/test_pow_square_regression.py（两阶段子进程隔离：native 阶段
-    不 import flag_gems，避免 only_enable 污染全局 aten 注册导致假对照；
-    首版单进程 harness 因此作废，未作为证据使用）：修复后 64 用例 62 PASS
-    + 2 informational（见下），strict 集（fp32 全部 exp=2/2.0 场景）零失败：
-    覆盖 fp32/fp16/bf16/int64/int32/bool × exp 2/2.0、控制指数
-    3/2.5/-2/-1/0/1/0.5/-0.5/7、±0/NaN/Inf/1e-40 非正规/1e-38/
-    3e38 近溢出/探针特殊值、slice/transpose/flip 非连续、in-place pow_。
-    results/regression-after.log、regression-results-after.json。
+    修复实现（评审第 2 项收窄）：_ascend/ops/pow.py 的 pow_tensor_scalar /
+    pow_tensor_scalar_ 包装层仅在 **底数 dtype 为 float32 且 Python 指数为
+    int 2 或 float 2.0** 时走新 kernel pow2_square_func_tensor_scalar
+    （fp32 自乘，复用 pow 路径完全相同的 pointwise_dynamic 装饰
+    is_tensor=[True, False] 与 promotion_methods=[(0, 1, BOOL_TO_LONG)]，
+    store 处由 pointwise 机制 cast 回输出 dtype）。非 FP32 底数（fp16/bf16/
+    int/bool/fp64）与全部其他指数保留原路径。收窄理由（评审给出的反例）：
+    fp32 计算会把大整数平方舍入（4097² = 16785409 > 2²⁴ → 16785408），
+    旧实现的通用幂路径同样如此（int-big=4097 用例在 before/after 两树均为
+    DIVERGES、输出 sha256 逐字节相同——非本 fix 引入，也未被本 fix 扩大）；
+    半精度底数维持通用路径避免重定义既有行为。bool→long 提升等 dtype 语义
+    与通用路径逐位一致（type_promotion 同参）。
   - |-
-    额外对齐收益（如实记录，非本 fix 验收门槛）：修复前 fp16/bf16/int64/
-    int32 的 exp=2 与 native 有偏差（4801/868/28/26 diff bytes，
-    regression-results-before.json DIVERGES），修复后全部与 native 逐位一致
-    ——fp32 自乘对 fp16/bf16 是精确平方后单次 store 舍入（ATen opmath 同
-    口径），对 int 是精确平方后回 cast；同时 slice/flip 非连续 + 特殊值
-    inf/probe 的 exp=2 从 FAIL 转 PASS。非目标指数（fp32 exp=3/-2/-1/0.5/
-    -0.5、fp16 exp=-2/0.5/-0.5、bf16 exp=3）在修复前后 diff_bytes 逐字节
-    相同（265615/466169/227040/209587/462825/943/1/1624），证明通用路径
-    行为严格未变。
+    精度验收（issue 条件 2）：固定反例与同尺寸可精确表示平方的输入修复后
+    mismatch=0、max ULP=0（repro-after.log）。回归矩阵
+    tests/test_pow_square_regression.py（68 用例，两阶段子进程隔离：native
+    阶段不 import flag_gems）修复后 **44 PASS + 24 informational DIVERGES +
+    strict 失败 0**（results/regression-after.log、regression-results-
+    after.json）；strict 集 = FP32 底数全部 exp=2/2.0 场景：fp32 主用例、
+    ±0/NaN/Inf/1e-40 非正规/1e-38/3e38 近溢出/探针特殊值、slice/flip 非连续、
+    in-place pow_ exp=2/2.0。修复前同矩阵 strict 失败 12（上述各项
+    FAIL，regression-results-before.json）。
+  - |-
+    非目标行为逐字节保持（评审第 4 项：仅 diff_bytes 计数相同不足以证明
+    未变）：两树回归 JSON 为每用例记录 gems/native 输出 SHA256——**24 个
+    informational 用例（9 个非目标指数、int-big=4097 ×3、in-place fp32
+    exp=3 控制、in-place bf16 exp=2、fp16/bf16/int exp=2）的 FlagGems 输出
+    sha256 修复前后逐字节相同（54/68 可比用例全部一致，差异仅出现在 12 个
+    strict 修复项与 2 个 transpose 用例）**，native 输出 sha256 68/68 相同
+    （两轮 native 稳定）。其中 fp16/bf16/int 的 exp=2 在首轮实现中曾转为
+    PASS，按评审收窄后回到通用路径、与修复前逐字节一致（回归矩阵首轮
+    harness 的假对照与扩展支持均已撤回）。
+  - |-
+    转置输入专项核查（issue 停止条件 4 / 评审第 4 项）：修复对转置 fp32
+    输入同样命中平方快路径（dtype 判定不区分 stride），tests/transpose_
+    stride_analysis.py 以同逻辑值三布局对比：**新增错值 0**（修复前与
+    native 一致的元素修复后全部保持一致），转置布局 412 个元素由错转对、
+    连续与 flip 布局 231700 元素全对；转置布局预存乱值类的元素值有位级
+    变化（powf→乘法底数变化）、max |ULP| 量级不变（≈3.59e8，before 树
+    同为乱值级）；同树转置输出与同逻辑值连续输出仍不一致（722588 bytes，
+    预存 stride 缺陷，独立跟踪 issue #29，与 problem29 F-5 疑同类）。
+    证据 results/transpose-stride-analysis.json、transpose-stride-analysis.log。
   - |-
     RMSNorm 调用方验证（issue 条件 3）：tests/test_pow_square_rmsnorm.py
     复刻 Qwen3 RMSNorm 数据流（BF16→FP32→pow(2)→mean(last dim)→+eps→rsqrt
     →mul→BF16），只注册 pow_tensor_scalar，native/FlagGems 两进程同输入
-    逐阶段对比。修复前（results/rmsnorm-before.log）：square 层
-    231700 元素偏差（max 22 ULP），传播至 mean 80/256 元素（±2 ULP）、
-    rsqrt 34/256 元素（max_abs 7.63e-06）；final BF16 在 4 组输入上
-    碰巧逐位一致（FP32 方差差被 BF16 舍入吸收，不能据此断言全模型无影响）。
-    修复后（rmsnorm-after.log）：4 组输入（issue 固定反例 + seed 1/2/3）
-    square/mean/rsqrt/final 四阶段全部逐位一致。
+    逐阶段对比，输入 = issue 固定反例 + seed 1/2/3。按评审第 1 项，脚本
+    默认严格判定：四组输入 × square/mean/rsqrt/final 四阶段全部逐位一致
+    才 exit 0（缺项或任何差异 exit 1）；修复前采集用显式 --record 模式
+    （exit 0 并记录偏差）。修复前（--record，results/rmsnorm-before.log）：
+    square 231700 元素偏差（max 22 ULP）传播至 mean 80/256（±2 ULP）、
+    rsqrt 34/256（max_abs 7.63e-06），final BF16 碰巧逐位一致（不能据此
+    断言全模型无影响）；修复后（rmsnorm-after.log）四阶段全部逐位一致。
   - |-
-    性能对照（issue 条件 3，非硬门槛，稳态 p50，200 次同步计时，
-    results/bench-results-before/after.json）：单 op gems pow(x,2)
-    0.166→0.157 ms（native 0.039）；RMSNorm 块 0.335→0.312 ms（native
-    0.140）。注意：after 树上上游 unary square op（纯乘法体）device 时间
-    0.145 ms、tensor-tensor mul 0.034 ms——标量/unary pointwise 代码生成
-    的既有开销是剩余瓶颈，与本 kernel 体无关；本 kernel 已快于通用 powf
-    （device 0.188→0.157 ms）。加速比例不作为本精度修复的验收标准。
+    验收反误报自检（评审第 1 项）：tests/test_pow_square_negative.py 以
+    观察层注入（不改 flag_gems）运行真实 harness 子进程，7 场景全部按预期
+    （results/negative-after.log）：健康树 repro/rmsnorm exit 0；仅坏 2.0
+    （--inject 2.0-only）exit 1；目标 kernel 未命中（--inject routing-
+    missing）exit 1；中间阶段坏（--inject stage=mean）exit 1；final 阶段坏
+    （--inject stage=final）exit 1；--record 显式记录模式不误报（exit 0）。
+    注入转发经环境变量到达 gems 子进程（首轮负例曾暴露注入未转发导致
+    RMSNorm 注入无效，已在最终脚本修正并重跑）。
   - |-
-    预存缺陷（非本 patch 引入，before/after 同形态，登记 follow-up）：
-    transpose 非连续输入上 FlagGems 标量 pow 与同值连续输入结果不一致
-    （before diff_bytes=956254 / after=722588，与 native 均不同）；
-    before 树通用 powf 路径同样失败，且同树 fmod.Scalar（同为
-    is_tensor=[True, False] 标量机制、无分支 kernel 体）与 mul.Tensor 在
-    transpose 输入上均与连续输入一致——缺陷 pow 专属、与本 fix 的指数
-    特化无关，回归矩阵中标注 informational，待独立 follow-up 定位
-    （怀疑与 pow kernel 的 constexpr 指数分支触发不同 codegen 路径有关，
-    未展开验证）。另：flag_gems 无 register_autograd 注册（zeros-7181
-    证据同结论），本 fix 不影响反向。
+    性能对照（issue 条件 3，非硬门槛；两轮各自 native 单列，评审第 5 项）：
+    稳态 p50（200 次同步 wall + NPU event 双口径，30 次预热，
+    results/bench-results-before/after.json）。before 轮：native pow wall
+    0.0436/dev 0.0324 ms，gems 0.1764/0.1977；RMSNorm 块 native 0.1117/
+    0.1096，gems 0.2750/0.2670。after 轮：native pow wall 0.0439/dev
+    0.0365，gems 0.1472/0.1767；RMSNorm 块 native 0.1298/0.1170（两轮
+    native 波动 ~16%，本机其他卡负载所致，跨轮对比以各自 native 为参照），
+    gems 0.2744/0.2629。新增 square_reference（上游 unary square op，乘法
+    体）gems wall 0.1499→0.1473 ms、mul_reference gems 0.0358→0.0353 ms
+    ——标量/unary pointwise 代码生成的既有开销是剩余瓶颈（与 kernel 体
+    无关），该判断有归档数据支撑（首轮的设备事件诊断未归档，本轮已入
+    bench JSON）。加速比例不作为本精度修复的验收标准。
+  - |-
+    预存缺陷（非本 patch 引入）：transpose 非连续输入上标量 pow 输出错误
+    （乱值级，before 树即存在），同树 fmod.Scalar（同为 is_tensor=[True,
+    False] 标量机制、无分支 kernel 体）与 mul.Tensor 在 transpose 输入上均
+    与连续输入一致——缺陷 pow 专属，与本 fix 的指数特化无关，独立跟踪
+    https://github.com/FLAG-OP/flag-fixes/issues/29（含最小复现、与
+    problem29 F-5 的关系、待办与复测条件）；回归矩阵中标注 informational。
+    另：flag_gems 无 register_autograd 注册（zeros-7181 证据同结论），
+    本 fix 不影响反向。
   - |-
     与 arith-5732 的基线与共存（issue 要求说明）：本 patch 基线是 pristine
     _ascend/ops/pow.py（before sha256=6d919451…，与 problem30 实测文件、
@@ -128,15 +167,22 @@ validation:
     不可叠加。本机环境（CANN 9.0.0 + triton 3.5.1）pristine pow.py 编译
     运行正常（before 复现即在其上完成）。本 fix 新增的平方 kernel 无
     constexpr 分支，在 arith-5732 针对的旧编译器上也无链式 or 风险；
-    但部署环境若需 arith-5732 的另两处编译修复，应以后者应用后的文件为
-    基线重新适配本 patch（hash 会不同），或在上游统一重构后合入。
+    但部署环境若需 arith-5732 的另两处编译修复，应以其应用后的文件
+    （da6262d5…）为基线重新适配本 patch（hash 会不同），或在上游统一
+    重构后合入。
   - |-
-    flag-fixes 工具实测：validate 通过；check/plan 在 candidate 树上
-    通过（基线 hash 精确匹配，暂存预演 patch 应用后与 src/ 快照逐字节
-    一致）；apply 因 deployable=false 按 v1 规则拒绝（预期行为）；
-    verify 4 命令 rc=0（results/verify-2026-12-15.json，提交前 dirty
-    运行；干净复跑 results/verify-2026-12-15-clean.json）。原始输出见
-    results/cli-*.log。
+    flag-fixes 工具实测（最终版本）：validate 通过；check/plan 在
+    pristine candidate 树上通过（基线 hash 精确匹配，暂存预演 patch 应用
+    后与 src/ 快照逐字节一致）；apply 因 deployable=false 按 v1 规则拒绝
+    （预期行为）；verify 5 命令 rc=0（repro/regression/rmsnorm-caller/
+    negative/bench，results/verify-2026-12-15-clean.json，干净树
+    source_dirty=false，provenance 见该 JSON 的 source_commit 字段）。
+    补丁正向应用与反向回滚：results/rollback-check.log（正向 → after
+    sha256 488c26ee… 与 src/ 快照一致；反向 → 逐字节恢复 pristine
+    6d919451…）。实际加载文件哈希与环境见 results/provenance-loaded-
+    files.log（pow.py 两态、pointwise_dynamic.py 本地点wise-5739 应用态
+    11d18254… 与 HEAD 6a4f88e2…、torch/torch_npu/triton/CANN 版本、
+    候选树未提交修复清单）。原始输出见 results/cli-*.log。
   commands:
   - name: pow-square-repro
     script: tests/repro_pow_square.py
@@ -150,21 +196,31 @@ validation:
     script: tests/test_pow_square_rmsnorm.py
     level: e2e
     timeout_seconds: 1800
+  - name: pow-square-harness-negative
+    script: tests/test_pow_square_negative.py
+    level: regression
+    timeout_seconds: 3600
   - name: pow-square-bench
     script: tests/bench_pow_square.py
     level: benchmark
-    timeout_seconds: 1800
+    timeout_seconds: 2400
 notes:
 - |-
-  验收口径：issue 固定反例（嵌入原始探针值的确定性合成输入）为主，
-  原始封存张量（problem30 交接目录）本机未附带，未复测；issue 允许
-  "若暂时缺失，先用固定反例、同尺寸张量及真实 RMSNorm 调用推进，明确
-  标注数据来源"。RMSNorm 调用方使用确定性合成输入复刻数据流，非真实
-  Qwen3-Embedding 模型文件。
+  验收口径：issue 固定反例（嵌入原始探针值的确定性合成输入）为主，原始
+  封存张量（problem30 交接目录）本机未附带，未复测；issue 允许"若暂时
+  缺失，先用固定反例、同尺寸张量及真实 RMSNorm 调用推进，明确标注数据
+  来源"。RMSNorm 调用方使用确定性合成输入复刻数据流，非真实 Qwen3-
+  Embedding 模型文件；原始 14 ULP 与合成 22 ULP 分开报告。
 - |-
   复现脚本在修复前后树上的判定方向不同：repro 在修复前 FAIL（exit 1，
-  偏差存在）——这是复现的预期行为；修复后 PASS（exit 0）。verify 时
-  树已应用修复，repro 应 PASS。
+  偏差存在）——这是复现的预期行为；修复后 PASS（exit 0）。verify 在
+  已应用修复的树上运行，repro 应 PASS。RMSNorm 脚本默认严格判定，修复前
+  采集需显式 --record（exit 0 仅记录）；评审确认的记录模式语义。
+- |-
+  首轮实现的两处修正（评审第 1-3 项）：include 列表混用 op 名导致原地
+  从未注册（假对照），改用实现名 pow_tensor_scalar_ 并补齐 pow/pow_ ×
+  2/2.0/3 路由证据；平方分支从全部 dtype 收窄到 float32 底数（4097²
+  反例），非 FP32 恢复原路径并以输出 sha256 证明逐字节未变。
 - |-
   baseline_commit 是 FlagGems-candidate 本地工作树 HEAD（c107b31，
   v5.3.5-3-gc107b31），非上游 flagos-ai/FlagGems master（0894dbf4 与
@@ -177,6 +233,7 @@ notes:
 - |-
   与 problem29 的 GELU 训练优化独立：本 fix 只动 _ascend/ops/pow.py 的
   标量包装层与新增 kernel，不触碰 gelu/geglu/adamw 等文件，可与
-  problem29 各项修复共存（目标文件无交集）。
+  problem29 各项修复共存（目标文件无交集）；与 main 的合并保留
+  current-status.md 中 problem29 全部进展行。
 upstream_issue: https://github.com/FLAG-OP/flag-fixes/issues/26
 installation_status: draft

@@ -6,15 +6,25 @@
 # in a process that never imports flag_gems (only_enable mutates the global
 # aten library, which would poison the reference):
 #
-#   phase native : python3 test_pow_square_regression.py --phase native <dump.pt>
-#   phase gems   : python3 test_pow_square_regression.py --phase gems   <dump.pt>
+#   python3 test_pow_square_regression.py --phase native <dump.pt>
+#   python3 test_pow_square_regression.py --phase gems   <dump.pt>
 #
 # The driver spawns both phases, compares bitwise (NaN-tolerant, zero-sign
-# carried by the bits) and exits non-zero on strict failures. Strict bitwise
-# requirement (issue acceptance): FP32 with exponent 2/2.0 must be bitwise
-# equal to native. Every other case is recorded so before/after runs can
-# demonstrate that non-target behavior is unchanged.
+# carried by the bits), records per-case output SHA256 for both sides so the
+# PR can prove byte-level before/after equality of non-target cases, and exits
+# non-zero on strict failures. Strict bitwise requirement (issue acceptance):
+# FP32 with exponent 2/2.0 must be bitwise equal to native everywhere except
+# the known pre-existing transpose defect (informational, tracked separately).
+# Non-fp32 bases are out of fix scope by design (review round 1): their exp=2
+# cases stay on the generic path and are informational.
+#
+# include list uses IMPLEMENTATION (function) names — the only_enable fast
+# path matches FULL_CONFIG_BY_FUNC keys, which are function __name__s
+# (op_registrar.py:67-96); "pow_.Scalar" as an op name would silently register
+# nothing. c107b31 mapping: pow.Tensor_Scalar -> pow_tensor_scalar,
+# pow_.Scalar -> pow_tensor_scalar_ (src/flag_gems/__init__.py:894-896).
 
+import hashlib
 import json
 import os
 import subprocess
@@ -23,7 +33,6 @@ import sys
 import torch
 
 PHASES = ("native", "gems")
-STRICT_CASES = None  # computed in driver; phase scripts mark cases with strict=True
 
 CASES = []
 
@@ -57,6 +66,9 @@ CONTROL_EXPONENTS = [3, 2.5, -2, -1, 0, 1, 0.5, -0.5, 7]
 
 for dtype in DTYPES:
     for exponent in (2, 2.0):
+        # Non-fp32 bases intentionally stay on the generic path (fix scope is
+        # float32); their exp=2 divergence from native is pre-existing and the
+        # before/after output SHA256 equality proves behavior is unchanged.
         case(
             f"dtype={dtype} exp={exponent!r}",
             lambda dtype=dtype: cast_input(dtype),
@@ -73,9 +85,29 @@ for dtype in DTYPES:
             exponent,
         )
 
+# reviewer counterexample (issue #26 review round 1): 4097**2 = 16785409 > 2**24
+# is not representable in fp32; the generic path (kept for ints by design)
+# rounds it — informational, must be identical before/after via output SHA256.
+case(
+    "int-big=4097 exp=2",
+    lambda: torch.tensor([4097, -4097, 4096, 8192], dtype=torch.int64),
+    2,
+)
+case(
+    "int-big=4097 exp=2.0",
+    lambda: torch.tensor([4097, -4097, 4096, 8192], dtype=torch.int64),
+    2.0,
+)
+case(
+    "int-big=4097 exp=3",
+    lambda: torch.tensor([4097, -4097, 4096, 8192], dtype=torch.int64),
+    3,
+)
+
 case("in-place fp32 exp=2", lambda: main_x, 2, in_place=True, strict=True)
 case("in-place fp32 exp=2.0", lambda: main_x, 2.0, in_place=True, strict=True)
 case("in-place fp32 exp=3 (control)", lambda: main_x, 3, in_place=True)
+case("in-place bf16 exp=2 (out of scope)", lambda: main_x.to(torch.bfloat16), 2)
 
 specials = {
     "pos-zero": [0.0, 1.0, -1.0, 2.0],
@@ -115,8 +147,8 @@ for label, fn in (("slice", nc_slice), ("transpose", nc_transpose), ("flip", nc_
     for exponent in (2, 2.0):
         # transpose is a known pre-existing FlagGems failure (pow-specific,
         # transposed-input handling; present on the unpatched baseline with the
-        # generic powf path). It is informational here — see
-        # reports/diagnosis.md "Pre-existing issues not in scope".
+        # generic powf path). It is informational here — tracked independently,
+        # see reports/diagnosis.md "Pre-existing issues not in scope".
         case(
             f"noncontig={label} exp={exponent!r}",
             fn,
@@ -137,6 +169,10 @@ def bitwise_equal(a, b):
             bytes_per = eq.numel() // both_nan.numel()
             eq = eq | both_nan.repeat_interleave(bytes_per)
     return bool(eq.all())
+
+
+def sha256_tensor(t):
+    return hashlib.sha256(t.reshape(-1).view(torch.uint8).numpy().tobytes()).hexdigest()
 
 
 def float_class(x):
@@ -163,14 +199,20 @@ def run_phase_native(dump_path):
         dx = x.to("npu")
         try:
             if in_place:
-                dx.pow_(exponent)
+                ret = dx.pow_(exponent)
                 result = dx.cpu().contiguous()
+                out[name] = {
+                    "status": "ok",
+                    "tensor": result,
+                    "returns_input": ret is dx,
+                }
             else:
                 result = torch.pow(dx, exponent).cpu().contiguous()
+                out[name] = {"status": "ok", "tensor": result}
+            out[name]["output_sha256"] = sha256_tensor(result)
         except Exception as exc:  # noqa: BLE001
             out[name] = {"status": "native-error", "error": repr(exc)}
             continue
-        out[name] = {"status": "ok", "tensor": result}
     torch.save(out, dump_path)
     print(f"native phase done: {sum(v['status'] == 'ok' for v in out.values())}/{len(CASES)} cases")
     return 0
@@ -181,7 +223,7 @@ def run_phase_gems(dump_path):
     import flag_gems
     from torch.profiler import ProfilerActivity, profile
 
-    flag_gems.only_enable(include=["pow_tensor_scalar", "pow_.Scalar"])
+    flag_gems.only_enable(include=["pow_tensor_scalar", "pow_tensor_scalar_"])
     natives = torch.load(dump_path, weights_only=False)
     out = {}
     for name, make_input, exponent, in_place, _strict in CASES:
@@ -193,20 +235,31 @@ def run_phase_gems(dump_path):
         try:
             if in_place:
                 dx = x.to("npu")
-                dx.pow_(exponent)
+                ret = dx.pow_(exponent)
                 result = dx.cpu().contiguous()
+                out[name] = {"status": "ok", "tensor": result, "returns_input": ret is dx}
             else:
                 result = torch.pow(x.to("npu"), exponent).cpu().contiguous()
+                out[name] = {"status": "ok", "tensor": result}
+            out[name]["output_sha256"] = sha256_tensor(result)
         except Exception as exc:  # noqa: BLE001
             out[name] = {"status": "gems-error", "error": repr(exc)}
             continue
-        out[name] = {"status": "ok", "tensor": result}
+
     routing = {}
-    for label, exponent in (("exp=2", 2), ("exp=3", 3)):
-        probe = main_x.to("npu")
-        torch.pow(probe, exponent)  # compile outside the profiler window
+    probe = main_x.to("npu")
+    probes = (
+        ("pow exp=2", lambda: torch.pow(probe, 2)),
+        ("pow exp=2.0", lambda: torch.pow(probe, 2.0)),
+        ("pow exp=3", lambda: torch.pow(probe, 3)),
+        ("pow_ exp=2", lambda: probe.pow_(2)),
+        ("pow_ exp=2.0", lambda: probe.pow_(2.0)),
+        ("pow_ exp=3", lambda: probe.pow_(3)),
+    )
+    for label, fn in probes:
+        fn()  # compile outside the profiler window
         with profile(activities=[ProfilerActivity.CPU]) as prof:
-            torch.pow(probe, exponent)
+            fn()
         routing[label] = sorted(
             {
                 e.name
@@ -231,17 +284,13 @@ def main():
         raise SystemExit(f"unknown phase {phase}")
 
     import tempfile
+    import time
 
     budget = float(os.environ.get("FLAG_FIXES_COMMAND_TIMEOUT", "0") or 0)
-    deadline = None
-    if budget > 0:
-        import time
-
-        deadline = time.monotonic() + budget
+    deadline = time.monotonic() + budget if budget > 0 else None
     with tempfile.TemporaryDirectory() as tmp:
         dump = os.path.join(tmp, "natives.pt")
         env = dict(os.environ)
-        results = {}
         for phase in PHASES:
             timeout = None if deadline is None else max(1.0, deadline - time.monotonic())
             proc = subprocess.run(
@@ -270,6 +319,8 @@ def main():
             nt, gt = n["tensor"], g["tensor"]
             ok = bitwise_equal(gt, nt)
             row["bitwise_equal_native"] = ok
+            row["native_output_sha256"] = n["output_sha256"]
+            row["gems_output_sha256"] = g["output_sha256"]
             row["status"] = ("PASS" if ok else "FAIL") if strict else ("PASS" if ok else "DIVERGES")
             if not ok:
                 row["shape_equal"] = gt.dtype == nt.dtype and gt.shape == nt.shape

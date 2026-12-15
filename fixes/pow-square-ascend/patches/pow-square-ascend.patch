@@ -1,8 +1,16 @@
 diff --git a/src/flag_gems/runtime/backend/_ascend/ops/pow.py b/src/flag_gems/runtime/backend/_ascend/ops/pow.py
-index 5f5e3ef..2dc8ad4 100644
+index 5f5e3ef..b64e03b 100644
 --- a/src/flag_gems/runtime/backend/_ascend/ops/pow.py
 +++ b/src/flag_gems/runtime/backend/_ascend/ops/pow.py
-@@ -24,6 +24,21 @@ _pow = tl_extra_shim.pow
+@@ -14,6 +14,7 @@
+ 
+ import logging
+ 
++import torch
+ import triton
+ import triton.language as tl
+ 
+@@ -24,6 +25,25 @@ _pow = tl_extra_shim.pow
  logger = logging.getLogger(__name__)
  
  
@@ -13,18 +21,22 @@ index 5f5e3ef..2dc8ad4 100644
 +# [1,256,1024] input, 231700/262144 elements deviated from the exact product by
 +# 1-22 ULP while native pow and plain multiplication were bitwise exact (probe
 +# element at flat index 2331: 0x3360fff2 vs exact 0x33610000). Python int 2 and
-+# float 2.0 are therefore specialized at the wrapper level to a single
++# float 2.0 on a float32 base are specialized at the wrapper level to a single
 +# multiplication. The kernel computes in fp32 — exact for fp32 inputs whose
-+# square is representable, and matching ATen's opmath for half/bf16 (one
-+# rounding on store). The pow promotion decorator is reused unchanged so output
-+# dtype semantics (incl. BOOL_TO_LONG) are identical to the generic path; other
-+# exponents, tensor exponents and pow.Scalar keep the generic implementation.
++# square is representable, and matching ATen's opmath for half/bf16 — but the
++# branch is deliberately restricted to float32 bases: for other dtypes the
++# generic path is kept byte-for-byte (fp32 compute would silently round large
++# integers, e.g. 4097**2 = 16785409 > 2**24 rounds to 16785408, and would
++# change behavior that the generic path already defines for half/bf16/fp64).
++# The pow promotion decorator is reused unchanged so output dtype semantics
++# (incl. BOOL_TO_LONG) are identical to the generic path; other exponents,
++# tensor exponents and pow.Scalar keep the generic implementation.
 +
 +
  @pointwise_dynamic(promotion_methods=[(0, 1, "BOOL_TO_LONG")])
  @triton.jit
  def pow_func(x, exponent):
-@@ -60,14 +75,30 @@ def pow_func_tensor_scalar(x, exponent):
+@@ -60,14 +80,38 @@ def pow_func_tensor_scalar(x, exponent):
      return _pow(x.to(tl.float32), exponent.to(tl.float32))
  
  
@@ -39,9 +51,17 @@ index 5f5e3ef..2dc8ad4 100644
 +    return isinstance(exponent, (int, float)) and exponent == 2
 +
 +
++def _use_square_fast_path(A, exponent):
++    # Restrict the multiplication fast path to float32 bases (issue #26 review:
++    # fp32 compute would round large integer squares, e.g. 4097**2 = 16785409
++    # > 2**24, and would redefine half/bf16/fp64 behavior; those keep the
++    # generic path byte-for-byte).
++    return A.dtype is torch.float32 and _is_square_exponent(exponent)
++
++
  def pow_tensor_scalar(A, exponent):
      logger.debug("GEMS_ASCEND POW_TENSOR_SCALAR")
-+    if _is_square_exponent(exponent):
++    if _use_square_fast_path(A, exponent):
 +        return pow2_square_func_tensor_scalar(A, exponent)
      return pow_func_tensor_scalar(A, exponent)
  
@@ -49,7 +69,7 @@ index 5f5e3ef..2dc8ad4 100644
  def pow_tensor_scalar_(A, exponent):
      logger.debug("GEMS_ASCEND POW_TENSOR_SCALAR_")
 -    out = pow_func_tensor_scalar(A, exponent)
-+    if _is_square_exponent(exponent):
++    if _use_square_fast_path(A, exponent):
 +        out = pow2_square_func_tensor_scalar(A, exponent)
 +    else:
 +        out = pow_func_tensor_scalar(A, exponent)

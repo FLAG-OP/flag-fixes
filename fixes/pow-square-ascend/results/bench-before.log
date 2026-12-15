@@ -1,59 +1,100 @@
 --- native phase rc=0
 native phase done: {
   "pow_scalar_fp32": {
-    "p50_ms": 0.03916650030078017,
-    "p95_ms": 0.31384199974127114,
-    "mean_ms": 0.07829973501429777,
-    "iters": 200
+    "wall_p50_ms": 0.043607000407064334,
+    "wall_p95_ms": 0.05151199729880318,
+    "device_p50_ms": 0.03240999951958656,
+    "device_p95_ms": 0.03991999849677086,
+    "iters": 200,
+    "timing": "synchronized wall + npu event, median of 200 after 30 warmup"
   },
   "mul_reference": {
-    "p50_ms": 0.035570999898482114,
-    "p95_ms": 0.6188930001371773,
-    "mean_ms": 0.14826427498974226,
-    "iters": 200
+    "wall_p50_ms": 0.03662649942270946,
+    "wall_p95_ms": 0.04391200127429329,
+    "device_p50_ms": 0.027130000293254852,
+    "device_p95_ms": 0.03683999925851822,
+    "iters": 200,
+    "timing": "synchronized wall + npu event, median of 200 after 30 warmup"
+  },
+  "square_reference": {
+    "wall_p50_ms": 0.04275700121070258,
+    "wall_p95_ms": 0.050081998779205605,
+    "device_p50_ms": 0.030050000175833702,
+    "device_p95_ms": 0.044520001858472824,
+    "iters": 200,
+    "timing": "synchronized wall + npu event, median of 200 after 30 warmup"
   },
   "rmsnorm_block": {
-    "p50_ms": 0.13993099992148927,
-    "p95_ms": 1.5224479993776185,
-    "mean_ms": 0.4081066450044091,
-    "iters": 200
+    "wall_p50_ms": 0.11166899821546394,
+    "wall_p95_ms": 0.1489649985160213,
+    "device_p50_ms": 0.10962999984622002,
+    "device_p95_ms": 0.12234000116586685,
+    "iters": 200,
+    "timing": "synchronized wall + npu event, median of 200 after 30 warmup"
   }
 }
 --- gems phase rc=0
 gems phase done: {
   "pow_scalar_fp32": {
-    "p50_ms": 0.16644599963910878,
-    "p95_ms": 0.4024460004075081,
-    "mean_ms": 0.20120387002862117,
-    "iters": 200
+    "wall_p50_ms": 0.17639700126892421,
+    "wall_p95_ms": 0.19295799938845448,
+    "device_p50_ms": 0.19765999913215637,
+    "device_p95_ms": 0.21570000052452087,
+    "iters": 200,
+    "timing": "synchronized wall + npu event, median of 200 after 30 warmup"
   },
   "mul_reference": {
-    "p50_ms": 0.043032000121456804,
-    "p95_ms": 0.2905410001403652,
-    "mean_ms": 0.07155340002100274,
-    "iters": 200
+    "wall_p50_ms": 0.035796500014839694,
+    "wall_p95_ms": 0.04585099668474868,
+    "device_p50_ms": 0.02902999985963106,
+    "device_p95_ms": 0.041039999574422836,
+    "iters": 200,
+    "timing": "synchronized wall + npu event, median of 200 after 30 warmup"
+  },
+  "square_reference": {
+    "wall_p50_ms": 0.14988600014476106,
+    "wall_p95_ms": 0.15996599904610775,
+    "device_p50_ms": 0.16015999764204025,
+    "device_p95_ms": 0.1712000072002411,
+    "iters": 200,
+    "timing": "synchronized wall + npu event, median of 200 after 30 warmup"
   },
   "rmsnorm_block": {
-    "p50_ms": 0.33528299991303356,
-    "p95_ms": 1.3056500001766835,
-    "mean_ms": 0.5478877550149264,
-    "iters": 200
+    "wall_p50_ms": 0.2750249987002462,
+    "wall_p95_ms": 0.28663100238190964,
+    "device_p50_ms": 0.26702000200748444,
+    "device_p95_ms": 0.2870199978351593,
+    "iters": 200,
+    "timing": "synchronized wall + npu event, median of 200 after 30 warmup"
   }
 }
 {
   "pow_scalar_fp32": {
-    "native_p50_ms": 0.03916650030078017,
-    "gems_p50_ms": 0.16644599963910878,
-    "ratio_gems_over_native": 4.2497
+    "native_wall_p50_ms": 0.043607000407064334,
+    "native_device_p50_ms": 0.03240999951958656,
+    "gems_wall_p50_ms": 0.17639700126892421,
+    "gems_device_p50_ms": 0.19765999913215637,
+    "ratio_gems_over_native_wall": 4.0452
   },
   "mul_reference": {
-    "native_p50_ms": 0.035570999898482114,
-    "gems_p50_ms": 0.043032000121456804,
-    "ratio_gems_over_native": 1.2097
+    "native_wall_p50_ms": 0.03662649942270946,
+    "native_device_p50_ms": 0.027130000293254852,
+    "gems_wall_p50_ms": 0.035796500014839694,
+    "gems_device_p50_ms": 0.02902999985963106,
+    "ratio_gems_over_native_wall": 0.9773
+  },
+  "square_reference": {
+    "native_wall_p50_ms": 0.04275700121070258,
+    "native_device_p50_ms": 0.030050000175833702,
+    "gems_wall_p50_ms": 0.14988600014476106,
+    "gems_device_p50_ms": 0.16015999764204025,
+    "ratio_gems_over_native_wall": 3.5055
   },
   "rmsnorm_block": {
-    "native_p50_ms": 0.13993099992148927,
-    "gems_p50_ms": 0.33528299991303356,
-    "ratio_gems_over_native": 2.3961
+    "native_wall_p50_ms": 0.11166899821546394,
+    "native_device_p50_ms": 0.10962999984622002,
+    "gems_wall_p50_ms": 0.2750249987002462,
+    "gems_device_p50_ms": 0.26702000200748444,
+    "ratio_gems_over_native_wall": 2.4629
   }
 }

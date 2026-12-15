@@ -1,16 +1,22 @@
 # Performance measurement for pow-square-ascend (FLAG-OP/flag-fixes issue #26).
 #
-# Steady-state device timing of (a) the single FP32 pow(x, 2) kernel and
-# (b) the RMSNorm square->mean->rsqrt->mul->bf16 sequence, each with only
-# pow_tensor_scalar registered on the FlagGems side vs a native-only process.
-# Two-phase driver (separate processes, identical shapes, warmup excluded):
+# Steady-state timing of (a) the single FP32 pow(x, 2) kernel, (b) a mul
+# reference, (c) the upstream unary square op (scalar/unary pointwise
+# code-generation reference, mul body) and (d) the RMSNorm
+# square->mean->rsqrt->mul->bf16 sequence. Each measurement is reported twice:
+# synchronized wall time and NPU event time (device-only), median + p95 over
+# 200 iterations after 30 warmup iterations, gems side with only
+# pow_tensor_scalar registered vs a native-only process. Two-phase driver
+# (separate processes, identical shapes, warmup excluded):
 #
 #   python3 bench_pow_square.py            # driver
 #   python3 bench_pow_square.py --phase native <dump.json>
 #   python3 bench_pow_square.py --phase gems   <dump.json>
 #
-# Performance is reported for information only — not a hard acceptance gate
-# for this precision fix (issue condition 3).
+# Each run reports its OWN native column; cross-round comparisons are done in
+# the report by reading the two runs' JSONs side by side. Performance is
+# reported for information only — not a hard acceptance gate for this
+# precision fix (issue condition 3).
 
 import json
 import os
@@ -21,7 +27,7 @@ import time
 
 import torch
 
-WARMUP = 20
+WARMUP = 30
 ITERS = 200
 SHAPE = (1, 256, 1024)
 EPS = 1e-6
@@ -45,11 +51,22 @@ def time_op(fn):
         fn()
         torch.npu.synchronize()
         times.append((time.perf_counter() - t0) * 1e3)
+    ev0 = torch.npu.Event(enable_timing=True)
+    ev1 = torch.npu.Event(enable_timing=True)
+    device_times = []
+    for _ in range(ITERS):
+        ev0.record()
+        fn()
+        ev1.record()
+        torch.npu.synchronize()
+        device_times.append(ev0.elapsed_time(ev1))
     return {
-        "p50_ms": statistics.median(times),
-        "p95_ms": sorted(times)[int(ITERS * 0.95) - 1],
-        "mean_ms": statistics.fmean(times),
+        "wall_p50_ms": statistics.median(times),
+        "wall_p95_ms": sorted(times)[int(ITERS * 0.95) - 1],
+        "device_p50_ms": statistics.median(device_times),
+        "device_p95_ms": sorted(device_times)[int(ITERS * 0.95) - 1],
         "iters": ITERS,
+        "timing": "synchronized wall + npu event, median of 200 after 30 warmup",
     }
 
 
@@ -71,6 +88,7 @@ def run_phase(phase, dump_path):
     out = {
         "pow_scalar_fp32": time_op(lambda: torch.pow(x, 2.0)),
         "mul_reference": time_op(lambda: x * x),
+        "square_reference": time_op(lambda: torch.square(x)),
         "rmsnorm_block": time_op(lambda: rmsnorm_block(x)),
     }
     with open(dump_path, "w") as f:
@@ -114,9 +132,11 @@ def main():
     for key in native:
         n, g = native[key], gems[key]
         table[key] = {
-            "native_p50_ms": n["p50_ms"],
-            "gems_p50_ms": g["p50_ms"],
-            "ratio_gems_over_native": round(g["p50_ms"] / n["p50_ms"], 4),
+            "native_wall_p50_ms": n["wall_p50_ms"],
+            "native_device_p50_ms": n["device_p50_ms"],
+            "gems_wall_p50_ms": g["wall_p50_ms"],
+            "gems_device_p50_ms": g["device_p50_ms"],
+            "ratio_gems_over_native_wall": round(g["wall_p50_ms"] / n["wall_p50_ms"], 4),
         }
     print(json.dumps(table, indent=2))
     json_path = os.environ.get("BENCH_JSON")

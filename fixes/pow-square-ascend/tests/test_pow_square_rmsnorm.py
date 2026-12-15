@@ -8,9 +8,22 @@
 # upstream inputs; runs with the issue's fixed input plus 3 seeded inputs.
 #
 # Two-phase driver (native phase never imports flag_gems):
-#   python3 test_pow_square_rmsnorm.py            # driver (default)
+#   python3 test_pow_square_rmsnorm.py                     # strict (default)
+#   python3 test_pow_square_rmsnorm.py --record            # record-only
 #   python3 test_pow_square_rmsnorm.py --phase native <dump.pt>
 #   python3 test_pow_square_rmsnorm.py --phase gems   <dump.pt>
+#
+# Exit code (default strict): 0 iff, for ALL four inputs, ALL four stages
+# (square/mean/rsqrt/final) are bitwise identical and no stage is missing;
+# any divergence or missing stage exits 1. --record collects divergence
+# details and exits 0 — explicit opt-in for collecting evidence on an
+# unpatched tree; verify uses the strict default.
+#
+# Failure-injection mode (--inject stage=<square|mean|rsqrt|final>, harness
+# self-test only): perturbs the FlagGems-side stage output of the issue-fixed
+# input by 1 ULP before comparison, simulating a broken implementation at that
+# stage boundary (flag_gems itself is NOT modified) and proving the strict
+# verdict rejects each stage.
 
 import json
 import os
@@ -22,6 +35,30 @@ import torch
 
 EPS = 1e-6
 SHAPE = (1, 256, 1024)
+STAGES = ("square", "mean", "rsqrt", "final")
+
+
+def parse_args(argv):
+    record = "--record" in argv
+    inject = None
+    if "--inject" in argv:
+        spec = argv[argv.index("--inject") + 1]
+        assert spec.startswith("stage="), spec
+        inject = spec.split("=", 1)[1]
+        assert inject in STAGES, inject
+    return record, inject
+
+
+# injection/record settings must reach the phase subprocesses; the driver
+# forwards them via environment (the --phase invocation does not re-parse
+# the top-level flags).
+RECORD = "--record" in sys.argv or os.environ.get("POWSQUARE_RECORD") == "1"
+INJECT = None
+if "--inject" in sys.argv:
+    INJECT = parse_args(sys.argv)[1]
+INJECT = INJECT or os.environ.get("POWSQUARE_INJECT") or None
+if INJECT is not None:
+    assert INJECT in STAGES, INJECT
 
 
 def inputs():
@@ -46,14 +83,22 @@ def rmsnorm_stages(x):
     return {"square": square, "mean": mean, "rsqrt": rsq, "final": y}
 
 
+def perturb_1ulp(t):
+    out = t.clone().contiguous()
+    if out.dtype == torch.float32:
+        flat = out.view(torch.int32).flatten()
+    else:
+        flat = out.view(torch.int16).flatten()
+    flat[0] += 1
+    return out
+
+
 def run_phase_native(dump_path):
     import torch_npu  # noqa: F401
 
     out = {}
     for name, x in inputs():
-        stages = {}
-        for label, t in rmsnorm_stages(x.to("npu")).items():
-            stages[label] = t.cpu().contiguous()
+        stages = {k: t.cpu().contiguous() for k, t in rmsnorm_stages(x.to("npu")).items()}
         out[name] = stages
     torch.save(out, dump_path)
     print("native phase done")
@@ -69,7 +114,11 @@ def run_phase_gems(dump_path):
     for name, x in inputs():
         stages = {}
         for label, t in rmsnorm_stages(x.to("npu")).items():
-            stages[label] = t.cpu().contiguous()
+            t = t.cpu().contiguous()
+            if INJECT is not None and name == "issue-fixed" and label == INJECT:
+                t = perturb_1ulp(t)
+                print(f"INJECTION applied at stage={label} (input issue-fixed)")
+            stages[label] = t
         out[name] = stages
     torch.save(out, dump_path)
     print("gems phase done")
@@ -104,6 +153,8 @@ def main():
 
     with tempfile.TemporaryDirectory() as tmp:
         env = dict(os.environ)
+        env["POWSQUARE_INJECT"] = INJECT or ""
+        env["POWSQUARE_RECORD"] = "1" if RECORD else ""
         dumps = {}
         for phase in ("native", "gems"):
             dump = os.path.join(tmp, f"rmsnorm-{phase}.pt")
@@ -126,21 +177,29 @@ def main():
         gems = torch.load(dumps["gems"], weights_only=False)
 
     report = {}
-    all_exact = True
+    failures = []
+    missing = []
     for name in natives:
         report[name] = {}
-        for label in ("square", "mean", "rsqrt", "final"):
+        for label in STAGES:
+            if label not in natives[name] or label not in gems[name]:
+                missing.append(f"{name}/{label}")
+                continue
             st = stats(gems[name][label], natives[name][label])
             report[name][label] = st
             if st["diff_elements"] or st["bit_diff"]:
-                all_exact = False
+                failures.append(f"{name}/{label}")
             print(f"{name}/{label}: {st}")
 
     summary = {
-        "inputs": list(natives),
-        "all_stages_bitwise_identical": all_exact,
+        "inputs": sorted(natives),
+        "injection": INJECT,
+        "record_mode": RECORD,
+        "missing_stages": missing,
+        "divergent_stages": sorted(failures),
         "final_bf16_bit_diff_total": sum(r["final"]["bit_diff"] for r in report.values()),
         "final_bf16_diff_elements_total": sum(r["final"]["diff_elements"] for r in report.values()),
+        "all_stages_bitwise_identical": not failures and not missing,
     }
     print(json.dumps({"summary": summary}, indent=2))
     json_path = os.environ.get("RMSNORM_JSON")
@@ -149,11 +208,23 @@ def main():
         print(f"results JSON (transient): {json_path}")
     with open(json_path, "w") as f:
         json.dump({"stages": report, "summary": summary}, f, indent=2)
-    print("VERDICT:", "PASS" if all_exact else "DIVERGENCE-RECORDED", flush=True)
-    # Divergences are recorded, not failed: pre-fix trees are expected to show
-    # square-stage deviations; post-fix trees must be bitwise identical. The
-    # acceptance check happens in the report by comparing before/after runs.
-    return 0
+
+    strict_fail = failures or missing
+    if RECORD:
+        print(
+            "VERDICT: RECORD-MODE (divergences recorded, exit 0 by explicit opt-in)"
+            if strict_fail
+            else "VERDICT: PASS (bitwise aligned)",
+            flush=True,
+        )
+        return 0
+    print(
+        "VERDICT: PASS (bitwise aligned)"
+        if not strict_fail
+        else f"VERDICT: FAIL (divergent: {sorted(failures)}; missing: {missing})",
+        flush=True,
+    )
+    return 0 if not strict_fail else 1
 
 
 if __name__ == "__main__":

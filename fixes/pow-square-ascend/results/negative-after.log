@@ -1,0 +1,78 @@
+[PASS] baseline-repro: exit=0 expected=0 fail-marker=True
+[PASS] baseline-rmsnorm-strict: exit=0 expected=0 fail-marker=True
+[PASS] inject-2.0-only: exit=1 expected=1 fail-marker=True
+[PASS] inject-routing-missing: exit=1 expected=1 fail-marker=True
+[PASS] inject-stage-mean: exit=1 expected=1 fail-marker=True
+[PASS] inject-stage-final: exit=1 expected=1 fail-marker=True
+[PASS] record-mode-opt-in: exit=0 expected=0 fail-marker=True
+{
+  "results": [
+    {
+      "scenario": "baseline-repro",
+      "args": [],
+      "exit": 0,
+      "expected": 0,
+      "pass": true
+    },
+    {
+      "scenario": "baseline-rmsnorm-strict",
+      "args": [],
+      "exit": 0,
+      "expected": 0,
+      "pass": true
+    },
+    {
+      "scenario": "inject-2.0-only",
+      "args": [
+        "--inject",
+        "2.0-only"
+      ],
+      "exit": 1,
+      "expected": 1,
+      "pass": true
+    },
+    {
+      "scenario": "inject-routing-missing",
+      "args": [
+        "--inject",
+        "routing-missing"
+      ],
+      "exit": 1,
+      "expected": 1,
+      "pass": true
+    },
+    {
+      "scenario": "inject-stage-mean",
+      "args": [
+        "--inject",
+        "stage=mean"
+      ],
+      "exit": 1,
+      "expected": 1,
+      "pass": true
+    },
+    {
+      "scenario": "inject-stage-final",
+      "args": [
+        "--inject",
+        "stage=final"
+      ],
+      "exit": 1,
+      "expected": 1,
+      "pass": true
+    },
+    {
+      "scenario": "record-mode-opt-in",
+      "args": [
+        "--inject",
+        "stage=mean",
+        "--record"
+      ],
+      "exit": 0,
+      "expected": 0,
+      "pass": true
+    }
+  ],
+  "all_ok": true
+}
+VERDICT: PASS (rejections wired correctly)
