@@ -1,6 +1,7 @@
 {
  "approximate_mode": "none (erf-based; nn.GELU() default, aten gelu_backward approximate='none')",
  "capture_micro": 0,
+ "capture_config": "gems_bwd_only",
  "gems_label": "gems_cand",
  "per_call": [
   {
@@ -24,9 +25,11 @@
     },
     "rel_l2": 0.0010237578116741588
    },
-   "replay_reproduces_insitu_gems": {
-    "bit_equal": true,
-    "bit_mismatch_count": 0
+   "insitu_vs_replays": {
+    "insitu_vs_native_mismatch": 6675,
+    "insitu_vs_gems_mismatch": 0,
+    "judged_by": "gems_bwd_only",
+    "replay_reproduces_insitu": true
    },
    "fp64_reference": {
     "native_vs_ref_rel_l2": 0.001686963755348637,
@@ -65,9 +68,11 @@
     },
     "rel_l2": 0.0009621328792584049
    },
-   "replay_reproduces_insitu_gems": {
-    "bit_equal": true,
-    "bit_mismatch_count": 0
+   "insitu_vs_replays": {
+    "insitu_vs_native_mismatch": 6813,
+    "insitu_vs_gems_mismatch": 0,
+    "judged_by": "gems_bwd_only",
+    "replay_reproduces_insitu": true
    },
    "fp64_reference": {
     "native_vs_ref_rel_l2": 0.001689227379125428,
@@ -106,9 +111,11 @@
     },
     "rel_l2": 0.000989724532817277
    },
-   "replay_reproduces_insitu_gems": {
-    "bit_equal": true,
-    "bit_mismatch_count": 0
+   "insitu_vs_replays": {
+    "insitu_vs_native_mismatch": 6765,
+    "insitu_vs_gems_mismatch": 0,
+    "judged_by": "gems_bwd_only",
+    "replay_reproduces_insitu": true
    },
    "fp64_reference": {
     "native_vs_ref_rel_l2": 0.0016833923806424207,
@@ -147,9 +154,11 @@
     },
     "rel_l2": 0.0009549238578144373
    },
-   "replay_reproduces_insitu_gems": {
-    "bit_equal": true,
-    "bit_mismatch_count": 0
+   "insitu_vs_replays": {
+    "insitu_vs_native_mismatch": 6790,
+    "insitu_vs_gems_mismatch": 0,
+    "judged_by": "gems_bwd_only",
+    "replay_reproduces_insitu": true
    },
    "fp64_reference": {
     "native_vs_ref_rel_l2": 0.0016834171583389687,
@@ -188,9 +197,11 @@
     },
     "rel_l2": 0.0009625306885154972
    },
-   "replay_reproduces_insitu_gems": {
-    "bit_equal": true,
-    "bit_mismatch_count": 0
+   "insitu_vs_replays": {
+    "insitu_vs_native_mismatch": 6750,
+    "insitu_vs_gems_mismatch": 0,
+    "judged_by": "gems_bwd_only",
+    "replay_reproduces_insitu": true
    },
    "fp64_reference": {
     "native_vs_ref_rel_l2": 0.0016808112136638487,
@@ -210,10 +221,12 @@
   }
  ],
  "aggregate": {
-  "bit_mismatch_count": 33793,
+  "native_vs_gems_bit_mismatch_count": 33793,
   "numel": 48824320,
-  "bit_mismatch_frac": 0.0006921345755557886,
-  "replay_reproduces_insitu": true,
-  "insitu_mismatch_count": 0
+  "native_vs_gems_bit_mismatch_frac": 0.0006921345755557886,
+  "capture_config": "gems_bwd_only",
+  "insitu_vs_native_mismatch": 33793,
+  "insitu_vs_gems_mismatch": 0,
+  "replay_reproduces_insitu": true
  }
 }

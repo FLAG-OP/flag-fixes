@@ -49,6 +49,12 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--config", required=True, choices=["native", "gems_full", "gems_selective", "gems_bwd_only", "gems_bwd_ext", "gems_no_gelu_fwd"])
 ap.add_argument("--adamw-fused", action="store_true")
 ap.add_argument("--regroup", default="base", choices=["base", "trim", "online"])
+ap.add_argument("--update-precision", default="bf16", choices=["bf16", "fp32_master", "fp32_state"],
+                help="round-24 paired diagnostic: bf16 = stock (baseline); fp32_master = fp32 "
+                     "master-weight AdamW copied back to bf16 (AMP-style); fp32_state = manual "
+                     "AdamW with fp32 m/v state, bf16 params. One factor changed at a time; "
+                     "clip_grad_norm still operates on the bf16 model grads in all variants")
+ap.add_argument("--model-init", default="", help="override model_init path (multi-seed runs)")
 ap.add_argument("--dispatch-count", action="store_true")
 ap.add_argument("--profile-step", type=int, default=0)
 ap.add_argument("--probe-step", type=int, default=6)
@@ -88,7 +94,8 @@ def sha16(t):
 
 
 # ---- assets ----
-blob = torch.load(Path(args.assets) / "model_init.pt", map_location="cpu", weights_only=False)
+_init_path = Path(args.model_init) if args.model_init else Path(args.assets) / "model_init.pt"
+blob = torch.load(_init_path, map_location="cpu", weights_only=False)
 from transformers import XLMRobertaConfig, XLMRobertaModel
 
 cfg = XLMRobertaConfig(**{k: blob["config"][k] for k in ("vocab_size", "hidden_size", "num_hidden_layers", "num_attention_heads", "intermediate_size", "max_position_embeddings", "type_vocab_size", "pad_token_id")})
@@ -100,6 +107,7 @@ model.load_state_dict(blob["state"])
 model = model.to(DEV, torch.bfloat16)
 model.train()
 named = dict(model.named_parameters())
+_mem_baseline = torch.npu.memory_allocated()
 
 inputs_blob = torch.load(Path(args.assets) / "inputs.pt", map_location="cpu", weights_only=False)
 micro_batches = inputs_blob["micro_batches"]
@@ -113,6 +121,57 @@ for mb in MB_ORDER:
 
 params = list(model.parameters())
 opt = torch.optim.AdamW(params, lr=2e-5, weight_decay=0.01, fused=args.adamw_fused)
+
+# ---- round-24: update-precision variants (one factor at a time) ----
+master = None
+fp32_state = None
+if args.update_precision == "fp32_master":
+    master = [p.detach().clone().float() for p in params]
+    opt_master = torch.optim.AdamW(master, lr=2e-5, weight_decay=0.01, fused=args.adamw_fused)
+    master_by_param = {id(p): mp for p, mp in zip(params, master)}  # list.index breaks on tensor __eq__
+elif args.update_precision == "fp32_state":
+    fp32_state = {id(p): {"m": torch.zeros_like(p, dtype=torch.float32),
+                          "v": torch.zeros_like(p, dtype=torch.float32)} for p in params}
+_B1, _B2, _EPS = 0.9, 0.999, 1e-8  # torch AdamW defaults
+_LR, _WD = 2e-5, 0.01
+
+
+def optimizer_zero_grad():
+    if args.update_precision == "fp32_master":
+        for p in params:
+            p.grad = None
+    else:
+        opt.zero_grad(set_to_none=True)
+
+
+def optimizer_step():
+    if args.update_precision == "bf16":
+        opt.step()
+    elif args.update_precision == "fp32_master":
+        for mp, p in zip(master, params):
+            mp.grad = p.grad.detach().float() if p.grad is not None else None
+        opt_master.step()
+        with torch.no_grad():
+            for mp, p in zip(master, params):
+                p.data.copy_(mp.data.to(torch.bfloat16))
+    else:  # fp32_state: manual AdamW, fp32 m/v, bf16 params — matches stock formula
+        _fp32_state_step[0] += 1
+        t = _fp32_state_step[0]
+        bc1 = 1 - _B1 ** t
+        bc2 = 1 - _B2 ** t
+        with torch.no_grad():
+            for p in params:
+                if p.grad is None:
+                    continue
+                st = fp32_state[id(p)]
+                g = p.grad.detach().float()
+                st["m"].mul_(_B1).add_(g, alpha=1 - _B1)
+                st["v"].mul_(_B2).addcmul_(g, g, value=1 - _B2)
+                p.data.mul_(1 - _LR * _WD)
+                p.data.add_((st["m"] / bc1) / (st["v"] / bc2).sqrt().add_(_EPS), alpha=-_LR)
+
+
+_fp32_state_step = [0]
 
 
 def branch_encode(ids, mask):
@@ -236,12 +295,12 @@ if args.profile_step:
         return "other"
 
     def run_one_step():
-        opt.zero_grad(set_to_none=True)
+        optimizer_zero_grad()
         for k in range(4):
             loss, _lg, _a = micro_loss(MB_ORDER[(args.profile_step - 1) * 4 + k])
             (loss / 4).backward()
         torch.nn.utils.clip_grad_norm_(params, 1.0)
-        opt.step()
+        optimizer_step()
         torch.npu.synchronize()
 
     ks = npuprof.profile_kernels(run_one_step, iters=1, warmup=1)
@@ -270,10 +329,16 @@ def capture_grads():
 
 def capture_params_moments():
     cap = {"params": {}, "exp_avg": {}, "exp_avg_sq": {}}
-    st = opt.state
     for name in PARAM_PROBE_NAMES:
         cap["params"][name] = named[name].detach().float().cpu().flatten()[:4096].clone()
-        t = st.get(named[name], {})
+        if args.update_precision == "fp32_master":
+            mp = master_by_param[id(named[name])]  # moments live on the fp32 master
+            t = opt_master.state.get(mp, {})
+        elif args.update_precision == "fp32_state":
+            stt = fp32_state.get(id(named[name]), {})
+            t = {"exp_avg": stt.get("m"), "exp_avg_sq": stt.get("v")}
+        else:
+            t = opt.state.get(named[name], {})
         for key in ("exp_avg", "exp_avg_sq"):
             m = t.get(key)
             cap[key][name] = m.detach().float().cpu().flatten()[:4096].clone() if m is not None else None
@@ -333,6 +398,8 @@ if _fg_file:
             print(f"FATAL: expected tree {_expected} but loaded from {_tree}", file=sys.stderr)
             sys.exit(3)
 rec = {"config": args.config, "adamw_fused": args.adamw_fused, "regroup": args.regroup,
+       "update_precision": args.update_precision, "model_init": str(_init_path),
+       "model_seed": blob.get("seed"),
        "flaggems_import_path": _fg_file, "flaggems_tree_commit": _tree_commit,
        "flaggems_tree_dirty": _tree_dirty, "flaggems_tree_diff_sha16": _tree_diff_sha,
        "gelu_file_path": _fg_gelu_path, "gelu_file_sha16": _fg_gelu_sha,
@@ -352,7 +419,7 @@ t_total0 = time.perf_counter()
 for step in range(1, args.steps + 1):
     s_ev, e_ev = torch.npu.Event(True), torch.npu.Event(True)
     fw = bw = om = 0.0
-    opt.zero_grad(set_to_none=True)
+    optimizer_zero_grad()
     try:
         s_ev.record()
         step_loss = 0.0
@@ -382,7 +449,7 @@ for step in range(1, args.steps + 1):
         gn = torch.nn.utils.clip_grad_norm_(params, 1.0)
         o0, o1 = torch.npu.Event(True), torch.npu.Event(True)
         o0.record()
-        opt.step()
+        optimizer_step()
         torch.npu.synchronize()
         o1.record()
         e_ev.record()
@@ -427,6 +494,9 @@ if measured:
         "opt_p50_ms": statistics.median(opt_ms[WARMUP:]),
         "peak_mem_gb": round(torch.npu.max_memory_allocated() / 1e9, 2),
     }
+rec["memory_npu"] = {"baseline_after_model_MB": round(_mem_baseline / 1e6, 1),
+                     "peak_MB": round(torch.npu.max_memory_allocated() / 1e6, 1),
+                     "peak_reserved_MB": round(torch.npu.memory_reserved() / 1e6, 1)}
 rec["losses"] = losses
 rec["grad_norms"] = [round(g, 6) for g in grad_norms]
 rec["step_walls_ms"] = step_walls

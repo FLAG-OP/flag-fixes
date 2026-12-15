@@ -95,10 +95,10 @@ step-1（更新前）emb 逐位一致（0.0）+ logits 0.019 < 0.02 ✓；step-6
 
 三个关键读数（替代第二十一轮"逐位一致"的错误结论）：
 
-- **重放还原现场**：同实现重放 dx 与训练现场采到的 dx **逐位一致**（5/5 调用，mismatch=0）——采集/重放管线可靠，FlagGems gelu_backward 对相同 (x, dy) 确定性。
+- **重放还原现场（两份采集各自按实现判定，比较对象已修正）**：原生采集数据以 native 重放判定（`insitu_vs_native_mismatch=0`）、FlagGems 采集数据以 FlagGems 重放判定（`insitu_vs_gems_mismatch=0`），均 5/5 调用逐位一致——采集/重放管线可靠（`results/gelu_bwd_compare_native_capture.json` / `results/gelu_bwd_compare_cand.json` 的 `insitu_vs_replays` 字段；旧版 JSON 曾把原生现场 dx 误与 gems 重放比较）。
 - **native 与 FlagGems gelu_backward 不逐位一致**：0.069% 元素有 1 ulp 级位差（≤1.9e-06）。第一分叉在每次调用的第 1~8 个元素。
-- **FlagGems 比原生 ACLNN 更接近精确数学**：BF16 舍入的 FP64 参考与 FlagGems dx 几乎完全一致（每调用 0~4 个位差），与 native ACLNN dx 每调用有 ~6.8K 位差——即偏差主要来自原生 kernel 相对精确数学的 1 ulp 偏离，而不是 FlagGems。BASE 与 CAND 两树的 gelu_backward 输出**逐位一致**（48,824,320 位全同）——该差异与候选修改无关。
-- 训练路径放大效应不变：每层每次调用 ~6.8K 个 1-ulp 位差 × 24 层 × 5 分支 × 4 累积，经 bf16 参数更新逐步放大（第十四轮 step-6 emb rel-L2 3.88% / logits 0.0206 超差数据仍有效）。
+- **FlagGems 比原生 ACLNN 更接近精确数学（实测，layer-23 样本）**：BF16 舍入的 FP64 参考与 FlagGems dx 几乎完全一致（每调用 0~4 个位差），与 native ACLNN dx 每调用有 ~6.8K 位差。BASE 与 CAND 两树的 gelu_backward 输出**逐位一致**（48,824,320 位全同）——该差异与候选修改无关。
+- 【实测 vs 推断区分，第二十四轮】实测范围 = layer-23 单层样本 + step-1/6/15 轨迹统计。以下为**推断、待验证**：其余 23 层的差异规模（未逐层重放）、bf16 更新放大的逐层机制（未逐层追踪）、"ACLNN 存在缺陷"的定性（单层样本不足以认定，仅支持"更接近数学参考"的相对陈述）。
 
 ## 第二十三轮：同初态受控反向替换 + 双侧采集验证（issue #4 实验分支）
 
@@ -123,7 +123,8 @@ step-1（更新前）emb 逐位一致（0.0）+ logits 0.019 < 0.02 ✓；step-6
 | 首步梯度（wgrad 切片） | layer0 attn dense rel-L2 1.40%、layer23 intermediate dense rel-L2 0.29% |
 | 首步参数增量 Δθ₁ | position_emb 差 max 1.9e-05（rel-L2 3.3%）、layer23 dense 差 max 3.1e-05（= 1 bf16 ulp，rel-L2 3.5%）——Δθ₁ 本身仅 1~2 ulp，单 ulp 级种子已进入参数 |
 | step-6 探针（5 步更新后） | embedding rel-L2 **3.97%**（阈值 ≤2% **✗**）、logits max_abs **0.0487**（阈值 ≤0.02 **✗**） |
-| 15 步 loss max_abs（归档 fs_bwd_only_online_fused_r1 vs native r1） | **0.0051** ≤0.01 ✓ |
+| 15 步 loss max_abs（**最小配置同口径实测**，`results/mincfg_bwd_only_base_s15.json` vs `mincfg_native_s15.json`，第二十四轮补齐） | **0.0059 @ step 15** ≤0.01 ✓ |
+| 历史组合（仅参考，非最小配置） | online 裁剪 + fused 旧组合 loss max_abs 0.0051、整步 −5.9%；selective+trim+fused −20.3%——**这些收益均属旧组合，单列于此**；最小配置（base+stock）不加裁剪反而慢 +7.5%（1444.7 vs 1344.2 ms，gelu_backward triton 2× 设备时长未被 trim 抵消） |
 
 ### 因果链（回答"真实训练的第一次梯度分叉发生在哪里"）
 
@@ -136,9 +137,58 @@ step-1（更新前）emb 逐位一致（0.0）+ logits 0.019 < 0.02 ✓；step-6
 
 ### 精度门判定与兼容策略（回答"怎样同时满足多步精度和整步性能"）
 
-相对普通 native（base 布局 + stock AdamW）：step-1 ✓（逐位）、step-6 **✗**（3.97%/0.0487）、15 步 loss ✓（0.0051）——**精度门未达标，无 FlagGems 命中配置可进入第 3 项的三进程性能收敛**（gelu 前向 4.4× 慢且前向输出有差异；其余 pointwise 命中更慢且各带 1-ulp 差）。
+相对普通 native（base 布局 + stock AdamW）：step-1 ✓（逐位）、step-6 **✗**（3.97%/0.0487）、15 步 loss ✓（0.0059，最小配置实测）——**精度门未达标，无 FlagGems 命中配置可进入第 3 项的三进程性能收敛**（gelu 前向 4.4× 慢且前向输出有差异；其余 pointwise 命中更慢且各带 1-ulp 差）。
 
-**兼容策略判断**：FlagGems gelu_backward 数学上**更准确**（BF16 舍入 FP64 参考对照 0~4 位差/调用 vs native ~6.8K 位差/调用）——轨迹偏离不是 FlagGems 正确性缺陷，而是两实现各距精确数学 ~1.7e-3、彼此差 0.069% 的 1-ulp 种子经 bf16 更新的混沌放大。可行路径：(a) **平台侧修复原生 ACLNN gelu_backward 的 1-ulp 偏离**（两实现同时贴合精确数学后轨迹门自然通过，最小复现 = 本轮重放脚本）；(b) 训练精度门改按数学参考判定（kernel 级 rel-L2 ≤2e-3）+ 明示轨迹混沌放大不可比；(c) 维持现门 → gelu 族训练不可部署。本轮维持 (c) 口径，`deployable=false` 不变；建议平台方按 (a) 跟进原生 kernel。
+**兼容策略判断（其中"更接近数学参考"为 layer-23 实测；放大机制与缺陷定性为推断待验证）**：FlagGems gelu_backward 在该样本上**更接近精确数学**（BF16 舍入 FP64 参考对照 0~4 位差/调用 vs native ~6.8K 位差/调用）——轨迹偏离不是 FlagGems 正确性缺陷，而是两实现各距精确数学 ~1.7e-3、彼此差 0.069% 的 1-ulp 种子经 bf16 更新的混沌放大。可行路径：(a) **平台侧核对原生 ACLNN gelu_backward 与精确数学的 1-ulp 偏离**（两实现同时贴合精确数学后轨迹门自然通过，最小复现 = 本轮重放脚本）；(b) 训练精度门改按数学参考判定（kernel 级 rel-L2 ≤2e-3）+ 明示轨迹混沌放大不可比；(c) 维持现门 → gelu 族训练不可部署。本轮维持 (c) 口径，`deployable=false` 不变。
+
+## 第二十四轮：更新精度配对实验 + 多 seed 任务影响 + 候选汇总（issue #4 结项条件）
+
+### 更新精度配对实验（每次只改一个因素；同初态/输入/步序/超参，两侧同步切换）
+
+`results/uprec_{native,bwd_only_base}_{master,state}_{s1,s15}.json`（`--update-precision fp32_master` = fp32 主权重 AdamW 后拷回 bf16；`fp32_state` = 手工 AdamW、fp32 m/v、bf16 参数；clip 仍作用于 bf16 模型梯度）：
+
+| 变体（native 与 bwd_only 同时切换） | Δθ₁ 差 | step-6 emb rel-L2 | step-6 logits max_abs | 15 步 loss max_abs | 峰值显存 | 均值步时 6-15 |
+|---|---:|---:|---:|---:|---:|---:|
+| bf16（基线） | 3.05e-05（rel-L2 3.5%） | 3.97% ✗ | 0.0487 ✗ | 0.0059 @15 ✓ | 20.1 GB | 1344.2 / 1444.7 ms |
+| fp32_master | 3.05e-05（rel-L2 3.5%，不变） | 6.34% ✗ | 0.0412 ✗ | 0.0234 @12 ✗ | 26.8 GB（+6.7） | 1353.4 / 1468.0 ms |
+| fp32_state | 3.05e-05（rel-L2 3.5%，不变） | 3.67% ✗ | 0.0224 ✗ | 0.0117 @2 ✗ | 22.3 GB（+2.2） | 1334.0 / 1456.6 ms |
+
+**结论**：Δθ₁ 差在三个变体下完全不变（种子在**反向梯度**里，不在更新精度里）；提高更新精度**不缩小**轨迹差距（fp32_master 反而更大——混沌路径不同但幅度不降；fp32_state 边缘改善仍全面超差），且显存 +2.2~6.7 GB、步时 +10~23 ms。**无成本可接受的更新精度策略**——按实测维持"轨迹门不通过"结论，update-precision 实验仅作诊断，正式对照仍为普通 native 基线。
+
+### 多 seed 任务影响（issue 第 3 项；无带相关性标注的检索验证集，本机不可得——loss 曲线为唯一任务级指标）
+
+三个固定种子（20261208 主资产 / 20261209 / 20261210，输入固定），native vs gems_bwd_only（base+stock）15 步配对：
+
+| 种子 | 15 步 loss max_abs | 出现步 | 两侧收敛趋势 |
+|---|---:|---:|---|
+| 20261208 | 0.0059 | 15 | 同步下降（14.33→14.07） |
+| 20261209 | 0.0071 | 15 | 同步下降（14.68→13.98） |
+| 20261210 | **0.0128** | 14 | 同步下降（14.13→14.11） |
+
+loss 曲线趋势三个种子均同步（差值 ≤0.0128，远小于 seed 间差异与步间波动 ±0.3）——任务级影响小，但 **0.0128 > 0.01**：按现判据仍不达标。Recall@K/MRR 等检索指标因无标注验证集**无法提供**，如需请平台方提供数据集。
+
+### 已测候选汇总（同一候选 = BASE_TREE c107b318 + gems_bwd_only）
+
+| 候选 | 开关 | step-1 | step-6 | 15 步 loss | 性能 vs native | 判定 |
+|---|---|---|---|---|---|---|
+| native（基线） | — | — | — | — | 基准（1344.2 ms/步，base） | — |
+| native + trim + fused（无 FlagGems） | trim+fused | — | — | — | **−14.4%** | 最快，但无 FlagGems 命中（不满足结项"实际命中"） |
+| **gems_bwd_only（BASE）+ base + stock** | 最小配置 | 逐位 ✓ | 3.97% / 0.0487 **✗** | 0.0059 ✓ | **+7.5%**（更慢） | 精度、性能双不达标 |
+| gems_bwd_only（BASE）+ online + fused | 历史组合 | 逐位 ✓ | 3.88% / 0.0206 **✗** | 0.0051 ✓（旧口径） | **−5.9%** | 性能达标、精度不达标 |
+| gems_bwd_only + fp32_master | 诊断 | ✓ | 6.34% **✗** | 0.0234 ✗ | +9 ms、+6.7 GB | 不缩小差距 |
+| gems_bwd_only + fp32_state | 诊断 | ✓ | 3.67% **✗** | 0.0117 ✗ | +12 ms、+2.2 GB | 不缩小差距 |
+| gems_selective（CAND）+ online + fused | 历史组合 | — | — | — | +3.8%（慢） | gelu 前向 triton 4.4× 慢 |
+
+**结论：现有路径均无法同时满足"实际命中 FlagGems + 多步精度门 + 稳定快于旧 selective（1565.4 ms）"**——最佳命中配置（bwd_only+online+fused，−5.9%）精度门失败，唯一精度接近的配置（最小配置）反而更慢。
+
+### 需要平台方确认的具体问题（保留 Issue 跟踪）
+
+1. **原生 ACLNN gelu_backward 与精确数学的 1-ulp 偏离**（layer-23 实测：每调用 ~6.8K 元素偏离 BF16 舍入 FP64 参考，FlagGems 同参考仅 0~4）——是否按 kernel 修复；最小复现 = `fullsize/scripts/replay_gelu_bwd.py`（纯 CPU 比较即可复算，指纹与重放数据重建命令在 README）。
+2. **其余 23 层的差异规模与逐层放大机制**——本轮未逐层重放（推断、待验证），如需请确认是否按层提供逐层重放数据。
+3. **轨迹偏离验收门的适用性**——两实现各距精确数学 ~1.7e-3、经 bf16 训练混沌放大后逐步超差；若接受"kernel 级数学参考判定 + 轨迹混沌不可比"的替代判据，bwd_only+online+fused 可重新评估（−5.9% 性能收益）。多 seed loss 曲线（≤0.0128）与检索任务指标（缺标注验证集）待平台方定夺。
+4. **F-4（chunk 反向无 autograd 导数）** 仍阻断 full-enable 训练——最小复现与 exclude-based 候选在案，修复后可用现有单卡/双卡 full-enable 用例回归。
+
+所有条目维持 `draft / deployable=false / hardware_status=unverified`。
 
 ## F-4 / F-5 缩小与全尺寸可达性
 
@@ -210,6 +260,19 @@ ASCEND_RT_VISIBLE_DEVICES=2 PYTHONPATH=/root/FlagGems-candidate/src \
   python3 scripts/replay_gelu_bwd.py --mode gems --out results/gelu_bwd_dx_gems_cand.pt
 python3 scripts/replay_gelu_bwd.py --mode compare --native results/gelu_bwd_dx_native.pt \
   --gems results/gelu_bwd_dx_gems_cand.pt --gems-label gems_cand --out results/gelu_bwd_compare_cand.json
+# 原生侧采集（第 23 轮）：capture --config native；compare 加 --capture-config native 按实现判定还原
+```
+
+第 24 轮配对实验：
+
+```bash
+# 最小配置 15 步 loss（同源码/开关对照普通 native）
+ASCEND_RT_VISIBLE_DEVICES=2 python3 scripts/train_step.py --config native --regroup base --steps 15 --probe-step 6 --out results/mincfg_native_s15.json
+ASCEND_RT_VISIBLE_DEVICES=2 PYTHONPATH=/root/FlagGems/src python3 scripts/train_step.py \
+  --config gems_bwd_only --regroup base --steps 15 --probe-step 6 --out results/mincfg_bwd_only_base_s15.json
+# 更新精度配对（每次只改一个因素）：--update-precision fp32_master | fp32_state
+# 多 seed 任务影响：python3 scripts/build_model.py --seed 20261209 --out assets_seed2/model_init.pt（输入固定）
+#   train_step.py ... --model-init assets_seed2/model_init.pt
 ```
 
 python3 scripts/summarize.py                    # → results/fullsize_summary.json + fullsize_table.md

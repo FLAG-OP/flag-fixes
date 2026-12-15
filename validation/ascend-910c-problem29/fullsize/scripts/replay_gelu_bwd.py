@@ -34,11 +34,19 @@ ap.add_argument("--out", default="")
 ap.add_argument("--native", default="", help="compare: native dx pt from --mode native")
 ap.add_argument("--gems", default="", help="compare: gems dx pt from --mode gems")
 ap.add_argument("--gems-label", default="gems", help="compare: label for the gems side")
+ap.add_argument("--capture-config", default="",
+                choices=["", "native", "gems_bwd_only"],
+                help="compare: which implementation produced the in-situ dx in --data "
+                     "(explicit source for capture data saved before the config field "
+                     "was added; newer capture files carry it inside)")
 args = ap.parse_args()
 
 if args.mode == "compare":
     # PURE CPU — never touch the NPU in this mode (review fix)
     cap = torch.load(args.data, map_location="cpu", weights_only=False)
+    capture_config = args.capture_config or cap.get("config")
+    if not capture_config:
+        raise SystemExit("--capture-config required: capture data has no embedded config")
     nd = torch.load(args.native, map_location="cpu", weights_only=False)
     gd = torch.load(args.gems, map_location="cpu", weights_only=False)
 
@@ -48,10 +56,12 @@ if args.mode == "compare":
     report = {
         "approximate_mode": "none (erf-based; nn.GELU() default, aten gelu_backward approximate='none')",
         "capture_micro": cap.get("micro"),
+        "capture_config": capture_config,
         "gems_label": args.gems_label,
         "per_call": [], "aggregate": {},
     }
-    agg = {"mismatch": 0, "numel": 0, "insitu_mismatch": 0, "insitu_numel": 0}
+    agg = {"numel": 0, "insitu_vs_native_mism": 0, "insitu_vs_gems_mism": 0,
+           "native_vs_gems_mism": 0}
     for i, rec in enumerate(cap["records"]):
         x, dy = rec["x"], rec["dy"]
         dx_n = nd["records"][i]["dx"]
@@ -70,12 +80,16 @@ if args.mode == "compare":
         max_flat = int(d.view(-1).argmax())
         max_abs = float(d.view(-1)[max_flat])
         rel_l2 = float((dx_g.double() - dx_n.double()).norm() / dx_n.double().norm().clamp_min(1e-30))
-        bits_n, bits_g = bf16_bits(dx_n), bf16_bits(dx_g)
+        bits_n, bits_g, bits_s = bf16_bits(dx_n), bf16_bits(dx_g), bf16_bits(dx_s)
         mismatch_mask = bits_n != bits_g
         mism = int(mismatch_mask.sum())
         first_flat = int(mismatch_mask.view(-1).nonzero()[0]) if mism else None
-        # replay verification: does the same-implementation replay reproduce the in-situ dx bit-for-bit?
-        insitu_mism = int((bf16_bits(dx_s) != bits_g).sum())
+        # replay verification, BOTH directions (round-24 review fix): the
+        # in-situ dx must be compared against the replay of ITS OWN
+        # implementation, not always against the gems replay
+        insitu_vs_native_mism = int((bits_s != bits_n).sum())
+        insitu_vs_gems_mism = int((bits_s != bits_g).sum())
+        reproduces = insitu_vs_native_mism == 0 if capture_config == "native" else insitu_vs_gems_mism == 0
         # bf16-rounded fp64 reference vs both implementations
         refb_vs_n = int((bf16_bits(dx_ref_bf16) != bits_n).sum())
         refb_vs_g = int((bf16_bits(dx_ref_bf16) != bits_g).sum())
@@ -94,9 +108,11 @@ if args.mode == "compare":
                 "max_abs_flat": max_flat, "max_abs_coord": coord(max_flat),
                 "rel_l2": rel_l2,
             },
-            "replay_reproduces_insitu_gems": {
-                "bit_equal": insitu_mism == 0,
-                "bit_mismatch_count": insitu_mism,
+            "insitu_vs_replays": {
+                "insitu_vs_native_mismatch": insitu_vs_native_mism,
+                "insitu_vs_gems_mismatch": insitu_vs_gems_mism,
+                "judged_by": capture_config,
+                "replay_reproduces_insitu": reproduces,
             },
             "fp64_reference": {
                 "native_vs_ref_rel_l2": float((dx_n.double() - dx_ref).norm() / dx_ref.norm().clamp_min(1e-30)),
@@ -113,15 +129,19 @@ if args.mode == "compare":
             },
         }
         report["per_call"].append(entry)
-        agg["mismatch"] += mism
         agg["numel"] += x.numel()
-        agg["insitu_mismatch"] += insitu_mism
-        agg["insitu_numel"] += x.numel()
+        agg["insitu_vs_native_mism"] += insitu_vs_native_mism
+        agg["insitu_vs_gems_mism"] += insitu_vs_gems_mism
+        agg["native_vs_gems_mism"] += mism
+    agg_reproduces = (agg["insitu_vs_native_mism"] == 0) if capture_config == "native" \
+        else (agg["insitu_vs_gems_mism"] == 0)
     report["aggregate"] = {
-        "bit_mismatch_count": agg["mismatch"], "numel": agg["numel"],
-        "bit_mismatch_frac": agg["mismatch"] / agg["numel"],
-        "replay_reproduces_insitu": agg["insitu_mismatch"] == 0,
-        "insitu_mismatch_count": agg["insitu_mismatch"],
+        "native_vs_gems_bit_mismatch_count": agg["native_vs_gems_mism"], "numel": agg["numel"],
+        "native_vs_gems_bit_mismatch_frac": agg["native_vs_gems_mism"] / agg["numel"],
+        "capture_config": capture_config,
+        "insitu_vs_native_mismatch": agg["insitu_vs_native_mism"],
+        "insitu_vs_gems_mismatch": agg["insitu_vs_gems_mism"],
+        "replay_reproduces_insitu": agg_reproduces,
     }
     if args.out:
         Path(args.out).write_text(json.dumps(report, indent=1))

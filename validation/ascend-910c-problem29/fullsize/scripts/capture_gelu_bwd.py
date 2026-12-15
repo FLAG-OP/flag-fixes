@@ -157,7 +157,7 @@ for rec in calls:
         "numel": x.numel(),
     })
 
-torch.save({"micro": mb, "records": calls}, args.pt_out)
+torch.save({"micro": mb, "config": args.config, "records": calls}, args.pt_out)
 summary = {
     "config": args.config, "micro_batch": mb, "loss": "CE over [positive + 3 negatives], labels=positive slot, (loss/4).backward()",
     "pooling": "CLS + fp32 normalize (上游对齐)",

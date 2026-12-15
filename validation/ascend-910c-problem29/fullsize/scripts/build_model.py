@@ -20,6 +20,7 @@ SEED = 20261208
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--out", default="assets/model_init.pt")
+ap.add_argument("--seed", type=int, default=SEED, help="override init seed (multi-seed task-impact runs)")
 args = ap.parse_args()
 
 cfg = XLMRobertaConfig(
@@ -28,15 +29,15 @@ cfg = XLMRobertaConfig(
     type_vocab_size=1, pad_token_id=1, layer_norm_eps=1e-5, initializer_range=0.02,
     attention_probs_dropout_prob=0.0, hidden_dropout_prob=0.0,  # dropout off: fixed随机状态对照
 )
-torch.manual_seed(SEED)
+torch.manual_seed(args.seed)
 model = XLMRobertaModel(cfg)
 n = sum(p.numel() for p in model.parameters())
 state = {k: v.to(torch.bfloat16) for k, v in model.state_dict().items()}
 Path(args.out).parent.mkdir(parents=True, exist_ok=True)
-torch.save({"seed": SEED, "config": cfg.to_dict(), "state": state}, args.out)
+torch.save({"seed": args.seed, "config": cfg.to_dict(), "state": state}, args.out)
 
 meta = {
-    "seed": SEED, "params": n,
+    "seed": args.seed, "params": n,
     "config": {k: getattr(cfg, k) for k in ("vocab_size", "hidden_size", "num_hidden_layers",
                                             "num_attention_heads", "intermediate_size", "max_position_embeddings",
                                             "type_vocab_size", "pad_token_id", "hidden_act")},
