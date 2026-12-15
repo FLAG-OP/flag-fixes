@@ -143,7 +143,10 @@ def main():
         "final_bf16_diff_elements_total": sum(r["final"]["diff_elements"] for r in report.values()),
     }
     print(json.dumps({"summary": summary}, indent=2))
-    json_path = os.environ.get("RMSNORM_JSON", "rmsnorm-results.json")
+    json_path = os.environ.get("RMSNORM_JSON")
+    if not json_path:
+        json_path = os.path.join(tempfile.mkdtemp(prefix="pow-square-"), "rmsnorm-results.json")
+        print(f"results JSON (transient): {json_path}")
     with open(json_path, "w") as f:
         json.dump({"stages": report, "summary": summary}, f, indent=2)
     print("VERDICT:", "PASS" if all_exact else "DIVERGENCE-RECORDED", flush=True)

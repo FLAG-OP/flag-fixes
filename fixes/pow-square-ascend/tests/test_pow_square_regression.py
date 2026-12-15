@@ -302,7 +302,10 @@ def main():
         "routing": gems_bundle["routing"],
     }
     print(json.dumps({"summary": summary}, indent=2))
-    json_path = os.environ.get("REGRESSION_JSON", "regression-results.json")
+    json_path = os.environ.get("REGRESSION_JSON")
+    if not json_path:
+        json_path = os.path.join(tempfile.mkdtemp(prefix="pow-square-"), "regression-results.json")
+        print(f"results JSON (transient): {json_path}")
     with open(json_path, "w") as f:
         json.dump({"results": rows, "summary": summary}, f, indent=2)
     verdict = "PASS" if not strict_fail and not errors else "FAIL"

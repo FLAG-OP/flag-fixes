@@ -119,7 +119,10 @@ def main():
             "ratio_gems_over_native": round(g["p50_ms"] / n["p50_ms"], 4),
         }
     print(json.dumps(table, indent=2))
-    json_path = os.environ.get("BENCH_JSON", "bench-results.json")
+    json_path = os.environ.get("BENCH_JSON")
+    if not json_path:
+        json_path = os.path.join(tempfile.mkdtemp(prefix="pow-square-"), "bench-results.json")
+        print(f"results JSON (transient): {json_path}")
     with open(json_path, "w") as f:
         json.dump({"table": table, "native": native, "gems": gems}, f, indent=2)
     return 0
