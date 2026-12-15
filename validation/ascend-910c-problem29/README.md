@@ -1,4 +1,10 @@
-# Ascend 910C problem29 平台基线（issue #4，首轮 + PR #25 审阅修订）
+# 昇腾 910C Problem29 平台验证
+
+**[全尺寸训练结果与复现步骤](fullsize/README.md)** · [Issue #4](https://github.com/FLAG-OP/flag-fixes/issues/4) · [PR #28](https://github.com/FLAG-OP/flag-fixes/pull/28)
+
+在固定随机初始化的全尺寸 BGE-M3 上，保留原生 GELU、普通 AdamW 和原始布局，仅注册 FlagGems `mul`。三轮整步 P50 的中位数为 **1327.1 ms**，比旧 selective 降低 15.2%，比 native 高 0.82%。三种子的第 6 步 embedding 和 logits 均与原生逐位一致。此结论仅适用于选择性注册，未改变 fix 的部署状态。
+
+以下保留早期平台基线和排查过程。不同轮次使用各自的对照组。
 
 日期：2026-12-08 首轮 · 2026-12-08 第二轮（回应 PR #25 审阅四项意见，本文件为第二轮口径）
 平台：昇腾 910C（torch_npu 报 `Ascend910_9382`，PCI Device ID `0xD803`，2 芯/板 × 8 板 16 芯，本轮单卡 + 2 卡）· 驱动 26.1.1 · 固件 9.0.0.9.220 · CANN 9.0.0（aarch64，`V100R001C10SPC001B250`）· torch 2.10.0+cpu · torch_npu 2.10.0 · flagtree triton 3.5.1（`0.6.1+ascend3.5`）
@@ -99,7 +105,7 @@ host enqueue：native 8.8–11.8 µs/次 vs FlagGems 113.7–131.2 µs/次（gel
 | native + AdamW fused | aclnnApplyAdamWV2 | 1285.4（—） | 389.7/869.3/11.1 | 30.9 | 20.09 | **−26.3 ms（−2.0%）** | logits 0.034 超差；emb 2.6% 超差；loss 首超差=null |
 | native + trim（预裁剪） | aclnn；负例 padding 60.0%→**36.7%** | **1146.3**（—） | 376.9/726.2/39.9 | 33.5 | 17.00 | **−165.4 ms（−12.6%）** | **loss 第 2 步超 0.01（max 0.011）**；logits 0.103 超差；emb 3.8% 超差 |
 | native + trim（在线） | aclnn；合并/排序/裁剪/还原在计时窗内 | 1159.9 | — | 32.8 | 17.00 | **−151.8 ms（−11.6%）** | 同 trim 预裁剪 |
-| **native + trim + fused（最终组合）** | 裁剪 + ApplyAdamWV2 | **1137.8**（—） | 381.8/724.2/11.4 | **34.3** | 17.00 | **−173.9 ms（−13.3%）** | **loss 首超差=null**；logits 0.078 超差；emb 4.5% 超差 |
+| **native + trim + fused（第八轮历史候选）** | 裁剪 + ApplyAdamWV2 | **1137.8**（—） | 381.8/724.2/11.4 | **34.3** | 17.00 | **−173.9 ms（−13.3%）** | **loss 首超差=null**；logits 0.078 超差；emb 4.5% 超差 |
 | FlagGems基线 selective+trim+fused | gelu=triton + 裁剪 + ApplyAdamWV2 | 1338.1 | 509.7/839.7/11.6 | 28.5 | 17.00 | +26.4 ms（+2.0%）/ **−221.5 ms（−14.2% vs FlagGems基线）** | logits 0.076 超差；emb 6.1% 超差；loss 首超差=null |
 | 候选源码 selective+trim+fused | gelu=triton（pow 修改）+ 裁剪 + ApplyAdamWV2 | 1332.3 | 502.0/826.5/11.0 | 29.0 | 17.00 | +20.6 ms（+1.6%）/ **−227.3 ms（−14.6% vs FlagGems基线）** | logits 0.076 超差；emb 6.1% 超差；loss 首超差=null |
 
@@ -109,14 +115,14 @@ host enqueue：native 8.8–11.8 µs/次 vs FlagGems 113.7–131.2 µs/次（gel
 
 **F-4 缩小**：全尺寸图 dispatch census `chunk_calls=0`（roberta attention 独立 q/k/v 投影）——F-4 不阻断全尺寸步；原始失败小模型：exclude 候选（`enable(unused=["chunk","unsafe_chunk","tensor_split","split_with_sizes_copy"])`）单卡（rc 1→0）与双卡（reduce 后梯度跨 rank 一致）恢复；逐 chunk 不同上游梯度 5 用例（可整除/不可整除/部分参与/dim1/非方阵）fallback 与原生逐位一致。narrow-based monkeypatch 候选失败（narrow 同样被注册且无导数，日志归档）。
 **F-5 缩小**：非方阵 [37,257] 同值连续/转置——首错逻辑坐标/stride/错位计数在案（9444 个错位位置）；**独立原生参考（无 flag_gems 子进程）**下非均匀上游梯度：连续 fwd 差 4.7e-4（尾区精度），转置 fwd 差 **3.66（F-5）**而两侧梯度差 rel 4.2e-4（**F-5 仅前向**再次确认）；显式 contiguous 后调用正确（复制成本单列）；全尺寸图 `gelu_noncontig_inputs=[]`——F-5 不影响全尺寸步。
-**双卡**：最终组合 2 卡 HCCL DDP——**前向经 DDP wrapper**（第六轮修正：此前绕过 wrapper 无同步）、保留两卡各自输入、**reduce 后梯度跨 rank 一致（opt step 前）**、**更新后无任何显式广播的参数跨 rank sha 一致**、allreduce 探针保留（`results/fs_ddp_final.rank{0,1}.json`）。
+**双卡**：早期 selective + online + fused 组合 2 卡 HCCL DDP——**前向经 DDP wrapper**（第六轮修正：此前绕过 wrapper 无同步）、保留两卡各自输入、**reduce 后梯度跨 rank 一致（opt step 前）**、**更新后无任何显式广播的参数跨 rank sha 一致**、allreduce 探针保留（`fullsize/results/fs_ddp_final.rank{0,1}.json`）。
 **设备异常记录**：SPLIT_K 形状 sweep 一次向量核异常（M=4096/L=1280，错误码 507035，芯片 3）——单次触发不重试，芯片自恢复，`results/device_exception_splitk_sweep.json`。
 
-**结论（全尺寸口径，第八轮修正）**：native 1311.7 ms/步（CLS+fp32 口径）；**trim+fused −13.3%（1137.8 ms/步、17.0 GB、34.3 queries/s）** 为当前可验收组合（loss 首超差=null 但 logits/emb 超差如实归档）；FlagGems selective+trim+fused +1.6% ~ +2.0%（候选 pow 修改无整步收益）；full-enable 被 F-6 阻断（移交）；selective +18.9% 无收益。**全部 FlagGems 配置的 logits/emb 超差如实归档**（gelu triton 设备执行差异逐步放大）——这不是"数值正确"而是"在声明的 bf16 训练轨迹容差内可接受"（loss 差 ≤1e-2、可训练、收敛方向一致）。第五轮的 −23.2%/−25.1% 系合成输入长度分布过平所致，**以本轮真实分布数字为准（保留第五轮记录作对照）**
+**第八轮历史对照**中，native 为 1311.7 ms/步，原生 trim + fused 为 1137.8 ms/步，耗时降低 13.3%。后者的 loss 在容差内，但 logits 和 embedding 均超差，未通过最终精度检查。当轮 selective 比 native 慢 18.9%，selective + trim + fused 慢 1.6% 至 2.0%。全量启用时该轮首先遇到 F-6。第五轮合成输入的长度分布较平，相关收益仅保留作历史记录。
 
-**第七轮归因网格**：13 配置 x 3 独立进程（两树 x selective/trim/fused 组合 + 命中探针 + msprof 三泳道）——见下方「结果表」与 `fullsize/results/fullsize_table.md`；候选 pow 修改在 CANN 9.0 无整步收益（gelu 热态设备时长两树一致 1314/1315 µs）。。
+第七轮的 13 个配置及三进程对照见[归因表](fullsize/results/fullsize_table.md)。当前选择性注册配置及三种子的精度证据见[全尺寸结论](fullsize/README.md#结论)。
 
-## 覆盖与 pending## 覆盖与 pending
+## 覆盖范围与待验证项
 
 - ✅ 环境/dispatch/注册/命中证据：`env_record.json`、`probe1_dispatch.json`（enable 前后 + selective + 注册跳过记录）
 - ✅ 三接入配置 × 两树微基准，3 独立进程 × 30 样本，cast 输出 dtype 断言
@@ -164,7 +170,7 @@ python3 scripts/build_report.py             # 汇总；缺轮/缺样本拒绝出
 
 ## 状态口径
 
-**基线完成、需优化、full-enable 训练被阻断（F-4）、转置输入前向错误（F-5）**——不作为平台已验收或可部署结论；不据此把相关 fix 标记为 `deployable`；三平台状态矩阵更新见 `bundles/kunlunxin-bge-perf/README.md`。
+选择性注册的全尺寸验证已完成。F-4 影响使用 `chunk` 的小模型，F-5 影响非连续转置输入，这两条路径在本次全尺寸训练中均未触发。全量启用与业务质量仍需单独验证。相关 fix 保持 `draft / deployable=false / hardware_status=unverified`。
 
 ## 修订记录
 

@@ -1,0 +1,143 @@
+{
+ "iters": 30,
+ "ops": {
+  "div.Tensor": {
+   "include": "div",
+   "native_device_us": 4.0,
+   "gems_device_us": 4.0,
+   "device_ratio_gems_over_native": 1.01,
+   "native_wall_us": 14.1,
+   "gems_wall_us": 14.1,
+   "bitwise_equal": true,
+   "native_kernels": {
+    "aclnnDiv_RealDivAiCore_RealDiv": 4.0
+   },
+   "gems_kernels": {
+    "aclnnDiv_RealDivAiCore_RealDiv": 4.0
+   }
+  },
+  "log_softmax": {
+   "include": "log_softmax",
+   "native_device_us": 3.1,
+   "gems_device_us": 3.2,
+   "device_ratio_gems_over_native": 1.01,
+   "native_wall_us": 13.3,
+   "gems_wall_us": 76.4,
+   "bitwise_equal": false,
+   "native_kernels": {
+    "aclnnLogSoftmax_LogSoftmaxAiCore_LogSoftmaxV2": 3.1
+   },
+   "gems_kernels": {
+    "log_softmax_kernel": 3.2
+   }
+  },
+  "nll_loss_forward": {
+   "include": "nll_loss_forward",
+   "native_device_us": 6.8,
+   "gems_device_us": 4.2,
+   "device_ratio_gems_over_native": 0.62,
+   "native_wall_us": 28.1,
+   "gems_wall_us": 104.5,
+   "bitwise_equal": true,
+   "native_kernels": {
+    "aclnnNLLLoss_NLLLossAiCore_NLLLoss": 5.9,
+    "aclnnInplaceOne_OnesLikeAiCore_OnesLike": 0.8
+   },
+   "gems_kernels": {
+    "nll_loss_forward_kernel": 4.2
+   }
+  },
+  "tanh": {
+   "include": "tanh",
+   "native_device_us": 41.6,
+   "gems_device_us": 33.8,
+   "device_ratio_gems_over_native": 0.81,
+   "native_wall_us": 44.9,
+   "gems_wall_us": 123.9,
+   "bitwise_equal": false,
+   "native_kernels": {
+    "aclnnTanh_Tanh_Tanh": 41.6
+   },
+   "gems_kernels": {
+    "tanh_kernel_kernel_rank_1": 33.8
+   }
+  },
+  "where.self": {
+   "include": "where",
+   "native_device_us": 13.1,
+   "gems_device_us": 13.2,
+   "device_ratio_gems_over_native": 1.01,
+   "native_wall_us": 26.9,
+   "gems_wall_us": 333.4,
+   "bitwise_equal": true,
+   "native_kernels": {
+    "aclnnSWhere_SelectV2AiCore_SelectV2": 9.6,
+    "aclnnInplaceZero_ZerosLikeAiCore_ZerosLike": 3.5
+   },
+   "gems_kernels": {
+    "aclnnSWhere_SelectV2AiCore_SelectV2": 9.7,
+    "aclnnInplaceZero_ZerosLikeAiCore_ZerosLike": 3.5
+   }
+  },
+  "clamp_min": {
+   "include": "clamp_min",
+   "native_device_us": 2.7,
+   "gems_device_us": 2.5,
+   "device_ratio_gems_over_native": 0.93,
+   "native_wall_us": 16.1,
+   "gems_wall_us": 250.4,
+   "bitwise_equal": true,
+   "native_kernels": {
+    "aclnnClampMin_ClipByValueV2AiCore_ClipByValueV2": 2.7
+   },
+   "gems_kernels": {
+    "clamp_func_min_kernel_rank_1": 2.5
+   }
+  },
+  "neg": {
+   "include": "neg",
+   "native_device_us": 1.3,
+   "gems_device_us": 1.7,
+   "device_ratio_gems_over_native": 1.34,
+   "native_wall_us": 21.8,
+   "gems_wall_us": 138.9,
+   "bitwise_equal": true,
+   "native_kernels": {
+    "aclnnNeg_NegAiCore_Neg": 1.3
+   },
+   "gems_kernels": {
+    "neg_func_kernel_rank_1": 1.7
+   }
+  },
+  "linalg_vector_norm": {
+   "include": "linalg_vector_norm",
+   "native_device_us": 2.2,
+   "gems_device_us": 2.2,
+   "device_ratio_gems_over_native": 1.0,
+   "native_wall_us": 21.5,
+   "gems_wall_us": 242.2,
+   "bitwise_equal": true,
+   "native_kernels": {
+    "aclnnLinalgVectorNorm_LpNormV2_LpNormV2": 2.2
+   },
+   "gems_kernels": {
+    "aclnnLinalgVectorNorm_LpNormV2_LpNormV2": 2.2
+   }
+  },
+  "sum.dim_IntList": {
+   "include": "sum",
+   "native_device_us": 9.8,
+   "gems_device_us": 9.7,
+   "device_ratio_gems_over_native": 1.0,
+   "native_wall_us": 19.8,
+   "gems_wall_us": 20.0,
+   "bitwise_equal": true,
+   "native_kernels": {
+    "aclnnReduceSum_ReduceSumOpAiCore_ReduceSum": 9.8
+   },
+   "gems_kernels": {
+    "aclnnReduceSum_ReduceSumOpAiCore_ReduceSum": 9.7
+   }
+  }
+ }
+}

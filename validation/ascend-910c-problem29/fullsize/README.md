@@ -1,14 +1,30 @@
-# 全尺寸 BGE-M3 对照（昇腾 910C，第五轮：真实尺寸训练步）
+# 昇腾 910C 上的全尺寸 BGE-M3 训练对照
 
-对应 issue #4 第五轮验收口径："在昇腾 910C 上，按 problem29 的 BGE-M3 真实尺寸跑完整训练步，优化前后数值是否对齐、每步节省多少毫秒？固定随机初始化的全尺寸模型即可验收。"
+## 结论
 
-## 资产（全部入库、可复现）
+[Issue #4](https://github.com/FLAG-OP/flag-fixes/issues/4) 在固定随机初始化的全尺寸 BF16 模型上验证了选择性注册方案。保留原始布局、原生 GELU 前反向和普通 AdamW，仅用 `flag_gems.only_enable(include=["mul"])` 注册乘法。这样避开了旧 selective 路径中较慢的 GELU 实现。
+
+| 配置 | 整步 P50 中位数 | 相对旧 selective | 相对 native |
+|---|---:|---:|---:|
+| 旧 selective（历史基线） | 1565.4 ms | 基准 | +18.9% |
+| native | 1316.3 ms | −15.9% | 基准 |
+| **gems_mul** | **1327.1 ms** | **−15.2%（每步节省 238.3 ms）** | **+0.82%** |
+
+native 和 `gems_mul` 各跑 3 个独立进程，每进程预热 5 步，取第 6 至 15 步的 P50，再取三轮中位数。每步含 4 次梯度累积和 1 次更新。**相对原生未观察到加速。** 三个种子的第 6 步 embedding 和 logits 均与原生逐位一致，15 步 loss 最大绝对差不超过 2e-6。双卡两步的梯度归约和参数更新通过跨 rank 一致性检查。
+
+本次验证限于上述配置。全量启用 FlagGems 和有标注数据上的 Recall@K、MRR 仍待验证。现有 fix 保持 `draft / deployable=false / hardware_status=unverified`。
+
+[入选配置和命令](#入选候选汇总表) · [算子筛选](#算子筛选结果) · [复现](#复现) · [原始记录](results/) · [平台基线](../README.md)
+
+## 复现实验所需的文件
+
+仓库提供输入 trace、指纹、模型元数据和生成脚本。`assets/model_init.pt` 与 `assets/inputs.pt` 需按[复现步骤](#复现)在本地生成。
 
 - **模型**：`assets/model_init.pt`（1.14 GB）— XLMRobertaModel 24 层/H1024/16 头/FFN 4096/词表 250002（= BAAI/bge-m3 config），567.8M 参数，bf16，seed 20261208 一次固定随机初始化；`assets/model_init.meta.json`（sha16 `970e1e2c…`）。dropout 关闭（固定随机状态对照）。
 - **输入**：`assets/inputs.pt` + `assets/inputs.fingerprints.json` — 60 micro-batch（15 optimizer step × 4 累积，batch 10、每 query 3 负例、anchor/positive/negative_1..3 五分支）；**逐分支 rows/padded_length/有效 token 数取自 kunlunxin 单卡 trace**（`assets/input_trace_rank0.jsonl`，源 c0f19ab8），逐行长度切分与 token ID 为固定合成（seed 42）；**全部配置复用同一份张量**，逐分支 ids/mask sha16 指纹在案。
 - 超参 = bge_m3.yaml：temperature 0.05、lr 2e-5、wd 0.01、clip 1.0、max_length 512、bf16。
 
-## 结果表
+## 历史对照（第七至九轮）
 
 见 `results/fullsize_table.md`（`scripts/summarize.py` 生成）与上级 README「全尺寸 BGE-M3 对照」节。要点（第七轮归因网格，13 配置 × 3 独立进程）：
 
@@ -196,13 +212,13 @@ step-1（更新前）emb 逐位一致（0.0）+ logits 0.019 < 0.02 ✓；step-6
 
 ### 候选 1：gems_add_mul（add+mul）——淘汰
 
-`only_enable(include=["add", "mul"])`。dispatch 普查（**口径 = 单 micro-batch fwd+bwd，`results/addmul_base_s1.json` 含 scope 字段；完整 optimizer step ×4 累积**）：`aten.add.Tensor` 2,311 次/micro（**9,244 次/step**）、`aten.mul.Tensor` 15 次/micro（60 次/step）。精度：step-1 前向逐位一致、step-6 emb/logits 逐位一致、15 步 loss max_abs 0.000054（主种子）——**与 native-vs-native 噪声带持平**（0.000053，`results/native_noise_s15.json` 双进程复跑）。性能（3 进程 × `--no-probe` × 5 预热 + 10 计时）：p50 中位 **1568.7 ms = native +19.2%、旧 selective +0.2%（不满足稳定更快）**。淘汰原因：**9,244 次/step 的 add 命中下净增 +252 ms/step（≈ +27µs/次 有效均值；12.25M 微基准的单次 host enqueue 114-131µs 在训练 shape 下不直接适用，提交与设备执行有重叠）**——pointwise 高频命中在该栈不可行。kernel 命中证据与逐轮 p50/p95 已归档（`results/perf_addmul_base_r{1,2,3}.json`）。
+`only_enable(include=["add", "mul"])`。dispatch 普查（**口径 = 单 micro-batch fwd+bwd，[带 scope 的 v2 记录](results/addmul_base_s1_v2.json)，整步次数按 4 次累积估算**）：`aten.add.Tensor` 2,311 次/micro（**约 9,244 次/step**）、`aten.mul.Tensor` 15 次/micro（约 60 次/step）。精度：step-1 前向逐位一致、step-6 emb/logits 逐位一致、15 步 loss max_abs 0.000054（主种子）——**与 native-vs-native 噪声带持平**（0.000053，`results/native_noise_s15.json` 双进程复跑）。性能（3 进程 × `--no-probe` × 5 预热 + 10 计时）：p50 中位 **1568.7 ms = native +19.2%、旧 selective +0.2%（不满足稳定更快）**。淘汰原因：**9,244 次/step 的 add 命中下净增 +252 ms/step（≈ +27µs/次 有效均值；12.25M 微基准的单次 host enqueue 114-131µs 在训练 shape 下不直接适用，提交与设备执行有重叠）**——pointwise 高频命中在该栈不可行。kernel 命中证据与逐轮 p50/p95 已归档（`results/perf_addmul_base_r{1,2,3}.json`）。
 
 ### 候选 2：gems_mul（仅 mul）——入选
 
 `only_enable(include=["mul"])`，add 保持原生。
 
-- **命中**：`aten.mul.Tensor` 15 次/micro（**60 次/step**，前向+反向）；DDP `--profile-first-step` 两 rank 均命中 triton `mul_broadcast_2d_kernel` / `mul_kernel` / `mul_scalar_kernel`（第二十六轮大小写不敏感过滤后补齐 `mul_kernel`）+ 原生 `aclnnInplaceMul`/`aclnnMuls`（inplace/scalar 变体未注册，保持原生）——覆盖范围 = pointwise mul.Tensor 全部调用（`results/repro/mul_base_stock_prof.prof.rank{0,1}.json`，device kernel 汇总已排除 Free/内存管理事件）。
+- **命中**：`aten.mul.Tensor` 15 次/micro（**按 4 次累积估算约 60 次/step**，前向+反向）；DDP `--profile-first-step` 两 rank 均命中 triton `mul_broadcast_2d_kernel` / `mul_kernel` / `mul_scalar_kernel`（第二十六轮大小写不敏感过滤后补齐 `mul_kernel`）+ 原生 `aclnnInplaceMul`/`aclnnMuls`（inplace/scalar 变体未注册，保持原生）——覆盖范围 = pointwise mul.Tensor 全部调用（`results/repro/mul_base_stock_prof.prof.rank{0,1}.json`，device kernel 汇总已排除 Free/内存管理事件）。
 - **精度（3 种子全过）**：step-1 前向 sha 逐位一致；step-6 emb rel-L2 = 0.0000%、logits = 0.00000（**逐位一致**，3 种子同）；15 步 loss max_abs 0.000001~0.000002 @ 各步（**低于 native-vs-native 噪声带 0.000053**）。
 - **性能（3 独立进程 × `--no-probe` × 5 预热 + 10 计时，`results/perf_mul_base_r{1,2,3}.json` vs `perf_native_addmul_ref_r{1,2,3}.json`）**：
 
@@ -224,7 +240,7 @@ step-1（更新前）emb 逐位一致（0.0）+ logits 0.019 < 0.02 ✓；step-6
 | 性能 | p50 中位 1327.1 ms（3 进程）= +0.82% vs native、**−15.2% vs 旧 selective（−238.3 ms/步）**；每轮 p50 全部 < 1565.4 |
 | 双卡 | 2 步 reduce 后梯度/更新后参数跨 rank sha 一致 ✓；两 rank 命中 `mul_broadcast_2d_kernel` ✓ |
 | 原始记录 | `results/mul_base_s{1,15}.json(.numerics.pt)`、`assets_seed{2,3}_mul_base_s15.json`、`results/perf_mul_base_r{1,2,3}.json`、`results/perf_native_addmul_ref_r{1,2,3}.json`、`results/repro/mul_base_stock{,_prof}.*` |
-| 收益性质 | 收益来自"selective 只启用低频、逐位一致算子 + 保留原生 GELU"，即对旧 selective（gelu 族启用致慢 +19%）的修正；FlagGems mul 本身 ≈ native（单次正确舍入位级一致）。**相对普通 native 无加速**（FlagGems 在本栈无快于原生的 kernel——host enqueue 114-131µs/次 vs native 9-12µs） |
+| 收益来源 | 仅注册 `mul` 后，GELU 前反向恢复原生实现，整步耗时比旧 selective 降低 15.2%。与普通 native 相比，整步耗时高 0.82%。 |
 
 已测路线淘汰清单：add_mul（9,244 add/step，净增 +19.2%）、gelu 前向（4.4× 慢 + 前向差异）、gelu_backward（1-ulp 种子 × 24 层 × 5 分支 × 4 累积 → step-6 超差，三种子复核）、fp32 更新精度（不缩小差距 + 显存/步时成本）、gems_full（F-4 阻断）。
 
@@ -238,6 +254,62 @@ step-1（更新前）emb 逐位一致（0.0）+ logits 0.019 < 0.02 ✓；step-6
 | 启用 | 模块级 `only_enable(include=["mul"])`：mul.Tensor 命中 triton kernel（无 aclnnMul） | ✓ |
 | 回退 | `use_gems(include=["mul"])` 作用域内命中 triton；**退出（lib._destroy）后 mul 回落 aclnn 原生** | ✓ |
 | 禁用 | 从不注册：mul 全部走 aclnn 原生 | ✓ |
+
+第二十八轮补充：脚本增加 `--phase selftest` 离线回归（无 NPU）——覆盖全部通过 / 启用未命中 / 退出作用域后仍命中 triton / 缺失关键字段四场景，校验退出码与缺失字段命名一致（4/4 PASS）；`--phase all` 失败时**退出码非零**并输出 `missing_fields`（原实现无条件 exit 0，审阅指出后修正）。
+
+第二十九轮补充（审阅复现两个漏洞后重写校验器）：**嵌套字段校验**——各段必须是对象（`fallback.after=null` 旧版抛 AttributeError）、逐项核对命中字段**存在且为布尔**（旧版缺失值经 `not ...get()` 被当成"未命中"，删除 `fallback.after.mul_triton_hit` 会误报 all_checks_pass=true），问题项保留**完整字段路径**（如 `fallback.after.mul_triton_hit: missing-field` / `not-an-object (NoneType)` / `not-a-bool (str)`）；selftest 扩至 **6 场景**（新增缺内层字段、null 段、错误类型，6/6 PASS，覆盖审阅两个复现用例）；失败退出码非零、正常归档仍通过（设备端生命周期重跑 5/5）。安装说明限定为 **PYTHONPATH 源码导入验证**（非 pip 安装）。普查归档对齐：`results/addmul_base_s1.json` 为旧记录（无 scope 字段，保留作来源标注），**scope 版本见 `results/addmul_base_s1_v2.json`**（counts 与 v1 完全一致：2,311 add / 15 mul 每 micro）；README 中 15 与 2,311 为单 micro 实测、60 与 9,244 为 ×4 估算。
+
+## 算子筛选结果
+
+第 27 至 29 轮从训练图的 54 个 ATen 算子中筛选了 9 个候选，另用 `mul` 作对照。目标是在保持逐位一致的条件下，找到整步耗时稳定低于 native 和 `gems_mul` 的配置。**本轮未找到满足条件的新配置，保留 `gems_mul`。** 结论限于已测软件栈与输入形状。新增候选里只有 `sum_dim` 进入整步测试。
+
+### 如何确认执行路径
+
+[早期记录](results/op_device_ab.json) 中的 `div`、`where`、`linalg_vector_norm` 和 `sum` 没有成功注册。FlagGems 按实现函数名匹配 `include`，所以这四项实际比较了两次原生执行。早期 `gems_sum` 的 1334.3 / 1317.3 ms 数据及其“整步持平”结论作废，也无法据此将额外耗时归因于 `pointwise_dynamic`。
+
+[微基准脚本](scripts/probe_op_device_ab.py) 改用下表中的实现名，结合注册结果和仅在 FlagGems 一侧出现的 Triton 内核确认命中。[v2](results/op_device_ab_v2.json) 的 10 组和 [v3](results/op_device_ab_v3.json) 的 11 组均确认命中。v3 增加了非末维归约样本，并记录形状、派发的重载和提交次数。
+
+### 微基准
+
+下表为 v3 的 30 次热迭代结果。设备耗时比为 FlagGems 除以 native，大于 1 表示 FlagGems 更慢。wall 包含调用和执行，不能将差值全部归因于 host，也不能乘以调用次数推算实测整步耗时。
+
+| 算子 | 注册名 | 设备耗时比 | 单次 wall，native → FlagGems（µs） | 样本逐位一致 |
+|---|---|---:|---:|---|
+| div.Tensor | `true_divide` | 0.57× | 51.8 → 782.7 | 是 |
+| where.self | `where_self` | 1.74× | 273.0 → 856.2 | 是 |
+| linalg_vector_norm | `vector_norm` | 1.10× | 14.5 → 90.8 | 是 |
+| sum.dim_IntList，末维 | `sum_dim` | 5.46× | 18.1 → 83.6 | 是 |
+| sum.dim_IntList，非末维 | `sum_dim` | 1.02× | 24.9 → 92.1 | 否 |
+| clamp_min | `clamp_min` | 0.96× | 14.1 → 124.8 | 是 |
+| nll_loss_forward | `nll_loss_forward` | 0.62× | 30.1 → 105.1 | 是 |
+| log_softmax | `log_softmax` | 0.87× | 13.0 → 73.0 | 否 |
+| tanh | `tanh` | 0.81× | 47.0 → 123.9 | 否 |
+| neg | `neg` | 1.23× | 11.5 → 129.4 | 是 |
+| mul.Tensor（对照） | `mul` | 0.93× | 16.0 → 145.2 | 是 |
+
+`div` 和 NLL 的设备执行时间都缩短了，但单次 wall 增加。以 NLL 为例，v3 的设备耗时从 6.8 降至 4.2 µs，wall 从 30.1 增至 105.1 µs。不同运行的 wall 波动较大，例如 FlagGems 的 `div` 在 v2 为 168.8 µs，在 v3 为 782.7 µs。若调用链或内核有改动，应先在相同形状下复测，再对通过精度检查的候选进行独立进程的整步对照。
+
+### sum 的训练步验证
+
+- [派发普查和整步诊断](results/sumdiag_base_s1.json) 中，单个 micro-batch 前反向共派发 725 次 `sum.dim_IntList`。profiler 覆盖的完整训练步包含 4 次累积和 1 次更新，其中 `sum_dim_kernel_non_inner` 设备累计耗时 **45.7 ms**。该值只描述这一个内核在诊断步内的总耗时。
+- 微基准的 5.22×（v2）和 5.46×（v3）仅对应末维归约的 `sum_dim_kernel_inner`。训练步以非末维内核为主。对近似训练形状的 BF16 `[10,454,1024]` 沿 `dim=1` 归约时，设备耗时从 11.0 变为 11.2 µs。脚本只比较输出哈希，**该样本逐位不同，误差幅度及对训练的影响尚未量化**。
+- 注册 `sum_dim` 并关闭探针后，取第 6 至 15 步的 wall 中位数。两次运行均慢于历史参考组。参考组来自第 25 轮，未同期复跑。
+
+| 运行 | 整步 P50 | 相对 native（1316.285 ms） | 相对 gems_mul（1327.085 ms） |
+|---|---:|---:|---:|
+| [gems_sum 第 1 次](results/perf_sum_base_r1_v2.json) | 1524.155 ms | +15.8% | +14.8% |
+| [gems_sum 第 2 次](results/perf_sum_base_r2_v2.json) | 1404.790 ms | +6.7% | +5.9% |
+
+整步结果支持淘汰当前 `gems_sum` 配置。末维微基准的耗时比不能解释整个训练步的变化。
+
+### 跟踪项（独立跟踪，不阻塞本轮筛选收尾）
+
+| 跟踪项 | 跟踪入口 | 待解决条件 | 复测方法 |
+|---|---|---|---|
+| GELU 前向（历史 selective 配置下 GELU 设备总耗时约 4.4×，同输入前向结果一致） | 本 README 第九/二十五轮 + FlagGems 上游 gelu kernel | 厂商/上游 gelu triton kernel 设备端优化 | 热态 shape 设备时长 + 训练步探针（口径在案） |
+| GELU 反向（1-ulp 种子放大） | 第二十一~二十三轮重放脚本 + 平台清单（原生 ACLNN 1-ulp 偏离核对） | 原生 ACLNN 对齐精确数学、或精度门改按数学参考（需另行提请确认） | `replay_gelu_bwd.py`（纯 CPU 可复算） |
+| F-4（chunk 反向无导数，影响使用 chunk 的小模型全量启用） | 第四轮窄化 + exclude-based 候选（单卡/双卡恢复记录） | FlagGems 注册 chunk 类导数实现 | 现有单卡/双卡 full-enable 用例回归 |
+| Recall@K / MRR 业务质量 | issue #4（待标注检索集） | 平台提供获准使用的验证集与评估入口 | 固定 query/语料/标注/预算，按种子配对报告指标 |
 
 ## F-4 / F-5 缩小与全尺寸可达性
 
@@ -273,8 +345,26 @@ SPLIT_K 形状 sweep 触发一次向量核异常（M=4096/L=1280，错误码 507
 
 ## 复现
 
+在已配置好 torch_npu 和 CANN 的环境中，将 `FLAGGEMS_SRC` 设为本机 FlagGems 源码的 `src` 目录。从仓库根目录执行以下命令，生成一份模型和输入，再分别运行 3 个独立进程。计时期间关闭精度探针，精度测试需另行去掉 `--no-probe` 并使用独立的输出文件。
+
 ```bash
-cd fullsize
+cd validation/ascend-910c-problem29/fullsize
+export PYTHONPATH="${FLAGGEMS_SRC:?请设置 FlagGems 的 src 路径}${PYTHONPATH:+:$PYTHONPATH}"
+run_dir=$(mktemp -d)
+printf '输出目录 %s\n' "$run_dir"
+python3 scripts/build_model.py --out "$run_dir/model_init.pt"
+python3 scripts/make_inputs.py --trace assets/input_trace_rank0.jsonl --out "$run_dir/inputs.pt"
+for round in 1 2 3; do
+  for config in native gems_mul; do
+    python3 scripts/train_step.py --assets "$run_dir" --config "$config" --regroup base \
+      --steps 15 --no-probe --out "$run_dir/${config}_r${round}.json"
+  done
+done
+```
+
+以下历史实验使用默认的 `assets/` 路径。部分脚本会写入 `assets/` 和 `results/` 下的同名文件，建议在独立工作目录运行。
+
+```bash
 python3 scripts/build_model.py --out assets/model_init.pt
 python3 scripts/make_inputs.py --trace assets/input_trace_rank0.jsonl --out assets/inputs.pt
 bash scripts/run_matrix.sh                      # 8 配置 × 3 进程 + 2 个 msprof 泳道

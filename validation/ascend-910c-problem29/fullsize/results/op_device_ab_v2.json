@@ -1,0 +1,219 @@
+{
+ "iters": 30,
+ "include_matching": "impl function name (FULL_CONFIG_BY_FUNC)",
+ "ops": {
+  "div.Tensor": {
+   "include": "true_divide",
+   "registration": "ok",
+   "native_device_us": 3.9,
+   "gems_device_us": 2.4,
+   "device_ratio_gems_over_native": 0.62,
+   "native_wall_us": 17.2,
+   "gems_wall_us": 168.8,
+   "wall_overhead_us_per_call": 151.7,
+   "bitwise_equal": true,
+   "hit_classification": "triton-hit",
+   "gems_only_kernels": [
+    "true_div_func_kernel_rank_2"
+   ],
+   "native_key_kernels": {
+    "aclnnDiv_RealDivAiCore_RealDiv": 3.9
+   },
+   "gems_key_kernels": {
+    "true_div_func_kernel_rank_2": 2.4
+   }
+  },
+  "where.self": {
+   "include": "where_self",
+   "registration": "ok",
+   "native_device_us": 13.2,
+   "gems_device_us": 23.1,
+   "device_ratio_gems_over_native": 1.75,
+   "native_wall_us": 22.2,
+   "gems_wall_us": 256.4,
+   "wall_overhead_us_per_call": 234.2,
+   "bitwise_equal": true,
+   "hit_classification": "triton-hit",
+   "gems_only_kernels": [
+    "where_inner_kernel_rank_1"
+   ],
+   "native_key_kernels": {
+    "aclnnSWhere_SelectV2AiCore_SelectV2": 9.7,
+    "aclnnInplaceZero_ZerosLikeAiCore_ZerosLike": 3.5
+   },
+   "gems_key_kernels": {
+    "where_inner_kernel_rank_1": 19.6,
+    "aclnnInplaceZero_ZerosLikeAiCore_ZerosLike": 3.5
+   }
+  },
+  "linalg_vector_norm": {
+   "include": "vector_norm",
+   "registration": "ok",
+   "native_device_us": 2.2,
+   "gems_device_us": 2.4,
+   "device_ratio_gems_over_native": 1.09,
+   "native_wall_us": 14.6,
+   "gems_wall_us": 93.6,
+   "wall_overhead_us_per_call": 79.1,
+   "bitwise_equal": true,
+   "hit_classification": "triton-hit",
+   "gems_only_kernels": [
+    "l2_norm_kernel"
+   ],
+   "native_key_kernels": {
+    "aclnnLinalgVectorNorm_LpNormV2_LpNormV2": 2.2
+   },
+   "gems_key_kernels": {
+    "l2_norm_kernel": 2.4
+   }
+  },
+  "sum.dim_IntList": {
+   "include": "sum_dim",
+   "registration": "ok",
+   "native_device_us": 9.7,
+   "gems_device_us": 50.6,
+   "device_ratio_gems_over_native": 5.22,
+   "native_wall_us": 18.6,
+   "gems_wall_us": 84.9,
+   "wall_overhead_us_per_call": 66.2,
+   "bitwise_equal": true,
+   "hit_classification": "triton-hit",
+   "gems_only_kernels": [
+    "sum_dim_kernel_inner"
+   ],
+   "native_key_kernels": {
+    "aclnnReduceSum_ReduceSumOpAiCore_ReduceSum": 9.7
+   },
+   "gems_key_kernels": {
+    "sum_dim_kernel_inner": 50.6
+   }
+  },
+  "clamp_min": {
+   "include": "clamp_min",
+   "registration": "ok",
+   "native_device_us": 2.8,
+   "gems_device_us": 2.6,
+   "device_ratio_gems_over_native": 0.93,
+   "native_wall_us": 18.6,
+   "gems_wall_us": 127.1,
+   "wall_overhead_us_per_call": 108.5,
+   "bitwise_equal": true,
+   "hit_classification": "triton-hit",
+   "gems_only_kernels": [
+    "clamp_func_min_kernel_rank_1"
+   ],
+   "native_key_kernels": {
+    "aclnnClampMin_ClipByValueV2AiCore_ClipByValueV2": 2.8
+   },
+   "gems_key_kernels": {
+    "clamp_func_min_kernel_rank_1": 2.6
+   }
+  },
+  "nll_loss_forward": {
+   "include": "nll_loss_forward",
+   "registration": "ok",
+   "native_device_us": 6.7,
+   "gems_device_us": 4.1,
+   "device_ratio_gems_over_native": 0.61,
+   "native_wall_us": 32.5,
+   "gems_wall_us": 96.8,
+   "wall_overhead_us_per_call": 64.3,
+   "bitwise_equal": true,
+   "hit_classification": "triton-hit",
+   "gems_only_kernels": [
+    "nll_loss_forward_kernel"
+   ],
+   "native_key_kernels": {
+    "aclnnNLLLoss_NLLLossAiCore_NLLLoss": 5.9,
+    "aclnnInplaceOne_OnesLikeAiCore_OnesLike": 0.8
+   },
+   "gems_key_kernels": {
+    "nll_loss_forward_kernel": 4.1
+   }
+  },
+  "log_softmax": {
+   "include": "log_softmax",
+   "registration": "ok",
+   "native_device_us": 3.1,
+   "gems_device_us": 2.6,
+   "device_ratio_gems_over_native": 0.84,
+   "native_wall_us": 15.5,
+   "gems_wall_us": 76.4,
+   "wall_overhead_us_per_call": 60.9,
+   "bitwise_equal": false,
+   "hit_classification": "triton-hit",
+   "gems_only_kernels": [
+    "log_softmax_kernel"
+   ],
+   "native_key_kernels": {
+    "aclnnLogSoftmax_LogSoftmaxAiCore_LogSoftmaxV2": 3.1
+   },
+   "gems_key_kernels": {
+    "log_softmax_kernel": 2.6
+   }
+  },
+  "tanh": {
+   "include": "tanh",
+   "registration": "ok",
+   "native_device_us": 41.8,
+   "gems_device_us": 33.7,
+   "device_ratio_gems_over_native": 0.81,
+   "native_wall_us": 46.1,
+   "gems_wall_us": 120.0,
+   "wall_overhead_us_per_call": 73.9,
+   "bitwise_equal": false,
+   "hit_classification": "triton-hit",
+   "gems_only_kernels": [
+    "tanh_kernel_kernel_rank_1"
+   ],
+   "native_key_kernels": {
+    "aclnnTanh_Tanh_Tanh": 41.8
+   },
+   "gems_key_kernels": {
+    "tanh_kernel_kernel_rank_1": 33.7
+   }
+  },
+  "neg": {
+   "include": "neg",
+   "registration": "ok",
+   "native_device_us": 1.3,
+   "gems_device_us": 1.6,
+   "device_ratio_gems_over_native": 1.23,
+   "native_wall_us": 12.0,
+   "gems_wall_us": 123.3,
+   "wall_overhead_us_per_call": 111.2,
+   "bitwise_equal": true,
+   "hit_classification": "triton-hit",
+   "gems_only_kernels": [
+    "neg_func_kernel_rank_1"
+   ],
+   "native_key_kernels": {
+    "aclnnNeg_NegAiCore_Neg": 1.3
+   },
+   "gems_key_kernels": {
+    "neg_func_kernel_rank_1": 1.6
+   }
+  },
+  "mul.Tensor": {
+   "include": "mul",
+   "registration": "ok",
+   "native_device_us": 1.4,
+   "gems_device_us": 1.3,
+   "device_ratio_gems_over_native": 0.93,
+   "native_wall_us": 14.1,
+   "gems_wall_us": 153.4,
+   "wall_overhead_us_per_call": 139.4,
+   "bitwise_equal": true,
+   "hit_classification": "triton-hit",
+   "gems_only_kernels": [
+    "mul_kernel"
+   ],
+   "native_key_kernels": {
+    "aclnnMul_MulAiCore_Mul": 1.4
+   },
+   "gems_key_kernels": {
+    "mul_kernel": 1.3
+   }
+  }
+ }
+}

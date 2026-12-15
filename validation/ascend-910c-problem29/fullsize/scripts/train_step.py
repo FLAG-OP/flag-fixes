@@ -46,7 +46,7 @@ import torch
 import torch.nn.functional as F
 
 ap = argparse.ArgumentParser()
-ap.add_argument("--config", required=True, choices=["native", "gems_full", "gems_selective", "gems_bwd_only", "gems_bwd_ext", "gems_no_gelu_fwd", "gems_add_mul", "gems_mul"])
+ap.add_argument("--config", required=True, choices=["native", "gems_full", "gems_selective", "gems_bwd_only", "gems_bwd_ext", "gems_no_gelu_fwd", "gems_add_mul", "gems_mul", "gems_sum"])
 ap.add_argument("--adamw-fused", action="store_true")
 ap.add_argument("--regroup", default="base", choices=["base", "trim", "online"])
 ap.add_argument("--update-precision", default="bf16", choices=["bf16", "fp32_master", "fp32_state"],
@@ -89,6 +89,11 @@ if args.config != "native":
         # round-25: mul only — real hit with minimal call count (add measured
         # +19.2% vs native: 2311 calls x ~110us host enqueue is fatal)
         flag_gems.only_enable(include=["mul"])
+    elif args.config == "gems_sum":
+        # round-28: sum.dim_IntList only — include must match the IMPL function
+        # name (sum_dim); the round-27 "sum" name never registered, so those
+        # short A/B runs were native-vs-native (results kept, reclassified)
+        flag_gems.only_enable(include=["sum_dim"])
     elif args.config == "gems_no_gelu_fwd":
         # round-15: enable ALL FlagGems EXCEPT gelu forward
         # (gelu_backward still registered; gelu forward stays native)
