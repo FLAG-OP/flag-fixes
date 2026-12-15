@@ -1,0 +1,21 @@
+{
+ "event": "device-level vector core exception during SPLIT_K shape sweep (single trigger, no retry)",
+ "time": "2026-12-09 14:36 UTC+8 (approx)",
+ "context": "minimal-repro sweep for the fs_gems_full first error (KeyError: SPLIT_K) \u2014 F.linear under flag_gems.enable(), shapes from the full-size first forward + the PR3 attribution shape",
+ "trigger_shape": {
+  "M": 4096,
+  "L": 1280,
+  "K": 1024,
+  "N": 1024,
+  "op": "F.linear",
+  "dtype": "bfloat16"
+ },
+ "error": {
+  "code": 507035,
+  "text": "The vector core execution is abnormal / rtDeviceSynchronizeWithTimeout execution failed, runtime result = 507035"
+ },
+ "chip": 3,
+ "chip_health_after": "OK (recovered after process exit; no reset needed)",
+ "policy": "issue #4 device-anomaly rule: single isolated trigger, no retries on the anomalous node; chip 3 left unused for the rest of this round; matrix continued on chip 2 (different chip, unaffected)",
+ "relation_to_splitk": "the SPLIT_K KeyError (launch-time, fs_gems_full step 1) and the vector-core exception (execution-time, M=4096 shape) are two distinct failure modes; the full-size first error is the SPLIT_K KeyError"
+}

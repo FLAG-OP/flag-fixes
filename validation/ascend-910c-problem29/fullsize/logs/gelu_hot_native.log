@@ -1,0 +1,52 @@
+/tmp/opencode/flag-fixes/validation/ascend-910c-problem29/fullsize/scripts/probe_gelu_hot.py:31: UserWarning: Cannot create tensor with interal format while allow_internel_format=False, tensor will be created with base format. (Triggered internally at ../torch_npu/csrc/aten/common/TensorFactories.cpp:340.)
+  y.backward(torch.ones_like(y))
+[2026-12-10 23:56:46] [WARNING] [1404668] profiler.py: Please use level1 or level2 if you want to collect aic metrics, reset aic metrics to None!
+[2026-12-10 23:56:46] [WARNING] [1404668] profiler.py: Please use level1 or level2 if you want to collect aic metrics, reset aic metrics to None!
+[2026-12-10 23:56:47] [WARNING] [1404668] profiler.py: Incorrect schedule: Stop profiler while current state is RECORD which may result in incomplete parsed data.
+[2026-12-10 23:56:47] [INFO] [1413308] profiler.py: Start parsing profiling data in sync mode at: /tmp/npu_prof_ml_m602i/export_only_prof_dir/npu1-27_1404668_20261210235646974_ascend_pt
+|/-[2026-12-10 23:56:49] [INFO] [1413356] profiler.py: CANN profiling data parsed in a total time of 0:00:02.023655
+[2026-12-10 23:56:50] [INFO] [1413308] profiler.py: All profiling data parsed in a total time of 0:00:02.803497
+[2026-12-10 23:56:50] [WARNING] [1404668] profiler.py: Please use level1 or level2 if you want to collect aic metrics, reset aic metrics to None!
+[2026-12-10 23:56:50] [WARNING] [1404668] profiler.py: Please use level1 or level2 if you want to collect aic metrics, reset aic metrics to None!
+[2026-12-10 23:56:50] [WARNING] [1404668] profiler.py: Incorrect schedule: Stop profiler while current state is RECORD which may result in incomplete parsed data.
+[2026-12-10 23:56:51] [INFO] [1415546] profiler.py: Start parsing profiling data in sync mode at: /tmp/npu_prof_3d7gk59z/export_only_prof_dir/npu1-27_1404668_20261210235650819_ascend_pt
+|/-[2026-12-10 23:56:53] [INFO] [1415593] profiler.py: CANN profiling data parsed in a total time of 0:00:02.022476
+[2026-12-10 23:56:54] [INFO] [1415546] profiler.py: All profiling data parsed in a total time of 0:00:02.749937
+[2026-12-10 23:56:54] [WARNING] [1404668] profiler.py: Please use level1 or level2 if you want to collect aic metrics, reset aic metrics to None!
+[2026-12-10 23:56:54] [WARNING] [1404668] profiler.py: Please use level1 or level2 if you want to collect aic metrics, reset aic metrics to None!
+[2026-12-10 23:56:54] [WARNING] [1404668] profiler.py: Incorrect schedule: Stop profiler while current state is RECORD which may result in incomplete parsed data.
+[2026-12-10 23:56:55] [INFO] [1417007] profiler.py: Start parsing profiling data in sync mode at: /tmp/npu_prof_uji3c4i5/export_only_prof_dir/npu1-27_1404668_20261210235654602_ascend_pt
+|/-[2026-12-10 23:56:57] [INFO] [1417042] profiler.py: CANN profiling data parsed in a total time of 0:00:02.021918
+[2026-12-10 23:56:57] [INFO] [1417007] profiler.py: All profiling data parsed in a total time of 0:00:02.734759
+{
+ "config": "native",
+ "shapes": {
+  "10x474x4096": {
+   "device_us_per_3iters": {
+    "aclnnGeluBackward_GeluGradAiCore_GeluGrad": 383.21,
+    "aclnnGelu_Gelu_Gelu": 215.96
+   },
+   "enqueue_names": [
+    "Enqueue@aclnnGelu",
+    "Enqueue@aclnnInplaceFillScalar",
+    "Enqueue@aclnnGeluBackward",
+    "Enqueue@aclnnInplaceAdd"
+   ],
+   "enqueue_instances_per_iter": 4.0,
+   "host_enqueue_ms_per_iter": 0.025,
+   "full_fwd_bwd_ms_per_iter_sync": 0.331,
+   "note": "host_enqueue = forward-only submit (no sync inside loop); full = fwd+bwd+sync"
+  },
+  "10x298x4096": {
+   "device_us_per_3iters": {
+    "aclnnGeluBackward_GeluGradAiCore_GeluGrad": 245.92,
+    "aclnnGelu_Gelu_Gelu": 136.8
+   },
+   "enqueue_names": [
+    "Enqueue@aclnnGelu",
+    "Enqueue@aclnnInplaceFillScalar",
+    "Enqueue@aclnnGeluBackward",
+    "Enqueue@aclnnInplaceAdd"
+   ],
+   "enqueue_instances_per_iter": 4.0,
+   "host_enque

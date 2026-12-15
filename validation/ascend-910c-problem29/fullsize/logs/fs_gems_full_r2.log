@@ -1,0 +1,22 @@
+/root/FlagGems/src/flag_gems/utils/libentry.py:411: RuntimeWarning: active Triton backend does not provide a replay benchmarker; falling back to event timing
+  resolved_benchmark = resolve_benchmarker(
+/usr/local/python3.11.15/lib/python3.11/site-packages/torch_npu/npu/__init__.py:539: UserWarning: You can set the device capability via the environment variable TORCH_NPU_DEVICE_CAPABILITY. The return value of get_device_capability is only for compatibility with PyTorch and does not represent the actual capability of the NPU device.
+  warnings.warn(f"You can set the device capability via the environment variable TORCH_NPU_DEVICE_CAPABILITY. {warning_str}")
+/root/FlagGems/src/flag_gems/utils/device_info.py:58: UserWarning: [device_info] torch_device_fn.get_device_capability returned None for device_id=0, fallback to (0, 0).
+  warnings.warn(
+/root/FlagGems/src/flag_gems/config.py:171: UserWarning: resolve_user_setting: no exclude ops found; returning empty list
+  warnings.warn(
+WARNING:root:Skipped registering operator: This is not allowed since there's already a kernel registered from python overriding ne_.Scalar's behavior for PrivateUse1 dispatch key and aten namespace.
+WARNING:root:Skipped registering operator: This is not allowed since there's already a kernel registered from python overriding ne_.Tensor's behavior for PrivateUse1 dispatch key and aten namespace.
+/root/FlagGems/src/flag_gems/utils/pointwise_dynamic.py:1536: UserWarning: Cannot create tensor with interal format while allow_internel_format=False, tensor will be created with base format. (Triggered internally at ../torch_npu/csrc/aten/common/TensorFactories.cpp:340.)
+  torch.empty_like(tensors[0], dtype=dtype)
+[W1209 19:46:45.332770887 VariableFallbackKernel.cpp:67] Warning: aten::expand_as: an autograd kernel was not registered to the Autograd key(s) but we are trying to backprop through it. This may lead to silently incorrect behavior. This behavior is deprecated and will be removed in a future version of PyTorch. If your operator is differentiable, please ensure you have registered an autograd kernel to the correct Autograd key (e.g. DispatchKey::Autograd, DispatchKey::CompositeImplicitAutograd). If your operator is not differentiable, or to squash this warning and use the previous behavior, please register torch::CppFunction::makeFallthrough() to DispatchKey::Autograd. (function operator())
+{
+ "config": "gems_full",
+ "adamw_fused": false,
+ "regroup": "base",
+ "first_error": {
+  "type": "KeyError",
+  "message": "'Keyword argument SPLIT_K was specified but unrecognised'",
+  "step": 1,
+  "traceback_tail": "ig in configs\n            ^^^^^^^^^^^^^^^^\n  File \"/root/FlagGems/src/flag_gems/utils/libentry.py\", line 999, in bench\n    ret = self._bench(*args, config=config, **kwargs)\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/local/python3.11.15/lib/python3.11/site-packages/triton/spec/ascend/runtime/autotuner.py\", line 162, in _bench\n    return self.do_bench(kernel_call, quantiles=(0.5, 0.2, 0.8))\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/root/FlagGems/src/flag_gems/flagtune/runtime/_benchmark_protocol.py\", line 193, in event_benchmark\n    return event_benchmarker(\n           ^^^^^^^^^^^^^^^^^^\n  File \"/usr/local/python3.11.15/lib/python3.11/site-packages/triton/testing.py\", line 149, in do_bench\n    fn()\n  File \"/usr/local/python3.11.15/lib/python3.11/site-packages/triton/spec/ascend/runtime/autotuner.py\", line 148, in kernel_call\n    self.fn.run(\n  File \"/usr/local/python3.11.15/lib/python3.11/site-packages/triton/spec/ascend/runtime/jit.py\", line 733, in run\n    options, signature, constexp

@@ -1,0 +1,232 @@
+{
+ "approximate_mode": "none (erf-based; nn.GELU() default, aten gelu_backward approximate='none')",
+ "capture_micro": 0,
+ "capture_config": "native",
+ "gems_label": "gems_cand",
+ "per_call": [
+  {
+   "branch": "anchor",
+   "shape": [
+    10,
+    12,
+    4096
+   ],
+   "numel": 491520,
+   "native_vs_gems": {
+    "bit_mismatch_count": 6675,
+    "bit_mismatch_frac": 0.013580322265625,
+    "first_mismatch_flat": 3,
+    "max_abs_diff": 1.9073486328125e-06,
+    "max_abs_flat": 344584,
+    "max_abs_coord": {
+     "b": 7,
+     "seq": 0,
+     "h": 520
+    },
+    "rel_l2": 0.0010237578116741588
+   },
+   "insitu_vs_replays": {
+    "insitu_vs_native_mismatch": 0,
+    "insitu_vs_gems_mismatch": 6675,
+    "judged_by": "native",
+    "replay_reproduces_insitu": true
+   },
+   "fp64_reference": {
+    "native_vs_ref_rel_l2": 0.001686963755348637,
+    "gems_vs_ref_rel_l2": 0.0016605478885877052,
+    "bf16round_ref_vs_native_mismatch": 6676,
+    "bf16round_ref_vs_gems_mismatch": 4
+   },
+   "max_diff_point": {
+    "x": 0.98046875,
+    "dy": 0.000255584716796875,
+    "dx_native": 0.000274658203125,
+    "dx_gems": 0.0002765655517578125,
+    "dx_fp64_ref": 0.00027563544875699634,
+    "dx_fp64_ref_bf16round": 0.0002765655517578125,
+    "dx_insitu": 0.000274658203125
+   }
+  },
+  {
+   "branch": "positive",
+   "shape": [
+    10,
+    39,
+    4096
+   ],
+   "numel": 1597440,
+   "native_vs_gems": {
+    "bit_mismatch_count": 6813,
+    "bit_mismatch_frac": 0.004264948918269231,
+    "first_mismatch_flat": 5,
+    "max_abs_diff": 1.9073486328125e-06,
+    "max_abs_flat": 162706,
+    "max_abs_coord": {
+     "b": 1,
+     "seq": 0,
+     "h": 2962
+    },
+    "rel_l2": 0.0009621328792584049
+   },
+   "insitu_vs_replays": {
+    "insitu_vs_native_mismatch": 0,
+    "insitu_vs_gems_mismatch": 6813,
+    "judged_by": "native",
+    "replay_reproduces_insitu": true
+   },
+   "fp64_reference": {
+    "native_vs_ref_rel_l2": 0.001689227379125428,
+    "gems_vs_ref_rel_l2": 0.0016654157184040894,
+    "bf16round_ref_vs_native_mismatch": 6814,
+    "bf16round_ref_vs_gems_mismatch": 4
+   },
+   "max_diff_point": {
+    "x": 1.4921875,
+    "dy": -0.0002460479736328125,
+    "dx_native": -0.000278472900390625,
+    "dx_gems": -0.0002765655517578125,
+    "dx_fp64_ref": -0.0002774711815598743,
+    "dx_fp64_ref_bf16round": -0.0002765655517578125,
+    "dx_insitu": -0.000278472900390625
+   }
+  },
+  {
+   "branch": "negative_1",
+   "shape": [
+    10,
+    298,
+    4096
+   ],
+   "numel": 12206080,
+   "native_vs_gems": {
+    "bit_mismatch_count": 6765,
+    "bit_mismatch_frac": 0.0005542319893036912,
+    "first_mismatch_flat": 8,
+    "max_abs_diff": 4.76837158203125e-07,
+    "max_abs_flat": 4886130,
+    "max_abs_coord": {
+     "b": 4,
+     "seq": 0,
+     "h": 3698
+    },
+    "rel_l2": 0.000989724532817277
+   },
+   "insitu_vs_replays": {
+    "insitu_vs_native_mismatch": 0,
+    "insitu_vs_gems_mismatch": 6765,
+    "judged_by": "native",
+    "replay_reproduces_insitu": true
+   },
+   "fp64_reference": {
+    "native_vs_ref_rel_l2": 0.0016833923806424207,
+    "gems_vs_ref_rel_l2": 0.0016584668498571332,
+    "bf16round_ref_vs_native_mismatch": 6765,
+    "bf16round_ref_vs_gems_mismatch": 1
+   },
+   "max_diff_point": {
+    "x": 0.8359375,
+    "dy": -6.437301635742188e-05,
+    "dx_native": -6.628036499023438e-05,
+    "dx_gems": -6.67572021484375e-05,
+    "dx_fp64_ref": -6.653298962610504e-05,
+    "dx_fp64_ref_bf16round": -6.67572021484375e-05,
+    "dx_insitu": -6.628036499023438e-05
+   }
+  },
+  {
+   "branch": "negative_2",
+   "shape": [
+    10,
+    389,
+    4096
+   ],
+   "numel": 15933440,
+   "native_vs_gems": {
+    "bit_mismatch_count": 6790,
+    "bit_mismatch_frac": 0.0004261477747429306,
+    "first_mismatch_flat": 5,
+    "max_abs_diff": 2.384185791015625e-07,
+    "max_abs_flat": 884,
+    "max_abs_coord": {
+     "b": 0,
+     "seq": 0,
+     "h": 884
+    },
+    "rel_l2": 0.0009549238578144373
+   },
+   "insitu_vs_replays": {
+    "insitu_vs_native_mismatch": 0,
+    "insitu_vs_gems_mismatch": 6790,
+    "judged_by": "native",
+    "replay_reproduces_insitu": true
+   },
+   "fp64_reference": {
+    "native_vs_ref_rel_l2": 0.0016834171583389687,
+    "gems_vs_ref_rel_l2": 0.001658933381980385,
+    "bf16round_ref_vs_native_mismatch": 6790,
+    "bf16round_ref_vs_gems_mismatch": 0
+   },
+   "max_diff_point": {
+    "x": 0.98828125,
+    "dy": -3.719329833984375e-05,
+    "dx_native": -4.00543212890625e-05,
+    "dx_gems": -4.029273986816406e-05,
+    "dx_fp64_ref": -4.018475173439153e-05,
+    "dx_fp64_ref_bf16round": -4.029273986816406e-05,
+    "dx_insitu": -4.00543212890625e-05
+   }
+  },
+  {
+   "branch": "negative_3",
+   "shape": [
+    10,
+    454,
+    4096
+   ],
+   "numel": 18595840,
+   "native_vs_gems": {
+    "bit_mismatch_count": 6750,
+    "bit_mismatch_frac": 0.00036298440941629953,
+    "first_mismatch_flat": 1,
+    "max_abs_diff": 4.76837158203125e-07,
+    "max_abs_flat": 3720205,
+    "max_abs_coord": {
+     "b": 2,
+     "seq": 0,
+     "h": 1037
+    },
+    "rel_l2": 0.0009625306885154972
+   },
+   "insitu_vs_replays": {
+    "insitu_vs_native_mismatch": 0,
+    "insitu_vs_gems_mismatch": 6750,
+    "judged_by": "native",
+    "replay_reproduces_insitu": true
+   },
+   "fp64_reference": {
+    "native_vs_ref_rel_l2": 0.0016808112136638487,
+    "gems_vs_ref_rel_l2": 0.0016586458171081587,
+    "bf16round_ref_vs_native_mismatch": 6750,
+    "bf16round_ref_vs_gems_mismatch": 1
+   },
+   "max_diff_point": {
+    "x": 1.4296875,
+    "dy": -7.581710815429688e-05,
+    "dx_native": -8.58306884765625e-05,
+    "dx_gems": -8.535385131835938e-05,
+    "dx_fp64_ref": -8.558652099540391e-05,
+    "dx_fp64_ref_bf16round": -8.535385131835938e-05,
+    "dx_insitu": -8.58306884765625e-05
+   }
+  }
+ ],
+ "aggregate": {
+  "native_vs_gems_bit_mismatch_count": 33793,
+  "numel": 48824320,
+  "native_vs_gems_bit_mismatch_frac": 0.0006921345755557886,
+  "capture_config": "native",
+  "insitu_vs_native_mismatch": 0,
+  "insitu_vs_gems_mismatch": 33793,
+  "replay_reproduces_insitu": true
+ }
+}

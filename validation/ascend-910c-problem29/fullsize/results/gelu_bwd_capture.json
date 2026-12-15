@@ -1,0 +1,104 @@
+{
+ "config": "gems_bwd_only",
+ "micro_batch": 0,
+ "loss": "CE over [positive + 3 negatives], labels=positive slot, (loss/4).backward()",
+ "pooling": "CLS + fp32 normalize (\u4e0a\u6e38\u5bf9\u9f50)",
+ "model_seed": 1,
+ "device": "Ascend910_9382",
+ "npu_allocated_bytes_during_capture": 2308979712,
+ "dy_definition": "dL/d(GELU OUTPUT) via tensor hook on GELU output tensor (closure-bound per call)",
+ "dx_definition": "dL/d(GELU INPUT) via tensor hook on dense output tensor \u2014 in-situ gelu_backward output, replay verification target",
+ "pt_out": "results/gelu_bwd_replay_data.pt",
+ "records": [
+  {
+   "branch": "anchor",
+   "x_shape": [
+    10,
+    12,
+    4096
+   ],
+   "x_stride": [
+    49152,
+    4096,
+    1
+   ],
+   "dtype": "torch.bfloat16",
+   "x_sha16": "bca8331c1c804beb",
+   "dy_sha16": "c66da32c530ceff2",
+   "dx_sha16": "167b3d0b495a9d9b",
+   "numel": 491520
+  },
+  {
+   "branch": "positive",
+   "x_shape": [
+    10,
+    39,
+    4096
+   ],
+   "x_stride": [
+    159744,
+    4096,
+    1
+   ],
+   "dtype": "torch.bfloat16",
+   "x_sha16": "1d7a4f2751ecd01e",
+   "dy_sha16": "8df31eaa7a497803",
+   "dx_sha16": "28e6c37ba23be524",
+   "numel": 1597440
+  },
+  {
+   "branch": "negative_1",
+   "x_shape": [
+    10,
+    298,
+    4096
+   ],
+   "x_stride": [
+    1220608,
+    4096,
+    1
+   ],
+   "dtype": "torch.bfloat16",
+   "x_sha16": "15e20ed9ce275956",
+   "dy_sha16": "d55707ca27ec6ccf",
+   "dx_sha16": "1c2afa73a73a8d6b",
+   "numel": 12206080
+  },
+  {
+   "branch": "negative_2",
+   "x_shape": [
+    10,
+    389,
+    4096
+   ],
+   "x_stride": [
+    1593344,
+    4096,
+    1
+   ],
+   "dtype": "torch.bfloat16",
+   "x_sha16": "dfde0198ff0dece2",
+   "dy_sha16": "6f360389f0e6813e",
+   "dx_sha16": "8cc02d84ecf9afa9",
+   "numel": 15933440
+  },
+  {
+   "branch": "negative_3",
+   "x_shape": [
+    10,
+    454,
+    4096
+   ],
+   "x_stride": [
+    1859584,
+    4096,
+    1
+   ],
+   "dtype": "torch.bfloat16",
+   "x_sha16": "be6026ba6caa8293",
+   "dy_sha16": "789a48de9f4f0f33",
+   "dx_sha16": "b39e1d1477601370",
+   "numel": 18595840
+  }
+ ]
+}

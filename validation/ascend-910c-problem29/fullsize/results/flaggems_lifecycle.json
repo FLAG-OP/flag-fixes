@@ -1,0 +1,62 @@
+{
+ "enabled": {
+  "tag": "enabled",
+  "mul_enqueue": [
+   "Enqueue@mul_kernel"
+  ],
+  "add_enqueue": [
+   "Enqueue@aclnnAdd"
+  ],
+  "mul_triton_hit": true,
+  "mul_aclnn_hit": false
+ },
+ "fallback": {
+  "inside": {
+   "tag": "inside_use_gems",
+   "mul_enqueue": [
+    "Enqueue@mul_kernel"
+   ],
+   "add_enqueue": [
+    "Enqueue@aclnnAdd"
+   ],
+   "mul_triton_hit": true,
+   "mul_aclnn_hit": false
+  },
+  "after": {
+   "tag": "after_exit",
+   "mul_enqueue": [
+    "Enqueue@aclnnMul"
+   ],
+   "add_enqueue": [
+    "Enqueue@aclnnAdd"
+   ],
+   "mul_triton_hit": false,
+   "mul_aclnn_hit": true
+  }
+ },
+ "disabled": {
+  "tag": "disabled",
+  "mul_enqueue": [
+   "Enqueue@aclnnMul"
+  ],
+  "add_enqueue": [
+   "Enqueue@aclnnAdd"
+  ],
+  "mul_triton_hit": false,
+  "mul_aclnn_hit": true
+ },
+ "install": {
+  "method": "source tree via PYTHONPATH (no pip install)",
+  "flaggems_version": "5.3.5",
+  "import_path": "/root/FlagGems/src/flag_gems/__init__.py",
+  "tree_commit": "c107b318c80a1b3d667795c92370b0f4ca334ec1"
+ },
+ "checks": {
+  "enabled_mul_triton_hit": true,
+  "enabled_mul_not_aclnn": true,
+  "fallback_inside_triton_hit": true,
+  "fallback_after_aclnn_restored": true,
+  "disabled_aclnn_only": true
+ },
+ "all_checks_pass": true
+}

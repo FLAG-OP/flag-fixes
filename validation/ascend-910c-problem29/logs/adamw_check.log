@@ -1,0 +1,188 @@
+/usr/local/python3.11.15/lib/python3.11/site-packages/torch/autograd/__init__.py:230: UserWarning: Cannot create tensor with interal format while allow_internel_format=False, tensor will be created with base format. (Triggered internally at ../torch_npu/csrc/aten/common/TensorFactories.cpp:340.)
+  torch.ones_like(out, memory_format=torch.preserve_format)
+{
+ "float32": {
+  "verdict": {
+   "stock_all_finite": true,
+   "fused_all_finite": true,
+   "stock_first_nonfinite_step": null,
+   "losses_rel_diff": 1.8982504537411789e-06,
+   "param_delta_rel_diff": 7.43549706297866e-06,
+   "exp_avg_scale_relative_diff": {
+    "scale_relative_max_diff": 3.5173975760206347e-07,
+    "abs_max_diff": 7.62939453125e-06,
+    "tensor_max_abs": 21.690452575683594
+   },
+   "exp_avg_sq_scale_relative_diff": {
+    "scale_relative_max_diff": 1.2807246816498154e-05,
+    "abs_max_diff": 0.00018978118896484375,
+    "tensor_max_abs": 14.818265914916992
+   },
+   "exp_avg_maxabs_rel_diff": 3.517396338812499e-07,
+   "exp_avg_sq_maxabs_rel_diff": 1.2807246816498154e-05,
+   "declared_tol": {
+    "losses": 1e-05,
+    "delta": 1e-05,
+    "moments": 0.0001
+   },
+   "verdict": "consistent-within-declared-tolerance"
+  },
+  "losses_stock": [
+   11284.30859375,
+   7023.8408203125,
+   4115.6240234375,
+   2397.605712890625,
+   1542.047607421875
+  ],
+  "losses_fused": [
+   11284.30859375,
+   7023.8408203125,
+   4115.6318359375,
+   2397.60595703125,
+   1542.049560546875
+  ],
+  "delta_stock": [
+   0.001000918447971344,
+   0.0010020285844802856,
+   0.001004096120595932,
+   0.0010070651769638062,
+   0.0010107709094882011
+  ],
+  "delta_fused": [
+   0.001000918447971344,
+   0.0010020211338996887,
+   0.0010040998458862305,
+   0.0010070614516735077,
+   0.0010107681155204773
+  ]
+ },
+ "bfloat16": {
+  "verdict": {
+   "stock_all_finite": true,
+   "fused_all_finite": true,
+   "stock_first_nonfinite_step": null,
+   "losses_rel_diff": 0.006578947368421052,
+   "param_delta_rel_diff": 0.0,
+   "exp_avg_scale_relative_diff": {
+    "scale_relative_max_diff": 0.005747126436781609,
+    "abs_max_diff": 0.125,
+    "tensor_max_abs": 21.75
+   },
+   "exp_avg_sq_scale_relative_diff": {
+    "scale_relative_max_diff": 0.008368200836820083,
+    "abs_max_diff": 0.125,
+    "tensor_max_abs": 14.9375
+   },
+   "exp_avg_maxabs_rel_diff": 0.0,
+   "exp_avg_sq_maxabs_rel_diff": 0.008368200836820083,
+   "declared_tol": {
+    "losses": 0.01,
+    "delta": 0.01,
+    "moments": 0.01
+   },
+   "verdict": "consistent-within-declared-tolerance"
+  },
+  "losses_stock": [
+   11264.0,
+   7072.0,
+   4160.0,
+   2432.0,
+   1552.0
+  ],
+  "losses_fused": [
+   11264.0,
+   7072.0,
+   4160.0,
+   2416.0,
+   1552.0
+  ],
+  "delta_stock": [
+   0.001220703125,
+   0.001220703125,
+   0.001220703125,
+   0.001220703125,
+   0.001220703125
+  ],
+  "delta_fused": [
+   0.001220703125,
+   0.001220703125,
+   0.001220703125,
+   0.001220703125,
+   0.001220703125
+  ]
+ },
+ "float16": {
+  "verdict": {
+   "stock_all_finite": false,
+   "fused_all_finite": true,
+   "stock_first_nonfinite_step": 1,
+   "verdict": "stock-non-finite (known platform finding; fused finite)",
+   "stock_evidence": {
+    "losses": [
+     11288.0,
+     NaN,
+     NaN,
+     NaN,
+     NaN
+    ],
+    "param_delta_maxabs": [
+     Infinity,
+     NaN,
+     NaN,
+     NaN,
+     NaN
+    ],
+    "loss_finite": [
+     true,
+     false,
+     false,
+     false,
+     false
+    ],
+    "note": "stock fp16 update reaches inf at step 1 then NaN; reproduced in both harness scales measured"
+   },
+   "fused_losses": [
+    11288.0,
+    7016.0,
+    4108.0,
+    2394.0,
+    1541.0
+   ],
+   "fused_param_delta_maxabs": [
+    0.001007080078125,
+    0.040802001953125,
+    0.0097503662109375,
+    0.00103759765625,
+    0.0069580078125
+   ]
+  },
+  "losses_stock": [
+   11288.0,
+   NaN,
+   NaN,
+   NaN,
+   NaN
+  ],
+  "losses_fused": [
+   11288.0,
+   7016.0,
+   4108.0,
+   2394.0,
+   1541.0
+  ],
+  "delta_stock": [
+   Infinity,
+   NaN,
+   NaN,
+   NaN,
+   NaN
+  ],
+  "delta_fused": [
+   0.001007080078125,
+   0.040802001953125,
+   0.0097503662109375,
+   0.00103759765625,
+   0.0069580078125
+  ]
+ }
+}
