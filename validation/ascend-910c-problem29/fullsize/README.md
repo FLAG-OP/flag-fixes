@@ -239,6 +239,30 @@ step-1（更新前）emb 逐位一致（0.0）+ logits 0.019 < 0.02 ✓；step-6
 | 回退 | `use_gems(include=["mul"])` 作用域内命中 triton；**退出（lib._destroy）后 mul 回落 aclnn 原生** | ✓ |
 | 禁用 | 从不注册：mul 全部走 aclnn 原生 | ✓ |
 
+## 第二十七轮：低频逐位一致算子的收益探索（收敛：无正收益候选，探索结束）
+
+按结项第 5 项"找到相对 gems_mul 和 native 都有稳定收益的低频、逐位一致算子"：以训练图 dispatch 普查（54 个不同 aten 算子/17106 次/micro）为候选池，全部低频候选在**训练代表 shape** 上做设备时长 + wall + 逐位一致性 A/B（`scripts/probe_op_device_ab.py`，30 热迭代，`results/op_device_ab.json`；use_gems 作用域注册，命名空间零污染）：
+
+| 候选算子 | 频次/micro | 设备时长比 (gems/native) | wall 比 | 逐位一致 |
+|---|---:|---:|---:|---|
+| div.Tensor（normalize 路径） | 27 | 1.01× | 1.00× | ✓ |
+| log_softmax（CE 路径） | 1 | 1.01× | 5.7× | **✗** |
+| nll_loss_forward（CE 路径） | 1 | **0.62×** | 3.7×（+76µs/次） | ✓ |
+| tanh | 5 | **0.81×** | 2.8× | **✗** |
+| where.self | 5 | 1.01× | 12.4× | ✓ |
+| clamp_min | 5 | 0.93× | 15.6× | ✓ |
+| neg | 5 | 1.34× | 6.4× | ✓ |
+| linalg_vector_norm（normalize 路径） | 5 | 1.00× | 11.3× | ✓ |
+| sum.dim_IntList | 725 | 1.00× | **1.00×（+0.2µs/次）** | ✓ |
+
+**三个决定性读数**：
+
+1. **设备端无收益**：所有候选 0.62×~1.34×，唯一的"更快"（nll_loss_forward 0.62×）只有 1 次/micro（4 次/step），wall 反而 +76µs/次 → 净亏；tanh 0.81× 但**逐位不一致**（超越函数）→ 淘汰。
+2. **wall 开销按算子族分化（平台相关发现）**：pointwise_dynamic 路径的算子 wall +100~300µs/次（where 12.4×、clamp_min 15.6×、vector_norm 11.3×）；**sum（归约路径）wall ≈ native（+0.2µs/次）**——host 开销位于 pointwise_dynamic 包装层而非 triton 启动本身，host 调用路径优化应优先针对该包装层（已列入平台确认清单）。
+3. **端到端短跑 A/B（唯一 wall 中性 + 逐位一致候选 gems_sum）**：p50 = 1334.3/1317.3 ms（2 进程），落在 native（1316.1~1318.6）与 gems_mul（1317.9~1363.3）噪声带内——**端到端中性，无收益**。
+
+**结论：探索收敛——当前 kernel 集下不存在"低频 + 逐位一致 + 相对 gems_mul 和 native 均有稳定收益"的算子**。正收益的两个前置条件（设备端 kernel 优势、host 调用路径开销消除）均需平台方介入；`gems_mul` 维持为当前昇腾选择性注册基线。后续新候选若出现（如平台修复 host 包装层后），按既定流程复筛：两组短跑 A/B → 三种子多步精度 → 三轮稳态性能。
+
 ## F-4 / F-5 缩小与全尺寸可达性
 
 - **F-4**：全尺寸图 dispatch census `chunk_calls=0`（`results/fs_native_census.json`）——roberta attention 用独立 q/k/v 投影；F-4 只阻断小模型/FlagScale 式图。exclude-based 候选（`enable(unused=["chunk","unsafe_chunk","tensor_split","split_with_sizes_copy"])`）：原始失败小模型单卡（原 rc=1 → 0）与双卡（两 rank 参数 sha 一致）均恢复；梯度对照 5 用例（可整除/不可整除/部分参与/dim1/非方阵，逐 chunk 不同上游梯度）与原生逐位一致。**narrow-based monkeypatch 候选失败**（narrow 同样被注册且无导数，日志归档）。

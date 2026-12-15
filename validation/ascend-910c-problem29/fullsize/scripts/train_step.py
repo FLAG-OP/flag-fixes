@@ -46,7 +46,7 @@ import torch
 import torch.nn.functional as F
 
 ap = argparse.ArgumentParser()
-ap.add_argument("--config", required=True, choices=["native", "gems_full", "gems_selective", "gems_bwd_only", "gems_bwd_ext", "gems_no_gelu_fwd", "gems_add_mul", "gems_mul"])
+ap.add_argument("--config", required=True, choices=["native", "gems_full", "gems_selective", "gems_bwd_only", "gems_bwd_ext", "gems_no_gelu_fwd", "gems_add_mul", "gems_mul", "gems_sum"])
 ap.add_argument("--adamw-fused", action="store_true")
 ap.add_argument("--regroup", default="base", choices=["base", "trim", "online"])
 ap.add_argument("--update-precision", default="bf16", choices=["bf16", "fp32_master", "fp32_state"],
@@ -89,6 +89,11 @@ if args.config != "native":
         # round-25: mul only — real hit with minimal call count (add measured
         # +19.2% vs native: 2311 calls x ~110us host enqueue is fatal)
         flag_gems.only_enable(include=["mul"])
+    elif args.config == "gems_sum":
+        # round-27: sum.dim_IntList only — the one op family whose FlagGems
+        # wrapper carries ~zero extra wall time (op_device_ab) and is bitwise-
+        # consistent; short A/B to confirm end-to-end neutrality
+        flag_gems.only_enable(include=["sum"])
     elif args.config == "gems_no_gelu_fwd":
         # round-15: enable ALL FlagGems EXCEPT gelu forward
         # (gelu_backward still registered; gelu forward stays native)
