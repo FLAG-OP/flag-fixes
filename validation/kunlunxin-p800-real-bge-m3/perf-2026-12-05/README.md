@@ -1177,7 +1177,8 @@ python3 scripts/perf_summarize.py --root results --out results/summary.json
 - **布局 trace（2026-12-15）**：`results/layout-trace-2026-12-15/summary.json`、
   `qkv_shared_cast.json`、`qkv_layer_summary.json`、`qkv_layer_kernels.json`、
   `linear_groups.json`、`backward_branches.json`、`probe_metadata.json`、
-  `reuse-summary.json`、`records.jsonl`、`logs/layout-trace-2026-12-15/`；
+  `reuse-summary.json`、`repro_clean_test.json`、`records.jsonl`、
+  `logs/layout-trace-2026-12-15/`（含 `clean-tree/` 非默认树验证日志）；
   脚本 `probe_layout_ops.py`、`probe_layout_reuse.py`、
   `summarize_layout_reuse.py`、`test_layout_reuse_summary.py`、
   `summarize_linear_groups.py`、`test_linear_groups_summary.py`、
