@@ -24,6 +24,11 @@ ap.add_argument("--config", default="native", choices=["native", "gems_selective
 ap.add_argument("--regroup", default="trim", choices=["base", "trim", "online"])
 ap.add_argument("--steps", type=int, default=2)
 ap.add_argument("--no-fused", action="store_true", help="use stock AdamW (disable fused)")
+ap.add_argument("--profile-first-step", action="store_true",
+                help="diagnostic: wrap the REAL step-1 forward+backward (grad-accum count, "
+                     "update count and comm order untouched) in torch_npu.profiler and record "
+                     "per-rank device kernel events (round-22 review: replaces the round-10 "
+                     "forward-only enqueue probe)")
 ap.add_argument("--out", required=True)
 args = ap.parse_args()
 
@@ -146,9 +151,62 @@ rec = {"config": args.config, "regroup": args.regroup,
        "flaggems_version": _fg_mod.__version__ if args.config != "native" else None}
 # trim variant on DDP: rank-local regrouped negatives (same recipe as single-card)
 losses, step_ms = [], []
+# round-22: real fwd+bwd profiler for the diagnostic run (per-rank device events)
+# torch_npu writes its parse dirs under cwd, so the whole profiled window runs
+# inside a temp dir and cwd is restored afterwards (keeps the run tree clean)
+first_step_prof = None
+_prof_tmpdir = None
+if args.profile_first_step:
+    import tempfile
+    import shutil
+
+    import torch_npu.profiler as msprof
+    first_step_prof = msprof.profile(activities=[msprof.ProfilerActivity.CPU, msprof.ProfilerActivity.NPU])
+    _prof_tmpdir = tempfile.mkdtemp(prefix=f"npu_prof_rank{rank}_")
+
+
+def _export_first_step_profile(prof, base, rank, rec, tmpdir):
+    """Parse the chrome trace of the profiled real step-1 fwd+bwd (written in
+    `tmpdir`), aggregate device kernel events per rank, attach a compact
+    summary to `rec`, and write the full per-rank kernel list next to `base`."""
+    device_durs = {}
+    enqueue_names = []
+    trace_path = os.path.join(tmpdir, "trace.json")
+    torch.npu.synchronize()
+    prof.export_chrome_trace(trace_path)
+    with open(trace_path) as f:
+        t = json.load(f)
+    events = t["traceEvents"] if isinstance(t, dict) else t
+    for e in events:
+        name = e.get("name", "")
+        cat = e.get("cat")
+        if cat == "enqueue":
+            enqueue_names.append(name)
+        elif cat is None and name and not name.startswith("torch_to_npu") and e.get("dur") is not None:
+            device_durs[name] = device_durs.get(name, 0.0) + e["dur"]
+    kernels = sorted(device_durs.items(), key=lambda kv: -kv[1])
+    os.makedirs(os.path.dirname(base) or ".", exist_ok=True)
+    with open(f"{base}.prof.rank{rank}.json", "w") as f:
+        json.dump({"rank": rank, "device_kernels": [{"name": k, "total_dur_us": round(v, 1)} for k, v in kernels],
+                   "enqueue_names": enqueue_names}, f, indent=1)
+    rec["step1_profile"] = {
+        "n_device_kernel_names": len(kernels),
+        "top_device_kernels": [{"name": k, "total_dur_us": round(v, 1)} for k, v in kernels[:12]],
+        "gelu_enqueue_hits": sorted({n for n in enqueue_names if "gelu" in n.lower()}),
+        "aclnn_enqueue_sample": sorted({n for n in enqueue_names if "aclnn" in n.lower()})[:8],
+        "triton_enqueue_sample": sorted({n for n in enqueue_names if "Kernel" in n or "triton" in n.lower()})[:8],
+        "prof_file": f"{base}.prof.rank{rank}.json",
+    }
+
+
 for step in range(1, args.steps + 1):
     s_ev, e_ev = torch.npu.Event(True), torch.npu.Event(True)
     opt.zero_grad(set_to_none=True)
+    use_prof = step == 1 and first_step_prof is not None
+    if use_prof:
+        _cwd0 = os.getcwd()
+        os.chdir(_prof_tmpdir)
+        first_step_prof.__enter__()
     s_ev.record()
     step_loss = 0.0
     my_mbs = [MB_ORDER[(step - 1) * 4 + 2 * rank + k] for k in range(2)]  # 2 micro per rank per step
@@ -158,13 +216,12 @@ for step in range(1, args.steps + 1):
         step_loss += float(loss.detach())
     torch.nn.utils.clip_grad_norm_(params, 1.0)
     torch.npu.synchronize()
-    # round-10: per-rank kernel hit probe (after first fwd+bwd)
-    if step == 1 and args.config != "native":
-        sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parent.parent.parent / "scripts"))
-        import npuprof
-        ks = npuprof.profile_kernels(lambda: micro_loss(my_mbs[0]), iters=1, warmup=0)
-        rec["gelu_kernels_hit"] = sorted({n for n in ks["enqueue_names"] if "gelu" in n.lower()})
-        rec["aclnn_kernels_hit"] = sorted({n for n in ks["enqueue_names"] if "aclnn" in n.lower()})[:8]
+    if use_prof:
+        first_step_prof.__exit__(None, None, None)
+        _export_first_step_profile(first_step_prof, args.out[:-5] if args.out.endswith(".json") else args.out,
+                                   rank, rec, _prof_tmpdir)
+        os.chdir(_cwd0)
+        shutil.rmtree(_prof_tmpdir, ignore_errors=True)
     # round-6: compare the DDP-REDUCED gradients across ranks BEFORE the step
     if "grad_sha_after_reduce" not in rec:
         rec["grad_sha_after_reduce"] = []

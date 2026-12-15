@@ -78,6 +78,28 @@ FlagGems selective + online 省 150.6 ms（BASE）/ 180.6 ms（CAND）vs FlagGem
 
 step-1（更新前）emb 逐位一致（0.0）+ logits 0.019 < 0.02 ✓；step-6（5 步后）逐步放大至 emb 3.88%/logits 0.021——**gelu_backward triton 的精度差经 5 步 bf16 参数更新放大**。这是 gemu_backward（非前向）的精度特征，整步性能收益（−5.9%）不受影响。
 
+## 第二十二轮：真实梯度重放修正（GELU backward 隔离口径）
+
+第二十一轮重放（`1058ccc3`）有两处口径错误，审阅指出后已修正并重跑（`scripts/capture_gelu_bwd.py` + `scripts/replay_gelu_bwd.py`）：
+
+1. **dy 采集错误**：旧脚本把反向 hook 挂在 `intermediate.dense` 上，取到的 `grad_output[0]` 是 ∂L/∂(GELU 输入)——那是 gelu_backward 的**输出** dx，不是其上游输入 dy。修正后在 GELU 输出张量上注册闭包绑定的 tensor hook 采 ∂L/∂(GELU 输出)，原 ∂L/∂x 保留作现场 dx 校验；并改用真实五分支对比学习损失 + `(loss/4).backward()`（旧版是平方均值占位损失 + 单分支）。按层/分支/调用次序配对，缺失即报错。
+2. **比较舍入掩盖差异**：旧 compare 用 9 位小数舍入 + NPU 张量，把真实差异显示成 0.0。修正后 compare 纯 CPU、按 BF16 位模式判定、JSON 保留原始精度、附 FP64 数学参考与舍入到 BF16 的对照。
+
+修正后重放结果（layer-23 真实训练数据，5 个分支 5 种 shape，`results/gelu_bwd_compare_cand.json`）：
+
+| 对照 | 位不一致 | max_abs_diff | rel-L2 | 首个不一致 flat idx |
+|---|---:|---:|---:|---:|
+| native ACLNN dx vs FlagGems dx | **33,793 / 48,824,320（0.069%）** | ≤1.9e-06 | 9.5e-04 ~ 1.0e-03 | 每调用 1~8 |
+| FP64 数学参考（舍入到 BF16）vs FlagGems dx | **0~4 / 每调用** | — | 1.66e-03 | — |
+| FP64 数学参考（舍入到 BF16）vs native dx | **~6,750-6,814 / 每调用** | — | 1.68e-03 | — |
+
+三个关键读数（替代第二十一轮"逐位一致"的错误结论）：
+
+- **重放还原现场**：同实现重放 dx 与训练现场采到的 dx **逐位一致**（5/5 调用，mismatch=0）——采集/重放管线可靠，FlagGems gelu_backward 对相同 (x, dy) 确定性。
+- **native 与 FlagGems gelu_backward 不逐位一致**：0.069% 元素有 1 ulp 级位差（≤1.9e-06）。第一分叉在每次调用的第 1~8 个元素。
+- **FlagGems 比原生 ACLNN 更接近精确数学**：BF16 舍入的 FP64 参考与 FlagGems dx 几乎完全一致（每调用 0~4 个位差），与 native ACLNN dx 每调用有 ~6.8K 位差——即偏差主要来自原生 kernel 相对精确数学的 1 ulp 偏离，而不是 FlagGems。BASE 与 CAND 两树的 gelu_backward 输出**逐位一致**（48,824,320 位全同）——该差异与候选修改无关。
+- 训练路径放大效应不变：每层每次调用 ~6.8K 个 1-ulp 位差 × 24 层 × 5 分支 × 4 累积，经 bf16 参数更新逐步放大（第十四轮 step-6 emb rel-L2 3.88% / logits 0.0206 超差数据仍有效）。
+
 ## F-4 / F-5 缩小与全尺寸可达性
 
 - **F-4**：全尺寸图 dispatch census `chunk_calls=0`（`results/fs_native_census.json`）——roberta attention 用独立 q/k/v 投影；F-4 只阻断小模型/FlagScale 式图。exclude-based 候选（`enable(unused=["chunk","unsafe_chunk","tensor_split","split_with_sizes_copy"])`）：原始失败小模型单卡（原 rc=1 → 0）与双卡（两 rank 参数 sha 一致）均恢复；梯度对照 5 用例（可整除/不可整除/部分参与/dim1/非方阵，逐 chunk 不同上游梯度）与原生逐位一致。**narrow-based monkeypatch 候选失败**（narrow 同样被注册且无导数，日志归档）。
@@ -85,7 +107,12 @@ step-1（更新前）emb 逐位一致（0.0）+ logits 0.019 < 0.02 ✓；step-6
 
 ## 双卡复测
 
-最终组合（native+trim+fused）2 卡 HCCL DDP × 2 步：两 rank 梯度有限、allreduce 校验通过、**跨 rank 参数 sha 一致**（`results/fs_ddp_final.rank{0,1}.json`——配置为 **gems_selective + online + fused**；gems_bwd_only 版本见 `results/fs_ddp_bwd_only_base_stock.rank{0,1}.json`）。
+两套配置 2 卡 HCCL DDP × 2 步（第 10/22 轮）：
+
+- **gems_selective + online + fused**（CAND_TREE，`results/fs_ddp_final.rank{0,1}.json` + 复跑 `results/repro/selective_online_fused.rank{0,1}.json`）：两 rank 梯度有限、allreduce 校验通过、**跨 rank 参数 sha 一致**。
+- **gems_bwd_only + base + stock**（BASE_TREE，`results/fs_ddp_bwd_only_base_stock.rank{0,1}.json` + 复跑 `results/repro/bwd_only_base_stock.rank{0,1}.json`）：同上 ✓。
+
+第 22 轮诊断运行（`--profile-first-step`）：profiler 包住真实 step-1 前向+反向（梯度累积次数/更新次数/通信顺序不变），每 rank 实际内核事件归档于 `results/repro/*.prof.rank{0,1}.json`——gems_selective 命中 `gelu_none_kernel` + `gelu_backward_none_kernel`（前反向均 triton）；gems_bwd_only 命中 `Enqueue@aclnnGelu`（前向原生）+ `gelu_backward_none_kernel`（反向 triton），路径拆分与配置声明一致。
 
 ## 设备异常记录
 
@@ -101,9 +128,36 @@ bash scripts/run_matrix.sh                      # 8 配置 × 3 进程 + 2 个 m
 python3 scripts/train_step.py --config native --dispatch-count --steps 1 --out results/fs_native_census.json
 ASCEND_RT_VISIBLE_DEVICES=3 PYTHONPATH=/root/FlagGems/src python3 scripts/probe_f4.py
 ASCEND_RT_VISIBLE_DEVICES=3 PYTHONPATH=/root/FlagGems/src python3 scripts/probe_f5.py
-ASCEND_RT_VISIBLE_DEVICES=2,3 PYTHONPATH=/root/FlagGems/src torchrun --nproc_per_node=2 \
-  scripts/train_step_ddp.py --regroup trim --steps 2 --out results/fs_ddp_final.json
-python3 scripts/summarize.py                    # → results/fullsize_summary.json + fullsize_table.md
 ```
+
+双卡复现（第 22 轮起按实际加载的源码树分列，结果写入独立路径，不覆盖归档）：
+
+```bash
+# 对应 fs_ddp_final，使用 CAND_TREE
+ASCEND_RT_VISIBLE_DEVICES=2,3 PYTHONPATH=/root/FlagGems-candidate/src torchrun --nproc_per_node=2 \
+  scripts/train_step_ddp.py --config gems_selective --regroup online --steps 2 --out results/repro/selective_online_fused.json
+
+# 对应 fs_ddp_bwd_only_base_stock，使用 BASE_TREE
+ASCEND_RT_VISIBLE_DEVICES=2,3 PYTHONPATH=/root/FlagGems/src torchrun --nproc_per_node=2 \
+  scripts/train_step_ddp.py --config gems_bwd_only --regroup base --no-fused --steps 2 --out results/repro/bwd_only_base_stock.json
+
+# 诊断运行（第 22 轮）：profiler 包住真实 step-1 前向+反向，每 rank 内核事件
+#   → <out>.prof.rank{0,1}.json；同一命令加 --profile-first-step 即可
+```
+
+GELU backward 真实梯度重放（第 22 轮）：
+
+```bash
+ASCEND_RT_VISIBLE_DEVICES=2 PYTHONPATH=/root/FlagGems-candidate/src \
+  python3 scripts/capture_gelu_bwd.py --config gems_bwd_only          # 真实五分支损失现场采集 (x, dy, dx) × 5 分支
+ASCEND_RT_VISIBLE_DEVICES=2 python3 scripts/replay_gelu_bwd.py --mode native \
+  --out results/gelu_bwd_dx_native.pt
+ASCEND_RT_VISIBLE_DEVICES=2 PYTHONPATH=/root/FlagGems-candidate/src \
+  python3 scripts/replay_gelu_bwd.py --mode gems --out results/gelu_bwd_dx_gems_cand.pt
+python3 scripts/replay_gelu_bwd.py --mode compare --native results/gelu_bwd_dx_native.pt \
+  --gems results/gelu_bwd_dx_gems_cand.pt --gems-label gems_cand --out results/gelu_bwd_compare_cand.json
+```
+
+python3 scripts/summarize.py                    # → results/fullsize_summary.json + fullsize_table.md
 
 状态口径：全尺寸对照为平台基线证据，不构成任何 fix 的硬件验收；现有条目维持 `draft / deployable=false / hardware_status=unverified`。
