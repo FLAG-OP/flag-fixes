@@ -1,0 +1,55 @@
+--- a/flagscale/train/losses/retrieval.py
++++ b/flagscale/train/losses/retrieval.py
+@@ -16,6 +16,7 @@
+ 
+ from __future__ import annotations
+ 
++import os
+ from collections.abc import Mapping
+ from typing import Any
+ 
+@@ -25,6 +26,20 @@
+ 
+ from flagscale.models.retrieval import unwrap_model
+ 
++_PINNED_H2D = os.environ.get("FLAGSCALE_PINNED_H2D", "0").strip().lower() in {"1", "true", "on"}
++_FAST_ATTN_MASK = os.environ.get("FLAGSCALE_FAST_ATTN_MASK", "0").strip().lower() in {"1", "true", "on"}
++_PINNED_KEEPALIVE = []
++
++
++def _to_device(tensor: Tensor, device: torch.device) -> Tensor:
++    if _PINNED_H2D and tensor.device.type == "cpu" and device.type != "cpu":
++        pinned = tensor.pin_memory()
++        _PINNED_KEEPALIVE.append(pinned)
++        if len(_PINNED_KEEPALIVE) > 4096:
++            del _PINNED_KEEPALIVE[:2048]
++        return pinned.to(device, non_blocking=True)
++    return tensor.to(device)
++
+ 
+ def move_features(features: Any, device: torch.device) -> Any:
+     """Move nested tokenizer output to a device without losing mappings."""
+@@ -32,10 +47,21 @@
+     # BatchEncoding is a Mapping rather than a concrete dict. Reconstructing
+     # it with a generator can silently leave tensors on CPU in Transformers 5.x.
+     if isinstance(features, Mapping):
+-        return {key: move_features(value, device) for key, value in features.items()}
++        moved = {}
++        for key, value in features.items():
++            item = move_features(value, device)
++            if (
++                _FAST_ATTN_MASK
++                and key == "attention_mask"
++                and isinstance(value, Tensor)
++                and isinstance(item, Tensor)
++            ):
++                item._flagscale_mask_all_ones = bool((value == 1).all())
++            moved[key] = item
++        return moved
+     if isinstance(features, (list, tuple)):
+         return type(features)(move_features(value, device) for value in features)
+-    return features.to(device) if isinstance(features, Tensor) else features
++    return _to_device(features, device) if isinstance(features, Tensor) else features
+ 
+ 
+ def embedding_batch(model: nn.Module, inputs: list[Any], device: torch.device) -> Tensor:
