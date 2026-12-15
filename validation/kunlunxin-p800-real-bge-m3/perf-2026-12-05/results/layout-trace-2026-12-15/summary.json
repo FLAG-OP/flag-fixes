@@ -164,5 +164,8 @@
  "qkv_stage_finding": "native forward 11 calls/379.5 us transpose 0; native fwd+bwd 23/1130.4 us transpose 3 calls 111.1 us; independent/shared fwd+bwd transpose 0; forward-only qkv/attn_out/ffn linear groups transpose 0. So the FP16 transpose is in native linear backward.",
  "linear_groups": "linear_groups.json",
  "probe_metadata": "probe_metadata.json",
- "offline_test": "scripts/test_layout_reuse_summary.py"
+ "offline_test": "scripts/test_layout_reuse_summary.py",
+ "backward_branches": "backward_branches.json",
+ "backward_branch_finding": "Long [10,492,1024]: dX 104.7us (transpose 0, cast 18.7us), dW 145.7us (transpose 1 call 37.1us, cast 0), both 250.9us (transpose 1, cast 1); short shape same pattern. Separate dX/dW grads match both. Physical transpose is specific to the dW branch; hydra_linear has no exposed dW transpose flag, so vendor interface needed.",
+ "classification": "linear_groups forward recomputed with explicit CAST_RE=cast_te|cluster_cast: cast 161.1us, broadcast 59.4us (previous 220.5us combined corrected); tests/test_linear_groups_summary.py covers cast_te, cluster_cast, broadcast."
 }

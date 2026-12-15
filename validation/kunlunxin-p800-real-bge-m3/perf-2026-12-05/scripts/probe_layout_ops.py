@@ -44,15 +44,25 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--initial", default="/workspace/evidence/results-clean/step0-same-tree-2026-12-10/initial.pt")
     ap.add_argument("--tree", default="/workspace/FlagScale")
+    ap.add_argument("--config", default=None)
     a = ap.parse_args()
+    import os
     import sys
-    sys.path.insert(0, "/workspace/evidence")
+    tree = os.path.abspath(a.tree)
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    if tree not in sys.path:
+        sys.path.insert(0, tree)
+    import flagscale
+    fs_file = os.path.abspath(flagscale.__file__)
+    if not fs_file.startswith(tree + os.sep):
+        raise SystemExit(f"flagscale imported from {fs_file}, expected under {tree}")
     from bge_numerics_common import build, setup, forward_with_capture
     from flagscale.train.train_retrieval import autocast_context
 
-    dev, _p, _g = setup(a.tree, "cuda", None, 42)
+    dev, _p, _g = setup(tree, "cuda", None, 42)
     init = torch.load(a.initial, map_location="cpu", weights_only=False)
-    B = build("/workspace/FlagScale/examples/retrieval/conf/train/bge_m3.yaml", dev)
+    conf = os.path.abspath(a.config or os.path.join(tree, "examples/retrieval/conf/train/bge_m3.yaml"))
+    B = build(conf, dev)
     cfg, model, named = B["cfg"], B["model"], B["named"]
     for n, p in named:
         p.data.copy_(init["state_dict"][n].to(device=dev, dtype=p.dtype))

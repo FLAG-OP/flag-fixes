@@ -3,11 +3,17 @@
 import argparse
 import json
 import os
+import re
 import sys
 
 import torch
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+CAST_RE = re.compile(r"cast_te|cluster_cast", re.I)
+TRANSPOSE_RE = re.compile(r"transpose", re.I)
+COPY_RE = re.compile(r"copy_|_copy", re.I)
+BROADCAST_RE = re.compile(r"broadcast", re.I)
 
 
 def rows_from(prof):
@@ -30,13 +36,20 @@ def main():
     ap.add_argument("--tree", default="/workspace/FlagScale")
     ap.add_argument("--config", default=None)
     a = ap.parse_args()
+    tree = os.path.abspath(a.tree)
+    if tree not in sys.path:
+        sys.path.insert(0, tree)
+    import flagscale
+    fs_file = os.path.abspath(flagscale.__file__)
+    if not fs_file.startswith(tree + os.sep):
+        raise SystemExit(f"flagscale imported from {fs_file}, expected under {tree}")
     from bge_numerics_common import build, setup, forward_with_capture
     from flagscale.train.train_retrieval import autocast_context
     from torch.profiler import profile, ProfilerActivity
 
-    dev, _p, _g = setup(a.tree, "cuda", None, 42)
+    dev, _p, _g = setup(tree, "cuda", None, 42)
     init = torch.load(a.initial, map_location="cpu", weights_only=False)
-    conf = a.config or os.path.join(a.tree, "examples/retrieval/conf/train/bge_m3.yaml")
+    conf = os.path.abspath(a.config or os.path.join(tree, "examples/retrieval/conf/train/bge_m3.yaml"))
     B = build(conf, dev)
     cfg, model, named = B["cfg"], B["model"], B["named"]
     for n, p in named:
@@ -82,11 +95,22 @@ def main():
                     run(mode, backward=backward)
                 torch.cuda.synchronize()
             rows = rows_from(prof)
-            key_rows = [r for r in rows if any(k in r["name"].lower() for k in ("cast", "transpose", "copy"))]
+            cast_rows = [r for r in rows if CAST_RE.search(r["name"])]
+            trans_rows = [r for r in rows if TRANSPOSE_RE.search(r["name"])]
+            copy_rows = [r for r in rows if COPY_RE.search(r["name"])]
+            bcast_rows = [r for r in rows if BROADCAST_RE.search(r["name"])]
+            key_rows = cast_rows + trans_rows + copy_rows
             results[f"{mode}_{stage}"] = {
                 "device_us_total": round(sum(r["device_us"] for r in rows), 1),
                 "kernel_calls": sum(r["calls"] for r in rows),
+                "cast_calls": sum(r["calls"] for r in cast_rows),
+                "cast_us": round(sum(r["device_us"] for r in cast_rows), 1),
+                "transpose_calls": sum(r["calls"] for r in trans_rows),
+                "transpose_us": round(sum(r["device_us"] for r in trans_rows), 1),
+                "broadcast_calls": sum(r["calls"] for r in bcast_rows),
+                "broadcast_us": round(sum(r["device_us"] for r in bcast_rows), 1),
                 "layout_rows": key_rows[:30],
+                "broadcast_rows": bcast_rows[:20],
             }
     os.makedirs(os.path.dirname(a.out), exist_ok=True)
     json.dump(results, open(a.out, "w"), indent=1)
@@ -94,7 +118,8 @@ def main():
         r = results[key]
         trans = [x for x in r["layout_rows"] if "transpose_021" in x["name"]]
         print(key, "total_us", r["device_us_total"], "calls", r["kernel_calls"],
-              "transpose_calls", sum(x["calls"] for x in trans), "transpose_us", sum(x["device_us"] for x in trans))
+              "transpose_calls", sum(x["calls"] for x in trans), "transpose_us", sum(x["device_us"] for x in trans),
+              "cast", r["cast_calls"], r["cast_us"], "broadcast", r["broadcast_calls"], r["broadcast_us"])
     print("saved", a.out)
 
 

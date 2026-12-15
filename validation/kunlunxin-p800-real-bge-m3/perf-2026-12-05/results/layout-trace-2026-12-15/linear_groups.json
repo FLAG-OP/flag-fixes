@@ -11,8 +11,8 @@
    "kernel_calls": 4,
    "transpose_calls": 0,
    "transpose_us": 0,
-   "cast_calls": 2,
-   "cast_us": 29.1,
+   "cast_calls": 1,
+   "cast_us": 20.8,
    "rows": [
     {
      "name": "void xblas_xpu3::fc_bf16_rn_one_loop<ArgsJL1_7688372687262396678>(gemm::algo9::MMArgsBase<ArgsJL1_7688372687262396678>, gemm::algo9::GlobalBlockArgs<ArgsJL1_7688372687262396678>, gemm::algo9::FragmentArgs<ArgsJL1_7688372687262396678>, gemm::algo9::UnisramArgs<ArgsJL1_7688372687262396678>, gemm::algo9::L1inArgs<ArgsJL1_7688372687262396678>)",
@@ -34,7 +34,9 @@
      "calls": 1,
      "device_us": 8.3
     }
-   ]
+   ],
+   "broadcast_calls": 1,
+   "broadcast_us": 8.3
   },
   "qkv:key": {
    "input_shape": [
@@ -47,8 +49,8 @@
    "kernel_calls": 4,
    "transpose_calls": 0,
    "transpose_us": 0,
-   "cast_calls": 2,
-   "cast_us": 29.3,
+   "cast_calls": 1,
+   "cast_us": 20.9,
    "rows": [
     {
      "name": "void xblas_xpu3::fc_bf16_rn_one_loop<ArgsJL1_7688372687262396678>(gemm::algo9::MMArgsBase<ArgsJL1_7688372687262396678>, gemm::algo9::GlobalBlockArgs<ArgsJL1_7688372687262396678>, gemm::algo9::FragmentArgs<ArgsJL1_7688372687262396678>, gemm::algo9::UnisramArgs<ArgsJL1_7688372687262396678>, gemm::algo9::L1inArgs<ArgsJL1_7688372687262396678>)",
@@ -70,7 +72,9 @@
      "calls": 1,
      "device_us": 8.4
     }
-   ]
+   ],
+   "broadcast_calls": 1,
+   "broadcast_us": 8.4
   },
   "qkv:value": {
    "input_shape": [
@@ -83,8 +87,8 @@
    "kernel_calls": 4,
    "transpose_calls": 0,
    "transpose_us": 0,
-   "cast_calls": 2,
-   "cast_us": 29.5,
+   "cast_calls": 1,
+   "cast_us": 20.8,
    "rows": [
     {
      "name": "void xblas_xpu3::fc_bf16_rn_one_loop<ArgsJL1_7688372687262396678>(gemm::algo9::MMArgsBase<ArgsJL1_7688372687262396678>, gemm::algo9::GlobalBlockArgs<ArgsJL1_7688372687262396678>, gemm::algo9::FragmentArgs<ArgsJL1_7688372687262396678>, gemm::algo9::UnisramArgs<ArgsJL1_7688372687262396678>, gemm::algo9::L1inArgs<ArgsJL1_7688372687262396678>)",
@@ -106,7 +110,9 @@
      "calls": 1,
      "device_us": 8.7
     }
-   ]
+   ],
+   "broadcast_calls": 1,
+   "broadcast_us": 8.7
   },
   "attn_out:dense": {
    "input_shape": [
@@ -142,7 +148,9 @@
      "calls": 2,
      "device_us": 12.9
     }
-   ]
+   ],
+   "broadcast_calls": 0,
+   "broadcast_us": 0
   },
   "ffn:intermediate.dense": {
    "input_shape": [
@@ -155,8 +163,8 @@
    "kernel_calls": 4,
    "transpose_calls": 0,
    "transpose_us": 0,
-   "cast_calls": 2,
-   "cast_us": 54.6,
+   "cast_calls": 1,
+   "cast_us": 20.6,
    "rows": [
     {
      "name": "void xblas_xpu3::fc_bf16_rn_kn_mnk<ArgsJL1_7688372687262396678>(gemm::algo9::MMArgsBase<ArgsJL1_7688372687262396678>, gemm::algo9::GlobalBlockArgs<ArgsJL1_7688372687262396678>, gemm::algo9::FragmentArgs<ArgsJL1_7688372687262396678>, gemm::algo9::UnisramArgs<ArgsJL1_7688372687262396678>, gemm::algo9::L1inArgs<ArgsJL1_7688372687262396678>)",
@@ -178,7 +186,9 @@
      "calls": 1,
      "device_us": 20.6
     }
-   ]
+   ],
+   "broadcast_calls": 1,
+   "broadcast_us": 34.0
   },
   "ffn:output.dense": {
    "input_shape": [
@@ -214,7 +224,13 @@
      "calls": 1,
      "device_us": 22.6
     }
-   ]
+   ],
+   "broadcast_calls": 0,
+   "broadcast_us": 0
   }
+ },
+ "totals": {
+  "cast_us": 161.1,
+  "broadcast_us": 59.4
  }
 }

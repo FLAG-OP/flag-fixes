@@ -710,29 +710,53 @@ eval/test 256，窗口 optimizer steps 6–15；同批 native 与候选）：
   - **单层 kernel 对照**（layer0 / shape `[10,492,1024]`，torch.profiler
     CPU+CUDA，`profile_qkv_layer_kernels.py`）：
 
-| 变体 | calls | device us | 关键 kernel |
-|---|---:|---:|---|
-| native | 23 | 1128.8 | `transpose_021_sdnn_bsp<float16>` 3 次 111.7 us；`cluster_cast_kl3<float,bfloat16>` 1 次 20.8 us；`<bfloat16,float>` 1 次 18.8 us |
-| independent 预转 | 63 | 1094.0 | `cast_te` 15 次 158.5 us；`cluster_cast<bfloat16,float>` 6 次 112.8 us；`<float,bfloat16>` 6 次 68.3 us；`transpose_021` 消失 |
-| shared 预转 | 59 | 989.2 | `cast_te` 15 次 158.7 us；`cluster_cast<bfloat16,float>` 4 次 74.6 us；`<float,bfloat16>` 4 次 26.7 us；`transpose_021` 消失 |
+| 变体 | calls | device us | transpose_021 | 真 cast（`cast_te`/`cluster_cast`） | broadcast |
+|---|---:|---:|---:|---:|---:|
+| native（fwd+bwd） | 23 | 1126.7 | 3 次 110.5 us | 2 次 39.4 us | 3 次 24.7 us |
+| independent 预转（fwd+bwd） | 63 | 1096.3 | 0 | 27 次 342.8 us | 0 |
+| shared 预转（fwd+bwd） | 59 | 989.5 | 0 | 23 次 258.5 us | 0 |
 
-  - **阶段定位**：native forward 11 calls/379.5 us，`transpose_021` **0 次**；
-    native fwd+bwd 23 calls/1130.4 us，`transpose_021` **3 次 111.1 us**；
-    independent fwd+bwd 1098.1 us、shared fwd+bwd 995.4 us，二者均 **0 次**。
-    单独 forward 的 layer0 `qkv/attn_out/ffn` linear 分组也均为 0 次。因此该
-    FP16 transpose 在 **native linear 的 backward** 路径，不是 forward。
+  - **阶段定位**：native forward 11 calls/378.3 us，`transpose_021` **0 次**、
+    cast 1 次 20.9 us、broadcast 3 次 25.1 us；native fwd+bwd 23 calls/1126.7 us，
+    `transpose_021` **3 次 110.5 us**；independent/shared fwd+bwd 均 **0 次**
+    该 transpose。单独 forward 的 layer0 `qkv/attn_out/ffn` linear 分组也均为
+    0 次。因此该 FP16 transpose 在 **native linear 的 backward** 路径，不是
+    forward。单层 profile 每种模式仅采一次（不同采样总时间差 <0.7%），仅用于
+    路径识别，不作为稳定加速结论。
+  - **cast/broadcast 分开统计**：`summarize_linear_groups.py` 从归档 rows 离线
+    重算六组 forward linear，真 cast 合计 **161.1 us**、broadcast 合计
+    **59.4 us**（此前 `"cast" in name` 误把 broadcast 计入，220.5 us 已修正）。
+    例：query cast 20.8 us + broadcast 8.3 us；FFN intermediate cast 20.6 us +
+    broadcast 34.0 us。`test_linear_groups_summary.py` 覆盖 `cast_te`、
+    `cluster_cast` 与 broadcast。
   **Q/K/V 是整步 82.44 ms `transpose_021_sdnn_bsp<float16>`（1936 次）的
   已验证来源之一**：单层长序列 native backward 命中 3 次，按 4 micro-batch ×
   5 字段 × 24 层 × 3 次外推为 1440 次（**74.4%**），仍剩 **496 次**未逐调用
   归属（可能来自 attention output、FFN 等其他 Linear），且不同长度的单次
-  耗时不同，**整步可节省部分仍待测**。单层 profile 每种模式仅采一次，只用于
-  路径识别，不作为稳定加速结论；另一次 forward/backward 分开采样的总时间
-  为 native 1130.4 / independent 1098.1 / shared 995.4 us，与上表差 <0.7%。
+  耗时不同，**整步可节省部分仍待测**。
   - 结论：前向分叉的主因是**把 Linear 输入从 float32 预转成 bf16**（vendor
     linear 按输入 dtype 选择路径），不是共享转换节点；shared 只在反向输入
     梯度汇合顺序/精度上带来约 0.2 个百分点差异。该预转实现 **REJECTED**。
     这**不排除**在保留原始 float32 输入语义的前提下复用 vendor 内部转换；
     后者需要 torch_xmlir 接口和单独实验。
+- **反向分支拆分（2026-12-15）**（`probe_qkv_backward_branches.py`）：固定 query
+  的真实输入/权重/上游梯度，profile 仅反向，分别只求 dX、只求 dW、同时求两者
+  （长/短两种已捕获长度）：
+
+| shape | 分支 | device us | calls | transpose_021 | 真 cast | 梯度范数 |
+|---|---|---:|---:|---:|---:|---|
+| `[10,12,1024]` | dX | 15.6 | 2 | 0 | 1 次 2.4 us | 0.017089 |
+| | dW | 17.4 | 2 | 1 次 7.0 us | 0 | 0.387685 |
+| | both | 32.7 | 4 | 1 次 7.0 us | 1 次 2.4 us | 与分开一致 |
+| `[10,492,1024]` | dX | 104.7 | 2 | **0** | 1 次 18.7 us | 0.005042 |
+| | dW | 145.7 | 2 | **1 次 37.1 us** | 0 | 0.132497 |
+| | both | 250.9 | 4 | 1 次 37.3 us | 1 次 18.3 us | 与分开一致 |
+
+  - 结论：**物理 transpose 只在 dW（权重梯度）分支，dX 分支只有 cast**。用
+    `autograd.grad` 分别指定 inputs 可以把 dX/dW 拆开并得到与 both 相同的梯度；
+    但 `hydra_linear` 没有暴露 dW GEMM 的 transpose/布局参数。要在保持数值的
+    前提下消除该 transpose，需要厂商提供 dW 的 transpose-free GEMM，或
+    fused QKV 反向接口（一次转换/转置服务三路 dX/dW）。
 - 1D LayerNorm weight/bias 的重复 cast 只有 1024 元素；缓存它需要自定义 autograd
   并会改变参数梯度。41 ms 的 `<float,bfloat16>` 类别主要由大激活 cast 贡献，
   不是这 1D 参数。retrieval wrapper 中没有发现可安全删除的 Python 级重复
@@ -746,6 +770,9 @@ eval/test 256，窗口 optimizer steps 6–15；同批 native 与候选）：
   XPU_ENABLE_PROFILER_TRACING=1 XPU_CUPTI_ENABLE_DEVICE=0 \
     python3 scripts/profile_qkv_layer_kernels.py --initial /tmp/step0/initial.pt \
     --tree /workspace/FlagScale --out /tmp/qkv_layer/kernels.json
+  XPU_ENABLE_PROFILER_TRACING=1 XPU_CUPTI_ENABLE_DEVICE=0 \
+    python3 scripts/probe_qkv_backward_branches.py --initial /tmp/step0/initial.pt \
+    --tree /workspace/FlagScale --out /tmp/qkv_layer/backward.json
   # 离线重建/校验布局记录
   python3 scripts/summarize_layout_reuse.py \
     --records results/layout-trace-2026-12-15/records.jsonl --out /tmp/reuse-summary.json
@@ -754,8 +781,14 @@ eval/test 256，窗口 optimizer steps 6–15；同批 native 与候选）：
 
   期望输出：`native_replay_vs_captured` q/k/v rel 0；`independent_vs_shared`
   q/k/v rel 0、input_grad 约 0.239%；native vs independent q/k/v rel
-  2.16e-5/3.57e-5/2.06e-5；kernel 表 native 23 calls/1128.8 us、independent
-  63/1094.0 us、shared 59/989.2 us；离线校验 `records=9078`、120 组 Q/K/V。
+  2.16e-5/3.57e-5/2.06e-5；kernel 表见上（单次采样有 <1% 波动）；反向分支
+  dX 无 transpose、dW 1 次 transpose、both 与分开梯度一致；离线校验
+  `records=9078`、120 组 Q/K/V、cast 161.1 us/broadcast 59.4 us。
+  **离线测试需要 PyTorch**；已用非默认树 `/workspace/FlagScale-stock` 和全新
+  输出目录 `/tmp/opencode/clean-repro/deep/` 验证 `step0_prepare.py`、
+  `probe_qkv_layer.py`、`profile_qkv_layer_kernels.py`、`probe_layout_reuse.py`
+  均可启动并给出相同单层数值（kernel 单次采样略有波动）；`step0_prepare.py`
+  记录绝对 `tree/config/flagscale_file` 并自动创建输出父目录。
 - 平台不提供 CUPTI 关联事件，本报告不把 490 次 CPU 调用强行配成 490 个 device
   kernel；设备时间来自 `profile-card5/native.json` 的 kernel 聚合，CPU→device
   的逐调用对应仍待厂商工具。单点开关（Q/K/V 共享 cast）已验证该复用点会改变
@@ -771,7 +804,9 @@ eval/test 256，窗口 optimizer steps 6–15；同批 native 与候选）：
   1. **fused QKV linear**：保留 float32 输入语义，内部只做一次
      cast/layout/transpose，完成三路 GEMM；
   2. **可复用的 preconvert handle**：允许把同一 float32 输入转换到 vendor
-     layout 后，供 Q/K/V 三个权重复用。
+     layout 后，供 Q/K/V 三个权重复用；
+  3. **transpose-free dW GEMM**：在保持 float32 输入/累加语义和梯度的前提下
+     提供 dW 分支的转置参数/布局，或 fused QKV 反向接口。
   回归方法：同一单层 Q/K/V 的 forward 输出、输入梯度、三个权重梯度与 native
   一致；再做固定 step0 的 logits/完整梯度/参数增量，最后按 seed42→43/44 的
   300 步与同配置三轮稳态验收。当前最佳加速配置仍为 `all_bwd`
@@ -1141,11 +1176,13 @@ python3 scripts/perf_summarize.py --root results --out results/summary.json
   补丁 `token_prefetch.patch`。
 - **布局 trace（2026-12-15）**：`results/layout-trace-2026-12-15/summary.json`、
   `qkv_shared_cast.json`、`qkv_layer_summary.json`、`qkv_layer_kernels.json`、
-  `linear_groups.json`、`probe_metadata.json`、`reuse-summary.json`、
-  `records.jsonl`、`logs/layout-trace-2026-12-15/`；脚本 `probe_layout_ops.py`、
-  `probe_layout_reuse.py`、`summarize_layout_reuse.py`、
-  `test_layout_reuse_summary.py`、`probe_qkv_layer.py`、
-  `profile_qkv_layer_kernels.py`、`probe_linear_groups.py`；QKV 候选探针
+  `linear_groups.json`、`backward_branches.json`、`probe_metadata.json`、
+  `reuse-summary.json`、`records.jsonl`、`logs/layout-trace-2026-12-15/`；
+  脚本 `probe_layout_ops.py`、`probe_layout_reuse.py`、
+  `summarize_layout_reuse.py`、`test_layout_reuse_summary.py`、
+  `summarize_linear_groups.py`、`test_linear_groups_summary.py`、
+  `probe_qkv_layer.py`、`profile_qkv_layer_kernels.py`、
+  `probe_linear_groups.py`、`probe_qkv_backward_branches.py`；QKV 候选探针
   `step0_run.py --qkv-cast-mode shared|independent`。
 - **3 卡恢复（2026-12-08/09）**：`results/trainer-3card-recovered/summary.json`、
   `group_table.json`、`first_divergence.json`、`failure_localization.json`、
