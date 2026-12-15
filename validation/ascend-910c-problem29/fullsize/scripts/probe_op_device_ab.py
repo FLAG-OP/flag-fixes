@@ -39,6 +39,7 @@ def sha16(t):
 
 def _mk_ops():
     torch.manual_seed(7)
+    # each entry: (include_name, fn, overload_prefix, input_desc)
     a32 = torch.randn(10, 1024, device=DEV, dtype=torch.float32)
     b32 = torch.randn(10, 1024, device=DEV, dtype=torch.float32)
     n32 = torch.randn(10, 1, device=DEV, dtype=torch.float32)
@@ -49,18 +50,27 @@ def _mk_ops():
     cond = mask4d > 0
     return {
         # key: (include_name, fn, aten_prefix_for_overload_filter)
-        "div.Tensor": ("true_divide", lambda: a32 / n32, "aten.div."),
-        "where.self": ("where_self", lambda: torch.where(cond, mask4d, torch.zeros_like(mask4d)), "aten.where."),
-        "linalg_vector_norm": ("vector_norm", lambda: torch.linalg.vector_norm(a32, dim=-1, keepdim=True), "aten.linalg_vector_norm"),
-        "sum.dim_IntList": ("sum_dim", lambda: torch.sum(mask4d, dim=3), "aten.sum."),
-        "clamp_min": ("clamp_min", lambda: b32.clamp_min(1e-6), "aten.clamp."),
+        "div.Tensor": ("true_divide", lambda: a32 / n32, "aten.div.",
+                       "a[10,1024]fp32 / n[10,1]fp32 (broadcast, normalize path)"),
+        "where.self": ("where_self", lambda: torch.where(cond, mask4d, torch.zeros_like(mask4d)), "aten.where.",
+                       "cond[10,1,454,454]bool + x/y[10,1,454,454]bf16"),
+        "linalg_vector_norm": ("vector_norm", lambda: torch.linalg.vector_norm(a32, dim=-1, keepdim=True), "aten.linalg_vector_norm",
+                               "a[10,1024]fp32 dim=-1 keepdim (normalize path)"),
+        "sum.dim_IntList": ("sum_dim", lambda: torch.sum(mask4d, dim=3), "aten.sum.",
+                            "x[10,1,454,454]bf16 dim=3 (LAST dim — inner kernel)"),
+        "sum.dim_IntList_noninner": ("sum_dim", lambda: torch.sum(big, dim=1), "aten.sum.",
+                                     "x[10,454,1024]bf16 dim=1 (NON-inner sample, training-shape-like)"),
+        "clamp_min": ("clamp_min", lambda: b32.clamp_min(1e-6), "aten.clamp.",
+                      "b[10,1024]fp32"),
         "nll_loss_forward": ("nll_loss_forward",
                              lambda: torch.ops.aten.nll_loss_forward(logits, target, None, 0, -100)[0],
-                             "aten.nll_loss_forward"),
-        "log_softmax": ("log_softmax", lambda: torch._log_softmax(logits, -1, False), "aten._log_softmax"),
-        "tanh": ("tanh", lambda: torch.tanh(big), "aten.tanh"),
-        "neg": ("neg", lambda: b32.neg(), "aten.neg"),
-        "mul.Tensor": ("mul", lambda: a32 * b32, "aten.mul."),  # control: known real hit
+                             "aten.nll_loss_forward", "logits[10,40]fp32 + target[10]int64"),
+        "log_softmax": ("log_softmax", lambda: torch._log_softmax(logits, -1, False), "aten._log_softmax",
+                        "logits[10,40]fp32 dim=-1 (CE path)"),
+        "tanh": ("tanh", lambda: torch.tanh(big), "aten.tanh", "big[10,454,1024]bf16"),
+        "neg": ("neg", lambda: b32.neg(), "aten.neg", "b[10,1024]fp32"),
+        "mul.Tensor": ("mul", lambda: a32 * b32, "aten.mul.",
+                       "a[10,1024]fp32 x b[10,1024]fp32 (control: known real hit)")
     }
 
 
@@ -112,10 +122,15 @@ def main():
     import flag_gems
     ops = _mk_ops()
     report = {"iters": ITERS, "include_matching": "impl function name (FULL_CONFIG_BY_FUNC)", "ops": {}}
-    for key, (include, fn, overload_prefix) in ops.items():
+    for key, (include, fn, overload_prefix, input_desc) in ops.items():
         # ---- native baseline (no registration) ----
         r_n, wall_n = _hot_loop(fn)
         dev_n, kern_n, enq_n = _device_us(fn)
+        with _OverloadCensus():
+            fn()  # 1 iter: record the actual aten overloads dispatched
+        with _OverloadCensus() as oc:
+            fn()
+        overloads = dict(oc.counts)
         with warnings.catch_warnings(record=True) as wlist:
             warnings.simplefilter("always")
             with flag_gems.use_gems(include=[include]):
@@ -128,7 +143,10 @@ def main():
             hit_kernels = []
         entry = {
             "include": include,
+            "input_desc": input_desc,
             "registration": "failed" if reg_warning else "ok",
+            "overloads_dispatched": overloads,
+            "native_enqueue_per_iter": round(enq_n, 1), "gems_enqueue_per_iter": round(enq_g, 1),
             "native_device_us": round(dev_n, 1), "gems_device_us": round(dev_g, 1),
             "device_ratio_gems_over_native": round(dev_g / max(dev_n, 1e-9), 2),
             "native_wall_us": round(wall_n * 1000, 1), "gems_wall_us": round(wall_g * 1000, 1),

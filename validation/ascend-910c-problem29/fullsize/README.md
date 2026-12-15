@@ -239,9 +239,13 @@ step-1（更新前）emb 逐位一致（0.0）+ logits 0.019 < 0.02 ✓；step-6
 | 回退 | `use_gems(include=["mul"])` 作用域内命中 triton；**退出（lib._destroy）后 mul 回落 aclnn 原生** | ✓ |
 | 禁用 | 从不注册：mul 全部走 aclnn 原生 | ✓ |
 
-第二十八轮补充：脚本增加 `--phase selftest` 离线回归（无 NPU）——覆盖全部通过 / 启用未命中 / 退出作用域后仍命中 triton / 缺失关键字段四场景，校验退出码与缺失字段命名一致（4/4 PASS）；`--phase all` 失败时**退出码非零**并输出 `missing_fields`（原实现无条件 exit 0，审阅指出后修正）。安装说明限定为 **PYTHONPATH 源码导入验证**（非 pip 安装）。普查归档对齐：`results/addmul_base_s1.json` 为旧记录（无 scope 字段，保留作来源标注），**scope 版本见 `results/addmul_base_s1_v2.json`**（counts 与 v1 完全一致：2,311 add / 15 mul 每 micro）；README 中 15 与 2,311 为单 micro 实测、60 与 9,244 为 ×4 估算。
+第二十八轮补充：脚本增加 `--phase selftest` 离线回归（无 NPU）——覆盖全部通过 / 启用未命中 / 退出作用域后仍命中 triton / 缺失关键字段四场景，校验退出码与缺失字段命名一致（4/4 PASS）；`--phase all` 失败时**退出码非零**并输出 `missing_fields`（原实现无条件 exit 0，审阅指出后修正）。
 
-## 第二十七轮→二十八轮：低频算子收益探索（执行路径修正后的最终收敛：无正收益候选，探索结束）
+第二十九轮补充（审阅复现两个漏洞后重写校验器）：**嵌套字段校验**——各段必须是对象（`fallback.after=null` 旧版抛 AttributeError）、逐项核对命中字段**存在且为布尔**（旧版缺失值经 `not ...get()` 被当成"未命中"，删除 `fallback.after.mul_triton_hit` 会误报 all_checks_pass=true），问题项保留**完整字段路径**（如 `fallback.after.mul_triton_hit: missing-field` / `not-an-object (NoneType)` / `not-a-bool (str)`）；selftest 扩至 **6 场景**（新增缺内层字段、null 段、错误类型，6/6 PASS，覆盖审阅两个复现用例）；失败退出码非零、正常归档仍通过（设备端生命周期重跑 5/5）。安装说明限定为 **PYTHONPATH 源码导入验证**（非 pip 安装）。普查归档对齐：`results/addmul_base_s1.json` 为旧记录（无 scope 字段，保留作来源标注），**scope 版本见 `results/addmul_base_s1_v2.json`**（counts 与 v1 完全一致：2,311 add / 15 mul 每 micro）；README 中 15 与 2,311 为单 micro 实测、60 与 9,244 为 ×4 估算。
+
+## 第二十七轮→二十九轮：低频算子收益探索（执行路径修正后的最终收敛：无正收益候选，探索结束）
+
+> **【撤回标注】** 第二十七轮（`op_device_ab.json`）中 div.Tensor / where.self / linalg_vector_norm / sum.dim_IntList 四行的"gems"侧从未注册（include 名 ≠ impl 函数名），其数据实为两次原生执行，**不构成有效对照**——该表保留作教训，有效对照以第二十八轮 v2 表与第二十九轮 v3 表（`op_device_ab_v2.json` / `op_device_ab_v3.json`，含注册状态、命中分类、overload 与 enqueue 计数、输入描述）为准。第二轮 gems_sum 短跑（1334.3/1317.3 ms）同理无效。pointwise_dynamic 包装层归因已撤回（见下）。
 
 按结项第 5 项"找到相对 gems_mul 和 native 都有稳定收益的低频、逐位一致算子"：以训练图 dispatch 普查（54 个不同 aten 算子/17106 次/micro）为候选池，全部低频候选在**训练代表 shape** 上做设备时长 + wall + 逐位一致性 A/B（`scripts/probe_op_device_ab.py`，30 热迭代，`results/op_device_ab.json`；use_gems 作用域注册，命名空间零污染）：
 
@@ -285,9 +289,11 @@ step-1（更新前）emb 逐位一致（0.0）+ logits 0.019 < 0.02 ✓；step-6
 **两组第二轮结论更正**：
 
 1. **"wall 开销位于 pointwise_dynamic 包装层、sum 豁免"不成立**：修正后全部命中算子（含 sum 归约路径）wall 开销 +61~234µs/次，量级一致——更正为统一假设："FlagGems 调用链每调用开销 ~60-230µs，与算子族无关"（无法隔离包装层，保留为假设；已列入平台清单）。
-2. **第二轮 gems_sum"端到端中性"无效**：当时 `include=["sum"]` 未注册，两次 p50（1334.3/1317.3）实为 native-vs-native。修正注册（`sum_dim`）后重跑：p50 = **1524.2/1404.8 = native +7.2%/+6.7%**（`results/perf_sum_base_r{1,2}_v2.json`）——与 op 级 5.22× 设备比一致。完整训练步诊断（`results/sumdiag_base_s1.json`：census 725 次/micro 带 scope 字段 + msprof 确认 `sum_dim_kernel_non_inner` 45.7ms/micro 真实命中）关联两条关闭探针性能记录。
+2. **第二轮 gems_sum"端到端中性"无效**：当时 `include=["sum"]` 未注册，两次 p50（1334.3/1317.3）实为 native-vs-native。修正注册（`sum_dim`）后重跑（`results/perf_sum_base_r{1,2}_v2.json`，6-15 步 wall 复算）：p50 = **1524.155 / 1404.790 ms = native 中位 1316.285 的 +15.8% / +6.7%**；相对 gems_mul 中位 1327.085 为 **+14.8% / +5.9%**。分母为已归档参考组（第二十五轮同口径记录），标注为历史对照、非同期复跑。完整训练步诊断（`results/sumdiag_base_s1.json`：census 725 次/micro 带 scope 字段 + msprof 确认 `sum_dim_kernel_non_inner` 真实命中）关联两条关闭探针性能记录。
 
-**设备耗时收益 vs 整步收益区分**（口径示例）：div.Tensor 设备端 0.62×（省 ~162µs/step），但 108 次/step × +152µs wall = **+16.4ms/step，约 100:1 逆向**；nll_loss_forward 设备 6.8→4.2µs/次，wall 28.1→104.5µs/次——设备端收益全部被 wall 开销淹没。
+3. **sum 三种口径分开报告**（第二十九轮）：**725 次/micro** = dispatch 普查值（单 micro-batch，完整步 ×4）；**45,706.9 µs** = `sum_dim_kernel_non_inner` 在**一个完整 optimizer step**（4 次累积 + 1 次更新）的设备累计时长（profiler 窗口覆盖整步）；**5.22×（v2）/ 5.46×（v3）** = 微基准按**最后一维**（dim=3）对照，对应 **inner 内核**（`sum_dim_kernel_inner`）。non-inner 样本对照（dim=1，[10,454,1024]bf16，训练近似 shape）：设备 **1.02×**（≈native）但**逐位不一致**（`op_device_ab_v3.json` `sum.dim_IntList_noninner`，归约顺序差异）——若启用会给训练引入 1-ulp 种子，精度风险与 gelu_backward 同类；该样本不外推整步。
+
+**设备耗时收益 vs 整步收益区分**（口径示例）：div.Tensor 设备端 0.57×~0.62×（v2/v3），但 **"单次 wall 差 × 调用次数"只是量级估算，不是实测整步增量、也不是纯 host 开销**——wall 样本本身跨运行波动大（gems 侧 div：v2 168.8µs vs v3 782.7µs），乘以 108 次/step（×4 估算）只能说明量级为毫秒级负收益；NLL（v2/v3）：设备 6.7→4.1 / 6.8→4.2 µs/次，wall 32.5→96.8 / 30.1→105.1 µs/次——设备端收益全部被 wall 开销淹没。无法隔离的 host 开销保留为假设；微基准与训练 shape 不对齐处只描述该样本、不外推整步。
 
 ### 最终淘汰表（全部基于真实命中证据）
 
@@ -303,6 +309,17 @@ step-1（更新前）emb 逐位一致（0.0）+ logits 0.019 < 0.02 ✓；step-6
 | mul（gems_mul 基线） | triton-hit，逐位一致，3 种子 | 整步 +0.82%（基线保留） | — |
 
 **覆盖范围**：训练图全部 54 个 aten 算子中的 9 个低频候选 + mul 对照（高频 add/mm/layer_norm/sdpa 等已在第二至九轮覆盖：add 2,311/micro × host 开销 = +19.2%；mm/sdpa 未被替换；layer_norm 归约类未逐位一致）。**最佳结果**：gems_mul（基线，+0.82% vs native、−15.2% vs 旧 selective）。**剩余限制**：FlagGems 调用链每调用 ~60-230µs（假设，待平台隔离定位）；无任何候选同时具备设备端优势与可忽略 wall 开销。**本轮结束：确认命中的候选均无稳定收益，gems_mul 保留，已淘汰方案不再重跑。**
+
+**结论范围限定（第二十九轮）**：以上结论仅适用于**已测软件栈、输入形状和九个候选加一个对照**（"未找到同时稳定快于普通 native 与 gems_mul 的新配置"）；`sum_dim` 补了真实训练步验证，其余候选按微基准筛选——不对整步收益外推微基准数字。
+
+### 跟踪项（独立跟踪，不阻塞本轮筛选收尾）
+
+| 跟踪项 | 跟踪入口 | 待解决条件 | 复测方法 |
+|---|---|---|---|
+| GELU 前向（4.4× 慢 + 前向差异） | 本 README 第九/二十五轮 + FlagGems 上游 gelu kernel | 厂商/上游 gelu triton kernel 设备端优化 | 热态 shape 设备时长 + 训练步探针（口径在案） |
+| GELU 反向（1-ulp 种子放大） | 第二十一~二十三轮重放脚本 + 平台清单（原生 ACLNN 1-ulp 偏离核对） | 原生 ACLNN 对齐精确数学、或精度门改按数学参考（需另行提请确认） | `replay_gelu_bwd.py`（纯 CPU 可复算） |
+| F-4（chunk 反向无导数，阻断 full-enable） | 第四轮窄化 + exclude-based 候选（单卡/双卡恢复记录） | FlagGems 注册 chunk 类导数实现 | 现有单卡/双卡 full-enable 用例回归 |
+| Recall@K / MRR 业务质量 | issue #4（待标注检索集） | 平台提供获准使用的验证集与评估入口 | 固定 query/语料/标注/预算，按种子配对报告指标 |
 
 ## F-4 / F-5 缩小与全尺寸可达性
 
