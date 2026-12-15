@@ -1,0 +1,53 @@
+{
+ "config": "gems_selective",
+ "shapes": {
+  "10x474x4096": {
+   "device_us_per_3iters": {
+    "gelu_backward_none_kernel_rank_1": 1638.79,
+    "gelu_none_kernel_rank_1": 1316.13
+   },
+   "enqueue_names": [
+    "Enqueue@gelu_none_kernel_rank_1",
+    "Enqueue@aclnnInplaceFillScalar",
+    "Enqueue@gelu_backward_none_kernel_rank_1",
+    "Enqueue@aclnnInplaceAdd"
+   ],
+   "enqueue_instances_per_iter": 4.0,
+   "host_enqueue_ms_per_iter": 0.16,
+   "full_fwd_bwd_ms_per_iter_sync": 1.384,
+   "note": "host_enqueue = forward-only submit (no sync inside loop); full = fwd+bwd+sync"
+  },
+  "10x298x4096": {
+   "device_us_per_3iters": {
+    "gelu_backward_none_kernel_rank_1": 1035.7,
+    "gelu_none_kernel_rank_1": 830.72
+   },
+   "enqueue_names": [
+    "Enqueue@gelu_none_kernel_rank_1",
+    "Enqueue@aclnnInplaceFillScalar",
+    "Enqueue@gelu_backward_none_kernel_rank_1",
+    "Enqueue@aclnnInplaceAdd"
+   ],
+   "enqueue_instances_per_iter": 4.0,
+   "host_enqueue_ms_per_iter": 0.154,
+   "full_fwd_bwd_ms_per_iter_sync": 0.865,
+   "note": "host_enqueue = forward-only submit (no sync inside loop); full = fwd+bwd+sync"
+  },
+  "10x454x4096": {
+   "device_us_per_3iters": {
+    "gelu_backward_none_kernel_rank_1": 1572.45,
+    "gelu_none_kernel_rank_1": 1260.69
+   },
+   "enqueue_names": [
+    "Enqueue@gelu_none_kernel_rank_1",
+    "Enqueue@aclnnInplaceFillScalar",
+    "Enqueue@gelu_backward_none_kernel_rank_1",
+    "Enqueue@aclnnInplaceAdd"
+   ],
+   "enqueue_instances_per_iter": 4.0,
+   "host_enqueue_ms_per_iter": 0.14,
+   "full_fwd_bwd_ms_per_iter_sync": 1.189,
+   "note": "host_enqueue = forward-only submit (no sync inside loop); full = fwd+bwd+sync"
+  }
+ }
+}

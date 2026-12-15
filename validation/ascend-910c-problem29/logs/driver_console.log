@@ -1,0 +1,106 @@
+=== [env_record] python3 /tmp/opencode/flag-fixes/validation/ascend-910c-problem29/scripts/env_record.py --out results/env_record.json ===
+[env_record] rc=0 (expected=0) ok=1
+=== [probe1_dispatch] env PYTHONPATH=/root/FlagGems/src python3 /tmp/opencode/flag-fixes/validation/ascend-910c-problem29/scripts/probe1_dispatch.py --out results/probe1_dispatch.json ===
+[probe1_dispatch] rc=0 (expected=0) ok=1
+=== [comparator_selftest] python3 /tmp/opencode/flag-fixes/validation/ascend-910c-problem29/scripts/comparator.py ===
+[comparator_selftest] rc=0 (expected=0) ok=1
+=== [comparator_negative] python3 /tmp/opencode/flag-fixes/validation/ascend-910c-problem29/scripts/test_comparator_negative.py ===
+[comparator_negative] rc=0 (expected=0) ok=1
+=== [accuracy_inject] env PYTHONPATH=/root/FlagGems/src python3 /tmp/opencode/flag-fixes/validation/ascend-910c-problem29/scripts/accuracy_matrix.py --out results/accuracy_matrix_inject.json --tree-label baseline --inject-fail ===
+[accuracy_inject] rc=1 (expected=1) ok=1
+=== [accuracy_baseline] env PYTHONPATH=/root/FlagGems/src python3 /tmp/opencode/flag-fixes/validation/ascend-910c-problem29/scripts/accuracy_matrix.py --out results/accuracy_matrix_baseline.json --tree-label baseline ===
+[accuracy_baseline] rc=1 (expected=1) ok=1
+=== [accuracy_candidate] env PYTHONPATH=/root/FlagGems-candidate/src python3 /tmp/opencode/flag-fixes/validation/ascend-910c-problem29/scripts/accuracy_matrix.py --out results/accuracy_matrix_candidate.json --tree-label candidate ===
+[accuracy_candidate] rc=1 (expected=1) ok=1
+=== [perf_native_r1] env PYTHONPATH=/root/FlagGems/src python3 /tmp/opencode/flag-fixes/validation/ascend-910c-problem29/scripts/perf_matrix.py --config native --tree-label baseline --out results/perf_native_r1.json ===
+[perf_native_r1] rc=0 (expected=0) ok=1
+=== [perf_native_r2] env PYTHONPATH=/root/FlagGems/src python3 /tmp/opencode/flag-fixes/validation/ascend-910c-problem29/scripts/perf_matrix.py --config native --tree-label baseline --out results/perf_native_r2.json ===
+[perf_native_r2] rc=0 (expected=0) ok=1
+=== [perf_native_r3] env PYTHONPATH=/root/FlagGems/src python3 /tmp/opencode/flag-fixes/validation/ascend-910c-problem29/scripts/perf_matrix.py --config native --tree-label baseline --out results/perf_native_r3.json ===
+[perf_native_r3] rc=0 (expected=0) ok=1
+=== [perf_gems_full_baseline_r1] env PYTHONPATH=/root/FlagGems/src python3 /tmp/opencode/flag-fixes/validation/ascend-910c-problem29/scripts/perf_matrix.py --config gems_full --tree-label baseline --out results/perf_gems_full_baseline_r1.json ===
+[perf_gems_full_baseline_r1] rc=0 (expected=0) ok=1
+=== [perf_gems_full_baseline_r2] env PYTHONPATH=/root/FlagGems/src python3 /tmp/opencode/flag-fixes/validation/ascend-910c-problem29/scripts/perf_matrix.py --config gems_full --tree-label baseline --out results/perf_gems_full_baseline_r2.json ===
+[perf_gems_full_baseline_r2] rc=0 (expected=0) ok=1
+=== [perf_gems_full_baseline_r3] env PYTHONPATH=/root/FlagGems/src python3 /tmp/opencode/flag-fixes/validation/ascend-910c-problem29/scripts/perf_matrix.py --config gems_full --tree-label baseline --out results/perf_gems_full_baseline_r3.json ===
+[perf_gems_full_baseline_r3] rc=0 (expected=0) ok=1
+=== [perf_gems_full_candidate_r1] env PYTHONPATH=/root/FlagGems-candidate/src python3 /tmp/opencode/flag-fixes/validation/ascend-910c-problem29/scripts/perf_matrix.py --config gems_full --tree-label candidate --out results/perf_gems_full_candidate_r1.json ===
+[perf_gems_full_candidate_r1] rc=0 (expected=0) ok=1
+=== [perf_gems_full_candidate_r2] env PYTHONPATH=/root/FlagGems-candidate/src python3 /tmp/opencode/flag-fixes/validation/ascend-910c-problem29/scripts/perf_matrix.py --config gems_full --tree-label candidate --out results/perf_gems_full_candidate_r2.json ===
+[perf_gems_full_candidate_r2] rc=0 (expected=0) ok=1
+=== [perf_gems_full_candidate_r3] env PYTHONPATH=/root/FlagGems-candidate/src python3 /tmp/opencode/flag-fixes/validation/ascend-910c-problem29/scripts/perf_matrix.py --config gems_full --tree-label candidate --out results/perf_gems_full_candidate_r3.json ===
+[perf_gems_full_candidate_r3] rc=0 (expected=0) ok=1
+=== [perf_gems_selective_baseline_r1] env PYTHONPATH=/root/FlagGems/src python3 /tmp/opencode/flag-fixes/validation/ascend-910c-problem29/scripts/perf_matrix.py --config gems_selective --tree-label baseline --out results/perf_gems_selective_baseline_r1.json ===
+[perf_gems_selective_baseline_r1] rc=0 (expected=0) ok=1
+=== [perf_gems_selective_baseline_r2] env PYTHONPATH=/root/FlagGems/src python3 /tmp/opencode/flag-fixes/validation/ascend-910c-problem29/scripts/perf_matrix.py --config gems_selective --tree-label baseline --out results/perf_gems_selective_baseline_r2.json ===
+[perf_gems_selective_baseline_r2] rc=0 (expected=0) ok=1
+=== [perf_gems_selective_baseline_r3] env PYTHONPATH=/root/FlagGems/src python3 /tmp/opencode/flag-fixes/validation/ascend-910c-problem29/scripts/perf_matrix.py --config gems_selective --tree-label baseline --out results/perf_gems_selective_baseline_r3.json ===
+[perf_gems_selective_baseline_r3] rc=0 (expected=0) ok=1
+=== [perf_gems_selective_candidate_r1] env PYTHONPATH=/root/FlagGems-candidate/src python3 /tmp/opencode/flag-fixes/validation/ascend-910c-problem29/scripts/perf_matrix.py --config gems_selective --tree-label candidate --out results/perf_gems_selective_candidate_r1.json ===
+[perf_gems_selective_candidate_r1] rc=0 (expected=0) ok=1
+=== [perf_gems_selective_candidate_r2] env PYTHONPATH=/root/FlagGems-candidate/src python3 /tmp/opencode/flag-fixes/validation/ascend-910c-problem29/scripts/perf_matrix.py --config gems_selective --tree-label candidate --out results/perf_gems_selective_candidate_r2.json ===
+[perf_gems_selective_candidate_r2] rc=0 (expected=0) ok=1
+=== [perf_gems_selective_candidate_r3] env PYTHONPATH=/root/FlagGems-candidate/src python3 /tmp/opencode/flag-fixes/validation/ascend-910c-problem29/scripts/perf_matrix.py --config gems_selective --tree-label candidate --out results/perf_gems_selective_candidate_r3.json ===
+[perf_gems_selective_candidate_r3] rc=0 (expected=0) ok=1
+=== [probe3_scaling_hits] env PYTHONPATH=/root/FlagGems/src python3 /tmp/opencode/flag-fixes/validation/ascend-910c-problem29/scripts/probe3_scaling_hits.py --out results/probe3_scaling_hits.json ===
+[probe3_scaling_hits] rc=0 (expected=0) ok=1
+=== [probe5_overhead] env PYTHONPATH=/root/FlagGems/src python3 /tmp/opencode/flag-fixes/validation/ascend-910c-problem29/scripts/probe5_overhead_attribution.py ===
+[probe5_overhead] rc=0 (expected=0) ok=1
+=== [adamw_check] env PYTHONPATH=/root/FlagGems/src python3 /tmp/opencode/flag-fixes/validation/ascend-910c-problem29/scripts/adamw_check.py --out results/adamw_check.json ===
+[adamw_check] rc=0 (expected=0) ok=1
+=== [probe6_adamw_perf] env PYTHONPATH=/root/FlagGems/src python3 /tmp/opencode/flag-fixes/validation/ascend-910c-problem29/scripts/probe6_adamw_perf.py ===
+[probe6_adamw_perf] rc=0 (expected=0) ok=1
+=== [small_native_baseline_r1] env PYTHONPATH=/root/FlagGems/src python3 /tmp/opencode/flag-fixes/validation/ascend-910c-problem29/scripts/small_model.py --config native --tree-label baseline --out results/small_model/native_baseline_r1.json ===
+[small_native_baseline_r1] rc=0 (expected=0) ok=1
+=== [small_gems_full_baseline_r1] env PYTHONPATH=/root/FlagGems/src python3 /tmp/opencode/flag-fixes/validation/ascend-910c-problem29/scripts/small_model.py --config gems_full --tree-label baseline --out results/small_model/gems_full_baseline_r1.json ===
+[small_gems_full_baseline_r1] rc=1 (expected=1) ok=1
+=== [small_gems_selective_baseline_r1] env PYTHONPATH=/root/FlagGems/src python3 /tmp/opencode/flag-fixes/validation/ascend-910c-problem29/scripts/small_model.py --config gems_selective --tree-label baseline --out results/small_model/gems_selective_baseline_r1.json ===
+[small_gems_selective_baseline_r1] rc=0 (expected=0) ok=1
+=== [small_native_baseline_r2] env PYTHONPATH=/root/FlagGems/src python3 /tmp/opencode/flag-fixes/validation/ascend-910c-problem29/scripts/small_model.py --config native --tree-label baseline --out results/small_model/native_baseline_r2.json ===
+[small_native_baseline_r2] rc=0 (expected=0) ok=1
+=== [small_gems_full_baseline_r2] env PYTHONPATH=/root/FlagGems/src python3 /tmp/opencode/flag-fixes/validation/ascend-910c-problem29/scripts/small_model.py --config gems_full --tree-label baseline --out results/small_model/gems_full_baseline_r2.json ===
+[small_gems_full_baseline_r2] rc=1 (expected=1) ok=1
+=== [small_gems_selective_baseline_r2] env PYTHONPATH=/root/FlagGems/src python3 /tmp/opencode/flag-fixes/validation/ascend-910c-problem29/scripts/small_model.py --config gems_selective --tree-label baseline --out results/small_model/gems_selective_baseline_r2.json ===
+[small_gems_selective_baseline_r2] rc=0 (expected=0) ok=1
+=== [small_native_baseline_r3] env PYTHONPATH=/root/FlagGems/src python3 /tmp/opencode/flag-fixes/validation/ascend-910c-problem29/scripts/small_model.py --config native --tree-label baseline --out results/small_model/native_baseline_r3.json ===
+[small_native_baseline_r3] rc=0 (expected=0) ok=1
+=== [small_gems_full_baseline_r3] env PYTHONPATH=/root/FlagGems/src python3 /tmp/opencode/flag-fixes/validation/ascend-910c-problem29/scripts/small_model.py --config gems_full --tree-label baseline --out results/small_model/gems_full_baseline_r3.json ===
+[small_gems_full_baseline_r3] rc=1 (expected=1) ok=1
+=== [small_gems_selective_baseline_r3] env PYTHONPATH=/root/FlagGems/src python3 /tmp/opencode/flag-fixes/validation/ascend-910c-problem29/scripts/small_model.py --config gems_selective --tree-label baseline --out results/small_model/gems_selective_baseline_r3.json ===
+[small_gems_selective_baseline_r3] rc=0 (expected=0) ok=1
+=== [small_gems_full_candidate_r1] env PYTHONPATH=/root/FlagGems-candidate/src python3 /tmp/opencode/flag-fixes/validation/ascend-910c-problem29/scripts/small_model.py --config gems_full --tree-label candidate --out results/small_model/gems_full_candidate_r1.json ===
+[small_gems_full_candidate_r1] rc=1 (expected=1) ok=1
+=== [small_gems_selective_candidate_r1] env PYTHONPATH=/root/FlagGems-candidate/src python3 /tmp/opencode/flag-fixes/validation/ascend-910c-problem29/scripts/small_model.py --config gems_selective --tree-label candidate --out results/small_model/gems_selective_candidate_r1.json ===
+[small_gems_selective_candidate_r1] rc=0 (expected=0) ok=1
+=== [small_gems_full_candidate_r2] env PYTHONPATH=/root/FlagGems-candidate/src python3 /tmp/opencode/flag-fixes/validation/ascend-910c-problem29/scripts/small_model.py --config gems_full --tree-label candidate --out results/small_model/gems_full_candidate_r2.json ===
+[small_gems_full_candidate_r2] rc=1 (expected=1) ok=1
+=== [small_gems_selective_candidate_r2] env PYTHONPATH=/root/FlagGems-candidate/src python3 /tmp/opencode/flag-fixes/validation/ascend-910c-problem29/scripts/small_model.py --config gems_selective --tree-label candidate --out results/small_model/gems_selective_candidate_r2.json ===
+[small_gems_selective_candidate_r2] rc=0 (expected=0) ok=1
+=== [small_gems_full_candidate_r3] env PYTHONPATH=/root/FlagGems-candidate/src python3 /tmp/opencode/flag-fixes/validation/ascend-910c-problem29/scripts/small_model.py --config gems_full --tree-label candidate --out results/small_model/gems_full_candidate_r3.json ===
+[small_gems_full_candidate_r3] rc=1 (expected=1) ok=1
+=== [small_gems_selective_candidate_r3] env PYTHONPATH=/root/FlagGems-candidate/src python3 /tmp/opencode/flag-fixes/validation/ascend-910c-problem29/scripts/small_model.py --config gems_selective --tree-label candidate --out results/small_model/gems_selective_candidate_r3.json ===
+[small_gems_selective_candidate_r3] rc=0 (expected=0) ok=1
+=== [repro_gelu_transposed] env PYTHONPATH=/root/FlagGems/src python3 /tmp/opencode/flag-fixes/validation/ascend-910c-problem29/scripts/repro_gelu_transposed.py ===
+[repro_gelu_transposed] rc=0 (expected=0) ok=1
+=== [repro_gelu_transposed_candidate] env PYTHONPATH=/root/FlagGems-candidate/src python3 /tmp/opencode/flag-fixes/validation/ascend-910c-problem29/scripts/repro_gelu_transposed.py ===
+[repro_gelu_transposed_candidate] rc=0 (expected=0) ok=1
+=== [probe7_platform_blockers] env PYTHONPATH=/root/FlagGems/src python3 /tmp/opencode/flag-fixes/validation/ascend-910c-problem29/scripts/probe7_platform_blockers.py ===
+[probe7_platform_blockers] rc=1 (expected=1) ok=1
+=== [probe8_ddp_native] env PYTHONPATH=/root/FlagGems/src ASCEND_RT_VISIBLE_DEVICES=2,3 torchrun --nproc_per_node=2 /tmp/opencode/flag-fixes/validation/ascend-910c-problem29/scripts/probe8_multicard.py --config native --mode ddp --out results/probe8_ddp_native.json ===
+[probe8_ddp_native] rc=0 (expected=0) ok=1
+=== [probe8_ddp_gems_full] env PYTHONPATH=/root/FlagGems/src ASCEND_RT_VISIBLE_DEVICES=2,3 torchrun --nproc_per_node=2 /tmp/opencode/flag-fixes/validation/ascend-910c-problem29/scripts/probe8_multicard.py --config gems_full --mode ddp --out results/probe8_ddp_gems_full.json ===
+[probe8_ddp_gems_full] rc=1 (expected=1) ok=1
+=== [probe8_ddp_gems_selective] env PYTHONPATH=/root/FlagGems/src ASCEND_RT_VISIBLE_DEVICES=2,3 torchrun --nproc_per_node=2 /tmp/opencode/flag-fixes/validation/ascend-910c-problem29/scripts/probe8_multicard.py --config gems_selective --mode ddp --out results/probe8_ddp_gems_selective.json ===
+[probe8_ddp_gems_selective] rc=0 (expected=0) ok=1
+=== [probe8_fsdp2_native] env PYTHONPATH=/root/FlagGems/src ASCEND_RT_VISIBLE_DEVICES=2,3 torchrun --nproc_per_node=2 /tmp/opencode/flag-fixes/validation/ascend-910c-problem29/scripts/probe8_multicard.py --config native --mode fsdp2 --out results/probe8_fsdp2_native.json ===
+[probe8_fsdp2_native] rc=0 (expected=0) ok=1
+=== [test_phase_lib] bash /tmp/opencode/flag-fixes/validation/ascend-910c-problem29/scripts/test_phase_lib.sh ===
+[test_phase_lib] rc=0 (expected=0) ok=1
+=== [test_check_run_negative] python3 /tmp/opencode/flag-fixes/validation/ascend-910c-problem29/scripts/test_check_run_negative.py --root . ===
+[test_check_run_negative] rc=1 (expected=0) ok=0
+=== [check_run] python3 /tmp/opencode/flag-fixes/validation/ascend-910c-problem29/scripts/check_run.py --root . ===
+[check_run] rc=1 (expected=0) ok=0
+[phase_summary] phases=51 failures=2
+[FAILED PHASE] {"name":"test_check_run_negative","expect":"0","rc":1,"ok":0,"t0":1796736241,"t1":1796736242}
+[FAILED PHASE] {"name":"check_run","expect":"0","rc":1,"ok":0,"t0":1796736242,"t1":1796736242}
+run_all: FAIL

@@ -1,0 +1,253 @@
+{
+ "child_measure": {
+  "native": {
+   "1228800": {
+    "gelu_event_ms": 0.0418,
+    "gelu_enqueue_ms": 0.0114,
+    "add_event_ms": 0.0396,
+    "add_enqueue_ms": 0.0088
+   },
+   "12288000": {
+    "gelu_event_ms": 0.0462,
+    "gelu_enqueue_ms": 0.0118,
+    "add_event_ms": 0.0403,
+    "add_enqueue_ms": 0.009
+   }
+  },
+  "gems": {
+   "1228800": {
+    "gelu_event_ms": 0.1574,
+    "gelu_enqueue_ms": 0.1137,
+    "add_event_ms": 0.1696,
+    "add_enqueue_ms": 0.1286
+   },
+   "12288000": {
+    "gelu_event_ms": 0.2681,
+    "gelu_enqueue_ms": 0.12,
+    "add_event_ms": 0.2013,
+    "add_enqueue_ms": 0.1312
+   }
+  }
+ },
+ "size_sweep": {
+  "gelu": {
+   "rows": [
+    {
+     "elements": 307200,
+     "native_ms": 0.0449,
+     "gems_ms": 0.1818
+    },
+    {
+     "elements": 1228800,
+     "native_ms": 0.0411,
+     "gems_ms": 0.1535
+    },
+    {
+     "elements": 4915200,
+     "native_ms": 0.0401,
+     "gems_ms": 0.1818
+    },
+    {
+     "elements": 12288000,
+     "native_ms": 0.046,
+     "gems_ms": 0.2681
+    },
+    {
+     "elements": 49152000,
+     "native_ms": 0.3102,
+     "gems_ms": 1.0623
+    },
+    {
+     "elements": 98304000,
+     "native_ms": 0.6166,
+     "gems_ms": 2.1212
+    }
+   ],
+   "fit_native": {
+    "intercept_us": 15.75,
+    "slope_ns_per_elem": 0.006
+   },
+   "fit_gems": {
+    "intercept_us": 99.57,
+    "slope_ns_per_elem": 0.0203
+   },
+   "fit_range": "0.3M..98M, 6 points, per-process isolation"
+  },
+  "add": {
+   "rows": [
+    {
+     "elements": 307200,
+     "native_ms": 0.0432,
+     "gems_ms": 0.1803
+    },
+    {
+     "elements": 1228800,
+     "native_ms": 0.0372,
+     "gems_ms": 0.1733
+    },
+    {
+     "elements": 4915200,
+     "native_ms": 0.0373,
+     "gems_ms": 0.1719
+    },
+    {
+     "elements": 12288000,
+     "native_ms": 0.0458,
+     "gems_ms": 0.1952
+    },
+    {
+     "elements": 49152000,
+     "native_ms": 0.3218,
+     "gems_ms": 0.5627
+    },
+    {
+     "elements": 98304000,
+     "native_ms": 0.6402,
+     "gems_ms": 1.1174
+    }
+   ],
+   "fit_native": {
+    "intercept_us": 12.47,
+    "slope_ns_per_elem": 0.0063
+   },
+   "fit_gems": {
+    "intercept_us": 130.43,
+    "slope_ns_per_elem": 0.0097
+   },
+   "fit_range": "0.3M..98M, 6 points, per-process isolation"
+  }
+ },
+ "direct_vs_aten": {
+  "1228800": {
+   "aten_kernels": [
+    "Enqueue@gelu_none_kernel_rank_1",
+    "Computing",
+    "Free",
+    "gelu_none_kernel_rank_1"
+   ],
+   "direct_kernels": [
+    "Enqueue@gelu_none_kernel_rank_1",
+    "Computing",
+    "Free",
+    "gelu_none_kernel_rank_1"
+   ],
+   "same_kernel_set": true,
+   "aten_event_ms": 0.1739,
+   "direct_event_ms": 0.1429,
+   "aten_enqueue_ms": 0.1119,
+   "direct_enqueue_ms": 0.1028
+  },
+  "12288000": {
+   "aten_kernels": [
+    "Enqueue@gelu_none_kernel_rank_1",
+    "Computing",
+    "Free",
+    "gelu_none_kernel_rank_1"
+   ],
+   "direct_kernels": [
+    "Enqueue@gelu_none_kernel_rank_1",
+    "Computing",
+    "Free",
+    "gelu_none_kernel_rank_1"
+   ],
+   "same_kernel_set": true,
+   "aten_event_ms": 0.268,
+   "direct_event_ms": 0.2681,
+   "aten_enqueue_ms": 0.1134,
+   "direct_enqueue_ms": 0.1067
+  }
+ },
+ "device_exec": {
+  "native": {
+   "1228800": {
+    "gelu_fp32": {
+     "per_kernel": {
+      "aclnnGelu_Gelu_Gelu": {
+       "instances": 5,
+       "avg_us": 6.112
+      }
+     },
+     "total_device_us_per_call": 6.112
+    },
+    "add_fp32": {
+     "per_kernel": {
+      "aclnnAdd_AddAiCore_Add": {
+       "instances": 5,
+       "avg_us": 4.924
+      }
+     },
+     "total_device_us_per_call": 4.924
+    }
+   },
+   "12288000": {
+    "gelu_fp32": {
+     "per_kernel": {
+      "aclnnGelu_Gelu_Gelu": {
+       "instances": 5,
+       "avg_us": 32.575
+      }
+     },
+     "total_device_us_per_call": 32.575
+    },
+    "add_fp32": {
+     "per_kernel": {
+      "aclnnAdd_AddAiCore_Add": {
+       "instances": 5,
+       "avg_us": 24.852
+      }
+     },
+     "total_device_us_per_call": 24.852
+    }
+   }
+  },
+  "gems": {
+   "1228800": {
+    "gelu_fp32": {
+     "per_kernel": {
+      "gelu_none_kernel_rank_1": {
+       "instances": 5,
+       "avg_us": 29.055
+      }
+     },
+     "total_device_us_per_call": 29.055
+    },
+    "add_fp32": {
+     "per_kernel": {
+      "add_func_kernel_rank_1": {
+       "instances": 5,
+       "avg_us": 18.06
+      }
+     },
+     "total_device_us_per_call": 18.06
+    }
+   },
+   "12288000": {
+    "gelu_fp32": {
+     "per_kernel": {
+      "gelu_none_kernel_rank_1": {
+       "instances": 5,
+       "avg_us": 587.248
+      }
+     },
+     "total_device_us_per_call": 587.248
+    },
+    "add_fp32": {
+     "per_kernel": {
+      "add_func_kernel_rank_1": {
+       "instances": 5,
+       "avg_us": 96.266
+      }
+     },
+     "total_device_us_per_call": 96.266
+    }
+   }
+  }
+ },
+ "method_notes": {
+  "event": "median of 30 npu-Event timed iterations after 5 warmup (JIT excluded); on idle device the event window includes host enqueue latency",
+  "enqueue": "min over 5 batches of (host wall to enqueue 50 calls without sync)/50; measures HOST-side per-call cost only",
+  "profiler": "kernel-name evidence only (torch_npu msprof chrome traces); profiler numbers NOT used for timing claims",
+  "native_vs_gems": "strict per-process isolation: native process never imports flag_gems",
+  "device_exec": "same-shape device-execution rows from msprof chrome traces (Computing/Free/torch_to_npu excluded); profiler inflates absolute device time, so only the native-vs-gems RATIO at the same shape is used in conclusions"
+ }
+}
