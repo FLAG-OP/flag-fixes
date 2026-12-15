@@ -1,0 +1,13 @@
+{
+ "probe": "scripts/probe_layout_reuse.py",
+ "probe_sha256": "f05397acb4d1740ef4ebef6b421ba12df1c7625a9a4775efa51c86f3a4f7b58e",
+ "records": "results/layout-trace-2026-12-15/records.jsonl",
+ "records_sha256": "7acd059198a7a2b543ea19aef33822aa950ac142681db7915d17b4e834f1d9a3",
+ "records_count": 9078,
+ "tree": "/workspace/FlagScale a6ee9d70d1b9ef0870062f50f53f5a4d46c83702364743b98b17713e163efd35",
+ "command": "cd <PR perf-2026-12-05 dir> && CUDA_VISIBLE_DEVICES=4 XPU_EVENT_KL3_ENABLE=0 OMP_NUM_THREADS=1 HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 TOKENIZERS_PARALLELISM=false FLAGSCALE_DEVICE=cuda FS_PLATFORM=cuda GEMS_VENDOR=kunlunxin FLAGSCALE_ADAMW_FUSED=0 PYTHONPATH=/tmp/opencode/pydeps:/workspace/FlagScale python3 scripts/probe_layout_reuse.py --initial /workspace/evidence/results-clean/step0-same-tree-2026-12-10/initial.pt --tree /workspace/FlagScale --out /tmp/opencode/layout-reuse-submitted",
+ "offline_rebuild": "python3 scripts/summarize_layout_reuse.py --records results/layout-trace-2026-12-15/records.jsonl --out /tmp/reuse-summary.json",
+ "offline_test": "python3 scripts/test_layout_reuse_summary.py",
+ "note": "records.jsonl and reuse-summary.json were regenerated with the archived scripts/probe_layout_reuse.py (same sha256); the offline test reproduces 9078 records and 120 same-layer Q/K/V groups of count 3.",
+ "archive_copy": "cp /tmp/opencode/layout-reuse-submitted/{records.jsonl,summary.json} results/layout-trace-2026-12-15/ (summary.json -> reuse-summary.json)"
+}

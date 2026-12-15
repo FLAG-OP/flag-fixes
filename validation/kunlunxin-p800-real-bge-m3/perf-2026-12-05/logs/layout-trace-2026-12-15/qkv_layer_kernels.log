@@ -1,17 +1,10 @@
 XCCL /root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch_xmlir/libbkcl.so loaded
 [35mSYMBOL_REWRITE [0m[32mtorch success[0m
 `torch_dtype` is deprecated! Use `dtype` instead!
-native total_us 1128.8 calls 23
-   3 111.7 void xpukernel_xpu3::transpose_021_sdnn_bsp<float16>(float16 const*, float16*, long, long, long)
-   3 24.9 xpukernel_xpu3::broadcast_mtn_kl3(signed char const*, signed char*, long, long, long)
-   1 20.8 void xpukernel_xpu3::cluster_cast_kl3<float, bfloat16>(float const*, bfloat16*, long)
-   1 18.8 void xpukernel_xpu3::cluster_cast_kl3<bfloat16, float>(bfloat16 const*, float*, long)
-independent total_us 1094.0 calls 63
-   15 158.5 hydra_internal_kernel::cast_te(bfloat16 const*, float const*, float16*, float*, long)
-   6 112.8 void xpukernel_xpu3::cluster_cast_kl3<bfloat16, float>(bfloat16 const*, float*, long)
-   6 68.3 void xpukernel_xpu3::cluster_cast_kl3<float, bfloat16>(float const*, bfloat16*, long)
-shared total_us 989.2 calls 59
-   15 158.7 hydra_internal_kernel::cast_te(bfloat16 const*, float const*, float16*, float*, long)
-   4 74.6 void xpukernel_xpu3::cluster_cast_kl3<bfloat16, float>(bfloat16 const*, float*, long)
-   4 26.7 void xpukernel_xpu3::cluster_cast_kl3<float, bfloat16>(float const*, bfloat16*, long)
+native_forward total_us 379.5 calls 11 transpose_calls 0 transpose_us 0
+native_fwd_bwd total_us 1130.4 calls 23 transpose_calls 3 transpose_us 111.1
+independent_forward total_us 379.5 calls 22 transpose_calls 0 transpose_us 0
+independent_fwd_bwd total_us 1098.1 calls 63 transpose_calls 0 transpose_us 0
+shared_forward total_us 335.0 calls 20 transpose_calls 0 transpose_us 0
+shared_fwd_bwd total_us 995.4 calls 59 transpose_calls 0 transpose_us 0
 saved /workspace/evidence/results-clean/qkv-layer-2026-12-15/kernels.json

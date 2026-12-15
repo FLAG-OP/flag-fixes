@@ -25,16 +25,18 @@ def main():
     ap.add_argument("--initial", default="/workspace/evidence/results-clean/step0-same-tree-2026-12-10/initial.pt")
     ap.add_argument("--tree", default="/workspace/FlagScale")
     ap.add_argument("--out", default="/workspace/evidence/results-clean/qkv-layer-2026-12-15/summary.json")
+    ap.add_argument("--config", default=None)
     a = ap.parse_args()
     import os
     import sys
-    sys.path.insert(0, "/workspace/evidence")
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     from bge_numerics_common import build, setup, forward_with_capture
     from flagscale.train.train_retrieval import autocast_context
 
     dev, _p, _g = setup(a.tree, "cuda", None, 42)
     init = torch.load(a.initial, map_location="cpu", weights_only=False)
-    B = build("/workspace/FlagScale/examples/retrieval/conf/train/bge_m3.yaml", dev)
+    conf = a.config or os.path.join(a.tree, "examples/retrieval/conf/train/bge_m3.yaml")
+    B = build(conf, dev)
     cfg, model, named = B["cfg"], B["model"], B["named"]
     for n, p in named:
         p.data.copy_(init["state_dict"][n].to(device=dev, dtype=p.dtype))

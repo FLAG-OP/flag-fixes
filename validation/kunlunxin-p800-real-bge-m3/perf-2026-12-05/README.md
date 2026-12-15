@@ -716,11 +716,18 @@ eval/test 256，窗口 optimizer steps 6–15；同批 native 与候选）：
 | independent 预转 | 63 | 1094.0 | `cast_te` 15 次 158.5 us；`cluster_cast<bfloat16,float>` 6 次 112.8 us；`<float,bfloat16>` 6 次 68.3 us；`transpose_021` 消失 |
 | shared 预转 | 59 | 989.2 | `cast_te` 15 次 158.7 us；`cluster_cast<bfloat16,float>` 4 次 74.6 us；`<float,bfloat16>` 4 次 26.7 us；`transpose_021` 消失 |
 
-  这说明 82.44 ms 的 `transpose_021_sdnn_bsp<float16>` 来自 **float32 输入的
-  vendor linear 路径**（每个 layer/field 3 次）；把输入预转 bf16 会切换到
-  `cast_te` 路径，kernel 数从 23 增到 63/59，虽然单层 device 时间从 1128.8
-  降到 1094.0/989.2 us，但前向数值已经改变。shared 比 independent 少 4 次
-  cast，但仍走改变语义的 bf16 路径。
+  - **阶段定位**：native forward 11 calls/379.5 us，`transpose_021` **0 次**；
+    native fwd+bwd 23 calls/1130.4 us，`transpose_021` **3 次 111.1 us**；
+    independent fwd+bwd 1098.1 us、shared fwd+bwd 995.4 us，二者均 **0 次**。
+    单独 forward 的 layer0 `qkv/attn_out/ffn` linear 分组也均为 0 次。因此该
+    FP16 transpose 在 **native linear 的 backward** 路径，不是 forward。
+  **Q/K/V 是整步 82.44 ms `transpose_021_sdnn_bsp<float16>`（1936 次）的
+  已验证来源之一**：单层长序列 native backward 命中 3 次，按 4 micro-batch ×
+  5 字段 × 24 层 × 3 次外推为 1440 次（**74.4%**），仍剩 **496 次**未逐调用
+  归属（可能来自 attention output、FFN 等其他 Linear），且不同长度的单次
+  耗时不同，**整步可节省部分仍待测**。单层 profile 每种模式仅采一次，只用于
+  路径识别，不作为稳定加速结论；另一次 forward/backward 分开采样的总时间
+  为 native 1130.4 / independent 1098.1 / shared 995.4 us，与上表差 <0.7%。
   - 结论：前向分叉的主因是**把 Linear 输入从 float32 预转成 bf16**（vendor
     linear 按输入 dtype 选择路径），不是共享转换节点；shared 只在反向输入
     梯度汇合顺序/精度上带来约 0.2 个百分点差异。该预转实现 **REJECTED**。
@@ -730,6 +737,25 @@ eval/test 256，窗口 optimizer steps 6–15；同批 native 与候选）：
   并会改变参数梯度。41 ms 的 `<float,bfloat16>` 类别主要由大激活 cast 贡献，
   不是这 1D 参数。retrieval wrapper 中没有发现可安全删除的 Python 级重复
   cast/transpose/copy。
+
+  ```bash
+  # 单层 Q/K/V 最小复现（初态 -> 数值对照 -> kernel profile）
+  python3 scripts/step0_prepare.py --out /tmp/step0/initial.pt --tree /workspace/FlagScale
+  python3 scripts/probe_qkv_layer.py --initial /tmp/step0/initial.pt \
+    --tree /workspace/FlagScale --out /tmp/qkv_layer/summary.json
+  XPU_ENABLE_PROFILER_TRACING=1 XPU_CUPTI_ENABLE_DEVICE=0 \
+    python3 scripts/profile_qkv_layer_kernels.py --initial /tmp/step0/initial.pt \
+    --tree /workspace/FlagScale --out /tmp/qkv_layer/kernels.json
+  # 离线重建/校验布局记录
+  python3 scripts/summarize_layout_reuse.py \
+    --records results/layout-trace-2026-12-15/records.jsonl --out /tmp/reuse-summary.json
+  python3 scripts/test_layout_reuse_summary.py
+  ```
+
+  期望输出：`native_replay_vs_captured` q/k/v rel 0；`independent_vs_shared`
+  q/k/v rel 0、input_grad 约 0.239%；native vs independent q/k/v rel
+  2.16e-5/3.57e-5/2.06e-5；kernel 表 native 23 calls/1128.8 us、independent
+  63/1094.0 us、shared 59/989.2 us；离线校验 `records=9078`、120 组 Q/K/V。
 - 平台不提供 CUPTI 关联事件，本报告不把 490 次 CPU 调用强行配成 490 个 device
   kernel；设备时间来自 `profile-card5/native.json` 的 kernel 聚合，CPU→device
   的逐调用对应仍待厂商工具。单点开关（Q/K/V 共享 cast）已验证该复用点会改变
@@ -1115,9 +1141,11 @@ python3 scripts/perf_summarize.py --root results --out results/summary.json
   补丁 `token_prefetch.patch`。
 - **布局 trace（2026-12-15）**：`results/layout-trace-2026-12-15/summary.json`、
   `qkv_shared_cast.json`、`qkv_layer_summary.json`、`qkv_layer_kernels.json`、
+  `linear_groups.json`、`probe_metadata.json`、`reuse-summary.json`、
   `records.jsonl`、`logs/layout-trace-2026-12-15/`；脚本 `probe_layout_ops.py`、
-  `probe_layout_reuse.py`、`probe_qkv_layer.py`、
-  `profile_qkv_layer_kernels.py`；QKV 候选探针
+  `probe_layout_reuse.py`、`summarize_layout_reuse.py`、
+  `test_layout_reuse_summary.py`、`probe_qkv_layer.py`、
+  `profile_qkv_layer_kernels.py`、`probe_linear_groups.py`；QKV 候选探针
   `step0_run.py --qkv-cast-mode shared|independent`。
 - **3 卡恢复（2026-12-08/09）**：`results/trainer-3card-recovered/summary.json`、
   `group_table.json`、`first_divergence.json`、`failure_localization.json`、
