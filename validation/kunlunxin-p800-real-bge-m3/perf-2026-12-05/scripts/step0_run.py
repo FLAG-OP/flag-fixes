@@ -26,6 +26,8 @@ def main():
     ap.add_argument("--fixed-gelu-except", default=None,
                     help="comma-separated layer indices kept native; all other layers use explicit FlagGems GELU")
     ap.add_argument("--gelu-mix", choices=["native_fwd_fixed_bwd", "fixed_fwd_native_bwd"], default=None)
+    ap.add_argument("--shared-qkv-cast", action="store_true",
+                    help="cast the attention input to bf16 once per Q/K/V group")
     a = ap.parse_args()
 
     import sys
@@ -46,6 +48,40 @@ def main():
     max_grad_norm = float(cfg.optimizer.get("max_grad_norm", 0) or 0)
     task, temperature = str(cfg.task), float(cfg.temperature)
     from flagscale.train.train_retrieval import autocast_context
+
+    if a.shared_qkv_cast:
+        from transformers.models.xlm_roberta.modeling_xlm_roberta import XLMRobertaSdpaSelfAttention
+
+        def install(module):
+            if getattr(module, "_shared_qkv_installed", False):
+                return
+            for child_name in ("query", "key", "value"):
+                lin = getattr(module, child_name, None)
+                if lin is None:
+                    continue
+                orig_linear = lin.forward
+                def linear_forward(x, orig_linear=orig_linear, owner=module):
+                    shared = getattr(owner, "_shared_qkv_cast", None)
+                    if shared is not None and shared[0] is x and shared[1] == x._version:
+                        x = shared[2]
+                    return orig_linear(x)
+                lin.forward = linear_forward
+            orig_attn = module.forward
+            def attn_forward(hidden_states, *args, **kwargs):
+                module._shared_qkv_cast = None
+                if hidden_states.dtype == torch.float32:
+                    module._shared_qkv_cast = (hidden_states, hidden_states._version,
+                                               hidden_states.to(torch.bfloat16))
+                try:
+                    return orig_attn(hidden_states, *args, **kwargs)
+                finally:
+                    module._shared_qkv_cast = None
+            module.forward = attn_forward
+            module._shared_qkv_installed = True
+
+        for m in model.modules():
+            if isinstance(m, XLMRobertaSdpaSelfAttention):
+                install(m)
 
     if a.gelu_mix is not None:
         import flag_gems

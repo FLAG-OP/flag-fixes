@@ -1,0 +1,51 @@
+{
+ "date": "2026-12-15",
+ "candidate": "shared QKV cast: pre-cast the float32 attention input to bf16 once per layer, pass the same bf16 tensor to query/key/value",
+ "method": "step0_run.py --shared-qkv-cast; same initial state/batches/RNG; native GELU, unfused AdamW, FAST off",
+ "trace_finding": "query/key/value receive the same float32 input object/version and target bf16; the same LayerNorm parameter object is cast bf16->fp32 5 times per micro-batch (one per field)",
+ "step0": {
+  "loss": {
+   "native": 1.257288,
+   "fixed": 1.2547,
+   "abs": 0.002588,
+   "rel": 0.002058
+  },
+  "grad_norm_preclip": {
+   "native": 12.08579471,
+   "fixed": 12.53688644,
+   "rel": 0.037324
+  },
+  "logits": [
+   {
+    "micro": 0,
+    "rel_l2": 0.00285508,
+    "max_abs": 0.125,
+    "equal_frac": 0.8
+   },
+   {
+    "micro": 1,
+    "rel_l2": 0.00261843,
+    "max_abs": 0.125,
+    "equal_frac": 0.8325
+   },
+   {
+    "micro": 2,
+    "rel_l2": 0.002751,
+    "max_abs": 0.125,
+    "equal_frac": 0.7875
+   },
+   {
+    "micro": 3,
+    "rel_l2": 0.00329602,
+    "max_abs": 0.125,
+    "equal_frac": 0.7475
+   }
+  ],
+  "grad_vector_rel_l2": 0.46594024,
+  "grad_vector_max_abs": 1.09472656,
+  "param_delta_rel_l2": 0.53506688,
+  "param_delta_max_abs": 6.104e-05
+ },
+ "verdict": "REJECTED: pre-casting the Q/K/V input changes step0 loss by 0.206%, logits by 0.285-0.330%, full gradient vector by 46.6% and parameter delta by 53.5%. The linear cast is part of the precision path, not a redundant value-preserving conversion.",
+ "conclusion": "No safe Q/K/V cast reuse. The duplicate LayerNorm weight cast is 1D (1024) and caching it needs custom autograd with parameter-gradient changes; the large 41 ms cast category is dominated by activation casts. Layout route still needs vendor bf16 linear/layout support."
+}

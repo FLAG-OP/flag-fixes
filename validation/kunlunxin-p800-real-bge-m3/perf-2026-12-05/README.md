@@ -47,10 +47,13 @@
 | D GEMM | 小收益；严格数值 FAIL | FAST 1/1 device -68.4 ms；原始入口 gemm-only -0.7%；quality-v1 PASS |
 | E 组合/多卡 | 单卡 PASS；3 卡 **PASS（final 5/5）** | 单卡 all -12.9%；3 卡 native 10/10；最终 combo 5/5，103.1 s vs native 99.4 s（+3.7%） |
 
-**最新候选（§4.2.2）**：tokenization 预取在健康卡 4 上做 2 对 A/B，20 个配对
-step 全部变慢（p50 **+5.3–5.6%**），已 **REJECTED**；15 步 `window_loss` 只在
-日志六位小数上相同、lr 相同，完整梯度/参数/输入指纹未直接对照，CPU-bound 归因
-待时间线数据。布局 trace（§4.2.3）显示大项为 vendor linear/attention 内部转换。
+**最新候选（§4.2.2/§4.2.3）**：tokenization 预取在健康卡 4 上做 2 对 A/B，
+20 个配对 step 全部变慢（p50 **+5.3–5.6%**），已 **REJECTED**；15 步
+`window_loss` 只在日志六位小数上相同、lr 相同，完整梯度/参数/输入指纹未直接
+对照，CPU-bound 归因待时间线数据。随后 Q/K/V 共享 cast 候选在 step0 即改变
+loss rel 0.206%、logits 0.285–0.330%、完整梯度 46.6%、参数增量 53.5%，
+**REJECTED**；布局 trace 显示大项为 vendor linear/attention 内部转换，需厂商
+bf16 直通支持。
 
 **剩余阻断/协调**：已测加速候选均未通过严格 300 步（连 vendor fused AdamW
 也 FAIL）；#9 严格验收条件仍按原约定执行，kernel 初始差异归 vendor/FlagGems，
@@ -671,12 +674,31 @@ eval/test 256，窗口 optimizer steps 6–15；同批 native 与候选）：
     `cast_te` 56.2 ms / 4800、`cluster_cast_kl3<bfloat16,float>` 41.4 ms /
     6610、`<float,bfloat16>` 41.0 ms / 5789、`transpose_0213_cluster<float16>`
     27.9 ms / 2880、`broadcast_mtn_kl3` 19.5 ms / 2120。
-- 结论：retrieval wrapper 中没有发现可安全删除的 Python 级重复
-  cast/transpose/copy；唯一重复转同一张量的是 1D LayerNorm weight/bias，
-  缓存它需要自定义 autograd 以保持参数梯度和数值，代价/风险高。布局路线下一步
-  需要 vendor 的 bf16 linear/layout 路径或新 kernel，而不是直接改 wrapper。
-- 证据：`probe_layout_ops.py`、`logs/layout-trace-2026-12-15/layout-trace.log`、
-  `results/layout-trace-2026-12-15/summary.json`。
+- 改进后的 `probe_layout_reuse.py` 增加 module/phase、输入/输出对象 `id`、
+  offset、version、shape/stride/dtype/device 和目标 dtype，完整记录在
+  `records.jsonl`：
+  - query/key/value 收到**同一个 float32 输入对象/version**，目标 dtype 都是
+    bf16；同一 LayerNorm 参数对象每个 micro-batch 被 bf16→fp32 转 **5 次**
+    （5 个字段各一次）。
+  - 注意 XPU 上 `untyped_storage().data_ptr()` 常为 0，不能用它做身份；本报告
+    只在同一进程生命周期内用 `id(t)`+`_version` 判断复用。
+- **Q/K/V 共享 cast 候选**（`step0_run.py --shared-qkv-cast`）：每层把 float32
+  注意力输入预先转一次 bf16、Q/K/V 共用。step0 结果：loss **1.254700 vs
+  1.257288（rel 0.206%）**、logits **0.285–0.330%**、完整梯度向量 **46.6%**、
+  参数增量 **53.5%**。该候选 **REJECTED**：linear 内部 cast 是精度路径的一部分，
+  不是可安全复用的纯值转换。
+- 1D LayerNorm weight/bias 的重复 cast 只有 1024 元素；缓存它需要自定义 autograd
+  并会改变参数梯度。41 ms 的 `<float,bfloat16>` 类别主要由大激活 cast 贡献，
+  不是这 1D 参数。retrieval wrapper 中没有发现可安全删除的 Python 级重复
+  cast/transpose/copy。
+- 平台不提供 CUPTI 关联事件，本报告不把 490 次 CPU 调用强行配成 490 个 device
+  kernel；设备时间来自 `profile-card5/native.json` 的 kernel 聚合，CPU→device
+  的逐调用对应仍待厂商工具。单点开关（Q/K/V 共享 cast）已验证该复用点会改变
+  step0 数值，因此无需再做该点的整步 kernel 计数。
+- 证据：`probe_layout_ops.py`、`probe_layout_reuse.py`、
+  `logs/layout-trace-2026-12-15/layout-trace.log`、`layout-reuse.log`、
+  `records.jsonl`、`results/layout-trace-2026-12-15/summary.json`、
+  `results/layout-trace-2026-12-15/qkv_shared_cast.json`。
 - **当前待解阻（需厂商支持）**：最小复现为 `probe_layout_ops.py` + 现有
   `results/profile-card5/native.json`；需要 torch_xmlir 提供 bf16 直通的
   linear/attention layout 路径（避免每层 fp16/bf16 cast/transpose/copy），或
@@ -1048,7 +1070,9 @@ python3 scripts/perf_summarize.py --root results --out results/summary.json
   `logs/token-prefetch-ab-2026-12-11/`；脚本 `probe_tokenization_cost.py`、
   补丁 `token_prefetch.patch`。
 - **布局 trace（2026-12-15）**：`results/layout-trace-2026-12-15/summary.json`、
-  `logs/layout-trace-2026-12-15/layout-trace.log`、脚本 `probe_layout_ops.py`。
+  `qkv_shared_cast.json`、`records.jsonl`、`logs/layout-trace-2026-12-15/`；
+  脚本 `probe_layout_ops.py`、`probe_layout_reuse.py`；QKV 候选探针
+  `step0_run.py --shared-qkv-cast`。
 - **3 卡恢复（2026-12-08/09）**：`results/trainer-3card-recovered/summary.json`、
   `group_table.json`、`first_divergence.json`、`failure_localization.json`、
   `same_input_compare.json`、`same_input_compare_final.json`、

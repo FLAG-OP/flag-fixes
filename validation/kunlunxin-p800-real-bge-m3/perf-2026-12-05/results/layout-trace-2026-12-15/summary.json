@@ -140,5 +140,12 @@
   "The attention transposes in modeling_xlm_roberta.py are view ops (bfloat16), not the source of the 82.4 ms float16 transpose kernel.",
   "No safe Python-level cast/transpose/copy reuse candidate was found in this pass."
  ],
- "conclusion": "The layout route now points at vendor-internal dtype/layout conversions. A speedup that preserves the native trajectory needs a vendor bf16 linear/layout path or a new kernel; the retrieval wrapper does not contain an obvious redundant conversion to remove."
+ "conclusion": "Improved trace confirms duplicate Q/K/V input casts and LayerNorm parameter casts, but the Q/K/V shared-cast candidate changes step0 numerics and is rejected. No safe Python-level layout/cast reuse remains; vendor bf16 linear/layout support is required.",
+ "improved_probe": "probe_layout_reuse.py with module/phase, input/output object id, version, shape/stride/dtype/device, target dtype; full records in records.jsonl",
+ "duplicate_findings": [
+  "query/key/value receive the same float32 input object/version and target bf16 (5 fields); sharing the cast changes step0 loss by 0.206%, logits 0.285-0.330%, grad vector 46.6%, param 53.5% -> rejected",
+  "the same LayerNorm parameter object is cast bf16->fp32 5 times per micro-batch (one per field); the cast is 1D (1024) and caching it needs custom autograd",
+  "XPU untyped_storage().data_ptr() is often 0, so storage addresses are not a usable identity; use id(t)+_version within one process lifetime"
+ ],
+ "qkv_shared_cast": "qkv_shared_cast.json"
 }
