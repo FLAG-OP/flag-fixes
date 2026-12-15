@@ -680,8 +680,10 @@ eval/test 256，窗口 optimizer steps 6–15；同批 native 与候选）：
   - query/key/value 收到**同一个 float32 输入对象/version**，目标 dtype 都是
     bf16；同一 LayerNorm 参数对象每个 micro-batch 被 bf16→fp32 转 **5 次**
     （5 个字段各一次）。
-  - 注意 XPU 上 `untyped_storage().data_ptr()` 常为 0，不能用它做身份；本报告
-    只在同一进程生命周期内用 `id(t)`+`_version` 判断复用。
+  - 本次 trace 的前向记录里 storage=0（可能是 dispatch/meta 路径）；普通 XPU
+    bf16 张量测试的 storage/data_ptr 为非零（`x=275446235136`），所以 0 不是
+    所有 XPU 张量的通例。本报告因此只用同一进程生命周期内的 `id(t)`+`_version`
+    判断复用，完整 GPU 关联仍待厂商工具。
 - **Q/K/V 共享 cast 候选**（`step0_run.py --shared-qkv-cast`）：每层把 float32
   注意力输入预先转一次 bf16、Q/K/V 共用。step0 结果：loss **1.254700 vs
   1.257288（rel 0.206%）**、logits **0.285–0.330%**、完整梯度向量 **46.6%**、

@@ -147,5 +147,16 @@
   "the same LayerNorm parameter object is cast bf16->fp32 5 times per micro-batch (one per field); the cast is 1D (1024) and caching it needs custom autograd",
   "XPU untyped_storage().data_ptr() is often 0, so storage addresses are not a usable identity; use id(t)+_version within one process lifetime"
  ],
- "qkv_shared_cast": "qkv_shared_cast.json"
+ "qkv_shared_cast": "qkv_shared_cast.json",
+ "storage_ptr_probe": {
+  "test": "torch.randn(10, cuda, bf16).untyped_storage().data_ptr()",
+  "x_ptr": 275446235136,
+  "y_ptr": 275446235648,
+  "storage_sizes": [
+   20,
+   40
+  ],
+  "note": "ordinary XPU tensors have nonzero storage pointers; the forward trace records showed 0, likely a dispatch/meta path. Use id+version within one process lifetime; device correlation still needs vendor tooling.",
+  "exit_event": "card4 process exit produced 299/kernel exception after the simple tensor probe; probe values were printed successfully."
+ }
 }
