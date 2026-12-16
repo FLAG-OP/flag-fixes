@@ -5,11 +5,11 @@
 | 脚本 | 层级 | 修复前预期 | 修复后预期 | 超时 |
 | --- | --- | --- | --- | --- |
 | `repro_pow_square.py` | repro | exit 1（88.4% 偏差、max 22 ULP，复现成立）+ routing=通用 kernel | exit 0（mismatch=0、探针 `0x33610000`）+ routing=平方 kernel；退出码含 pow 2 与 2.0、原生 sanity、路由判定 | 1800s |
-| `test_pow_square_regression.py` | regression | exit 1（strict 12 失败） | exit 0（strict 0；24 informational DIVERGES 为预存，输出 sha256 与 before 逐字节相同） | 3600s |
+| `test_pow_square_regression.py` | regression | exit 1（strict 12 失败） | exit 0（strict 0，严格集 24/24；24 informational DIVERGES 为预存——22 个输出 sha256 与 before 逐字节相同、2 个 transpose 哈希变化但零新增错值） | 3600s |
 | `test_pow_square_rmsnorm.py` | e2e（调用方） | exit 0 仅在 `--record` 模式（默认严格判定 exit 1） | exit 0（默认严格：四输入四阶段全部逐位一致） | 1800s |
 | `test_pow_square_negative.py` | regression（harness 自检） | — | exit 0（7 注入场景全部按预期拒绝/放行） | 3600s |
 | `bench_pow_square.py` | benchmark | exit 0（记录基线） | exit 0（记录修复后；非硬门槛） | 2400s |
-| `transpose_stride_analysis.py` | 诊断（issue #29 取证） | — | `--analyze` 报告三布局新增错值/修复数/预存缺陷量化 | 900s |
+| `transpose_stride_analysis.py` | 诊断（issue #29 取证 + #26 回归边界） | — | `--analyze` 报告四布局（设备端构造视图 + stride 断言）零新增错值、逐布局仍错数/修复数/输出哈希变化；转置仍错数与预存缺陷归 issue #29 | 900s |
 
 注入/记录模式（harness 自检，不改 flag_gems）：
 

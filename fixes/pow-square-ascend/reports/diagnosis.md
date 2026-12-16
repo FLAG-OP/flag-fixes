@@ -40,8 +40,9 @@ PyTorch 官方 CUDA 实现对指数 2 显式 `base * base`（problem30 引用 Po
 
 ## 预存缺陷（非本 fix 范围）
 
-- **transpose 非连续输入上标量 pow 输出错误**：乱值级（max |ULP| ≈ 3.59e8），before 树即存在；同树 `fmod.Scalar`（同为 `is_tensor=[True, False]` 标量机制、无分支 kernel 体）与 `mul.Tensor` 在 transpose 输入上均与连续输入一致——缺陷 pow 专属。与 problem29 记录的 F-5（转置输入前向错乱，gelu 最小复现在案）疑同类平台级转置缺陷但症状不同（gelu 为正确值乱序、pow 为完全错值），是否同根因需独立定位。**独立跟踪：[issue #29](https://github.com/FLAG-OP/flag-fixes/issues/29)**（最小复现、待办与复测条件）。
-- 修复对转置 fp32 输入的影响经专项核查（`tests/transpose_stride_analysis.py`，同逻辑值三布局）：**新增错值 0**（修复前与 native 一致的元素修复后全部保持一致），转置布局 412 元素由错转对，连续/flip 布局 231700 元素全对；转置乱值类元素值有位级变化（powf→乘法底数）、max |ULP| 量级不变。回归矩阵中 transpose 用例标注 informational，不阻塞本 fix。
+- **transpose 非连续输入上标量 pow 输出错误**：乱值级（max |ULP| ≈ 3.59e8），before 树即存在；device-side slice 布局在修复后完全正确（131072/131072）而转置仍错 261676/262144——缺陷**转置特定**（非泛非连续问题），与"输出按物理顺序写回"的假设一致（评审 #29 复算：转置输出按逻辑顺序展平后 sha256 等于原始未转置输入的输出，generic powf 与乘法特化同现，指向两条路径**共用的索引/布局恢复逻辑**）。同树 `fmod.Scalar`（同为 `is_tensor=[True, False]` 标量机制、无分支 kernel 体）与 `mul.Tensor` 在转置输入上均与连续输入一致——pow 专属。与 problem29 记录的 F-5（转置输入前向错乱，gelu 为正确值乱序）症状不同，是否同根因需独立定位。**独立跟踪：[issue #29](https://github.com/FLAG-OP/flag-fixes/issues/29)**（首个错误位置定位协议、共用逻辑排查方向、严格测试与实际路径验证要求）。
+- 修复对转置布局的影响经设备端专项核查（`tests/transpose_stride_analysis.py`，布局在设备端构造、stride 断言）：**新增错值 0**（before 正确的 56 元素修复后全部保持正确），412 元素由错转对，仍错 261676/262144；输出哈希发生变化（修复生效的位型变化 + 预存错值类底数变化）——"零新增错值"与"输出未变"分开陈述。回归矩阵中 transpose 用例标注 informational，**strict 集不含 transpose，verify 通过不能推断转置已修复**。
+- 回归矩阵的 `noncontig=slice/flip` 用例经设备端 stride 记录核实：slice 视图被 `.to("npu")` 连续化、flip 物化为连续副本——两者为**连续对照**（PASS 有效但不构成非连续覆盖）；真非连续的 device-side slice 在专项脚本中覆盖且修复后完全正确。
 - 通用幂路径在其他指数上的精度偏差（fp32 exp=3/-2/-1/0.5/-0.5 等）与 int 大值平方舍入（4097²）均为预存行为，本 fix 不改变（输出 sha256 逐字节相同）；如需对齐可在后续 fix 逐一评估特化。
 
 ## 已知限制与上游跟踪

@@ -1,47 +1,127 @@
 {
   "layouts": {
     "contiguous": {
+      "device_layout": {
+        "shape": [
+          1,
+          256,
+          1024
+        ],
+        "stride": [
+          262144,
+          1024,
+          1
+        ],
+        "storage_offset": 0,
+        "is_contiguous": true
+      },
       "elements": 262144,
       "before_match_native": 30444,
       "after_match_native": 262144,
+      "after_still_wrong": 0,
       "new_errors_before_ok_after_wrong": 0,
       "fixed_before_wrong_after_ok": 231700,
       "both_wrong_value_changed": 0,
       "both_wrong_value_same": 0,
       "max_ulp_before": 22,
-      "max_ulp_after": 0
+      "max_ulp_after": 0,
+      "output_unchanged_before_after": false
     },
     "transpose": {
+      "device_layout": {
+        "shape": [
+          1,
+          1024,
+          256
+        ],
+        "stride": [
+          262144,
+          1,
+          1024
+        ],
+        "storage_offset": 0,
+        "is_contiguous": false
+      },
       "elements": 262144,
       "before_match_native": 56,
       "after_match_native": 468,
+      "after_still_wrong": 261676,
       "new_errors_before_ok_after_wrong": 0,
       "fixed_before_wrong_after_ok": 412,
       "both_wrong_value_changed": 231288,
       "both_wrong_value_same": 30388,
       "max_ulp_before": 358924543,
-      "max_ulp_after": 358924544
+      "max_ulp_after": 358924544,
+      "output_unchanged_before_after": false
+    },
+    "slice": {
+      "device_layout": {
+        "shape": [
+          1,
+          128,
+          1024
+        ],
+        "stride": [
+          262144,
+          2048,
+          1
+        ],
+        "storage_offset": 0,
+        "is_contiguous": false
+      },
+      "elements": 131072,
+      "before_match_native": 15297,
+      "after_match_native": 131072,
+      "after_still_wrong": 0,
+      "new_errors_before_ok_after_wrong": 0,
+      "fixed_before_wrong_after_ok": 115775,
+      "both_wrong_value_changed": 0,
+      "both_wrong_value_same": 0,
+      "max_ulp_before": 22,
+      "max_ulp_after": 0,
+      "output_unchanged_before_after": false
     },
     "flip": {
+      "device_layout": {
+        "shape": [
+          1,
+          256,
+          1024
+        ],
+        "stride": [
+          262144,
+          1024,
+          1
+        ],
+        "storage_offset": 0,
+        "is_contiguous": true
+      },
       "elements": 262144,
       "before_match_native": 30444,
       "after_match_native": 262144,
+      "after_still_wrong": 0,
       "new_errors_before_ok_after_wrong": 0,
       "fixed_before_wrong_after_ok": 231700,
       "both_wrong_value_changed": 0,
       "both_wrong_value_same": 0,
       "max_ulp_before": 22,
-      "max_ulp_after": 0
+      "max_ulp_after": 0,
+      "output_unchanged_before_after": false
     }
   },
-  "cross_stride_consistency_patched": {
-    "transpose": {
-      "matches_contiguous_permuted": false,
-      "diff_bytes": 722588
+  "notes": {
+    "zero_new_errors": true,
+    "output_unchanged": {
+      "contiguous": false,
+      "transpose": false,
+      "slice": false,
+      "flip": false
     },
-    "flip": {
-      "matches_contiguous_permuted": true,
-      "diff_bytes": 0
-    }
+    "flip_is_contiguous_copy": true,
+    "genuine_noncontiguous_on_device": [
+      "transpose",
+      "slice"
+    ],
+    "boundary": "zero-new-errors answers the #26 regression boundary; the still-wrong counts of the genuinely non-contiguous layouts (transpose/slice) belong to the pre-existing defect tracked in issue #29 and are NOT fixed by pow-square-ascend"
   }
 }

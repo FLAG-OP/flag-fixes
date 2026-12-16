@@ -12,10 +12,10 @@
 - 复现与验收：`tests/repro_pow_square.py` 修复前 FAIL（88.4% 元素、max 22 ULP、探针 `0x3360fff2`）、修复后 PASS（mismatch=0、探针回到精确平方 `0x33610000`）；退出码覆盖 pow 2 与 2.0 两侧、原生参照 sanity 门与路由判定。原始日志 [results/repro-before.log](results/repro-before.log) / [results/repro-after.log](results/repro-after.log)。
 - 路由证据：profiler 记录 `torch.pow` 与 `torch.pow_` 在 exp=2/2.0/控制 exp=3 的命中（pow 与 pow_ 的 exp=2/2.0 均命中平方 kernel、exp=3 仍通用）。
 - 编译产物：平方 kernel TTIR/ttadapter 仅含 `arith.mulf`（无 `__hmf_powf`）；exp=3 kernel 仍 `__hmf_powf`。[results/ttir-pow2-square-after.ttir](results/ttir-pow2-square-after.ttir)
-- 回归矩阵（68 用例，两阶段进程隔离，native 阶段不注册 FlagGems）：修复前 strict 12 失败 → 修复后 0；24 个 informational 用例（非目标指数、int-big=4097、非 FP32 exp=2、控制项）的 FlagGems 输出 **sha256 修复前后逐字节相同**。[results/regression-results-after.json](results/regression-results-after.json)
+- 回归矩阵（68 用例，两阶段进程隔离，native 阶段不注册 FlagGems）：修复前 strict 12 失败 → 修复后 0（严格集 24/24）；24 个 informational 用例中 **22 个输出 sha256 修复前后逐字节相同**、**2 个 transpose 用例哈希变化但零新增错值**（"输出未变"与"零新增错值"分开陈述）。slice/flip 用例经设备端 stride 记录核实实为连续对照（搬运连续化/物化副本），不构成非连续覆盖。[results/regression-results-after.json](results/regression-results-after.json)
 - 调用方（Qwen3 RMSNorm 数据流）：默认严格判定（四组输入四阶段全部逐位一致才通过），修复前用显式 `--record` 采集（square 偏差传播到 mean/rsqrt，final BF16 碰巧逐位一致）；修复后四阶段全部逐位一致。[results/rmsnorm-results-after.json](results/rmsnorm-results-after.json)
 - 验收反误报自检：注入式负例 7 场景（只坏 2.0 / 只坏中间阶段 / final 阶段坏 / kernel 未命中 / record 模式）全部按预期拒绝或放行。[results/negative-after.log](results/negative-after.log)
-- 转置专项：修复对转置 fp32 输入**零新增错值**、412 元素由错转对；预存 stride 缺陷独立跟踪 [issue #29](https://github.com/FLAG-OP/flag-fixes/issues/29)。[results/transpose-stride-analysis.json](results/transpose-stride-analysis.json)
+- 转置专项（设备端构造视图 + stride 断言）：**新增错值 0**（所有布局）；转置布局修复后**仍有 261676/262144 元素错误**（468 对齐、412 由错转对）；device-side slice 修复后完全正确（131072/131072）——缺陷转置特定，独立跟踪 [issue #29](https://github.com/FLAG-OP/flag-fixes/issues/29)；verify 通过与 strict 集不含 transpose，不能推断转置已修复。[results/transpose-stride-analysis.json](results/transpose-stride-analysis.json)
 - 诊断与机制：[reports/diagnosis.md](reports/diagnosis.md)；验证记录：[reports/validation.md](reports/validation.md)。
 
 ## 基线与共存
@@ -27,4 +27,5 @@
 
 - 原始封存张量（problem30 交接目录）本机未附带，未复测；以 issue 固定反例（嵌入原始探针值）+ 同尺寸确定性输入推进，原始 14 ULP 与合成 22 ULP 分开报告，见 fix.yaml notes。
 - 特化仅覆盖 float32 底数（评审收窄）；fp16/bf16/int 的 exp=2 保留通用路径既有行为（输出 sha256 逐字节未变）。
+- 非连续视图的转置缺陷未修复（261676/262144 仍错，issue #29 独立推进）；本 fix 仅保证其上零新增错值。
 - `deployable=false`：平台 x-benchmark 整模型回归与维护者审核未完成，`apply` 会拒绝。

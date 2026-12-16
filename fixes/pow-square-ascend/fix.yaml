@@ -90,31 +90,44 @@ validation:
     mismatch=0、max ULP=0（repro-after.log）。回归矩阵
     tests/test_pow_square_regression.py（68 用例，两阶段子进程隔离：native
     阶段不 import flag_gems）修复后 **44 PASS + 24 informational DIVERGES +
-    strict 失败 0**（results/regression-after.log、regression-results-
-    after.json）；strict 集 = FP32 底数全部 exp=2/2.0 场景：fp32 主用例、
-    ±0/NaN/Inf/1e-40 非正规/1e-38/3e38 近溢出/探针特殊值、slice/flip 非连续、
-    in-place pow_ exp=2/2.0。修复前同矩阵 strict 失败 12（上述各项
-    FAIL，regression-results-before.json）。
+    strict 失败 0（严格集 24/24）**（results/regression-after.log、
+    regression-results-after.json）；strict 集 = FP32 底数 exp=2/2.0 场景：
+    fp32 主用例、±0/NaN/Inf/1e-40 非正规/1e-38/3e38 近溢出/探针特殊值、
+    in-place pow_ exp=2/2.0、矩阵中的 noncontig=slice/flip 用例——**布局
+    口径限定（评审第 2 轮）**：slice 经 .to("npu") 搬运后被连续化、flip
+    本身物化为连续副本（设备端 stride 记录见 transpose-stride-analysis.json
+    的 layouts），两者在设备端均为连续张量，strict PASS 属连续对照，**不
+    构成非连续视图覆盖**；设备端真正非连续的输入只有 transpose（预存缺陷
+    单列，见下）与专项脚本的 device-side slice。修复前同矩阵 strict 失败
+    12（上述各项 FAIL，regression-results-before.json）。
   - |-
-    非目标行为逐字节保持（评审第 4 项：仅 diff_bytes 计数相同不足以证明
-    未变）：两树回归 JSON 为每用例记录 gems/native 输出 SHA256——**24 个
-    informational 用例（9 个非目标指数、int-big=4097 ×3、in-place fp32
-    exp=3 控制、in-place bf16 exp=2、fp16/bf16/int exp=2）的 FlagGems 输出
-    sha256 修复前后逐字节相同（54/68 可比用例全部一致，差异仅出现在 12 个
-    strict 修复项与 2 个 transpose 用例）**，native 输出 sha256 68/68 相同
-    （两轮 native 稳定）。其中 fp16/bf16/int 的 exp=2 在首轮实现中曾转为
-    PASS，按评审收窄后回到通用路径、与修复前逐字节一致（回归矩阵首轮
-    harness 的假对照与扩展支持均已撤回）。
+    非目标行为："输出未变"与"零新增错值"分开陈述（评审第 2 轮更正，哈希
+    计数经评审复算对齐）：24 个 informational 用例中 **22 个**（9 非目标
+    指数、int-big=4097 ×3、in-place fp32 exp=3 控制、in-place bf16 exp=2、
+    fp16/bf16/int exp=2）的 FlagGems 输出 sha256 修复前后**逐字节相同**；
+    **2 个 transpose 用例输出哈希发生变化**（修复改变部分输出位型）——按
+    元素对照仍为零新增错值（见转置专项）。全表哈希相同 54/68（变化 14 项
+    = 12 个 strict 修复项 + 2 个 transpose）；native 输出 sha256 68/68
+    相同。哈希相同仅证明输出未变；转置的正确性边界由元素级分析单独回答。
+    其中 fp16/bf16/int 的 exp=2 在首轮实现中曾转为 PASS，按评审收窄后
+    回到通用路径、与修复前逐字节一致（首轮 harness 的假对照与扩展支持
+    均已撤回）。
   - |-
-    转置输入专项核查（issue 停止条件 4 / 评审第 4 项）：修复对转置 fp32
-    输入同样命中平方快路径（dtype 判定不区分 stride），tests/transpose_
-    stride_analysis.py 以同逻辑值三布局对比：**新增错值 0**（修复前与
-    native 一致的元素修复后全部保持一致），转置布局 412 个元素由错转对、
-    连续与 flip 布局 231700 元素全对；转置布局预存乱值类的元素值有位级
-    变化（powf→乘法底数变化）、max |ULP| 量级不变（≈3.59e8，before 树
-    同为乱值级）；同树转置输出与同逻辑值连续输出仍不一致（722588 bytes，
-    预存 stride 缺陷，独立跟踪 issue #29，与 problem29 F-5 疑同类）。
-    证据 results/transpose-stride-analysis.json、transpose-stride-analysis.log。
+    转置/布局专项核查（issue 停止条件 4 + 评审两轮）：tests/transpose_
+    stride_analysis.py（评审第 2 轮升级：布局在设备端从连续 base 构造，
+    逐布局断言并记录设备端 shape/stride/storage_offset，transpose 与
+    device-side slice 断言非连续，flip 记录为连续副本）同逻辑值四布局
+    对比。两条独立结论：(1) **#26 回归边界**——所有布局（含真非连续的
+    transpose/slice）新增错值均为 **0**（修复前与 native 一致的元素修复后
+    全部保持一致）；(2) **#29 预存缺陷边界**——修复后转置布局仍有
+    **261676/262144** 元素与 native 不一致（56→468 对齐、412 由错转对），
+    而 **device-side slice 布局修复后完全正确**（131072/131072）——缺陷为
+    转置特定（非泛非连续问题），与 issue #29 的"输出按物理顺序写回"假设
+    一致。**verify 通过与 strict 集不含 transpose，不能推断转置已修复**；
+    转置修复由独立 issue https://github.com/FLAG-OP/flag-fixes/issues/29
+    推进（严格测试 + 实际路径验证），不阻塞本 PR。证据 results/transpose-
+    stride-analysis.json（含逐布局 device_layout）、transpose-{native,
+    gems-before,gems-after}.log、transpose-stride-analysis.log。
   - |-
     RMSNorm 调用方验证（issue 条件 3）：tests/test_pow_square_rmsnorm.py
     复刻 Qwen3 RMSNorm 数据流（BF16→FP32→pow(2)→mean(last dim)→+eps→rsqrt

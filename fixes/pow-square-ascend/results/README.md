@@ -6,11 +6,12 @@
 | --- | --- |
 | `repro-before.log` / `repro-after.log` | issue 固定反例复现：before FAIL（231700/262144、max 22 ULP、探针 `0x3360fff2`、routing=通用 kernel）；after PASS（mismatch=0、探针 `0x33610000`、routing=平方 kernel）。退出码覆盖 pow 2 与 2.0、原生 sanity 门与路由判定。含 ULP 分布 JSON |
 | `regression-before.log` / `regression-results-before.json` | 68 用例回归矩阵 before：strict 12 失败、informational 24，含每用例 gems/native 输出 SHA256 |
-| `regression-after.log` / `regression-results-after.json` | 同矩阵 after：strict 0 失败、44 PASS、24 informational（全部 sha256 与 before 逐字节相同）；routing 覆盖 pow/pow_ × exp=2/2.0/3 |
+| `regression-after.log` / `regression-results-after.json` | 同矩阵 after：strict 0 失败（严格集 24/24）、44 PASS、24 informational（**22 个**输出 sha256 与 before 逐字节相同、**2 个 transpose** 哈希变化但元素级零新增错值）；routing 覆盖 pow/pow_ × exp=2/2.0/3。布局口径：slice/flip 用例经搬运/物化为连续张量（连续对照），设备端真非连续仅 transpose（单列） |
 | `rmsnorm-before.log` / `rmsnorm-results-before.json` | RMSNorm 调用方逐阶段对比 before（显式 `--record` 模式采集）：square/mean/rsqrt 偏差量化，final BF16 碰巧一致 |
 | `rmsnorm-after.log` / `rmsnorm-results-after.json` | 同对比 after（默认严格判定）：4 输入四阶段全部逐位一致，exit 0 |
 | `negative-after.log` | 验收反误报自检：注入 7 场景（只坏 2.0 / kernel 未命中 / stage=mean / stage=final / record 模式）全部按预期拒绝或放行 |
-| `transpose-stride-analysis.json` / `transpose-stride-analysis.log` | 同逻辑值三布局专项：新增错值 0、转置 412 元素由错转对、预存 stride 缺陷量化（issue #29） |
+| `transpose-stride-analysis.json` / `transpose-stride-analysis.log` | 布局专项（评审第 2 轮升级：设备端构造视图 + stride 断言）：连续/转置/切片/flip 四布局 × 三树——全部布局**零新增错值**；转置修复后仍错 **261676/262144**（468 对齐、412 由错转对，预存缺陷 issue #29）；device-side slice 修复后完全正确（131072/131072）；flip 为连续副本（按连续对照报告） |
+| `transpose-native.log` / `transpose-gems-before.log` / `transpose-gems-after.log` | 专项三阶段原始输出（含逐布局设备端 shape/stride/storage_offset 断言记录） |
 | `bench-before.log` / `bench-results-before.json` | 稳态性能基线（两口径 wall+device、p50/p95、pow/mul/square/RMSNorm 四项） |
 | `bench-after.log` / `bench-results-after.json` | 修复后同口径性能（两轮各自 native 单列） |
 | `ttir-pow2-square-after.ttir` / `ttiradapter-pow2-square-after.ttadapter` | 修复后平方 kernel 编译产物：仅 `arith.mulf`，无 `__hmf_powf`（含 ttadapter 函数符号） |

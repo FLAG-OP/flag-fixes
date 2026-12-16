@@ -25,33 +25,39 @@
 
 | | before | after |
 | --- | --- | --- |
-| strict（FP32 exp=2/2.0 全场景）失败 | 12 | **0** |
+| strict（FP32 exp=2/2.0 场景）失败 | 12 | **0**（严格集 24/24 通过） |
 | PASS | 32 | 44 |
 | informational DIVERGES | 24 | 24 |
 | 错误 | 0 | 0 |
 
-- before strict 失败 12：fp32 exp=2/2.0（2）、in-place fp32 exp=2/2.0（2，pow_tensor_scalar_ 注册后真实命中）、special=inf/probe exp=2/2.0（4）、noncontig=slice/flip exp=2/2.0（4）→ after 全部 PASS。
+- **布局覆盖口径（评审第 2 轮更正，如实限定）**：strict 集的布局覆盖为**连续布局**（主用例、特殊值、原地）+ 矩阵中的 `noncontig=slice/flip` 用例——但经设备端 stride 记录核实（`results/transpose-stride-analysis.json` 的 layouts 记录）：**slice 视图经 `.to("npu")` 搬运后被连续化**（stride (262144,2048,1) → (131072,1024,1)）、**flip 本身物化为连续副本**（flip 返回新张量），两者在设备端均为连续张量，其 strict PASS 属**连续对照**，不构成非连续视图覆盖。**设备端真正非连续的输入只有 transpose（及专项脚本的 device-side slice，见下节）**。
+- before strict 失败 12：fp32 exp=2/2.0（2）、in-place fp32 exp=2/2.0（2，pow_tensor_scalar_ 注册后真实命中）、special=inf/probe exp=2/2.0（4）、noncontig=slice/flip exp=2/2.0（4，实际为连续对照）→ after 全部 PASS。
 - 24 informational：9 个非目标指数（fp32 exp=3/-2/-1/0.5/-0.5、fp16 exp=-2/0.5/-0.5、bf16 exp=3）、int-big=4097 exp=2/2.0/3（评审反例：4097²=16785409>2²⁴ 在 fp32 舍入，通用幂路径同样如此）、in-place fp32 exp=3 控制、in-place bf16 exp=2（超出 FP32 范围）、fp16/bf16/int64/int32 exp=2/2.0（非 FP32 底数保留原路径）、noncontig=transpose exp=2/2.0（预存缺陷，issue #29）。
-- **非目标行为逐字节保持**：两树 JSON 记录每用例 gems/native 输出 SHA256——24 个 informational 用例的 FlagGems 输出 sha256 修复前后**逐字节相同**（54/68 可比用例一致；差异仅出现在 12 个 strict 修复项与 2 个 transpose 用例），native 输出 sha256 68/68 相同。
+- **"输出未变"与"零新增错值"分开陈述（评审第 2 轮更正）**：24 个 informational 用例中 **22 个**（9 非目标指数、int-big ×3、in-place fp32 exp=3、in-place bf16 exp=2、fp16/bf16/int exp=2）的 FlagGems 输出 sha256 修复前后**逐字节相同**；**2 个 transpose 用例输出哈希发生变化**（修复改变了部分输出位型）——但按元素对照**零新增错值**（见下节转置专项）。两项断言不可混用：哈希相同仅证明输出未变；转置的正确性边界由元素级分析回答。全表哈希相同的可比用例为 54/68（变化 14 项 = 12 个 strict 修复项 + 2 个 transpose）；native 输出 sha256 68/68 相同。
 - 路由证据（pow 与 pow_ × exp=2/2.0/3）：after 树 pow/pow_ 的 exp=2/2.0 全部命中 `pow2_square_func_tensor_scalar_kernel_rank_1`，exp=3 全部通用 kernel；in-place `returns_input=true` 且内容与 native 逐位一致。
 - 原始输出：`results/regression-before.log`、`results/regression-after.log`、对应 `regression-results-*.json`。
 
-## 转置专项核查（issue 停止条件 4）
+## 转置/布局专项核查（issue 停止条件 4 + 评审第 2 轮）
 
-`tests/transpose_stride_analysis.py`，同逻辑值三布局（contiguous/transpose/flip）× native/pristine-gems/patched-gems：
+`tests/transpose_stride_analysis.py`（评审第 2 轮升级：**布局在设备端从连续 base 构造**（issue #29 协议），逐布局**断言并记录**设备端 shape/stride/storage_offset；transpose 与 device-side slice 断言为非连续，flip 记录为连续副本）。同逻辑值四布局 × native/pristine-gems/patched-gems：
 
-| 布局 | before 命中 native | after 命中 native | 新增错值 | 由错转对 | max \|ULP\| |
-| --- | ---: | ---: | ---: | ---: | --- |
-| contiguous | 30444 | 262144（全对） | **0** | 231700 | 22 → 0 |
-| flip | 30444 | 262144（全对） | **0** | 231700 | 22 → 0 |
-| transpose | 56 | 468 | **0** | 412 | 3.59e8 → 3.59e8（乱值级，预存缺陷） |
+| 布局 | 设备端布局 | before 命中 native | after 命中 native | **after 仍错** | 新增错值 | 由错转对 | 输出哈希前后 |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | --- |
+| contiguous | 连续 | 30444 | 262144（全对） | **0** | **0** | 231700 | 变化（修复生效） |
+| transpose | **非连续** (262144,1,1024) | 56 | 468 | **261676/262144** | **0** | 412 | 变化 |
+| slice | **非连续** (262144,2048,1) | 15297 | 131072（全对） | **0** | **0** | 115775 | 变化（修复生效） |
+| flip | 连续副本（flip 物化） | 30444 | 262144（全对） | **0** | **0** | 231700 | 变化（修复生效） |
 
-- 修复对转置 fp32 输入零新增错值；预存 stride 缺陷独立跟踪 [issue #29](https://github.com/FLAG-OP/flag-fixes/issues/29)。
-- 证据 `results/transpose-stride-analysis.json`、`transpose-stride-analysis.log`。
+结论分两条独立陈述：
+
+1. **#26 回归边界（本 PR 验收）**：所有布局（含真非连续的 transpose/slice）**新增错值均为 0**——修复前与 native 一致的元素修复后全部保持一致。转置布局修复改变部分输出位型（412 元素由错转对 + 预存错值类的底数位型变化），**"零新增错值"不等于"输出未变"**，两项已分开报告。
+2. **#29 预存缺陷边界（独立跟踪）**：修复后转置布局仍有 **261676/262144** 元素与 native 不一致（仅 468 对齐）；**device-side slice 布局修复后完全正确**（131072/131072）——缺陷为**转置特定**（非泛非连续问题），与 issue #29 的"输出按物理顺序写回"假设一致。**verify 通过与本 PR 回归 strict 集不含 transpose，不能推断转置已修复**；转置修复由 [issue #29](https://github.com/FLAG-OP/flag-fixes/issues/29) 独立推进（含严格测试与实际路径验证要求），不阻塞本 PR。
+
+证据 `results/transpose-stride-analysis.json`（含逐布局 device_layout 记录与断言）、`transpose-{native,gems-before,gems-after}.log`、`transpose-stride-analysis.log`。
 
 ## 调用方 RMSNorm（issue 条件 3）
 
-`tests/test_pow_square_rmsnorm.py`，只注册 `pow_tensor_scalar`，native/FlagGems 双进程同输入，逐阶段位级对比；输入 = issue 固定反例 + seed 1/2/3（[1,256,1024]）。**默认严格判定**（评审第 1 项）：四组输入 × square/mean/rsqrt/final 全部逐位一致才 exit 0，缺项或任何差异 exit 1；修复前采集用显式 `--record`（exit 0，仅记录）。
+`tests/test_pow_square_rmsnorm.py`，只注册 `pow_tensor_scalar`，native/FlagGems 双进程同输入，逐阶段位级对比；输入 = issue 固定反例 + seed 1/2/3（[1,256,1024]，连续布局）。**默认严格判定**（评审第 1 项）：四组输入 × square/mean/rsqrt/final 全部逐位一致才 exit 0，缺项或任何差异 exit 1；修复前采集用显式 `--record`（exit 0，仅记录）。
 
 | 阶段 | before（--record 采集） | after（严格判定） |
 | --- | --- | --- |
@@ -107,6 +113,8 @@
 | `apply …` | exit 2 "Selected fixes are not approved for deployment"（deployable=false，预期拒绝） | `results/cli-apply.log` |
 | `verify … --python …` | passed=true，5/5 命令 rc=0（repro/regression/rmsnorm-caller/negative/bench），干净树 source_dirty=false | `results/verify-2026-12-15-clean.json` |
 | 补丁回滚 | 正向 apply → after `488c26ee…` 与 src/ 快照一致；反向 apply -R → 逐字节恢复 pristine `6d919451…` | `results/rollback-check.log` |
+
+评审第 2 轮的材料更正（哈希计数口径、转置仍错数量、布局覆盖限定）仅涉及文档与专项脚本，patch 与验收 harness 逻辑未变，验证记录沿用。
 
 ## 树状态
 
