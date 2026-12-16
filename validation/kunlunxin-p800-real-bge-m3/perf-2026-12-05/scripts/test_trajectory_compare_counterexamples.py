@@ -1,9 +1,7 @@
 #!/usr/bin/env python3
-"""Offline negative regression for trajectory_candidate_compare.py / compare_three_seeds.py."""
+"""Offline positive/negative regression for trajectory_candidate_compare.py / compare_three_seeds.py."""
 from __future__ import annotations
 
-import argparse
-import copy
 import hashlib
 import json
 import os
@@ -46,22 +44,42 @@ def make_payload(seed: int, base_param: torch.Tensor):
     }
 
 
+def payload_check_counts(payload):
+    grad_checked = sum(1 for g in payload.get("grads", []) if g is not None)
+    param_checked = len(payload.get("params", []))
+    state_checked = sum(
+        1
+        for entry in payload.get("optimizer_state", {}).values()
+        if isinstance(entry, dict)
+        for value in entry.values()
+        if torch.is_tensor(value)
+    )
+    return grad_checked, param_checked, state_checked
+
+
 def make_summary(label: str, payload, seed: int, candidate: bool):
     losses = [1.0, 0.9, 0.8, 0.7, 0.6, 0.5]
+    grad_checked, param_checked, state_checked = payload_check_counts(payload)
+    expected_no_grad = [n for n, g in zip(payload["names"], payload["grads"]) if g is None]
     steps = []
     for i, loss in enumerate(losses):
         rec = {
             "step": i, "step_loss_mean": loss, "lr": 1e-7,
             "grad_nonfinite": 0, "params_nonfinite": 0,
             "optimizer_state_nonfinite": 0, "loss_nonfinite": 0,
+            "optimizer_state_items": state_checked,
         }
         if candidate:
             rec["diagnostics"] = {"loss": True, "gradients": True, "params": True, "optimizer_state": True}
             rec["first_anomaly"] = None
+            rec["grad_tensors_checked"] = grad_checked
+            rec["params_tensors_checked"] = param_checked
+            rec["optimizer_state_tensors_checked"] = state_checked
+            rec["expected_no_grad_params"] = list(expected_no_grad)
         if i == len(losses) - 1:
             rec["param_sha_16"] = param_digest(payload["params"])
         steps.append(rec)
-    return {
+    summary = {
         "label": label, "seed": seed, "steps": len(losses), "batch_rows": 2, "accum": 1,
         "input_fingerprint_all_consumed_sha16": "synthetic-fp",
         "initial_param_sha16": "synthetic-init", "failures": 0,
@@ -69,6 +87,9 @@ def make_summary(label: str, payload, seed: int, candidate: bool):
         "first_anomaly": None, "optimizer_impl": {"type": "AdamW", "fused": False},
         "steps_record": steps,
     }
+    if candidate:
+        summary["expected_no_grad_params"] = list(expected_no_grad)
+    return summary
 
 
 def write_pair(case_dir: str, seed: int, base_param: torch.Tensor):
@@ -82,17 +103,6 @@ def write_pair(case_dir: str, seed: int, base_param: torch.Tensor):
         os.makedirs(d, exist_ok=True)
         torch.save(payload, os.path.join(d, "final.pt"))
         json.dump(summary, open(os.path.join(d, "summary.json"), "w"), indent=1)
-
-
-def load_case(case_dir: str):
-    pl = torch.load(os.path.join(case_dir, "candidate", "final.pt"), map_location="cpu", weights_only=False)
-    sm = json.load(open(os.path.join(case_dir, "candidate", "summary.json")))
-    return pl, sm
-
-
-def save_case(case_dir: str, pl, sm):
-    torch.save(pl, os.path.join(case_dir, "candidate", "final.pt"))
-    json.dump(sm, open(os.path.join(case_dir, "candidate", "summary.json"), "w"), indent=1)
 
 
 def run_compare(case_dir: str, out: str):
@@ -114,46 +124,41 @@ def main() -> int:
         write_pair(clean, seed, base_param)
         out = os.path.join(tmp, "compare.json")
 
-        def check(name, expect_pass, must_contain=None):
+        rc, data = run_compare(clean, out)
+        verdict = data.get("verdict") if isinstance(data, dict) else None
+        failures = list((data or {}).get("failures", []))
+        good = rc == 0 and verdict == "PASS" and not failures
+        ok &= good
+        print(f"  {'ok  ' if good else 'FAIL'} {'baseline synthetic checkpoint':<48} "
+              f"rc={rc} verdict={verdict} failures={failures[:2]}", flush=True)
+
+        def mutate(name, side, mutator, expected):
             nonlocal ok
-            rc, data = run_compare(clean, out)
-            verdict = data.get("verdict") if isinstance(data, dict) else None
-            failures = list((data or {}).get("failures", []))
-            good = (rc == 0 and verdict == "PASS") if expect_pass else (rc != 0 and verdict == "FAIL")
-            if must_contain is not None:
-                good = good and any(any(s in f for s in must_contain) for f in failures)
-            ok &= good
-            print(f"  {'ok  ' if good else 'FAIL'} {name:<48} rc={rc} verdict={verdict} "
-                  f"failures={failures[:2]}", flush=True)
-            return failures
-
-        check("baseline synthetic checkpoint", True)
-
-        def mutate(name, mutator, must_contain):
             work = os.path.join(tmp, "work")
             shutil.rmtree(work, ignore_errors=True)
             shutil.copytree(clean, work)
-            pl, sm = load_case(work)
-            mutator(pl, sm)
-            save_case(work, pl, sm)
-            for label in ("native",):
-                pass
-            # point comparator at work
-            cmd = [sys.executable, os.path.join(HERE, "trajectory_candidate_compare.py"),
-                   "--trajectory", work, "--reference", "native", "--candidate", "candidate",
-                   "--criteria", os.path.join(HERE, "criteria_trajectory_v1.json"),
-                   "--expect-fused", "false", "--out", out]
-            proc = subprocess.run(cmd, capture_output=True, text=True)
-            data = json.load(open(out)) if os.path.exists(out) else None
+            if side == "candidate":
+                payload = torch.load(os.path.join(work, "candidate", "final.pt"),
+                                     map_location="cpu", weights_only=False)
+                sm = json.load(open(os.path.join(work, "candidate", "summary.json")))
+                mutator(payload, sm)
+                torch.save(payload, os.path.join(work, "candidate", "final.pt"))
+                json.dump(sm, open(os.path.join(work, "candidate", "summary.json"), "w"), indent=1)
+            else:
+                final_path = os.path.join(work, "native", "final.pt")
+                payload = torch.load(final_path, map_location="cpu", weights_only=False)
+                mutator(payload, None)
+                torch.save(payload, final_path)
+            rc, data = run_compare(work, out)
             verdict = data.get("verdict") if isinstance(data, dict) else None
             failures = list((data or {}).get("failures", []))
-            good = proc.returncode != 0 and verdict == "FAIL" and any(
-                any(s in f for s in must_contain) for f in failures
-            )
-            nonlocal ok
+            missing = [s for s in expected if not any(s in f for f in failures)]
+            good = rc != 0 and verdict == "FAIL" and not missing
             ok &= good
-            print(f"  {'ok  ' if good else 'FAIL'} {name:<48} rc={proc.returncode} verdict={verdict} "
+            print(f"  {'ok  ' if good else 'FAIL'} {name:<48} rc={rc} verdict={verdict} "
                   f"failures={failures[:2]}", flush=True)
+            if missing:
+                print(f"       missing failure reasons: {missing}", flush=True)
 
         def mut_param_nan(pl, sm):
             pl["params"][0][0] = float("nan")
@@ -162,8 +167,20 @@ def main() -> int:
         def mut_grad_nan(pl, sm):
             pl["grads"][0][0] = float("nan")
 
+        def mut_grad_scalar(pl, sm):
+            pl["grads"][0] = float("nan")
+
         def mut_state_inf(pl, sm):
             pl["optimizer_state"]["w"]["exp_avg"][0] = float("inf")
+
+        def mut_state_none(pl, sm):
+            pl["optimizer_state"]["w"]["exp_avg"] = None
+
+        def mut_zero_counts(pl, sm):
+            for rec in sm["steps_record"]:
+                rec["grad_tensors_checked"] = 0
+                rec["params_tensors_checked"] = 0
+                rec["optimizer_state_tensors_checked"] = 0
 
         def mut_step_grad_nf(pl, sm):
             sm["steps_record"][5]["grad_nonfinite"] = 1
@@ -177,15 +194,40 @@ def main() -> int:
         def mut_missing_step(pl, sm):
             sm["steps_record"] = sm["steps_record"][:-1]
 
-        mutate("final parameter NaN", mut_param_nan, ["non-finite final parameter"])
-        mutate("candidate final grads[0] NaN", mut_grad_nan, ["candidate final grad non-finite"])
-        mutate("candidate optimizer_state exp_avg Inf", mut_state_inf, ["candidate final optimizer_state non-finite"])
-        mutate("step 5 grad_nonfinite=1", mut_step_grad_nf, ["step 5 grad_nonfinite=1"])
-        mutate("step 2 diagnostics missing/untested", mut_missing_diag, ["diagnostics missing/untested"])
-        mutate("step 3 optimizer_state_nonfinite missing", mut_missing_field, ["optimizer_state_nonfinite missing/untested"])
-        mutate("missing final step", mut_missing_step, ["steps_record length differs", "missing/duplicate steps"])
+        def mut_ref_grad_nan(pl, sm):
+            pl["grads"][0][0] = float("nan")
 
-        # three-seed aggregation exit propagation
+        def mut_ref_state_nan(pl, sm):
+            pl["optimizer_state"]["w"]["exp_avg"][0] = float("nan")
+
+        mutate("final parameter NaN", "candidate", mut_param_nan,
+               ["non-finite final parameter"])
+        mutate("candidate final grads[0] NaN", "candidate", mut_grad_nan,
+               ["candidate final grad non-finite in w"])
+        mutate("candidate grads[0] scalar NaN type", "candidate", mut_grad_scalar,
+               ["candidate final grad w has invalid type float"])
+        mutate("candidate optimizer_state exp_avg Inf", "candidate", mut_state_inf,
+               ["candidate final optimizer_state non-finite in w.exp_avg"])
+        mutate("candidate optimizer_state exp_avg None", "candidate", mut_state_none,
+               ["candidate final optimizer_state w.exp_avg has invalid type NoneType"])
+        mutate("candidate all three checked counts 0", "candidate", mut_zero_counts,
+               ["candidate step 0 grad_tensors_checked=0",
+                "candidate step 0 params_tensors_checked=0",
+                "candidate step 0 optimizer_state_tensors_checked=0"])
+        mutate("step 5 grad_nonfinite=1", "candidate", mut_step_grad_nf,
+               ["candidate step 5 grad_nonfinite=1"])
+        mutate("step 2 diagnostics missing/untested", "candidate", mut_missing_diag,
+               ["candidate step 2 diagnostics missing/untested"])
+        mutate("step 3 optimizer_state_nonfinite missing", "candidate", mut_missing_field,
+               ["candidate step 3 optimizer_state_nonfinite missing/untested"])
+        mutate("missing final step", "candidate", mut_missing_step,
+               ["candidate steps_record length differs from steps"])
+        mutate("reference final grads[0] NaN", "reference", mut_ref_grad_nan,
+               ["reference final grad non-finite in w"])
+        mutate("reference optimizer_state exp_avg NaN", "reference", mut_ref_state_nan,
+               ["reference final optimizer_state non-finite in w.exp_avg"])
+
+        # three-seed aggregation exit propagation + portable persistent outputs
         base = os.path.join(tmp, "three")
         for sd in (42, 43, 44):
             write_pair(os.path.join(base, f"s{sd}"), sd, base_param)
@@ -198,9 +240,15 @@ def main() -> int:
                     f"--seed{sd}-native", os.path.join(base, f"s{sd}", "native")]
         proc = subprocess.run(cmd, capture_output=True, text=True)
         d3 = json.load(open(out3)) if os.path.exists(out3) else {}
-        good = proc.returncode == 0 and d3.get("overall") == "PASS"
+        cmp_paths = [d3.get("seeds", {}).get(str(sd), {}).get("compare") for sd in (42, 43, 44)]
+        persistent_ok = all(p and os.path.exists(p) and os.path.abspath(p).startswith(os.path.abspath(tmp))
+                            and not os.path.abspath(p).startswith("/tmp/opencode") for p in cmp_paths)
+        good = proc.returncode == 0 and d3.get("overall") == "PASS" and persistent_ok
         ok &= good
-        print(f"  {'ok  ' if good else 'FAIL'} {'three-seed baseline':<48} rc={proc.returncode} overall={d3.get('overall')}")
+        print(f"  {'ok  ' if good else 'FAIL'} {'three-seed baseline':<48} rc={proc.returncode} "
+              f"overall={d3.get('overall')} persistent={persistent_ok}")
+        if not good:
+            print(f"       stderr={proc.stderr[-500:]!r} compare_paths={cmp_paths}", flush=True)
         sm = json.load(open(os.path.join(base, "s43", "candidate", "summary.json")))
         sm["steps_record"][1]["grad_nonfinite"] = 1
         json.dump(sm, open(os.path.join(base, "s43", "candidate", "summary.json"), "w"), indent=1)

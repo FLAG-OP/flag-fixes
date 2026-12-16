@@ -85,14 +85,36 @@ if [ "$NPROC" -eq 1 ] && command -v xpu-smi >/dev/null 2>&1; then
 else
   SAMPLER=""
 fi
+HOST_RSS_SAMPLER=""
+if [ "${FLAGSCALE_RECORD_HOST_RSS:-0}" = "1" ] && [ -f "$EV/sample_host_rss.py" ]; then
+  python3 "$EV/sample_host_rss.py" "$CFG/config.yaml" "$CFG/host_rss_samples.txt" 0.5 > "$CFG/host_rss_sampler.log" 2>&1 &
+  HOST_RSS_SAMPLER=$!
+fi
 
 set -o pipefail
+CMD_START=$(date +%s.%N)
 $CMD 2>&1 | while IFS= read -r line; do printf '%s %s\n' "$(date +%s.%N)" "$line"; done > "$LOG"
 RC=${PIPESTATUS[0]}
+CMD_END=$(date +%s.%N)
 if [ -n "$SAMPLER" ]; then kill "$SAMPLER" 2>/dev/null; fi
+if [ -n "$HOST_RSS_SAMPLER" ]; then kill "$HOST_RSS_SAMPLER" 2>/dev/null; fi
+python3 - "$CFG/run_timing.json" "$CMD_START" "$CMD_END" "$RC" <<'PY'
+import json, sys
+path, start, end, rc = sys.argv[1:]
+json.dump({"cmd_start": float(start), "cmd_end": float(end),
+           "cmd_wall_s": round(float(end) - float(start), 3), "rc": int(rc)}, open(path, "w"), indent=1)
+PY
 if [ "${FLAGSCALE_RECORD_INPUT_FINGERPRINT:-0}" = "1" ] && [ -f "$EV/trainer_input_fingerprint.py" ]; then
+  FP_START=$(date +%s.%N)
   python3 "$EV/trainer_input_fingerprint.py" --config "$CFG/config.yaml" \
     --out "$CFG/input-fingerprint.json" > "$CFG/input-fingerprint.log" 2>&1 || true
+  FP_END=$(date +%s.%N)
+  python3 - "$CFG/fingerprint_timing.json" "$FP_START" "$FP_END" <<'PY'
+import json, sys
+path, start, end = sys.argv[1:]
+json.dump({"fingerprint_start": float(start), "fingerprint_end": float(end),
+           "fingerprint_wall_s": round(float(end) - float(start), 3)}, open(path, "w"), indent=1)
+PY
 fi
 echo "trainer-entry rc=$RC log=$LOG"
 grep -E "optimizer_step|epoch=.*train_loss|test_loss|Traceback|Error" "$LOG" | tail -10 | cut -c1-220

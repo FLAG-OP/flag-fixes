@@ -3,12 +3,13 @@
 
 Matches the trainer's loader: build_split_loaders(..., seed=seed+rank),
 dataset.set_epoch(1), batch_size from the config.  Hashes the token ids and
-attention masks of the first optimizer step (batches 0-3) and the first
-measured step (batches 20-23 by default).
+attention masks for every loaded batch (grouped by optimizer step using
+gradient_accumulation_steps), with per-step hashes for easy cross-run checks.
 """
 import argparse
 import hashlib
 import json
+import math
 import os
 
 parser = argparse.ArgumentParser()
@@ -16,8 +17,10 @@ parser.add_argument("--config", required=True)
 parser.add_argument("--rank", type=int, default=0)
 parser.add_argument("--world", type=int, default=1)
 parser.add_argument("--out", required=True)
-parser.add_argument("--batches", type=int, default=24)
-parser.add_argument("--measured-start", type=int, default=20)
+parser.add_argument("--batches", type=int, default=0,
+                    help="max micro-batches to fingerprint; 0 derives from config max_samples/batch_size")
+parser.add_argument("--measured-start", type=int, default=None,
+                    help="ignored compatibility option; all steps are recorded")
 a = parser.parse_args()
 
 os.environ["RANK"] = str(a.rank)
@@ -35,6 +38,14 @@ data = train.data
 task = str(train.task)
 seed = int(train.seed)
 batch_size = int(train.batch_size)
+accum = int(train.get("gradient_accumulation_steps", 1))
+max_samples = train.data.get("max_samples") if hasattr(train, "data") else None
+if a.batches > 0:
+    batches = a.batches
+elif max_samples is not None:
+    batches = int(math.ceil(int(max_samples) / batch_size))
+else:
+    batches = 0
 tok = AutoTokenizer.from_pretrained(str(train.model.model_path), local_files_only=True)
 loader = build_split_loaders(task, data, batch_size, pin_memory=False, seed=seed + a.rank)[0]
 dataset = loader.dataset
@@ -59,18 +70,19 @@ def fp(batch):
 
 steps = {}
 for i, batch in enumerate(loader):
-    if i >= a.batches:
+    if batches and i >= batches:
         break
-    if i < 4:
-        step = 1
-    elif a.measured_start <= i < a.measured_start + 4:
-        step = 6
-    else:
-        continue
+    step = i // accum + 1
     rec = fp(batch)
     rec["micro_batch"] = i
-    steps.setdefault(step, []).append(rec)
+    rec["micro_in_step"] = i % accum
+    steps.setdefault(str(step), []).append(rec)
 
+step_hashes = {
+    k: hashlib.sha256(json.dumps(steps[k], sort_keys=True).encode()).hexdigest()[:16]
+    for k in sorted(steps, key=int)
+}
+all_steps_sha16 = hashlib.sha256(json.dumps(step_hashes, sort_keys=True).encode()).hexdigest()[:16]
 out = {
     "config": a.config,
     "rank": a.rank,
@@ -79,9 +91,15 @@ out = {
     "loader_seed": seed + a.rank,
     "epoch": 1,
     "batch_size": batch_size,
-    "steps": {str(k): v for k, v in steps.items()},
+    "accum": accum,
+    "batches_requested": batches,
+    "micro_batches_recorded": sum(len(v) for v in steps.values()),
+    "step_hashes": step_hashes,
+    "all_steps_sha16": all_steps_sha16,
+    "steps": {k: steps[k] for k in sorted(steps, key=int)},
 }
 os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
 with open(a.out, "w") as f:
     json.dump(out, f, indent=1)
-print(json.dumps(out, indent=1))
+print(json.dumps({"steps_recorded": len(steps), "micro_batches_recorded": out["micro_batches_recorded"],
+                  "all_steps_sha16": all_steps_sha16}, indent=1))
