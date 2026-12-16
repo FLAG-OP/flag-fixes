@@ -4,6 +4,22 @@
 
 [返回文档导航](index.md) · [仓库首页](../README.md) · [最新 CI 记录](https://github.com/FLAG-OP/flag-fixes/actions/workflows/ci.yml)
 
+## 昇腾 910C Problem29 选择性注册验证（2026-12-15）
+
+[Issue #4](https://github.com/FLAG-OP/flag-fixes/issues/4) 已完成全尺寸 BGE-M3 的选择性注册验证。仅启用 FlagGems `mul`，GELU 前反向和 AdamW 使用原生实现，保留原始布局。测试使用固定随机初始化的 BF16 模型，按 trace 重建输入。每次运行 15 个优化器步，每步累积 4 个微批次，共 60 个微批次。
+
+| 配置 | 整步 P50 | 与 `gems_mul` 的比较 |
+| --- | ---: | --- |
+| 旧 selective（历史基线） | 1565.4 ms | `gems_mul` 每步节省 238.3 ms（15.2%） |
+| native | 1316.3 ms | `gems_mul` 每步多用 10.8 ms（0.82%） |
+| **gems_mul** | **1327.1 ms** | 保留为昇腾选择性注册基线 |
+
+native 和 `gems_mul` 各取 3 个独立进程的第 6 至 15 步 P50，再取三轮中位数。收益来自避开旧 selective 中较慢的 GELU 路径。**相对 native 未观察到加速。** 历史裁剪与融合实验使用各轮自己的基线，未纳入本表。
+
+三个种子在第 6 步的 embedding、logits 均与原生逐位一致，15 步 loss 相对原生的最大绝对差为 2e-6。双卡两步的归约后梯度及更新后参数跨 rank 一致，并确认两卡都执行了 Triton 乘法内核。全量启用和有标注的 Recall@K、MRR 仍待验证，相关 fix 保持 `draft / deployable=false / hardware_status=unverified`。
+
+[结果与复现步骤](../validation/ascend-910c-problem29/fullsize/README.md) · [算子筛选](../validation/ascend-910c-problem29/fullsize/README.md#算子筛选结果) · [平台状态矩阵](../bundles/kunlunxin-bge-perf/README.md#platform-status) · [PR #25](https://github.com/FLAG-OP/flag-fixes/pull/25) · [PR #28](https://github.com/FLAG-OP/flag-fixes/pull/28)
+
 ## 平头哥 problem29 本轮交付（2026-12-02）
 
 负例分组裁剪的开发和兼容环境对照已完成，成果随 PR #8 合入。单卡 ZW810E 上三对同条件测量中，整步墙钟从 2103.13 降至 1553.78 ms，平均节省 549.35 ms/步（26.12%）。AdamW 更新量仍未通过严格精度验收，fix 登记为 `draft / deployable=false`。[复现步骤与精度结果](../fixes/negative-length-regroup/README.md)
@@ -21,7 +37,7 @@
 | 管理工具测试 | 26 项通过；Python 3.10 / 3.12 CI 均通过 | [初始化 CI](https://github.com/FLAG-OP/flag-fixes/actions/runs/41778171519)、[测试代码](../tests/) |
 | 包构建 | sdist 和 wheel 构建通过 | [初始化 CI 的构建步骤](https://github.com/FLAG-OP/flag-fixes/actions/runs/41778171519)、[包配置](../pyproject.toml) |
 | 来源交付一致性 | 6 项 source-checked，4 项 needs-adaptation | [检查方法、逐项 patch/源码链接和差异](source-audit.md) |
-| 本仓库硬件复验 | 9 项外部修复均 unverified；平台基线记录：2026-11-12 平头哥 ZW810E（issue #5 首轮，非 fix 验收）、2026-12-08 昇腾 910C（issue #4 首轮，非 fix 验收） | [验证记录说明](../validation/README.md)、[ZW810E 记录](../validation/thead-zw810e-problem29/README.md)、[910C 记录](../validation/ascend-910c-problem29/README.md) |
+| 本仓库硬件复验 | 9 项外部修复均为 unverified。平台记录包括平头哥 ZW810E 首轮基线和昇腾 910C 选择性注册验证，均未授予部署资格。 | [验证记录说明](../validation/README.md)、[ZW810E 记录](../validation/thead-zw810e-problem29/README.md)、[910C 全尺寸验证](../validation/ascend-910c-problem29/fullsize/README.md) |
 | 可部署条目 | 0 项；导入条目均为草稿，apply 会拒绝 | [安装行为及限制](installation.md) |
 | 平台 bundle / 离线发布 | 尚未交付 | [bundle 规划](../bundles/README.md)、[发布流程](release-process.md) |
 
