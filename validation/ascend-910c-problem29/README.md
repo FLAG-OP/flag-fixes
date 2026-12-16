@@ -1,5 +1,7 @@
 # 昇腾 910C Problem29 平台验证
 
+> **最终口径指引（2026-12-15）**：本目录顶层文件为第二轮微基准/小模型口径（历史记录）；**第五~二十九轮全尺寸在线训练、选择性注册验收（`gems_mul` 入选）与低频算子探索收尾见 [fullsize/README.md](fullsize/README.md)**（PR #25 与 PR #28 均已合入；三平台矩阵与总状态见 `docs/current-status.md` 2026-12-09~15 行）。
+
 **[全尺寸训练结果与复现步骤](fullsize/README.md)** · [Issue #4](https://github.com/FLAG-OP/flag-fixes/issues/4) · [PR #28](https://github.com/FLAG-OP/flag-fixes/pull/28)
 
 在固定随机初始化的全尺寸 BGE-M3 上，保留原生 GELU、普通 AdamW 和原始布局，仅注册 FlagGems `mul`。三轮整步 P50 的中位数为 **1327.1 ms**，比旧 selective 降低 15.2%，比 native 高 0.82%。三种子的第 6 步 embedding 和 logits 均与原生逐位一致。此结论仅适用于选择性注册，未改变 fix 的部署状态。
