@@ -1,14 +1,18 @@
 # 昇腾 910C Problem29 平台验证
 
-> **最终口径指引（2026-12-15）**：本目录顶层文件为第二轮微基准/小模型口径（历史记录）；**第五~二十九轮全尺寸在线训练、选择性注册验收（`gems_mul` 入选）与低频算子探索收尾见 [fullsize/README.md](fullsize/README.md)**（PR #25 与 PR #28 均已合入；三平台矩阵与总状态见 `docs/current-status.md` 2026-12-09~15 行）。
+[全尺寸训练与复现步骤](fullsize/README.md) · [当前结果汇总](../../docs/current-status.md) · [三平台矩阵](../../bundles/kunlunxin-bge-perf/README.md#platform-status) · [Issue #4](https://github.com/FLAG-OP/flag-fixes/issues/4)
 
-**[全尺寸训练结果与复现步骤](fullsize/README.md)** · [Issue #4](https://github.com/FLAG-OP/flag-fixes/issues/4) · [PR #28](https://github.com/FLAG-OP/flag-fixes/pull/28)
+## 选择性注册验证（2026-12-15）
 
-在固定随机初始化的全尺寸 BGE-M3 上，保留原生 GELU、普通 AdamW 和原始布局，仅注册 FlagGems `mul`。三轮整步 P50 的中位数为 **1327.1 ms**，比旧 selective 降低 15.2%，比 native 高 0.82%。三种子的第 6 步 embedding 和 logits 均与原生逐位一致。此结论仅适用于选择性注册，未改变 fix 的部署状态。
+[PR #25](https://github.com/FLAG-OP/flag-fixes/pull/25) 和 [PR #28](https://github.com/FLAG-OP/flag-fixes/pull/28) 记录了从平台基线到算子筛选的过程。全尺寸 BGE-M3 使用固定随机权重，按 trace 重建 60 个微批次，每 4 个微批次更新一次参数，共 15 步。
 
-以下保留早期平台基线和排查过程。不同轮次使用各自的对照组。
+- **配置**。仅启用 FlagGems `mul`，保留原生 GELU、普通 AdamW 和原始布局。三轮整步 P50 的中位数为 **1327.1 ms**，相对旧 selective（1565.4 ms）每步节省 238.3 ms，相对 native（1316.3 ms）慢 0.82%。
+- **数值**。三个种子的第 6 步 embedding 和 logits 均与原生逐位一致，15 步 loss 的最大绝对差为 2e-6。双卡两步的梯度归约和参数更新通过跨 rank 一致性检查。
+- **范围**。全尺寸图未触发 F-4（小模型的 `chunk` 反向缺少导数）或 F-5（转置输入的 GELU 前向错误）。历史全尺寸实验在全量启用时首先遇到 F-6，矩阵乘反向调优不识别 `SPLIT_K` 参数。全量启用和有标注的检索质量仍需单独验证，部署状态不变。
 
-日期：2026-12-08 首轮 · 2026-12-08 第二轮（回应 PR #25 审阅四项意见，本文件为第二轮口径）
+## 早期平台基线（2026-12-08）
+
+以下保留前两轮微基准、小模型实验及后续全尺寸对照。各轮数字使用当轮基线。
 平台：昇腾 910C（torch_npu 报 `Ascend910_9382`，PCI Device ID `0xD803`，2 芯/板 × 8 板 16 芯，本轮单卡 + 2 卡）· 驱动 26.1.1 · 固件 9.0.0.9.220 · CANN 9.0.0（aarch64，`V100R001C10SPC001B250`）· torch 2.10.0+cpu · torch_npu 2.10.0 · flagtree triton 3.5.1（`0.6.1+ascend3.5`）
 基线树：FlagGems `c107b318`（`v5.3.5-3-gc107b31`，干净工作树）· 候选树：`c107b318` + 一组未提交 fix 应用（wt 署名：gelu-5867 pow 常量、arith-5732 `_ascend/pow`、one-hot-5802、lift-fresh-5743、pointwise_dynamic；diff sha256 `6486606e…`，stat 见 `results/env_record.json`）
 环境记录：`results/env_record.json` · 原始数据：`results/` · 驱动日志：`logs/`（51 阶段逐阶段 rc 记账，`logs/phase_rc.jsonl`）· 复现命令见文末
@@ -94,7 +98,9 @@ host enqueue：native 8.8–11.8 µs/次 vs FlagGems 113.7–131.2 µs/次（gel
 
 候选树 vs 基树（同输入对照）：126/126 输出 sha256 一致、126/126 梯度 sha256 一致。`gelu_and_mul` 前向/梯度判定分离（`out_verdict`、组合 `composite_da/db_verdict`、直调 `fused_da/db_verdict`）：组合路径 d/da 21/9/6（gelu_backward kernel 正确）、d/db 10/8/18（18 FAIL=转置 12 受前向错乱影响 + 尾区 6）；直调路径 d/da 21/10/5、d/db 18/9/9（梯度 sha 在 12 对同值连续/转置输入上逐对相同——F-5 仅前向，直调梯度 FAIL 属尾区精度类）。
 
-## 全尺寸 BGE-M3 对照（第五轮交付 + 第六轮修正：真实尺寸训练步，固定随机初始化，上游对齐 pooling/loss）
+## 历史对照
+
+第五至八轮使用全尺寸 BGE-M3 和固定随机初始化，逐步将 pooling 和 loss 与上游训练对齐。下表记录当时的配置与容差检查，最终选用的配置见[全尺寸验证结论](fullsize/README.md#结论)。
 
 **交付**：24 层/H1024/16 头/FFN 4096/词表 250002（567.8M 参数，XLM-R 架构 = BAAI/bge-m3 配置）bf16 固定随机初态（seed 20261208，构建脚本入库、确定性复现）；输入按 kunlunxin 单卡 trace（60 micro-batch = 15 optimizer step × 4 累积，batch 10、每 query 3 负例）重建——逐分支 rows/padded_length/有效 tokens 来自归档 trace，**逐行长度分布按第六轮要求拟合真实批次（最长行=归档宽度、重尾分布，总和=有效 tokens）**，token ID 为固定合成（seed 42），全部配置同一份，逐分支 sha16 指纹在案。**pooling/loss 第六轮起与上游对齐**：CLS（`hidden[:,0]`）→ fp32 `F.normalize` → scores/temp(0.05) → CE（labels=正例槽位），复用 `flagscale/models/retrieval/bge_m3.py` 的实现口径。超参 = bge_m3.yaml（lr 2e-5、wd 0.01、clip 1.0）。计时从设备侧输入就绪起；步 1–5 预热、6–15 计窗（400 query/窗口）。
 
@@ -124,7 +130,7 @@ host enqueue：native 8.8–11.8 µs/次 vs FlagGems 113.7–131.2 µs/次（gel
 
 第七轮的 13 个配置及三进程对照见[归因表](fullsize/results/fullsize_table.md)。当前选择性注册配置及三种子的精度证据见[全尺寸结论](fullsize/README.md#结论)。
 
-## 覆盖范围与待验证项
+## 早期测试覆盖与当时待验证的项目
 
 - ✅ 环境/dispatch/注册/命中证据：`env_record.json`、`probe1_dispatch.json`（enable 前后 + selective + 注册跳过记录）
 - ✅ 三接入配置 × 两树微基准，3 独立进程 × 30 样本，cast 输出 dtype 断言

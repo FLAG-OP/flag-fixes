@@ -26,7 +26,7 @@ native 和 `gems_mul` 各跑 3 个独立进程，每进程预热 5 步，取第 
 
 ## 历史对照（第七至九轮）
 
-见 `results/fullsize_table.md`（`scripts/summarize.py` 生成）与上级 README「全尺寸 BGE-M3 对照」节。要点（第七轮归因网格，13 配置 × 3 独立进程）：
+下表为第七轮的 13 个配置中选出的对照，每个配置运行 3 个独立进程。早期实验详见[平台历史对照](../README.md#历史对照)。各轮 native 基线不同，以下百分比仅用于同轮比较。
 
 | 配置 | p50 ms/步 | queries/s | Δ vs native | Δ vs FlagGems基线 | 数值 |
 |---|---:|---:|---:|---:|---|
@@ -39,7 +39,7 @@ native 和 `gems_mul` 各跑 3 个独立进程，每进程预热 5 步，取第 
 | FlagGems基线 selective+trim+fused | 1378.7 | 28.5 | +4.6% | **−12.1%** | 首超差=null |
 | 候选源码 selective+trim+fused | 1344.9 | 29.0 | +2.1% | **−14.2%** | 首超差=null |
 
-**两组差值的关键读数**：FlagGems selective 慢 native +19.0%（gelu=triton 4.4× 是主贡献，热态设备时长 native 213/383 µs vs FlagGems 1315/1640 µs——host enqueue 两者一致 ~4 次/iter）；trim 在原生上省 −12.7%、在 FlagGems 上省 −11.7%（一致性 ✓）；fused AdamW 恒定 −2%/−3%；候选 pow 修改在 CANN 9.0 无整步收益（−0.4%，噪声级）——gelu 热态设备时长两树完全一致（1314 vs 1315 µs）。**FlagGems selective+trim+fused 仍慢 native +2.1%**：剩余差距 = gelu triton 的设备执行劣势（trim 已消化 padding，fused 已消化 optimizer），下一项实验优先考察 gelu kernel 本身（按热态 shape 归因，见 `results/gelu_hot_*.json`）。
+第七轮中，旧 selective 的整步耗时比当轮 native 高 19.0%。在 profiler 中，GELU 前反向的设备累计耗时约为原生的 4.4 倍。预裁剪减少了 padding，融合 AdamW 也缩短了优化器耗时，但候选树同时开启这两项后仍比原生慢 2.1%。单独更换 pow 实现仅带来 0.4% 的差异。
 
 **FlagGems 在线训练步（第九轮，BASE/CAND 两套源码 × selective+online 和 selective+online+fused × 3 独立进程）**：
 
@@ -52,11 +52,11 @@ native 和 `gems_mul` 各跑 3 个独立进程，每进程预热 5 步，取第 
 
 FlagGems selective + online 省 150.6 ms（BASE）/ 180.6 ms（CAND）vs FlagGems 基线；在线化代价 ≈ 预裁剪与在线差值 ~47 ms（CAND）。
 
-**GELU 逐层定位（第九轮新增 `probe_gelu_layers.py`）**：24 层逐层捕获 GELU 输入/输出。**GELU kernel 本身不是差异来源**（same_input_output_diff=0.0）——差异源头在上游 attention/embedding/LayerNorm 的 FlagGems 替换，第 0 层 GELU 输入即有 0.016 差异，经 24 层逐步放大到 0.094。下一步应逐 op 排查第 0 层中哪个替换产生了首个差异。
+第九轮用 `probe_gelu_layers.py` 逐层检查了 24 层 GELU 的输入和输出。对同一输入，两种前向实现的结果一致（`same_input_output_diff=0.0`）。训练图中第 0 层 GELU 的输入已经有 0.016 的差异，不能将不同输入下的输出差异归因于 GELU 前向内核。
 
 **GELU 宿主耗时（第九轮修正口径）**：native host_enqueue 0.024 ms/iter vs FlagGems 0.159 ms/iter（6.6×）；设备时长差异 4.4× 是主贡献；host enqueue 差异也是次要贡献。"GELU triton 设备执行值得优先优化"结论保留。
 
-## 第十四轮突破：gems_bwd_only 配置
+## 第十四轮历史候选 gems_bwd_only
 
 `flag_gems.only_enable(include=["gelu_backward"])`（native GELU 前向 + FlagGems 反向）+ online regroup + fused AdamW：
 
@@ -67,9 +67,9 @@ FlagGems selective + online 省 150.6 ms（BASE）/ 180.6 ms（CAND）vs FlagGem
 | 整步 p50 | **1247.8 ms** | — | **比 native 1326.6 快 78.8 ms（−5.9%）** |
 | 双卡 DDP | reduce 后梯度跨 rank sha 一致 ✓ / 更新后参数跨 rank sha 一致 ✓ | — | ✓ |
 
-**根因**：gelu triton 前向（非反向）的设备执行差异（4.4×）是之前所有 FlagGems 配置慢于 native 的根本原因。仅使用 gelu_backward 反向可改善整步性能（−5.9% vs native）但**反向梯度精度差经 bf16 参数更新逐步放大**（step-6 emb rel-L2 3.88%、logits 0.021 超 0.02），**精度未完全达标**。
+此配置只替换 GELU 反向，同时启用在线裁剪和融合 AdamW。整步耗时比当轮 native 低 5.9%，但第 6 步的 embedding 和 logits 都超过容差，未入选。后续用固定输入重放 GELU 反向，分离内核差异和训练轨迹差异。
 
-**当前最优 FlagGems 配置**：`flag_gems.only_enable(include=["gelu_backward"])` + 在线负例按组裁剪 + fused AdamW（整步 −5.9% vs native）——**但 step-6 logits/emb 超差未完全解决**。纯原生 + trim + fused = 1134.9 ms/步（−14.4% vs native）仍为最快配置。
+[这一轮的结果表](results/fullsize_table.md) 中，纯原生 `trim + fused` 的整步 P50 为 1134.9 ms，当轮 native 为 1326.6 ms。该配置的 P95 为 4903.0 ms，且未启用 FlagGems。仅以 P50 排序无法说明整体吞吐或选择性注册的收益。
 
 ### msprof 泳道分解（gems_bwd_only vs native，profiler 抬高值仅作相对比较）
 
@@ -92,7 +92,7 @@ FlagGems selective + online 省 150.6 ms（BASE）/ 180.6 ms（CAND）vs FlagGem
 | logits max_abs | **0.0206** | ≤0.02 | **✗ 超差**（first_oot=[32]，col 32 diff 0.0206，其余 ≤0.012） |
 | 15 步 loss max_abs | **0.006** | ≤0.01 | ✓ |
 
-step-1（更新前）emb 逐位一致（0.0）+ logits 0.019 < 0.02 ✓；step-6（5 步后）逐步放大至 emb 3.88%/logits 0.021——**gelu_backward triton 的精度差经 5 步 bf16 参数更新放大**。这是 gemu_backward（非前向）的精度特征，整步性能收益（−5.9%）不受影响。
+第 1 步（参数更新前）的 embedding 逐位一致，logits 最大绝对差为 0.0192。经过 5 步 BF16 参数更新，第 6 步的 embedding 相对 L2 差为 3.88%，logits 最大绝对差为 0.0206。此处同时变更了布局和优化器，下面的受控实验单独考察反向实现。
 
 ## 第二十二轮：真实梯度重放修正（GELU backward 隔离口径）
 
@@ -153,9 +153,9 @@ step-1（更新前）emb 逐位一致（0.0）+ logits 0.019 < 0.02 ✓；step-6
 
 ### 精度门判定与兼容策略（回答"怎样同时满足多步精度和整步性能"）
 
-相对普通 native（base 布局 + stock AdamW）：step-1 ✓（逐位）、step-6 **✗**（3.97%/0.0487）、15 步 loss ✓（0.0059，最小配置实测）——**精度门未达标，无 FlagGems 命中配置可进入第 3 项的三进程性能收敛**（gelu 前向 4.4× 慢且前向输出有差异；其余 pointwise 命中更慢且各带 1-ulp 差）。
+保留原始布局和普通 AdamW、仅替换 GELU 反向时，第 1 步逐位一致，15 步 loss 最大绝对差为 0.0059。第 6 步的 embedding 相对 L2 差为 3.97%，logits 最大绝对差为 0.0487，该候选未通过精度检查。
 
-**兼容策略判断（其中"更接近数学参考"为 layer-23 实测；放大机制与缺陷定性为推断待验证）**：FlagGems gelu_backward 在该样本上**更接近精确数学**（BF16 舍入 FP64 参考对照 0~4 位差/调用 vs native ~6.8K 位差/调用）——轨迹偏离不是 FlagGems 正确性缺陷，而是两实现各距精确数学 ~1.7e-3、彼此差 0.069% 的 1-ulp 种子经 bf16 更新的混沌放大。可行路径：(a) **平台侧核对原生 ACLNN gelu_backward 与精确数学的 1-ulp 偏离**（两实现同时贴合精确数学后轨迹门自然通过，最小复现 = 本轮重放脚本）；(b) 训练精度门改按数学参考判定（kernel 级 rel-L2 ≤2e-3）+ 明示轨迹混沌放大不可比；(c) 维持现门 → gelu 族训练不可部署。本轮维持 (c) 口径，`deployable=false` 不变。
+第 23 层重放中，FlagGems 反向结果更接近舍入到 BF16 的 FP64 参考值。每次调用中，FlagGems 有 0 至 4 个元素与参考值不同，原生 ACLNN 约有 6800 个。单层重放尚不能确定其他层的差异规模和训练中的放大机制。本轮沿用原定的训练轨迹容差，保持 `deployable=false`。
 
 ## 第二十四轮：更新精度配对实验 + 多 seed 任务影响 + 候选汇总（issue #4 结项条件）
 
@@ -185,24 +185,24 @@ step-1（更新前）emb 逐位一致（0.0）+ logits 0.019 < 0.02 ✓；step-6
 
 ### 已测候选汇总（同一候选 = BASE_TREE c107b318 + gems_bwd_only）
 
-| 候选 | 开关 | step-1 | step-6 | 15 步 loss | 性能 vs native | 判定 |
+| 候选 | 开关 | 第 1 步 | 第 6 步 | 15 步 loss 最大绝对差 | 相对各自对照的性能 | 判定 |
 |---|---|---|---|---|---|---|
-| native（基线） | — | — | — | — | 基准（1344.2 ms/步，base） | — |
-| native + trim + fused（无 FlagGems） | trim+fused | — | — | — | **−14.4%** | 最快，但无 FlagGems 命中（不满足结项"实际命中"） |
+| native（诊断对照） | 原始布局、普通 AdamW | — | — | — | 含探针的均值 1344.2 ms/步 | 仅供下行最小配置对照 |
+| native + trim + fused（无 FlagGems） | 预裁剪、融合 AdamW | — | — | 0.008601 | 当轮 P50 为 1134.9 ms，原生对照为 1326.6 ms | 历史原生实验，未启用 FlagGems |
 | **gems_bwd_only（BASE）+ base + stock** | 最小配置 | 逐位 ✓ | 3.97% / 0.0487 **✗** | 0.0059 ✓ | **+7.5%**（更慢） | 精度、性能双不达标 |
 | gems_bwd_only（BASE）+ online + fused | 历史组合 | 逐位 ✓ | 3.88% / 0.0206 **✗** | 0.0051 ✓（旧口径） | **−5.9%** | 性能达标、精度不达标 |
 | gems_bwd_only + fp32_master | 诊断 | ✓ | 6.34% **✗** | 0.0234 ✗ | +9 ms、+6.7 GB | 不缩小差距 |
 | gems_bwd_only + fp32_state | 诊断 | ✓ | 3.67% **✗** | 0.0117 ✗ | +12 ms、+2.2 GB | 不缩小差距 |
-| gems_selective（CAND）+ online + fused | 历史组合 | — | — | — | +3.8%（慢） | gelu 前向 triton 4.4× 慢 |
+| gems_selective（CAND）+ online + fused | 历史组合 | — | — | — | +3.8%（慢） | GELU 前反向设备累计耗时较高 |
 
-**结论（第二十六轮更新）：`gems_mul`（仅 mul + 原生 GELU/AdamW + 原始布局）已通过当前选择性注册验收**——三种子 step-6 逐位一致、15 步 loss 低于 native 重复运行噪声带、3 进程每轮 p50 均低于旧 selective 1565.4 ms（中位 1327.1，−238.3 ms/步）、双卡两步跨 rank 一致并命中 triton mul kernel（详见第二十五轮）。bwd_only / gelu 前向 / fp32 更新精度等路线的淘汰结论保留作探索记录；**GELU 前向、GELU 反向、F-4 full-enable 阻断、业务质量验证作为后续跟踪项，单独跟踪**（不与 gems_mul 验收混合）。
+第二十六轮确认 `gems_mul` 通过选择性注册验证。三个种子的第 6 步 embedding 和 logits 均逐位一致，15 步 loss 最大绝对差低于原生重复运行差异。三个进程各自的 P50 都低于旧 selective 的 1565.4 ms。双卡两步的跨 rank 检查通过，且两卡都命中了 Triton 乘法内核。
 
 ### 需要平台方确认的具体问题（保留 Issue 跟踪）
 
 1. **原生 ACLNN gelu_backward 与精确数学的 1-ulp 偏离**（layer-23 实测：每调用 ~6.8K 元素偏离 BF16 舍入 FP64 参考，FlagGems 同参考仅 0~4）——是否按 kernel 修复；最小复现 = `fullsize/scripts/replay_gelu_bwd.py`（纯 CPU 比较即可复算，指纹与重放数据重建命令在 README）。
 2. **其余 23 层的差异规模与逐层放大机制**——本轮未逐层重放（推断、待验证），如需请确认是否按层提供逐层重放数据。
 3. **轨迹偏离验收门的适用性**——两实现各距精确数学 ~1.7e-3、经 bf16 训练混沌放大后逐步超差；若接受"kernel 级数学参考判定 + 轨迹混沌不可比"的替代判据，bwd_only+online+fused 可重新评估（−5.9% 性能收益）。多 seed loss 曲线（≤0.0128）与检索任务指标（缺标注验证集）待平台方定夺。
-4. **F-4（chunk 反向无 autograd 导数）** 仍阻断 full-enable 训练——最小复现与 exclude-based 候选在案，修复后可用现有单卡/双卡 full-enable 用例回归。
+4. **F-4** 影响使用 `chunk` 的小模型反向传播。全尺寸图未调用 `chunk`，该图的全量启用故障见下方 F-6。
 
 所有条目维持 `draft / deployable=false / hardware_status=unverified`。
 
@@ -236,13 +236,13 @@ step-1（更新前）emb 逐位一致（0.0）+ logits 0.019 < 0.02 ✓；step-6
 | 版本 | FlagGems BASE_TREE c107b31（无本地改动）· torch 2.10.0+cpu / torch_npu 2.10.0 / CANN 9.0.0 / flagtree 3.5.1 |
 | 开关 | `flag_gems.only_enable(include=["mul"])` + 原生 GELU 前反向 + 原生 AdamW（stock）+ 原始布局 |
 | 复现命令 | `PYTHONPATH=/root/FlagGems/src python3 scripts/train_step.py --config gems_mul --regroup base --steps 15 --no-probe --out <out>.json`；双卡 `torchrun --nproc_per_node=2 scripts/train_step_ddp.py --config gems_mul --regroup base --no-fused --steps 2 --out <out>.json` |
-| 精度 | step-1 逐位 ✓；step-6 逐位（3 种子）✓；15 步 loss ≤2e-06 ✓（噪声带 5.3e-05 内） |
+| 精度 | 第 1 步前向探针逐位一致，三个种子的第 6 步 embedding 与 logits 逐位一致，15 步 loss 最大绝对差 2e-6（原生重复运行差异 5.3e-5） |
 | 性能 | p50 中位 1327.1 ms（3 进程）= +0.82% vs native、**−15.2% vs 旧 selective（−238.3 ms/步）**；每轮 p50 全部 < 1565.4 |
 | 双卡 | 2 步 reduce 后梯度/更新后参数跨 rank sha 一致 ✓；两 rank 命中 `mul_broadcast_2d_kernel` ✓ |
 | 原始记录 | `results/mul_base_s{1,15}.json(.numerics.pt)`、`assets_seed{2,3}_mul_base_s15.json`、`results/perf_mul_base_r{1,2,3}.json`、`results/perf_native_addmul_ref_r{1,2,3}.json`、`results/repro/mul_base_stock{,_prof}.*` |
 | 收益来源 | 仅注册 `mul` 后，GELU 前反向恢复原生实现，整步耗时比旧 selective 降低 15.2%。与普通 native 相比，整步耗时高 0.82%。 |
 
-已测路线淘汰清单：add_mul（9,244 add/step，净增 +19.2%）、gelu 前向（4.4× 慢 + 前向差异）、gelu_backward（1-ulp 种子 × 24 层 × 5 分支 × 4 累积 → step-6 超差，三种子复核）、fp32 更新精度（不缩小差距 + 显存/步时成本）、gems_full（F-4 阻断）。
+同时注册 `add` 和 `mul` 的整步 P50 比 native 高 19.2%。旧 selective 的 GELU 设备耗时较高，单独替换 GELU 反向的三个种子均未通过第 6 步精度检查，改用两种 FP32 更新方案也未解决。其他算子见[算子筛选结果](#算子筛选结果)。
 
 ### FlagGems 生命周期验证（安装 / 启用 / 回退 / 禁用，第二十六轮补齐）
 
@@ -309,7 +309,8 @@ step-1（更新前）emb 逐位一致（0.0）+ logits 0.019 < 0.02 ✓；step-6
 | GELU 前向（历史 selective 配置下 GELU 设备总耗时约 4.4×，同输入前向结果一致） | 本 README 第九/二十五轮 + FlagGems 上游 gelu kernel | 厂商/上游 gelu triton kernel 设备端优化 | 热态 shape 设备时长 + 训练步探针（口径在案） |
 | GELU 反向（1-ulp 种子放大） | 第二十一~二十三轮重放脚本 + 平台清单（原生 ACLNN 1-ulp 偏离核对） | 原生 ACLNN 对齐精确数学、或精度门改按数学参考（需另行提请确认） | `replay_gelu_bwd.py`（纯 CPU 可复算） |
 | F-4（chunk 反向无导数，影响使用 chunk 的小模型全量启用） | 第四轮窄化 + exclude-based 候选（单卡/双卡恢复记录） | FlagGems 注册 chunk 类导数实现 | 现有单卡/双卡 full-enable 用例回归 |
-| Recall@K / MRR 业务质量 | issue #4（待标注检索集） | 平台提供获准使用的验证集与评估入口 | 固定 query/语料/标注/预算，按种子配对报告指标 |
+| F-6（全尺寸图全量启用） | [历史训练记录](../README.md#历史对照) | 解决矩阵乘反向自动调优与 `SPLIT_K` 参数的兼容问题 | 在相同全尺寸输入上复测 `gems_full` |
+| Recall@K / MRR 业务质量 | [Issue #4](https://github.com/FLAG-OP/flag-fixes/issues/4) | 平台提供获准使用的验证集与评估入口 | 固定 query、语料、标注和预算，按种子配对报告指标 |
 
 ## F-4 / F-5 缩小与全尺寸可达性
 
