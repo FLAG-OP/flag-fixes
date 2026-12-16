@@ -1,0 +1,36 @@
+# actually-loaded file provenance (2026-12-15 validation runs)
+
+## target tree
+- repo: /root/FlagGems-candidate, HEAD c107b318c80a1b3d667795c92370b0f4ca334ec1 (v5.3.5-3-gc107b31), detached HEAD
+- working tree carries UNCOMMITTED local fixes from the problem29 line:
+   M src/flag_gems/fused/geglu.py
+   M src/flag_gems/fused/gelu_and_mul.py
+   M src/flag_gems/ops/gelu.py
+   M src/flag_gems/ops/lift_fresh.py
+   M src/flag_gems/ops/lift_fresh_copy.py
+   M src/flag_gems/ops/one_hot.py
+   M src/flag_gems/runtime/backend/_ascend/ops/pow.py
+   M src/flag_gems/runtime/backend/_spacemit/ops/argmin.py
+   M src/flag_gems/utils/pointwise_dynamic.py
+  ?? tests/test_lift_fresh_empty_regress.py
+
+## pow.py (target of this fix)
+- pristine baseline (before runs):
+  6d919451a2abef5e9c78f95db0a8ba3dd074824bb80ec7bf88faf10a98f4db4b  -
+- patched (after runs):
+  488c26eec6bef729bd836f26ae6618b817cbdcb397d2d2e8714c45fefe63a596  src/flag_gems/runtime/backend/_ascend/ops/pow.py
+- validation switched pow.py between pristine and patched states (git checkout / git apply);
+  final state left = pristine 6d919451... + this patch applied (488c26ee...), then restored to the
+  pre-existing arith-5732 working-tree state (da6262d5...) after evidence collection
+
+## pointwise_dynamic.py (loaded unchanged during validation)
+  11d18254143662a4f93eb41747b24a1a5a403ef237c6a08fb951c02330643c98  src/flag_gems/utils/pointwise_dynamic.py
+- HEAD version:
+  6a4f88e227ed566de05729c0ab3ac89457e0cbdcdbea31b12319908f4ee33290  -
+- local diff vs HEAD = pointwise-5739 (singleton pollution fix) applied from the flag-fixes repo, uncommitted;
+  same file served both before and after runs (no pow-path-relevant difference; scalar arg handling untouched by 5739)
+
+## environment
+torch 2.10.0+cpu
+torch_npu 2.10.0 | triton 3.5.1
+CANN 9.0.0 (V100R001C10SPC001B250), driver 26.1.1, 8x Ascend910 64GB (single device used)

@@ -1,0 +1,95 @@
+# 原样导出自 results/verify-2026-12-16-clean.json 的 'pow-square-harness-negative' stdout（测试提交 38522a3；8 orchestration scenarios (device harness, inject via env)）；非重采。
+[PASS] baseline-repro: exit=0 expected=0
+[PASS] baseline-rmsnorm-strict: exit=0 expected=0
+[PASS] inject-2.0-only: exit=1 expected=1 [int2 mismatch==0 max_ulp==0=OK; float2.0 mismatch==1 max_ulp==1=OK; reason names 2.0 deviation=OK; reason does NOT name int-2 deviation=OK; reason count exactly 1=OK]
+[PASS] inject-routing-missing: exit=1 expected=1 [reason names square kernel miss=OK; reason does NOT name numeric deviation=OK; int 2 numbers stay bitwise exact (0,0)=OK]
+[PASS] inject-stage-mean: exit=1 expected=1
+[PASS] inject-stage-final: exit=1 expected=1
+[PASS] record-mode-opt-in: exit=0 expected=0
+[PASS] offline-verdict-regressions: exit=0 expected=0
+{
+  "results": [
+    {
+      "scenario": "baseline-repro",
+      "args": [],
+      "exit": 0,
+      "expected": 0,
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "scenario": "baseline-rmsnorm-strict",
+      "args": [],
+      "exit": 0,
+      "expected": 0,
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "scenario": "inject-2.0-only",
+      "args": [
+        "--inject",
+        "2.0-only"
+      ],
+      "exit": 1,
+      "expected": 1,
+      "pass": true,
+      "detail": "int2 mismatch==0 max_ulp==0=OK; float2.0 mismatch==1 max_ulp==1=OK; reason names 2.0 deviation=OK; reason does NOT name int-2 deviation=OK; reason count exactly 1=OK"
+    },
+    {
+      "scenario": "inject-routing-missing",
+      "args": [
+        "--inject",
+        "routing-missing"
+      ],
+      "exit": 1,
+      "expected": 1,
+      "pass": true,
+      "detail": "reason names square kernel miss=OK; reason does NOT name numeric deviation=OK; int 2 numbers stay bitwise exact (0,0)=OK"
+    },
+    {
+      "scenario": "inject-stage-mean",
+      "args": [
+        "--inject",
+        "stage=mean"
+      ],
+      "exit": 1,
+      "expected": 1,
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "scenario": "inject-stage-final",
+      "args": [
+        "--inject",
+        "stage=final"
+      ],
+      "exit": 1,
+      "expected": 1,
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "scenario": "record-mode-opt-in",
+      "args": [
+        "--inject",
+        "stage=mean",
+        "--record"
+      ],
+      "exit": 0,
+      "expected": 0,
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "scenario": "offline-verdict-regressions",
+      "args": [],
+      "exit": 0,
+      "expected": 0,
+      "pass": true,
+      "detail": ""
+    }
+  ],
+  "all_ok": true
+}
+VERDICT: PASS (rejections wired correctly)
