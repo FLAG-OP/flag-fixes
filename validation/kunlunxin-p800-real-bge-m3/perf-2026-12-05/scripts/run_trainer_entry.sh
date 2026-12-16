@@ -90,6 +90,10 @@ set -o pipefail
 $CMD 2>&1 | while IFS= read -r line; do printf '%s %s\n' "$(date +%s.%N)" "$line"; done > "$LOG"
 RC=${PIPESTATUS[0]}
 if [ -n "$SAMPLER" ]; then kill "$SAMPLER" 2>/dev/null; fi
+if [ "${FLAGSCALE_RECORD_INPUT_FINGERPRINT:-0}" = "1" ] && [ -f "$EV/trainer_input_fingerprint.py" ]; then
+  python3 "$EV/trainer_input_fingerprint.py" --config "$CFG/config.yaml" \
+    --out "$CFG/input-fingerprint.json" > "$CFG/input-fingerprint.log" 2>&1 || true
+fi
 echo "trainer-entry rc=$RC log=$LOG"
 grep -E "optimizer_step|epoch=.*train_loss|test_loss|Traceback|Error" "$LOG" | tail -10 | cut -c1-220
 exit $RC

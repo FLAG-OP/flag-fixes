@@ -56,24 +56,38 @@ def main():
         cmd = [sys.executable, COMPARE, "--trajectory", stage, "--reference", "native",
                "--candidate", "candidate", "--criteria", CRITERIA,
                "--expect-fused", a.expect_fused, "--out", result_path]
-        subprocess.run(cmd, check=False, stdout=subprocess.DEVNULL)
+        proc = subprocess.run(cmd, check=False, stdout=subprocess.DEVNULL)
         if not os.path.exists(result_path):
-            raise SystemExit(f"comparator did not produce {result_path}")
+            out["seeds"][str(seed)] = {
+                "verdict": "FAIL", "comparator_returncode": proc.returncode,
+                "failures": [f"comparator did not produce {result_path}"], "compare": result_path,
+            }
+            out["overall"] = "FAIL"
+            print(f"seed {seed}: FAIL comparator rc={proc.returncode} produced no result", flush=True)
+            continue
         d = json.load(open(result_path))
+        failures = list(d.get("failures") or [])
+        if proc.returncode != 0:
+            failures.append(f"comparator exited {proc.returncode}")
+        verdict = "PASS" if (d.get("verdict") == "PASS" and proc.returncode == 0 and not failures) else "FAIL"
         out["seeds"][str(seed)] = {
-            "verdict": d["verdict"],
-            "loss_max_rel": d["loss"]["max_rel"],
-            "first_over": d["loss"]["first_over"],
-            "final_param_l2_rel_max": d["final"]["param_l2_rel_max"],
-            "final_param_max_abs": d["final"]["param_max_abs"],
-            "worst_tensor": d["final"]["worst_tensor"],
-            "failures": d["failures"],
+            "verdict": verdict,
+            "comparator_returncode": proc.returncode,
+            "loss_max_rel": d.get("loss", {}).get("max_rel"),
+            "first_over": d.get("loss", {}).get("first_over"),
+            "final_param_l2_rel_max": d.get("final", {}).get("param_l2_rel_max"),
+            "final_param_max_abs": d.get("final", {}).get("param_max_abs"),
+            "worst_tensor": d.get("final", {}).get("worst_tensor"),
+            "failures": failures,
+            "diagnostics": d.get("diagnostics"),
             "compare": result_path,
         }
-        if d["verdict"] != "PASS":
+        if verdict != "PASS":
             out["overall"] = "FAIL"
-        print(f"seed {seed}: {d['verdict']} loss_max={d['loss']['max_rel']:.6f} "
-              f"param_l2={d['final']['param_l2_rel_max']:.6f} max_abs={d['final']['param_max_abs']:.6g}", flush=True)
+        print(f"seed {seed}: {verdict} rc={proc.returncode} "
+              f"loss_max={out['seeds'][str(seed)]['loss_max_rel']} "
+              f"param_l2={out['seeds'][str(seed)]['final_param_l2_rel_max']} "
+              f"max_abs={out['seeds'][str(seed)]['final_param_max_abs']}", flush=True)
     json.dump(out, open(a.out, "w"), indent=1)
     print("saved", a.out, "overall", out["overall"])
     return 0 if out["overall"] == "PASS" else 1

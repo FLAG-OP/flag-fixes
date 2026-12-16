@@ -23,7 +23,9 @@ import torch
 ENV_KEYS = ("XMLIR_MATMUL_FAST_MODE", "XMLIR_MATMUL_FAST_TUNE", "KLX_USE_AUTOTUNE",
             "XMLIR_ENABLE_LINEAR_FC_FUSION", "XMLIR_ENABLE_XBLAS_ADDMM", "XMLIR_FC_AUTOTUNE_BOOL",
             "XMLIR_BMM_DISPATCH_VALUE", "FLAGSCALE_ADAMW_FUSED", "GEMS_VENDOR", "FLAGGEMS_INCLUDE",
-            "XPU_EVENT_KL3_ENABLE", "PYDEPS")
+            "XPU_EVENT_KL3_ENABLE", "PYDEPS",
+            "FLAGSCALE_PINNED_H2D", "FLAGSCALE_FAST_ATTN_MASK",
+            "FLAGSCALE_DEFER_LOSS_SYNC", "FLAGSCALE_STRICT_STATS")
 
 
 def setup(flagscale_root: str, device: str = "cuda", flaggems_include: str | None = None, seed: int = 42):

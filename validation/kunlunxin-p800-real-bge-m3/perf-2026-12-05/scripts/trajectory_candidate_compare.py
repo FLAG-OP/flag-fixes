@@ -37,6 +37,16 @@ def finite(v):
     return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(float(v))
 
 
+def is_count_zero(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(float(v)) and float(v) == 0
+
+
+def tensor_nonfinite_count(t):
+    if not torch.is_tensor(t):
+        return 0
+    return int((~torch.isfinite(t)).sum().item())
+
+
 def load_summary(traj, label):
     path = os.path.join(traj, label, "summary.json")
     if not os.path.exists(path):
@@ -73,10 +83,22 @@ def main():
                        ("accum", "gradient accumulation")):
         if ref.get(key) != cand.get(key):
             failures.append(f"{label} differs: {cand.get(key)!r} vs {ref.get(key)!r}")
+    for label, d in (("reference", ref), ("candidate", cand)):
+        recs = d.get("steps_record")
+        if not isinstance(recs, list) or len(recs) != d.get("steps"):
+            failures.append(f"{label} steps_record length differs from steps")
+        else:
+            ids = [r.get("step") for r in recs]
+            if ids != list(range(len(recs))):
+                failures.append(f"{label} steps_record is missing/duplicate steps")
+        if not is_count_zero(d.get("failures")):
+            failures.append(f"{label} failures missing/untested or nonzero: {d.get('failures')!r}")
     if len(ref.get("steps_record", [])) != len(cand.get("steps_record", [])):
         failures.append("steps_record length differs")
-    if ref.get("failures") or cand.get("failures"):
-        failures.append(f"non-finite failures recorded: ref={ref.get('failures')} cand={cand.get('failures')}")
+    if not (isinstance(cand.get("diagnostics_enabled"), bool) and cand.get("diagnostics_enabled")):
+        failures.append("candidate diagnostics_enabled missing/false (diagnostics untested or disabled)")
+    if cand.get("first_anomaly") not in (None,):
+        failures.append(f"candidate recorded first_anomaly: {cand.get('first_anomaly')}")
     cand_fused = (cand.get("optimizer_impl") or {}).get("fused")
     if a.expect_fused == "false" and cand_fused is not False:
         failures.append(f"candidate optimizer fused={cand_fused}, expected False")
@@ -85,7 +107,31 @@ def main():
 
     rel = []
     first_over = None
+    step_diag = []
     for t, r in zip(cand["steps_record"], ref["steps_record"]):
+        for label, rec in (("reference", r), ("candidate", t)):
+            for key in ("grad_nonfinite", "params_nonfinite", "optimizer_state_nonfinite"):
+                val = rec.get(key)
+                if not isinstance(val, (int, float)) or isinstance(val, bool) or not math.isfinite(float(val)):
+                    failures.append(f"{label} step {rec.get('step')} {key} missing/untested: {val!r}")
+                elif float(val) != 0.0:
+                    failures.append(f"{label} step {rec.get('step')} {key}={val!r} > 0")
+            if rec.get("loss_nonfinite") is not None and not is_count_zero(rec.get("loss_nonfinite")):
+                failures.append(f"{label} step {rec.get('step')} loss_nonfinite={rec.get('loss_nonfinite')!r}")
+            if label == "candidate":
+                diag = rec.get("diagnostics")
+                if not isinstance(diag, dict) or not all(
+                    diag.get(k) is True for k in ("loss", "gradients", "params", "optimizer_state")
+                ):
+                    failures.append(f"candidate step {rec.get('step')} diagnostics missing/untested: {diag!r}")
+                if rec.get("first_anomaly") is not None:
+                    failures.append(f"candidate step {rec.get('step')} first_anomaly: {rec.get('first_anomaly')!r}")
+        step_diag.append({
+            "step": t.get("step"),
+            "grad_nonfinite": t.get("grad_nonfinite"),
+            "params_nonfinite": t.get("params_nonfinite"),
+            "optimizer_state_nonfinite": t.get("optimizer_state_nonfinite"),
+        })
         if not finite(t.get("step_loss_mean")) or not finite(r.get("step_loss_mean")):
             failures.append("non-finite step loss")
             break
@@ -117,6 +163,66 @@ def main():
         failures.append(f"candidate final.pt digest {cand_digest} != summary {cand_last}")
     if C["names"] != R["names"]:
         failures.append("final parameter names/order differ from reference")
+
+    # Validate saved final gradients and optimizer state (expected no-grad set included).
+    final_grads_info = {"reference_present": False, "candidate_present": False, "checked": 0, "nonfinite": 0, "presence_mismatch": 0}
+    final_state_info = {"reference_present": False, "candidate_present": False, "tensors_checked": 0, "nonfinite": 0, "key_mismatch": 0}
+    ref_grads = R.get("grads")
+    cand_grads = C.get("grads")
+    final_grads_info["reference_present"] = isinstance(ref_grads, list)
+    final_grads_info["candidate_present"] = isinstance(cand_grads, list)
+    if not final_grads_info["candidate_present"]:
+        failures.append("candidate final checkpoint grads missing/untested")
+    elif not final_grads_info["reference_present"]:
+        failures.append("reference final checkpoint grads missing")
+    else:
+        if len(cand_grads) != len(C["names"]) or len(ref_grads) != len(R["names"]):
+            failures.append("final grads length differs from parameter names")
+        for name, gc, gr in zip(C["names"], cand_grads, ref_grads):
+            if gc is None or gr is None:
+                if (gc is None) != (gr is None):
+                    final_grads_info["presence_mismatch"] += 1
+                    failures.append(f"final grad participation mismatch for {name}: cand_none={gc is None} ref_none={gr is None}")
+                continue
+            final_grads_info["checked"] += 1
+            nf = tensor_nonfinite_count(gc)
+            if nf:
+                final_grads_info["nonfinite"] += nf
+                failures.append(f"candidate final grad non-finite in {name}: {nf} elements")
+
+    ref_os = R.get("optimizer_state")
+    cand_os = C.get("optimizer_state")
+    final_state_info["reference_present"] = isinstance(ref_os, dict)
+    final_state_info["candidate_present"] = isinstance(cand_os, dict)
+    if not final_state_info["candidate_present"]:
+        failures.append("candidate final optimizer_state missing/untested")
+    elif not final_state_info["reference_present"]:
+        failures.append("reference final optimizer_state missing")
+    else:
+        if set(cand_os.keys()) != set(ref_os.keys()):
+            final_state_info["key_mismatch"] += 1
+            failures.append("candidate final optimizer_state parameter-name set differs from reference")
+        for name in sorted(set(cand_os.keys()) | set(ref_os.keys())):
+            cs = cand_os.get(name)
+            rs = ref_os.get(name)
+            if not isinstance(cs, dict) or not isinstance(rs, dict):
+                final_state_info["key_mismatch"] += 1
+                failures.append(f"candidate final optimizer_state entry missing/not dict for {name}")
+                continue
+            if set(cs.keys()) != set(rs.keys()):
+                final_state_info["key_mismatch"] += 1
+                failures.append(f"candidate final optimizer_state keys differ for {name}: {sorted(cs.keys())} vs {sorted(rs.keys())}")
+            for key, value in cs.items():
+                if torch.is_tensor(value):
+                    final_state_info["tensors_checked"] += 1
+                    nf = tensor_nonfinite_count(value)
+                    if nf:
+                        final_state_info["nonfinite"] += nf
+                        failures.append(f"candidate final optimizer_state non-finite in {name}.{key}: {nf} elements")
+                elif isinstance(value, (int, float)) and not isinstance(value, bool):
+                    if not math.isfinite(float(value)):
+                        final_state_info["nonfinite"] += 1
+                        failures.append(f"candidate final optimizer_state non-finite scalar in {name}.{key}")
 
     worst_rel, worst_name, worst_abs, worst_abs_name = 0.0, None, 0.0, None
     nonfinite = 0
@@ -160,6 +266,12 @@ def main():
                   "candidate_matches_summary": cand_digest == cand_last,
                   "param_l2_rel_max": worst_rel, "worst_tensor": worst_name,
                   "param_max_abs": worst_abs, "max_abs_tensor": worst_abs_name},
+        "diagnostics": {
+            "candidate_diagnostics_enabled": cand.get("diagnostics_enabled"),
+            "per_step_nonfinite": step_diag,
+            "final_grads": final_grads_info,
+            "final_optimizer_state": final_state_info,
+        },
         "thresholds": {"loss_rel_max_per_step": loss_limit,
                        "param_l2_rel_max_per_tensor": rel_limit,
                        "param_max_abs": abs_limit},

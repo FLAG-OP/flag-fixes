@@ -1,0 +1,65 @@
+{
+ "timestamp": "2026-12-16T15:46:55",
+ "probe": {
+  "script": "red_probe.py (ones/sum/eq/all on device; timeout 5s)",
+  "command": "timeout -k 1 5 env CUDA_VISIBLE_DEVICES=<c> XPU_EVENT_KL3_ENABLE=0 OMP_NUM_THREADS=1 python3 red_probe.py"
+ },
+ "result_by_card": {
+  "0": {
+   "probe": "PASS",
+   "log": "card0.log"
+  },
+  "1": {
+   "probe": "FAIL",
+   "detail": "free(): corrupted unsorted chunks (rc=137)",
+   "log": "card1.log"
+  },
+  "2": {
+   "probe": "HANG",
+   "detail": "stalled after torch.ones/device sync; killed after 5s (rc=137)",
+   "log": "card2.log"
+  },
+  "3": {
+   "probe": "PASS",
+   "log": "card3.log"
+  },
+  "4": {
+   "probe": "NOT_RUN",
+   "detail": "occupied by other task dense_c2_collect.py --device cuda:4 + VLLM::EngineCore (watcher C2 attempt #51 started 15:33:46)"
+  },
+  "5": {
+   "probe": "FAIL_PREVIOUS",
+   "detail": "earlier quick probe hung at device sync (killed); watcher gate failure loop"
+  },
+  "6": {
+   "probe": "FAIL_PREVIOUS",
+   "detail": "earlier quick probe hung at device sync (killed); watcher gate failure loop"
+  },
+  "7": {
+   "probe": "FAIL_PREVIOUS",
+   "detail": "earlier quick probe hung at device sync (killed); watcher gate failure loop"
+  }
+ },
+ "available_for_single_card": [
+  "0",
+  "3"
+ ],
+ "two_card_fsdp2_attempt": {
+  "cards": "0,3",
+  "parallel": "fsdp2",
+  "workarounds": "XPU_EVENT_KL3_ENABLE=0 + FLAGSCALE_FSDP2_SINGLE_COMM_STREAM=1 + FLAGSCALE_FSDP2_PHASE_SYNC=1",
+  "switches": "FLAGSCALE_FAST_ATTN_MASK=1 FLAGSCALE_PINNED_H2D=1 FLAGSCALE_DEFER_LOSS_SYNC=1 FLAGSCALE_RECORD_INPUT_FINGERPRINT=1",
+  "max_samples": 80,
+  "eval_max_samples": 8,
+  "result": "rc=124 timeout after 240s",
+  "last_log_line": "FSDP2 single-stream workaround enabled (copy-in/all-gather/reduce-scatter)",
+  "log": "logs/strict-safe-host-2026-12-16/2card/strict_safe_host_2card_r1.log",
+  "note": "blocked/hung before any optimizer step; no repeat long hangs per review; process tree cleaned with SIGKILL"
+ },
+ "three_card_status": "PENDING / platform blocked; old all_fixed 3-card 6/3/2 + phase sync 5/5 only historical old config",
+ "recovery_retest_commands": [
+  "timeout -k 1 5 env CUDA_VISIBLE_DEVICES=<card> XPU_EVENT_KL3_ENABLE=0 OMP_NUM_THREADS=1 python3 red_probe.py",
+  "CUDA_VISIBLE_DEVICES=3 XPU_EVENT_KL3_ENABLE=0 FLAGSCALE_FAST_ATTN_MASK=1 FLAGSCALE_PINNED_H2D=1 FLAGSCALE_DEFER_LOSS_SYNC=1 FLAGSCALE_STRICT_STATS=1 python3 scripts/strict_trajectory_fast.py --steps 300 --seed 42 ...",
+  "NPROC=2 PARALLEL=fsdp2 CARDS=0,3 XPU_EVENT_KL3_ENABLE=0 FLAGSCALE_FSDP2_SINGLE_COMM_STREAM=1 FLAGSCALE_FSDP2_PHASE_SYNC=1 MAX_SAMPLES=80 EVAL_MAX_SAMPLES=8 FS_TREE=/workspace/FlagScale USE_FLAGGEMS_CFG=false FLAGSCALE_ADAMW_FUSED=0 ... bash run_trainer_entry.sh strict_safe_host_2card 1"
+ ]
+}

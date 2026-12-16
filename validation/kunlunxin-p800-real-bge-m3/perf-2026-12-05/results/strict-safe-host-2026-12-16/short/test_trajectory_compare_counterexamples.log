@@ -1,0 +1,13 @@
+XCCL /root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch_xmlir/libbkcl.so loaded
+[35mSYMBOL_REWRITE [0m[32mtorch success[0m
+  ok   baseline synthetic checkpoint                    rc=0 verdict=PASS failures=[]
+  ok   final parameter NaN                              rc=1 verdict=FAIL failures=['1 non-finite final parameter tensors']
+  ok   candidate final grads[0] NaN                     rc=1 verdict=FAIL failures=['candidate final grad non-finite in w: 1 elements']
+  ok   candidate optimizer_state exp_avg Inf            rc=1 verdict=FAIL failures=['candidate final optimizer_state non-finite in w.exp_avg: 1 elements']
+  ok   step 5 grad_nonfinite=1                          rc=1 verdict=FAIL failures=['candidate step 5 grad_nonfinite=1 > 0']
+  ok   step 2 diagnostics missing/untested              rc=1 verdict=FAIL failures=['candidate step 2 diagnostics missing/untested: None']
+  ok   step 3 optimizer_state_nonfinite missing         rc=1 verdict=FAIL failures=['candidate step 3 optimizer_state_nonfinite missing/untested: None']
+  ok   missing final step                               rc=1 verdict=FAIL failures=['candidate steps_record length differs from steps', 'steps_record length differs']
+  ok   three-seed baseline                              rc=0 overall=PASS
+  ok   three-seed failing seed propagates exit code     rc=1 overall=FAIL seed43=FAIL
+trajectory compare counterexamples OK

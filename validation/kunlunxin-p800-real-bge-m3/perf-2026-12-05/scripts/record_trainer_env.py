@@ -51,7 +51,17 @@ def main():
             "XMLIR_ENABLE_LINEAR_FC_FUSION", "USE_FLAGGEMS_CFG",
             "FLAGGEMS_INCLUDE", "MAX_SAMPLES", "EVAL_MAX_SAMPLES",
             "TRITON_CACHE_DIR", "FLAGGEMS_CACHE_DIR", "TORCH_EXTENSIONS_DIR",
+            "FLAGSCALE_PINNED_H2D", "FLAGSCALE_FAST_ATTN_MASK",
+            "FLAGSCALE_DEFER_LOSS_SYNC", "FLAGSCALE_STRICT_STATS",
         )},
+        "switch_snapshot": {
+            k: {
+                "raw": os.environ.get(k),
+                "parsed": os.environ.get(k, "0").strip().lower() in {"1", "true", "on"},
+            }
+            for k in ("FLAGSCALE_PINNED_H2D", "FLAGSCALE_FAST_ATTN_MASK",
+                      "FLAGSCALE_DEFER_LOSS_SYNC", "FLAGSCALE_STRICT_STATS")
+        },
         "extra": json.loads(a.extra),
     }
     code = (
@@ -67,6 +77,24 @@ def main():
         rec["flaggems_actual"] = json.loads(lines[-1]) if lines else {"error": out.stderr[-500:]}
     except Exception as exc:  # noqa: BLE001 - identity metadata must not kill the run
         rec["flaggems_actual"] = {"error": f"{type(exc).__name__}: {exc}"}
+    loaded_code = """import hashlib, importlib.util, json, os
+out = {}
+names = ('flagscale.train.train_retrieval',
+         'flagscale.models.retrieval.transformer_encoder',
+         'flagscale.train.losses.retrieval')
+for name in names:
+    spec = importlib.util.find_spec(name)
+    origin = os.path.realpath(spec.origin) if spec and spec.origin else None
+    h = hashlib.sha256(open(origin, 'rb').read()).hexdigest() if origin and os.path.exists(origin) else None
+    out[name] = {'path': origin, 'sha256': h}
+print(json.dumps(out))
+"""
+    try:
+        out = subprocess.run([sys.executable, "-c", loaded_code], capture_output=True, text=True, timeout=120)
+        lines = [ln for ln in out.stdout.splitlines() if ln.startswith("{")]
+        rec["loaded_module_files"] = json.loads(lines[-1]) if lines else {"error": out.stderr[-500:]}
+    except Exception as exc:  # noqa: BLE001 - identity metadata must not kill the run
+        rec["loaded_module_files"] = {"error": f"{type(exc).__name__}: {exc}"}
     with open(a.out, "w") as f:
         json.dump(rec, f, indent=1)
     print("wrote", a.out)

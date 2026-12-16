@@ -8,13 +8,23 @@
  from typing import Any
  
  import torch
-@@ -21,6 +22,34 @@
+@@ -21,6 +22,44 @@
  
  from .base import RetrievalModel
  
 +_FAST_ATTN_MASK = os.environ.get("FLAGSCALE_FAST_ATTN_MASK", "0").strip().lower() in {"1", "true", "on"}
++_STRICT_STATS = os.environ.get("FLAGSCALE_STRICT_STATS", "0").strip().lower() in {"1", "true", "on"}
 +_PENDING_MASK_ALL_ONES = None
 +_FAST_ATTN_MASK_INSTALLED = False
++_FAST_ATTN_STATS = {
++    "enabled": bool(_FAST_ATTN_MASK),
++    "strict_stats": bool(_STRICT_STATS),
++    "forward_calls": 0,
++    "all_ones": 0,
++    "padding": 0,
++    "fallback": 0,
++    "wrapper_installed": False,
++}
 +
 +
 +def _install_fast_attn_mask():
@@ -43,7 +53,7 @@
  
  def torch_dtype_from_config(model_cfg: DictConfig) -> torch.dtype:
      return {
-@@ -60,9 +89,19 @@
+@@ -60,9 +99,30 @@
          )
  
      def forward(self, features: dict[str, Tensor], **kwargs: Any) -> dict[str, Tensor]:
@@ -52,9 +62,20 @@
 +        global _PENDING_MASK_ALL_ONES
          mask = features["attention_mask"]
 +        if _FAST_ATTN_MASK:
++            if _STRICT_STATS:
++                _FAST_ATTN_STATS["forward_calls"] += 1
 +            flag = getattr(mask, "_flagscale_mask_all_ones", None)
-+            if flag is not None:
++            if flag is None:
++                if _STRICT_STATS:
++                    _FAST_ATTN_STATS["fallback"] += 1
++            else:
 +                _install_fast_attn_mask()
++                if _STRICT_STATS:
++                    _FAST_ATTN_STATS["wrapper_installed"] = bool(_FAST_ATTN_MASK_INSTALLED)
++                    if bool(flag):
++                        _FAST_ATTN_STATS["all_ones"] += 1
++                    else:
++                        _FAST_ATTN_STATS["padding"] += 1
 +                _PENDING_MASK_ALL_ONES = bool(flag)
 +        try:
 +            outputs = self.backbone(**features, return_dict=True, **kwargs)
@@ -65,3 +86,11 @@
          if self.pooling == "cls":
              embedding = hidden[:, 0]
          elif self.pooling == "mean":
+@@ -74,3 +134,7 @@
+     def save_pretrained(self, output_dir: str) -> None:
+         self.backbone.save_pretrained(output_dir)
+         self.tokenizer.save_pretrained(output_dir)
++
++
++def fast_attn_mask_stats() -> dict:
++    return {**_FAST_ATTN_STATS, "pending_flag_current": _PENDING_MASK_ALL_ONES}

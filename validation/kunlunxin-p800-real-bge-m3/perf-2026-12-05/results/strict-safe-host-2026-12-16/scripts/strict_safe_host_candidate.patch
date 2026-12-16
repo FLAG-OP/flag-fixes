@@ -8,46 +8,92 @@
  import os
  import random
  import time
-@@ -73,6 +74,8 @@
+@@ -73,6 +74,58 @@
  from flagscale.train.utils import parallel as parallel_utils
  from flagscale.train.utils.flaggems import enable_flaggems
  
 +_DEFER_LOSS_SYNC = os.environ.get("FLAGSCALE_DEFER_LOSS_SYNC", "0").strip().lower() in {"1", "true", "on"}
++_STRICT_STATS = os.environ.get("FLAGSCALE_STRICT_STATS", "0").strip().lower() in {"1", "true", "on"}
++_LOSS_WINDOW_STATS = {
++    "defer_enabled": bool(_DEFER_LOSS_SYNC),
++    "strict_stats": bool(_STRICT_STATS),
++    "micro_batches": 0,
++    "flushes": 0,
++    "flushed_values": 0,
++}
++
++
++class LossWindow:
++    """Shared accumulation-window loss handling for train_epoch and strict probes."""
++
++    def __init__(self, defer_sync: bool | None = None):
++        self.defer_sync = bool(_DEFER_LOSS_SYNC if defer_sync is None else defer_sync)
++        self.pending: list[Any] = []
++        self.adds = 0
++        self.flushes = 0
++        self.values = 0
++
++    def add(self, raw_loss: Any) -> list[float]:
++        self.adds += 1
++        if _STRICT_STATS:
++            _LOSS_WINDOW_STATS["micro_batches"] += 1
++        if self.defer_sync:
++            self.pending.append(raw_loss.detach())
++            return []
++        return [float(raw_loss.detach())]
++
++    def flush(self) -> list[float]:
++        if not self.defer_sync or not self.pending:
++            return []
++        values = torch.stack([loss.reshape(()) for loss in self.pending]).cpu().tolist()
++        self.pending.clear()
++        self.flushes += 1
++        self.values += len(values)
++        if _STRICT_STATS:
++            _LOSS_WINDOW_STATS["flushes"] += 1
++            _LOSS_WINDOW_STATS["flushed_values"] += len(values)
++        return values
++
++
++def check_loss_values(values: list[float]) -> None:
++    for value in values:
++        if not math.isfinite(value):
++            raise FloatingPointError(f"Non-finite training loss: {value}")
++
++
++def defer_loss_stats() -> dict:
++    return dict(_LOSS_WINDOW_STATS)
 +
  try:
      from flagscale.platforms import get_platform
  except ImportError:  # pragma: no cover - direct standalone invocation
-@@ -733,6 +736,20 @@
+@@ -733,6 +786,16 @@
      window_loss = 0.0
      window_batches = 0
      optimizer_steps = 0
-+    pending_losses = []
++    loss_window = LossWindow()
 +
-+    def consume_pending_losses():
++    def accumulate_loss_values(values: list[float]) -> None:
 +        nonlocal total_loss, window_loss, window_batches
-+        if not pending_losses:
-+            return
-+        values = torch.stack([loss.detach().reshape(()) for loss in pending_losses]).cpu().tolist()
-+        pending_losses.clear()
++        check_loss_values(values)
 +        for value in values:
-+            if not math.isfinite(value):
-+                raise FloatingPointError(f"Non-finite training loss: {value}")
 +            total_loss += value
 +            window_loss += value
 +            window_batches += 1
++
      # One-batch lookahead: the final micro-batch of an epoch must run with
      # gradient sync enabled even when it does not fill a whole accumulation
      # window, otherwise the partial-window step below would update from
-@@ -744,7 +761,7 @@
+@@ -744,7 +807,7 @@
          with autocast_context(device, dtype_name):
              raw_loss = loss_for_batch(model, processor, task, batch, device, temperature)
              loss = raw_loss / grad_accum
 -        if not torch.isfinite(raw_loss):
-+        if not _DEFER_LOSS_SYNC and not torch.isfinite(raw_loss):
++        if not loss_window.defer_sync and not torch.isfinite(raw_loss):
              raise FloatingPointError(f"Non-finite training loss: {raw_loss.detach().item()}")
          # Only the last micro-step of an accumulation window needs the gradient
          # all-reduce; syncing on every micro-step multiplies collective traffic
-@@ -755,12 +772,17 @@
+@@ -755,12 +818,10 @@
          batch = nxt
          micro_count += 1
          micro_batches += 1
@@ -55,26 +101,18 @@
 -        total_loss += batch_loss
 -        window_loss += batch_loss
 -        window_batches += 1
-+        if _DEFER_LOSS_SYNC:
-+            pending_losses.append(raw_loss.detach())
-+        else:
-+            batch_loss = float(raw_loss.detach())
-+            total_loss += batch_loss
-+            window_loss += batch_loss
-+            window_batches += 1
++        accumulate_loss_values(loss_window.add(raw_loss))
          if micro_count < grad_accum:
              continue
-+        if _DEFER_LOSS_SYNC:
-+            consume_pending_losses()
++        accumulate_loss_values(loss_window.flush())
          if max_grad_norm > 0:
              torch.nn.utils.clip_grad_norm_(trainable, max_grad_norm)
          optimizer.step()
-@@ -810,6 +832,8 @@
+@@ -810,6 +871,7 @@
      # it.  Its gradient is already scaled by grad_accum, matching the normal
      # path and keeping epoch boundaries deterministic.
      if micro_count:
-+        if _DEFER_LOSS_SYNC:
-+            consume_pending_losses()
++        accumulate_loss_values(loss_window.flush())
          if max_grad_norm > 0:
              torch.nn.utils.clip_grad_norm_(trainable, max_grad_norm)
          optimizer.step()
@@ -88,13 +126,23 @@
  from typing import Any
  
  import torch
-@@ -21,6 +22,34 @@
+@@ -21,6 +22,44 @@
  
  from .base import RetrievalModel
  
 +_FAST_ATTN_MASK = os.environ.get("FLAGSCALE_FAST_ATTN_MASK", "0").strip().lower() in {"1", "true", "on"}
++_STRICT_STATS = os.environ.get("FLAGSCALE_STRICT_STATS", "0").strip().lower() in {"1", "true", "on"}
 +_PENDING_MASK_ALL_ONES = None
 +_FAST_ATTN_MASK_INSTALLED = False
++_FAST_ATTN_STATS = {
++    "enabled": bool(_FAST_ATTN_MASK),
++    "strict_stats": bool(_STRICT_STATS),
++    "forward_calls": 0,
++    "all_ones": 0,
++    "padding": 0,
++    "fallback": 0,
++    "wrapper_installed": False,
++}
 +
 +
 +def _install_fast_attn_mask():
@@ -123,7 +171,7 @@
  
  def torch_dtype_from_config(model_cfg: DictConfig) -> torch.dtype:
      return {
-@@ -60,9 +89,19 @@
+@@ -60,9 +99,30 @@
          )
  
      def forward(self, features: dict[str, Tensor], **kwargs: Any) -> dict[str, Tensor]:
@@ -132,9 +180,20 @@
 +        global _PENDING_MASK_ALL_ONES
          mask = features["attention_mask"]
 +        if _FAST_ATTN_MASK:
++            if _STRICT_STATS:
++                _FAST_ATTN_STATS["forward_calls"] += 1
 +            flag = getattr(mask, "_flagscale_mask_all_ones", None)
-+            if flag is not None:
++            if flag is None:
++                if _STRICT_STATS:
++                    _FAST_ATTN_STATS["fallback"] += 1
++            else:
 +                _install_fast_attn_mask()
++                if _STRICT_STATS:
++                    _FAST_ATTN_STATS["wrapper_installed"] = bool(_FAST_ATTN_MASK_INSTALLED)
++                    if bool(flag):
++                        _FAST_ATTN_STATS["all_ones"] += 1
++                    else:
++                        _FAST_ATTN_STATS["padding"] += 1
 +                _PENDING_MASK_ALL_ONES = bool(flag)
 +        try:
 +            outputs = self.backbone(**features, return_dict=True, **kwargs)
@@ -145,45 +204,118 @@
          if self.pooling == "cls":
              embedding = hidden[:, 0]
          elif self.pooling == "mean":
+@@ -74,3 +134,7 @@
+     def save_pretrained(self, output_dir: str) -> None:
+         self.backbone.save_pretrained(output_dir)
+         self.tokenizer.save_pretrained(output_dir)
++
++
++def fast_attn_mask_stats() -> dict:
++    return {**_FAST_ATTN_STATS, "pending_flag_current": _PENDING_MASK_ALL_ONES}
 --- a/flagscale/train/losses/retrieval.py
 +++ b/flagscale/train/losses/retrieval.py
-@@ -16,6 +16,7 @@
+@@ -16,6 +16,8 @@
  
  from __future__ import annotations
  
 +import os
++from collections import deque
  from collections.abc import Mapping
  from typing import Any
  
-@@ -25,6 +26,20 @@
+@@ -25,18 +27,131 @@
  
  from flagscale.models.retrieval import unwrap_model
  
 +_PINNED_H2D = os.environ.get("FLAGSCALE_PINNED_H2D", "0").strip().lower() in {"1", "true", "on"}
 +_FAST_ATTN_MASK = os.environ.get("FLAGSCALE_FAST_ATTN_MASK", "0").strip().lower() in {"1", "true", "on"}
-+_PINNED_KEEPALIVE = []
++_STRICT_STATS = os.environ.get("FLAGSCALE_STRICT_STATS", "0").strip().lower() in {"1", "true", "on"}
++_PINNED_KEEPALIVE = deque()
++_PINNED_PENDING = None
++_PINNED_STATS = {
++    "enabled": bool(_PINNED_H2D),
++    "strict_stats": bool(_STRICT_STATS),
++    "h2d_copies": 0,
++    "h2d_bytes": 0,
++    "event_releases": 0,
++    "event_release_tensors": 0,
++    "forced_evictions": 0,
++    "keepalive_entries_current": 0,
++    "keepalive_entries_peak": 0,
++    "keepalive_bytes_current": 0,
++    "keepalive_bytes_peak": 0,
++    "keepalive_cap_entries": 4096,
++}
++
++
++def _tensor_bytes(tensor: Tensor) -> int:
++    return int(tensor.numel()) * int(tensor.element_size())
++
++
++def _drop_keepalive_head(forced: bool = False) -> None:
++    pinned_list, _event = _PINNED_KEEPALIVE.popleft()
++    count = len(pinned_list)
++    nbytes = sum(_tensor_bytes(t) for t in pinned_list)
++    _PINNED_STATS["keepalive_entries_current"] -= count
++    _PINNED_STATS["keepalive_bytes_current"] -= nbytes
++    if forced:
++        _PINNED_STATS["forced_evictions"] += 1
++    else:
++        _PINNED_STATS["event_releases"] += 1
++        _PINNED_STATS["event_release_tensors"] += count
++
++
++def _prune_pinned_keepalive() -> None:
++    while _PINNED_KEEPALIVE and _PINNED_KEEPALIVE[0][1].query():
++        _drop_keepalive_head(forced=False)
++    while len(_PINNED_KEEPALIVE) > int(_PINNED_STATS["keepalive_cap_entries"]):
++        _drop_keepalive_head(forced=True)
++
++
++def _register_pinned_batch(tensors: list[Tensor]) -> None:
++    if not tensors:
++        return
++    event = torch.cuda.Event()
++    event.record()
++    _PINNED_KEEPALIVE.append((list(tensors), event))
++    count = len(tensors)
++    nbytes = sum(_tensor_bytes(t) for t in tensors)
++    _PINNED_STATS["keepalive_entries_current"] += count
++    _PINNED_STATS["keepalive_bytes_current"] += nbytes
++    _PINNED_STATS["keepalive_entries_peak"] = max(
++        _PINNED_STATS["keepalive_entries_peak"], _PINNED_STATS["keepalive_entries_current"]
++    )
++    _PINNED_STATS["keepalive_bytes_peak"] = max(
++        _PINNED_STATS["keepalive_bytes_peak"], _PINNED_STATS["keepalive_bytes_current"]
++    )
++    _prune_pinned_keepalive()
 +
 +
 +def _to_device(tensor: Tensor, device: torch.device) -> Tensor:
 +    if _PINNED_H2D and tensor.device.type == "cpu" and device.type != "cpu":
 +        pinned = tensor.pin_memory()
-+        _PINNED_KEEPALIVE.append(pinned)
-+        if len(_PINNED_KEEPALIVE) > 4096:
-+            del _PINNED_KEEPALIVE[:2048]
-+        return pinned.to(device, non_blocking=True)
++        out = pinned.to(device, non_blocking=True)
++        if _STRICT_STATS:
++            _PINNED_STATS["h2d_copies"] += 1
++            _PINNED_STATS["h2d_bytes"] += _tensor_bytes(pinned)
++        if _PINNED_PENDING is not None:
++            _PINNED_PENDING.append(pinned)
++        else:
++            _register_pinned_batch([pinned])
++        return out
 +    return tensor.to(device)
-+
  
- def move_features(features: Any, device: torch.device) -> Any:
-     """Move nested tokenizer output to a device without losing mappings."""
-@@ -32,10 +47,21 @@
-     # BatchEncoding is a Mapping rather than a concrete dict. Reconstructing
-     # it with a generator can silently leave tensors on CPU in Transformers 5.x.
+-def move_features(features: Any, device: torch.device) -> Any:
+-    """Move nested tokenizer output to a device without losing mappings."""
+ 
+-    # BatchEncoding is a Mapping rather than a concrete dict. Reconstructing
+-    # it with a generator can silently leave tensors on CPU in Transformers 5.x.
++def _move_features_inner(features: Any, device: torch.device) -> Any:
      if isinstance(features, Mapping):
 -        return {key: move_features(value, device) for key, value in features.items()}
 +        moved = {}
 +        for key, value in features.items():
-+            item = move_features(value, device)
++            item = _move_features_inner(value, device)
 +            if (
 +                _FAST_ATTN_MASK
 +                and key == "attention_mask"
@@ -194,9 +326,39 @@
 +            moved[key] = item
 +        return moved
      if isinstance(features, (list, tuple)):
-         return type(features)(move_features(value, device) for value in features)
+-        return type(features)(move_features(value, device) for value in features)
 -    return features.to(device) if isinstance(features, Tensor) else features
++        return type(features)(_move_features_inner(value, device) for value in features)
 +    return _to_device(features, device) if isinstance(features, Tensor) else features
++
++
++def move_features(features: Any, device: torch.device) -> Any:
++    """Move nested tokenizer output to a device without losing mappings."""
  
++    global _PINNED_PENDING
++    root = _PINNED_PENDING is None
++    if root:
++        _PINNED_PENDING = []
++    try:
++        moved = _move_features_inner(features, device)
++    finally:
++        if root:
++            pending = _PINNED_PENDING
++            _PINNED_PENDING = None
++            if pending:
++                _register_pinned_batch(pending)
++            elif _PINNED_H2D:
++                _prune_pinned_keepalive()
++    return moved
++
++
++def pinned_h2d_stats() -> dict:
++    _prune_pinned_keepalive()
++    return {
++        **_PINNED_STATS,
++        "keepalive_entries_current": _PINNED_STATS["keepalive_entries_current"],
++        "keepalive_bytes_current": _PINNED_STATS["keepalive_bytes_current"],
++    }
  
  def embedding_batch(model: nn.Module, inputs: list[Any], device: torch.device) -> Tensor:
+     """Encode text or multimodal inputs through a registered model adapter."""

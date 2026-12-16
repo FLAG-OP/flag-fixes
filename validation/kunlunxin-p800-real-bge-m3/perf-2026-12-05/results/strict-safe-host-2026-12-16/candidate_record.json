@@ -1,19 +1,20 @@
 {
- "candidate": "strict_safe_host_2026-12-16",
- "date": "2026-12-16",
+ "candidate": "strict_safe_host_2026-12-16-v2",
  "status": "RETAIN",
  "verdict": {
-  "strict_300_three_seed": "PASS",
-  "quality_v1_three_seed": "PASS",
-  "performance": "PASS (-1.44% window sum, +1.46% throughput, -1.63% median-of-run-medians)",
-  "first_step_numerics": "EXACT",
-  "train_val_test": "PASS (15-step original entry; identical train/val/test losses)",
-  "multi_card": "PENDING / platform blocked (no 3 healthy cards)"
+  "strict_300_three_seed": "PASS (3/3, loss/param/max_abs=0; diagnostics all checked/zero)",
+  "quality_v1": "PASS (bound by identical per-seed checkpoint digest)",
+  "negative_regression": "PASS (exit 0; all mutations rejected)",
+  "short_tests": "PASS (windows/tail/injection/masks/real short entries)",
+  "performance": "PASS (-1.53% window sum, +1.55% throughput, -1.66% median-of-run-medians; full-flow -4.12%)",
+  "train_val_test": "PASS (15-step original entry, identical train/val/test losses)",
+  "multi_card": "PENDING / platform blocked (red_probe PASS cards 0,3; card1 free corrupted; card2 device-sync hang; card4 occupied other task C2; cards5/6/7 earlier hung; 2-card FSDP2 attempt on 0,3 timed out rc=124 after 240s before optimizer step; 3-card not run)",
+  "off_control_300": "PASS (seed42 switches all off + strict_stats=1: 300 flushes=0, pinned/mask counters zero, 300 steps diagnostics zero, final param sha native 9ed5ce3c..., comparator PASS)"
  },
  "switches": {
-  "FLAGSCALE_PINNED_H2D": "0/1 (candidate=1): flagscale/train/losses/retrieval.py move_features pins CPU tensors and uses non_blocking H2D with keepalive list (cap 4096)",
-  "FLAGSCALE_FAST_ATTN_MASK": "0/1 (candidate=1): flagscale/models/retrieval/transformer_encoder.py + losses/retrieval.py compute all-ones on CPU, carry _flagscale_mask_all_ones tensor attribute, and bypass the HF torch.all(mask==1) device sync while calling the same AttentionMaskConverter._expand_mask/None decision",
-  "FLAGSCALE_DEFER_LOSS_SYNC": "0/1 (candidate=1): flagscale/train/train_retrieval.py defers isfinite/batch_loss materialization to accumulation-window end; does not alter model/loss/optimizer graph"
+  "FLAGSCALE_PINNED_H2D": "0/1 (candidate=1): pinned non_blocking H2D; per-field copy-completion Event keepalive released by event.query() FIFO on next move_features; hard cap 4096 entries with forced_eviction count",
+  "FLAGSCALE_FAST_ATTN_MASK": "0/1 (candidate=1): CPU all-ones flag carried via tensor attribute _flagscale_mask_all_ones; process-wide one-time install of fast wrapper around HF XLM-R prepare_4d; no-marker falls back to original; flag cleared in finally; single-thread verified",
+  "FLAGSCALE_DEFER_LOSS_SYNC": "0/1 (candidate=1): shared LossWindow/check_loss_values with train_epoch; defers finite/float materialization to window end; performance runs keep FLAGSCALE_STRICT_STATS=0"
  },
  "source_hashes": {
   "baseline": {
@@ -22,11 +23,11 @@
    "flagscale/train/losses/retrieval.py": "cd84e26f077dd6f5b292423f7a15a459240ad692bcb923da694b375ffe7bc3e1"
   },
   "candidate": {
-   "flagscale/train/train_retrieval.py": "415fe08aa60dc8bc8483869e7cf1aae43b3fed60e3ab079800bba0ee3f62d796",
-   "flagscale/models/retrieval/transformer_encoder.py": "5b1b6b77ceaf52447b62261ba74534e14c4281d32f56da1a9e0f51d27f8a2ee5",
-   "flagscale/train/losses/retrieval.py": "eabf73d6a02bbf5d89b0e0a73e41da1cfedfa2cd4bd180b0695558ea7008ba92"
+   "flagscale/train/train_retrieval.py": "734b792208de9cb5ecfbd14db1cd3cf57759a8ffe82fccb61158d0fb0509ff46",
+   "flagscale/models/retrieval/transformer_encoder.py": "0556f895cf21384cd2fb015f802d381ceb87c672890cd3b0c303add523c14512",
+   "flagscale/train/losses/retrieval.py": "36a5e687bfa1e003b926b4500e5a4433b9a64b7c42a0d49a870f700bcfc09cbe"
   },
-  "patch_sha256": "dd8cc47dd9be227ec3358b44a88ec100ac804c6ac7401d463242e9e1430afc2a",
+  "patch_sha256": "b4c153d2766f1b9bcadd940fec20224265cfebf40a88d9bf0f0539163bd23251",
   "patch": "results/strict-safe-host-2026-12-16/scripts/strict_safe_host_candidate.patch"
  },
  "input_fingerprint": {
@@ -34,7 +35,7 @@
   "strict_300_all_consumed_sha16": "3b1d68c2266f2e0e",
   "matches_native": true,
   "micro_batches": 1200,
-  "note": "fastmask flag travels as tensor attribute, tokenizer output schema/fingerprint unchanged"
+  "performance_ab_fingerprints_equal_all_attempts": true
  },
  "first_step": {
   "source": "results/strict-safe-host-2026-12-16/step0/compare.json",
@@ -88,95 +89,1185 @@
    "max_abs": 0.0,
    "rel_l2_max": 0.0
   },
-  "verdict": "EXACT",
-  "note": "defer switch is train_epoch-only; 15-step original-entry losses and 300-step strict trajectory exact"
+  "verdict": "EXACT"
+ },
+ "strict_300": {
+  "overall": "PASS",
+  "seeds": {
+   "42": {
+    "summary": "results/strict-safe-host-2026-12-16/strict_s42/summary.json",
+    "compare": "results/strict-safe-host-2026-12-16/strict_s42/compare.json",
+    "input_fingerprint": "3b1d68c2266f2e0e",
+    "initial_param_sha16": "74fb309b3eeac427",
+    "final_param_sha16": "9ed5ce3cd764d958",
+    "loaded_matches_tree": true,
+    "switches": {
+     "FLAGSCALE_PINNED_H2D": true,
+     "FLAGSCALE_FAST_ATTN_MASK": true,
+     "FLAGSCALE_DEFER_LOSS_SYNC": true,
+     "FLAGSCALE_STRICT_STATS": true
+    },
+    "loss_window": {
+     "defer_sync": true,
+     "adds": 1200,
+     "flushes": 300,
+     "values": 1200
+    },
+    "strict_stats": {
+     "pinned_h2d": {
+      "enabled": true,
+      "strict_stats": true,
+      "h2d_copies": 12000,
+      "h2d_bytes": 315196320,
+      "event_releases": 6000,
+      "event_release_tensors": 12000,
+      "forced_evictions": 0,
+      "keepalive_entries_current": 0,
+      "keepalive_entries_peak": 4,
+      "keepalive_bytes_current": 0,
+      "keepalive_bytes_peak": 163840,
+      "keepalive_cap_entries": 4096
+     },
+     "fast_attn_mask": {
+      "enabled": true,
+      "strict_stats": true,
+      "forward_calls": 6000,
+      "all_ones": 82,
+      "padding": 5918,
+      "fallback": 0,
+      "wrapper_installed": true,
+      "pending_flag_current": null
+     },
+     "defer_loss": {
+      "defer_enabled": true,
+      "strict_stats": true,
+      "micro_batches": 1200,
+      "flushes": 300,
+      "flushed_values": 1200
+     }
+    },
+    "resource_usage": {
+     "host_rss_peak_kb": 4656000,
+     "device_memory_peak_gb": 26.822
+    },
+    "step0_nonfinite": {
+     "loss_nonfinite": 0,
+     "grad_nonfinite": 0,
+     "params_nonfinite": 0,
+     "optimizer_state_nonfinite": 0
+    },
+    "all_steps_nonfinite_zero": true,
+    "steps_record_count": 300,
+    "final_grads_non_none": true
+   },
+   "43": {
+    "summary": "results/strict-safe-host-2026-12-16/strict_s43/summary.json",
+    "compare": "results/strict-safe-host-2026-12-16/strict_s43/compare.json",
+    "input_fingerprint": "3b1d68c2266f2e0e",
+    "initial_param_sha16": "74fb309b3eeac427",
+    "final_param_sha16": "9456996109c91291",
+    "loaded_matches_tree": true,
+    "switches": {
+     "FLAGSCALE_PINNED_H2D": true,
+     "FLAGSCALE_FAST_ATTN_MASK": true,
+     "FLAGSCALE_DEFER_LOSS_SYNC": true,
+     "FLAGSCALE_STRICT_STATS": true
+    },
+    "loss_window": {
+     "defer_sync": true,
+     "adds": 1200,
+     "flushes": 300,
+     "values": 1200
+    },
+    "strict_stats": {
+     "pinned_h2d": {
+      "enabled": true,
+      "strict_stats": true,
+      "h2d_copies": 12000,
+      "h2d_bytes": 315196320,
+      "event_releases": 6000,
+      "event_release_tensors": 12000,
+      "forced_evictions": 0,
+      "keepalive_entries_current": 0,
+      "keepalive_entries_peak": 4,
+      "keepalive_bytes_current": 0,
+      "keepalive_bytes_peak": 163840,
+      "keepalive_cap_entries": 4096
+     },
+     "fast_attn_mask": {
+      "enabled": true,
+      "strict_stats": true,
+      "forward_calls": 6000,
+      "all_ones": 82,
+      "padding": 5918,
+      "fallback": 0,
+      "wrapper_installed": true,
+      "pending_flag_current": null
+     },
+     "defer_loss": {
+      "defer_enabled": true,
+      "strict_stats": true,
+      "micro_batches": 1200,
+      "flushes": 300,
+      "flushed_values": 1200
+     }
+    },
+    "resource_usage": {
+     "host_rss_peak_kb": 4638388,
+     "device_memory_peak_gb": 26.822
+    },
+    "step0_nonfinite": {
+     "loss_nonfinite": 0,
+     "grad_nonfinite": 0,
+     "params_nonfinite": 0,
+     "optimizer_state_nonfinite": 0
+    },
+    "all_steps_nonfinite_zero": true,
+    "steps_record_count": 300,
+    "final_grads_non_none": true
+   },
+   "44": {
+    "summary": "results/strict-safe-host-2026-12-16/strict_s44/summary.json",
+    "compare": "results/strict-safe-host-2026-12-16/strict_s44/compare.json",
+    "input_fingerprint": "3b1d68c2266f2e0e",
+    "initial_param_sha16": "74fb309b3eeac427",
+    "final_param_sha16": "7624ffcf6b61b4c7",
+    "loaded_matches_tree": true,
+    "switches": {
+     "FLAGSCALE_PINNED_H2D": true,
+     "FLAGSCALE_FAST_ATTN_MASK": true,
+     "FLAGSCALE_DEFER_LOSS_SYNC": true,
+     "FLAGSCALE_STRICT_STATS": true
+    },
+    "loss_window": {
+     "defer_sync": true,
+     "adds": 1200,
+     "flushes": 300,
+     "values": 1200
+    },
+    "strict_stats": {
+     "pinned_h2d": {
+      "enabled": true,
+      "strict_stats": true,
+      "h2d_copies": 12000,
+      "h2d_bytes": 315196320,
+      "event_releases": 6000,
+      "event_release_tensors": 12000,
+      "forced_evictions": 0,
+      "keepalive_entries_current": 0,
+      "keepalive_entries_peak": 4,
+      "keepalive_bytes_current": 0,
+      "keepalive_bytes_peak": 163840,
+      "keepalive_cap_entries": 4096
+     },
+     "fast_attn_mask": {
+      "enabled": true,
+      "strict_stats": true,
+      "forward_calls": 6000,
+      "all_ones": 82,
+      "padding": 5918,
+      "fallback": 0,
+      "wrapper_installed": true,
+      "pending_flag_current": null
+     },
+     "defer_loss": {
+      "defer_enabled": true,
+      "strict_stats": true,
+      "micro_batches": 1200,
+      "flushes": 300,
+      "flushed_values": 1200
+     }
+    },
+    "resource_usage": {
+     "host_rss_peak_kb": 4644076,
+     "device_memory_peak_gb": 26.822
+    },
+    "step0_nonfinite": {
+     "loss_nonfinite": 0,
+     "grad_nonfinite": 0,
+     "params_nonfinite": 0,
+     "optimizer_state_nonfinite": 0
+    },
+    "all_steps_nonfinite_zero": true,
+    "steps_record_count": 300,
+    "final_grads_non_none": true
+   }
+  },
+  "compare_summary": "results/strict-safe-host-2026-12-16/three_seed_compare.json",
+  "native_reference": "numerics-2026-12-03-300step-s{42,43,44}/trajectory/native",
+  "loss_precision": "per-step loss compared at archived 6-decimal recorded precision; unrounded *_raw also recorded; final tensors exact bitwise",
+  "off_control_seed42": {
+   "summary": "results/strict-safe-host-2026-12-16/control_s42/summary.json",
+   "compare": "results/strict-safe-host-2026-12-16/control_s42/compare.json",
+   "switches": {
+    "FLAGSCALE_PINNED_H2D": false,
+    "FLAGSCALE_FAST_ATTN_MASK": false,
+    "FLAGSCALE_DEFER_LOSS_SYNC": false,
+    "FLAGSCALE_STRICT_STATS": true
+   },
+   "loss_window": {
+    "defer_sync": false,
+    "adds": 1200,
+    "flushes": 0,
+    "values": 0
+   },
+   "strict_stats": {
+    "pinned_h2d": {
+     "enabled": false,
+     "strict_stats": true,
+     "h2d_copies": 0,
+     "h2d_bytes": 0,
+     "event_releases": 0,
+     "event_release_tensors": 0,
+     "forced_evictions": 0,
+     "keepalive_entries_current": 0,
+     "keepalive_entries_peak": 0,
+     "keepalive_bytes_current": 0,
+     "keepalive_bytes_peak": 0,
+     "keepalive_cap_entries": 4096
+    },
+    "fast_attn_mask": {
+     "enabled": false,
+     "strict_stats": true,
+     "forward_calls": 0,
+     "all_ones": 0,
+     "padding": 0,
+     "fallback": 0,
+     "wrapper_installed": false,
+     "pending_flag_current": null
+    },
+    "defer_loss": {
+     "defer_enabled": false,
+     "strict_stats": true,
+     "micro_batches": 1200,
+     "flushes": 0,
+     "flushed_values": 0
+    }
+   },
+   "resource_usage": {
+    "host_rss_peak_kb": 4652160,
+    "device_memory_peak_gb": 26.822
+   },
+   "input_fingerprint": "3b1d68c2266f2e0e",
+   "initial_param_sha16": "74fb309b3eeac427",
+   "final_param_sha16": "9ed5ce3cd764d958",
+   "verdict": "PASS (loss/param/max_abs=0, comparator diagnostics clean)"
+  }
+ },
+ "diagnostics": {
+  "per_step_checks": "actual grads before clip, params and AdamW state after optimizer.step; 389 grads (pooler weight/bias expected no-grad excluded), 391 params, 1167 optimizer state tensors checked each step; all 0 nonfinite; first_anomaly=None",
+  "final_checkpoint": "candidate final.pt grads 389 finite + pooler None matching reference, optimizer_state 1167 finite, key sets equal; comparator validates all",
+  "negative_tests": {
+   "script": "scripts/test_trajectory_compare_counterexamples.py",
+   "log": "results/strict-safe-host-2026-12-16/short/test_trajectory_compare_counterexamples.log",
+   "exit_code": 0,
+   "cases": [
+    "baseline PASS/0",
+    "final param NaN FAIL/1",
+    "candidate grads[0] NaN FAIL/1",
+    "optimizer_state exp_avg Inf FAIL/1",
+    "step 5 grad_nonfinite=1 FAIL/1",
+    "diagnostics missing FAIL",
+    "optimizer_state_nonfinite missing FAIL",
+    "missing step FAIL",
+    "three-seed failing seed propagates rc=1 overall FAIL"
+   ]
+  }
+ },
+ "short_tests": {
+  "windows": {
+   "mode": "windows",
+   "switches": {
+    "env_FLAGSCALE_DEFER_LOSS_SYNC": null,
+    "parsed_module_defer": false,
+    "strict_stats": false
+   },
+   "cases": [
+    {
+     "case": "normal_8",
+     "ok": true,
+     "off": {
+      "n_micro": 8,
+      "defer": false,
+      "inject_at": null,
+      "inject_val": null,
+      "error": null,
+      "returned_loss": 0.5868787467479706,
+      "updates": 2,
+      "param": 0.8790000081062317,
+      "window_stats": {
+       "defer_enabled": false,
+       "strict_stats": true,
+       "micro_batches": 8,
+       "flushes": 0,
+       "flushed_values": 0
+      }
+     },
+     "on": {
+      "n_micro": 8,
+      "defer": true,
+      "inject_at": null,
+      "inject_val": null,
+      "error": null,
+      "returned_loss": 0.5868787467479706,
+      "updates": 2,
+      "param": 0.8790000081062317,
+      "window_stats": {
+       "defer_enabled": true,
+       "strict_stats": true,
+       "micro_batches": 8,
+       "flushes": 2,
+       "flushed_values": 8
+      }
+     },
+     "expected_updates": 2
+    },
+    {
+     "case": "normal_10",
+     "ok": true,
+     "off": {
+      "n_micro": 10,
+      "defer": false,
+      "inject_at": null,
+      "inject_val": null,
+      "error": null,
+      "returned_loss": 0.6022319972515107,
+      "updates": 3,
+      "param": 0.8412500023841858,
+      "window_stats": {
+       "defer_enabled": false,
+       "strict_stats": true,
+       "micro_batches": 10,
+       "flushes": 0,
+       "flushed_values": 0
+      }
+     },
+     "on": {
+      "n_micro": 10,
+      "defer": true,
+      "inject_at": null,
+      "inject_val": null,
+      "error": null,
+      "returned_loss": 0.6022319972515107,
+      "updates": 3,
+      "param": 0.8412500023841858,
+      "window_stats": {
+       "defer_enabled": true,
+       "strict_stats": true,
+       "micro_batches": 10,
+       "flushes": 3,
+       "flushed_values": 10
+      }
+     },
+     "expected_updates": 3
+    },
+    {
+     "case": "inject_first_micro_nan_off",
+     "ok": true,
+     "expected_updates": 0,
+     "n_micro": 10,
+     "defer": false,
+     "inject_at": 0,
+     "inject_val": "nan",
+     "error": "Non-finite training loss: nan",
+     "returned_loss": null,
+     "updates": 0,
+     "param": 1.0,
+     "window_stats": {
+      "defer_enabled": false,
+      "strict_stats": true,
+      "micro_batches": 0,
+      "flushes": 0,
+      "flushed_values": 0
+     }
+    },
+    {
+     "case": "inject_first_micro_nan_defer",
+     "ok": true,
+     "expected_updates": 0,
+     "n_micro": 10,
+     "defer": true,
+     "inject_at": 0,
+     "inject_val": "nan",
+     "error": "Non-finite training loss: nan",
+     "returned_loss": null,
+     "updates": 0,
+     "param": 1.0,
+     "window_stats": {
+      "defer_enabled": true,
+      "strict_stats": true,
+      "micro_batches": 4,
+      "flushes": 1,
+      "flushed_values": 4
+     }
+    },
+    {
+     "case": "inject_first_micro_inf_off",
+     "ok": true,
+     "expected_updates": 0,
+     "n_micro": 10,
+     "defer": false,
+     "inject_at": 0,
+     "inject_val": "inf",
+     "error": "Non-finite training loss: inf",
+     "returned_loss": null,
+     "updates": 0,
+     "param": 1.0,
+     "window_stats": {
+      "defer_enabled": false,
+      "strict_stats": true,
+      "micro_batches": 0,
+      "flushes": 0,
+      "flushed_values": 0
+     }
+    },
+    {
+     "case": "inject_first_micro_inf_defer",
+     "ok": true,
+     "expected_updates": 0,
+     "n_micro": 10,
+     "defer": true,
+     "inject_at": 0,
+     "inject_val": "inf",
+     "error": "Non-finite training loss: inf",
+     "returned_loss": null,
+     "updates": 0,
+     "param": 1.0,
+     "window_stats": {
+      "defer_enabled": true,
+      "strict_stats": true,
+      "micro_batches": 4,
+      "flushes": 1,
+      "flushed_values": 4
+     }
+    },
+    {
+     "case": "inject_tail_micro_nan_off",
+     "ok": true,
+     "expected_updates": 2,
+     "n_micro": 10,
+     "defer": false,
+     "inject_at": 9,
+     "inject_val": "nan",
+     "error": "Non-finite training loss: nan",
+     "returned_loss": null,
+     "updates": 2,
+     "param": 0.8790000081062317,
+     "window_stats": {
+      "defer_enabled": false,
+      "strict_stats": true,
+      "micro_batches": 9,
+      "flushes": 0,
+      "flushed_values": 0
+     }
+    },
+    {
+     "case": "inject_tail_micro_nan_defer",
+     "ok": true,
+     "expected_updates": 2,
+     "n_micro": 10,
+     "defer": true,
+     "inject_at": 9,
+     "inject_val": "nan",
+     "error": "Non-finite training loss: nan",
+     "returned_loss": null,
+     "updates": 2,
+     "param": 0.8790000081062317,
+     "window_stats": {
+      "defer_enabled": true,
+      "strict_stats": true,
+      "micro_batches": 10,
+      "flushes": 3,
+      "flushed_values": 10
+     }
+    },
+    {
+     "case": "inject_tail_micro_inf_off",
+     "ok": true,
+     "expected_updates": 2,
+     "n_micro": 10,
+     "defer": false,
+     "inject_at": 9,
+     "inject_val": "inf",
+     "error": "Non-finite training loss: inf",
+     "returned_loss": null,
+     "updates": 2,
+     "param": 0.8790000081062317,
+     "window_stats": {
+      "defer_enabled": false,
+      "strict_stats": true,
+      "micro_batches": 9,
+      "flushes": 0,
+      "flushed_values": 0
+     }
+    },
+    {
+     "case": "inject_tail_micro_inf_defer",
+     "ok": true,
+     "expected_updates": 2,
+     "n_micro": 10,
+     "defer": true,
+     "inject_at": 9,
+     "inject_val": "inf",
+     "error": "Non-finite training loss: inf",
+     "returned_loss": null,
+     "updates": 2,
+     "param": 0.8790000081062317,
+     "window_stats": {
+      "defer_enabled": true,
+      "strict_stats": true,
+      "micro_batches": 10,
+      "flushes": 3,
+      "flushed_values": 10
+     }
+    }
+   ],
+   "ok": true
+  },
+  "masks": {
+   "mode": "masks",
+   "switches": {
+    "FLAGSCALE_FAST_ATTN_MASK": "1",
+    "FLAGSCALE_PINNED_H2D": "1",
+    "parsed_fastmask": true,
+    "parsed_pinned": true,
+    "strict_stats": true
+   },
+   "mask_fixtures": {
+    "all_ones": {
+     "padded_tokens": 0,
+     "padded_length": 5
+    },
+    "padding": {
+     "padded_tokens": 28,
+     "padded_length": 14
+    }
+   },
+   "outputs": {
+    "all_ones": {
+     "shape": [
+      4,
+      1024
+     ],
+     "fast_vs_fallback_equal": true
+    },
+    "all_ones_cycle0": {
+     "fast_rows0": [
+      -1.03125,
+      0.953125,
+      -0.738281,
+      0.417969
+     ],
+     "fallback_rows0": [
+      -1.03125,
+      0.953125,
+      -0.738281,
+      0.417969
+     ],
+     "equal": true
+    },
+    "padding": {
+     "shape": [
+      4,
+      1024
+     ],
+     "fast_vs_fallback_equal": true
+    },
+    "padding_cycle0": {
+     "fast_rows0": [
+      -1.3125,
+      0.121582,
+      -0.777344,
+      -0.050537
+     ],
+     "fallback_rows0": [
+      -1.3125,
+      0.121582,
+      -0.777344,
+      -0.050537
+     ],
+     "equal": true
+    },
+    "all_ones_cycle1": {
+     "fast_rows0": [
+      -1.03125,
+      0.953125,
+      -0.738281,
+      0.417969
+     ],
+     "fallback_rows0": [
+      -1.03125,
+      0.953125,
+      -0.738281,
+      0.417969
+     ],
+     "equal": true
+    },
+    "padding_cycle1": {
+     "fast_rows0": [
+      -1.3125,
+      0.121582,
+      -0.777344,
+      -0.050537
+     ],
+     "fallback_rows0": [
+      -1.3125,
+      0.121582,
+      -0.777344,
+      -0.050537
+     ],
+     "equal": true
+    }
+   },
+   "fast_vs_fallback_equal": {
+    "all_ones": true,
+    "padding": true
+   },
+   "exception_path": {
+    "raised": true,
+    "pending_after_exception": null,
+    "recovered_after_exception_equal": true
+   },
+   "fast_attn_mask_stats": {
+    "enabled": true,
+    "strict_stats": true,
+    "forward_calls": 11,
+    "all_ones": 2,
+    "padding": 4,
+    "fallback": 5,
+    "wrapper_installed": true,
+    "pending_flag_current": null
+   },
+   "pinned_h2d_stats": {
+    "enabled": true,
+    "strict_stats": true,
+    "h2d_copies": 12,
+    "h2d_bytes": 4224,
+    "event_releases": 6,
+    "event_release_tensors": 12,
+    "forced_evictions": 0,
+    "keepalive_entries_current": 0,
+    "keepalive_entries_peak": 2,
+    "keepalive_bytes_current": 0,
+    "keepalive_bytes_peak": 896,
+    "keepalive_cap_entries": 4096
+   },
+   "host_rss_peak_kb": 4646556,
+   "device_memory_peak_gb": 1.146,
+   "ok": true
+  },
+  "real_entry_short": {
+   "max_samples_80": {
+    "off_model_safetensors_sha256": "21eea9087e0ddc82c770f19227a5e03e8697cefcc9ce5988aeea3c07195e01e5",
+    "on_model_safetensors_sha256": "21eea9087e0ddc82c770f19227a5e03e8697cefcc9ce5988aeea3c07195e01e5",
+    "model_equal": true,
+    "metrics_equal": true,
+    "input_fingerprint_steps_equal": true,
+    "input_fingerprint_steps": {
+     "1": [
+      {
+       "sha16": "31888061e53b5e65",
+       "fields": {
+        "anchor": {
+         "rows": 10,
+         "padded_length": 16
+        },
+        "negative_1": {
+         "rows": 10,
+         "padded_length": 248
+        },
+        "negative_2": {
+         "rows": 10,
+         "padded_length": 292
+        },
+        "negative_3": {
+         "rows": 10,
+         "padded_length": 454
+        },
+        "positive": {
+         "rows": 10,
+         "padded_length": 67
+        }
+       },
+       "micro_batch": 0
+      },
+      {
+       "sha16": "15f6c6f48aad7e25",
+       "fields": {
+        "anchor": {
+         "rows": 10,
+         "padded_length": 14
+        },
+        "negative_1": {
+         "rows": 10,
+         "padded_length": 233
+        },
+        "negative_2": {
+         "rows": 10,
+         "padded_length": 491
+        },
+        "negative_3": {
+         "rows": 10,
+         "padded_length": 274
+        },
+        "positive": {
+         "rows": 10,
+         "padded_length": 91
+        }
+       },
+       "micro_batch": 1
+      },
+      {
+       "sha16": "e605d36e0d9f4b20",
+       "fields": {
+        "anchor": {
+         "rows": 10,
+         "padded_length": 18
+        },
+        "negative_1": {
+         "rows": 10,
+         "padded_length": 180
+        },
+        "negative_2": {
+         "rows": 10,
+         "padded_length": 237
+        },
+        "negative_3": {
+         "rows": 10,
+         "padded_length": 438
+        },
+        "positive": {
+         "rows": 10,
+         "padded_length": 131
+        }
+       },
+       "micro_batch": 2
+      },
+      {
+       "sha16": "cee16a17845870c4",
+       "fields": {
+        "anchor": {
+         "rows": 10,
+         "padded_length": 13
+        },
+        "negative_1": {
+         "rows": 10,
+         "padded_length": 209
+        },
+        "negative_2": {
+         "rows": 10,
+         "padded_length": 489
+        },
+        "negative_3": {
+         "rows": 10,
+         "padded_length": 276
+        },
+        "positive": {
+         "rows": 10,
+         "padded_length": 166
+        }
+       },
+       "micro_batch": 3
+      }
+     ]
+    },
+    "log_loss_update_lines_equal_ignoring_elapsed": true,
+    "log_lines_normalized": [
+     "epoch=1 optimizer_step=1 running_loss=1.284186 window_loss=1.284186 lr=2.000e-07\n",
+     "epoch=1 optimizer_step=2 running_loss=1.165195 window_loss=1.046204 lr=3.000e-07\n",
+     "epoch=1/1 train_loss=1.165195 validation_loss=2.933777 device=cuda:0\n",
+     "test_loss=1.788776 epochs=1 elapsed=Xs\n"
+    ],
+    "off_switch_snapshot": {
+     "FLAGSCALE_PINNED_H2D": false,
+     "FLAGSCALE_FAST_ATTN_MASK": false,
+     "FLAGSCALE_DEFER_LOSS_SYNC": false,
+     "FLAGSCALE_STRICT_STATS": false
+    },
+    "on_switch_snapshot": {
+     "FLAGSCALE_PINNED_H2D": true,
+     "FLAGSCALE_FAST_ATTN_MASK": true,
+     "FLAGSCALE_DEFER_LOSS_SYNC": true,
+     "FLAGSCALE_STRICT_STATS": false
+    },
+    "off_loaded_matches_tree": true,
+    "on_loaded_matches_tree": true
+   },
+   "max_samples_100": {
+    "off_model_safetensors_sha256": "52960030ef48afafbbfc73b023c0b69e6a218d98a5857b4d37a0534072fa52c5",
+    "on_model_safetensors_sha256": "52960030ef48afafbbfc73b023c0b69e6a218d98a5857b4d37a0534072fa52c5",
+    "model_equal": true,
+    "metrics_equal": true,
+    "input_fingerprint_steps_equal": true,
+    "input_fingerprint_steps": {
+     "1": [
+      {
+       "sha16": "5324c3b18a85bc74",
+       "fields": {
+        "anchor": {
+         "rows": 10,
+         "padded_length": 16
+        },
+        "negative_1": {
+         "rows": 10,
+         "padded_length": 248
+        },
+        "negative_2": {
+         "rows": 10,
+         "padded_length": 292
+        },
+        "negative_3": {
+         "rows": 10,
+         "padded_length": 454
+        },
+        "positive": {
+         "rows": 10,
+         "padded_length": 59
+        }
+       },
+       "micro_batch": 0
+      },
+      {
+       "sha16": "6b1697e27af84d83",
+       "fields": {
+        "anchor": {
+         "rows": 10,
+         "padded_length": 16
+        },
+        "negative_1": {
+         "rows": 10,
+         "padded_length": 233
+        },
+        "negative_2": {
+         "rows": 10,
+         "padded_length": 491
+        },
+        "negative_3": {
+         "rows": 10,
+         "padded_length": 323
+        },
+        "positive": {
+         "rows": 10,
+         "padded_length": 87
+        }
+       },
+       "micro_batch": 1
+      },
+      {
+       "sha16": "2994010dff12976e",
+       "fields": {
+        "anchor": {
+         "rows": 10,
+         "padded_length": 18
+        },
+        "negative_1": {
+         "rows": 10,
+         "padded_length": 391
+        },
+        "negative_2": {
+         "rows": 10,
+         "padded_length": 157
+        },
+        "negative_3": {
+         "rows": 10,
+         "padded_length": 438
+        },
+        "positive": {
+         "rows": 10,
+         "padded_length": 105
+        }
+       },
+       "micro_batch": 2
+      },
+      {
+       "sha16": "cd8f47596672b15c",
+       "fields": {
+        "anchor": {
+         "rows": 10,
+         "padded_length": 16
+        },
+        "negative_1": {
+         "rows": 10,
+         "padded_length": 391
+        },
+        "negative_2": {
+         "rows": 10,
+         "padded_length": 489
+        },
+        "negative_3": {
+         "rows": 10,
+         "padded_length": 323
+        },
+        "positive": {
+         "rows": 10,
+         "padded_length": 143
+        }
+       },
+       "micro_batch": 3
+      }
+     ]
+    },
+    "log_loss_update_lines_equal_ignoring_elapsed": true,
+    "log_lines_normalized": [
+     "epoch=1 optimizer_step=1 running_loss=1.296845 window_loss=1.296845 lr=2.000e-07\n",
+     "epoch=1 optimizer_step=2 running_loss=1.197308 window_loss=1.097772 lr=3.000e-07\n",
+     "epoch=1/1 train_loss=1.140044 validation_loss=2.942029 device=cuda:0\n",
+     "test_loss=1.787897 epochs=1 elapsed=Xs\n"
+    ],
+    "off_switch_snapshot": {
+     "FLAGSCALE_PINNED_H2D": false,
+     "FLAGSCALE_FAST_ATTN_MASK": false,
+     "FLAGSCALE_DEFER_LOSS_SYNC": false,
+     "FLAGSCALE_STRICT_STATS": false
+    },
+    "on_switch_snapshot": {
+     "FLAGSCALE_PINNED_H2D": true,
+     "FLAGSCALE_FAST_ATTN_MASK": true,
+     "FLAGSCALE_DEFER_LOSS_SYNC": true,
+     "FLAGSCALE_STRICT_STATS": false
+    },
+    "off_loaded_matches_tree": true,
+    "on_loaded_matches_tree": true
+   }
+  },
+  "source": "results/strict-safe-host-2026-12-16/short/"
  },
  "ab": {
   "summary": {
-   "on_median_of_run_medians_ms": 2763.95,
-   "off_median_of_run_medians_ms": 2809.8500000000004,
-   "median_pct": -1.63,
-   "window_sum_pct": -1.44,
-   "throughput_pct": 1.46,
-   "all_pairs_rc0_clean": true,
-   "all_15step_losses_lr_identical": true
+   "on_median_of_run_medians_ms": 2765.1,
+   "off_median_of_run_medians_ms": 2811.75,
+   "on_median_pct": -1.66,
+   "on_window_sum_ms": 80720.7,
+   "off_window_sum_ms": 81971.0,
+   "on_window_sum_pct": -1.53,
+   "on_throughput_sps": 14.866,
+   "off_throughput_sps": 14.639,
+   "throughput_pct": 1.55,
+   "on_p50_ms": 2728.8,
+   "off_p50_ms": 2787.8,
+   "on_p95_ms": 3000.6,
+   "off_p95_ms": 3039.4,
+   "on_full_wall_s": [
+    85.996,
+    85.662,
+    85.722
+   ],
+   "off_full_wall_s": [
+    89.407,
+    87.405,
+    90.594
+   ],
+   "full_wall_median_pct": -4.12,
+   "input_fingerprints_equal_all_runs": true,
+   "switch_snapshots_correct": true
   },
-  "pairs": [
-   {
-    "pair": "p8",
+  "cases": {
+   "pair1b": {
     "order": "on->off",
-    "on_run": "final_on_p8",
-    "off_run": "final_off_p8",
-    "on_median_ms": 2763.95,
-    "off_median_ms": 2808.65,
-    "on_minus_off_median_ms": -44.7,
-    "on_minus_off_median_pct": -1.59,
+    "on_run": "v2_on_p1b",
+    "off_run": "v2_off_p1b",
+    "on": {
+     "median_ms": 2765.75,
+     "p50_ms": 2728.8,
+     "p95_ms": 3012.3,
+     "sum_ms": 26919.2,
+     "throughput_sps": 14.859,
+     "intervals_ms": [
+      2884.5,
+      2889.1,
+      2444.9,
+      2587.2,
+      2354.4,
+      2802.7,
+      2728.8,
+      3012.3,
+      2304.7,
+      2910.6
+     ],
+     "cold_step_ms": 2812.9,
+     "full_wall_s": 85.996,
+     "loss_lr_equal": true
+    },
+    "off": {
+     "median_ms": 2797.55,
+     "p50_ms": 2758.5,
+     "p95_ms": 3027.2,
+     "sum_ms": 27220.3,
+     "throughput_sps": 14.695,
+     "intervals_ms": [
+      2929.7,
+      2914.3,
+      2481.3,
+      2614.4,
+      2381.2,
+      2836.6,
+      2758.5,
+      3027.2,
+      2326.8,
+      2950.3
+     ],
+     "cold_step_ms": 2878.8,
+     "full_wall_s": 89.407,
+     "loss_lr_equal": true
+    },
+    "on_minus_off_median_ms": -31.8,
+    "on_minus_off_median_pct": -1.14,
     "paired_step_diffs_ms": [
-     -32.9,
-     -14.3,
-     -9.8,
-     -21.5,
-     -30.4,
-     -48.6,
-     -40.8,
-     -34.7,
-     -38.0,
-     -44.0
+     -45.2,
+     -25.2,
+     -36.4,
+     -27.2,
+     -26.8,
+     -33.9,
+     -29.7,
+     -14.9,
+     -22.1,
+     -39.7
     ],
-    "paired_diff_median_ms": -33.8,
-    "losses_lr_equal_15steps": true
+    "paired_diff_median_ms": -28.45
    },
-   {
-    "pair": "p10",
+   "pair2": {
     "order": "off->on",
-    "on_run": "final_on_p10",
-    "off_run": "final_off_p10",
-    "on_median_ms": 2762.0,
-    "off_median_ms": 2822.0,
-    "on_minus_off_median_ms": -60.0,
-    "on_minus_off_median_pct": -2.13,
+    "on_run": "v2_on_p2",
+    "off_run": "v2_off_p2",
+    "on": {
+     "median_ms": 2765.1,
+     "p50_ms": 2728.2,
+     "p95_ms": 2997.0,
+     "sum_ms": 26876.2,
+     "throughput_sps": 14.883,
+     "intervals_ms": [
+      2885.1,
+      2886.8,
+      2439.2,
+      2582.5,
+      2347.5,
+      2802.0,
+      2728.2,
+      2997.0,
+      2295.8,
+      2912.1
+     ],
+     "cold_step_ms": 2810.4,
+     "full_wall_s": 85.662,
+     "loss_lr_equal": true
+    },
+    "off": {
+     "median_ms": 2825.8500000000004,
+     "p50_ms": 2787.8,
+     "p95_ms": 3047.2,
+     "sum_ms": 27415.3,
+     "throughput_sps": 14.59,
+     "intervals_ms": [
+      2933.4,
+      2931.9,
+      2509.8,
+      2627.4,
+      2396.3,
+      2863.9,
+      2787.8,
+      3047.2,
+      2347.9,
+      2969.7
+     ],
+     "cold_step_ms": 2876.7,
+     "full_wall_s": 87.405,
+     "loss_lr_equal": true
+    },
+    "on_minus_off_median_ms": -60.75,
+    "on_minus_off_median_pct": -2.15,
     "paired_step_diffs_ms": [
-     -57.1,
-     -51.3,
-     -54.5,
-     -31.8,
-     -23.1,
-     -67.7,
-     -52.3,
-     -46.9,
-     -56.4,
-     -65.8
+     -48.3,
+     -45.1,
+     -70.6,
+     -44.9,
+     -48.8,
+     -61.9,
+     -59.6,
+     -50.2,
+     -52.1,
+     -57.6
     ],
-    "paired_diff_median_ms": -53.4,
-    "losses_lr_equal_15steps": true
+    "paired_diff_median_ms": -51.150000000000006
+   },
+   "pair3": {
+    "order": "on->off",
+    "on_run": "v2_on_p3",
+    "off_run": "v2_off_p3",
+    "on": {
+     "median_ms": 2758.9,
+     "p50_ms": 2723.5,
+     "p95_ms": 3000.6,
+     "sum_ms": 26925.3,
+     "throughput_sps": 14.856,
+     "intervals_ms": [
+      2885.5,
+      2933.1,
+      2437.0,
+      2580.8,
+      2354.5,
+      2794.3,
+      2723.5,
+      3000.6,
+      2304.0,
+      2912.0
+     ],
+     "cold_step_ms": 2816.7,
+     "full_wall_s": 85.722,
+     "loss_lr_equal": true
+    },
+    "off": {
+     "median_ms": 2811.75,
+     "p50_ms": 2772.3,
+     "p95_ms": 3039.4,
+     "sum_ms": 27335.4,
+     "throughput_sps": 14.633,
+     "intervals_ms": [
+      2930.4,
+      2924.8,
+      2497.8,
+      2621.4,
+      2390.0,
+      2851.2,
+      2772.3,
+      3039.4,
+      2343.3,
+      2964.8
+     ],
+     "cold_step_ms": 3041.4,
+     "full_wall_s": 90.594,
+     "loss_lr_equal": true
+    },
+    "on_minus_off_median_ms": -52.85,
+    "on_minus_off_median_pct": -1.88,
+    "paired_step_diffs_ms": [
+     -44.9,
+     8.3,
+     -60.8,
+     -40.6,
+     -35.5,
+     -56.9,
+     -48.8,
+     -38.8,
+     -39.3,
+     -52.8
+    ],
+    "paired_diff_median_ms": -42.75
+   }
+  },
+  "excluded_attempts": [
+   {
+    "name": "v2_on_p1",
+    "reason": "isolated platform outlier step index 8 (log step 9) = 4972.0 ms vs typical 2300-3040 ms; excluded with its pair partner v2_off_p1"
    },
    {
-    "pair": "p11",
-    "order": "on->off",
-    "on_run": "final_on_p11",
-    "off_run": "final_off_p11",
-    "on_median_ms": 2781.1000000000004,
-    "off_median_ms": 2809.8500000000004,
-    "on_minus_off_median_ms": -28.75,
-    "on_minus_off_median_pct": -1.02,
-    "paired_step_diffs_ms": [
-     -42.7,
-     -3.3,
-     -47.1,
-     -35.2,
-     -47.0,
-     -22.0,
-     -35.5,
-     -42.1,
-     -38.6,
-     -45.5
-    ],
-    "paired_diff_median_ms": -40.35,
-    "losses_lr_equal_15steps": true
+    "name": "v2_off_p1",
+    "reason": "paired with excluded v2_on_p1; replaced by pair1b"
    }
   ],
   "source": "results/strict-safe-host-2026-12-16/performance_3run.json",
-  "runs_logs": "logs/strict-safe-host-2026-12-16/"
+  "logs": "logs/strict-safe-host-2026-12-16/ab-v2/",
+  "per_run_metadata": "results/strict-safe-host-2026-12-16/ab/"
  },
  "ablation": [
   {
@@ -185,19 +1276,19 @@
     -7.7,
     -16.2
    ],
-   "decision": "retain component (with pinned+fastmask final)"
+   "decision": "retained component"
   },
   {
    "variant": "fast_attn_mask_only",
    "controlled_clean_diff_ms": [
     1.2
    ],
-   "decision": "neutral alone; retained in combination"
+   "decision": "neutral alone; retained with pinned"
   },
   {
    "variant": "pinned_h2d_only",
-   "note": "move_features wall 191->15 ms, total wall GPU-bound unchanged (phase_profile 2463 vs 2487 ms)",
-   "decision": "not sufficient alone; retained in combination"
+   "note": "move_features wall 191->15 ms, total wall unchanged (GPU-bound)",
+   "decision": "not sufficient alone; retained with fastmask"
   },
   {
    "variant": "pinned+fast_attn_mask",
@@ -205,7 +1296,7 @@
     -16.9,
     -32.2
    ],
-   "decision": "retain combination"
+   "decision": "retained combination"
   },
   {
    "variant": "pinned+fast_attn_mask+defer",
@@ -221,7 +1312,7 @@
     1.1,
     3.4
    ],
-   "decision": "REJECTED (slower; extra H2D/CPU)"
+   "decision": "REJECTED slower"
   },
   {
    "variant": "+independent_tokenization_worker_v2",
@@ -229,45 +1320,9 @@
     -3.9,
     7.7
    ],
-   "decision": "REJECTED (no gain, ~8s spawn startup, queue/GIL overhead)"
+   "decision": "REJECTED no gain + ~8s spawn"
   }
  ],
- "strict_300": {
-  "label": "strict_safe_host",
-  "seeds": {
-   "42": {
-    "verdict": "PASS",
-    "loss_max_rel": 0.0,
-    "first_over": null,
-    "final_param_l2_rel_max": 0.0,
-    "final_param_max_abs": 0.0,
-    "worst_tensor": null,
-    "failures": [],
-    "compare": "/tmp/opencode/three-seed-strict_safe_host-s42/compare.json"
-   },
-   "43": {
-    "verdict": "PASS",
-    "loss_max_rel": 0.0,
-    "first_over": null,
-    "final_param_l2_rel_max": 0.0,
-    "final_param_max_abs": 0.0,
-    "worst_tensor": null,
-    "failures": [],
-    "compare": "/tmp/opencode/three-seed-strict_safe_host-s43/compare.json"
-   },
-   "44": {
-    "verdict": "PASS",
-    "loss_max_rel": 0.0,
-    "first_over": null,
-    "final_param_l2_rel_max": 0.0,
-    "final_param_max_abs": 0.0,
-    "worst_tensor": null,
-    "failures": [],
-    "compare": "/tmp/opencode/three-seed-strict_safe_host-s44/compare.json"
-   }
-  },
-  "overall": "PASS"
- },
  "quality_v1": {
   "verdict": {
    "criteria": "quality-v1 (declared 2026-12-04, owner-approved 2026-12-04)",
@@ -313,32 +1368,109 @@
    "failures": [],
    "exit": 0
   },
-  "criteria": "owner-approved quality-v1 (declared 2026-12-04)",
-  "source": "results/strict-safe-host-2026-12-16/quality/quality_verdict_strict_safe_host.json",
+  "binding": {
+   "probe": "bind existing quality-v1 per-seed records to new v2 final.pt when new checkpoint digest matches old evaluated checkpoint digest",
+   "evaluator": "numerics_retrieval_eval.py",
+   "evaluator_sha256": "5a44e0dd5eff8f36f8c7009fcd1b45eaec4ad57589143253c5ac8b91ca1e63f9",
+   "config": "/workspace/FlagScale/examples/retrieval/conf/train/bge_m3.yaml",
+   "config_sha256": "7aee670d8f2b6b54c3158558bd7b7a19fd7bc065256b0692e1f2eed5039076ef",
+   "seeds": {
+    "42": {
+     "new_final_pt": "/workspace/evidence/results-clean/numerics-2026-12-16-v2-300step-s42/strict_safe_host/final.pt",
+     "new_checkpoint_sha16": "79e39257f693622e",
+     "old_quality_file": "/workspace/evidence/results-clean/numerics-2026-12-16-quality-300step/s42_300_strict_safe_host.json",
+     "old_checkpoint_sha16": "79e39257f693622e",
+     "digest_equal": true,
+     "old_loaded_seed": 42,
+     "old_loaded_steps": 300,
+     "metrics_equal_native": true,
+     "global_metrics": {
+      "queries": 256,
+      "mrr": 0.4957888757859586,
+      "recall@1": 0.3046875,
+      "recall@5": 0.73828125,
+      "recall@10": 0.86328125,
+      "ndcg@10": 0.5790247760650503
+     }
+    },
+    "43": {
+     "new_final_pt": "/workspace/evidence/results-clean/numerics-2026-12-16-v2-300step-s43/strict_safe_host/final.pt",
+     "new_checkpoint_sha16": "e2f9439f91035f1b",
+     "old_quality_file": "/workspace/evidence/results-clean/numerics-2026-12-16-quality-300step/s43_300_strict_safe_host.json",
+     "old_checkpoint_sha16": "e2f9439f91035f1b",
+     "digest_equal": true,
+     "old_loaded_seed": 43,
+     "old_loaded_steps": 300,
+     "metrics_equal_native": true,
+     "global_metrics": {
+      "queries": 256,
+      "mrr": 0.4988530430703618,
+      "recall@1": 0.30859375,
+      "recall@5": 0.7421875,
+      "recall@10": 0.85546875,
+      "ndcg@10": 0.5792015691051174
+     }
+    },
+    "44": {
+     "new_final_pt": "/workspace/evidence/results-clean/numerics-2026-12-16-v2-300step-s44/strict_safe_host/final.pt",
+     "new_checkpoint_sha16": "a5c60f38f9e56d67",
+     "old_quality_file": "/workspace/evidence/results-clean/numerics-2026-12-16-quality-300step/s44_300_strict_safe_host.json",
+     "old_checkpoint_sha16": "a5c60f38f9e56d67",
+     "digest_equal": true,
+     "old_loaded_seed": 44,
+     "old_loaded_steps": 300,
+     "metrics_equal_native": true,
+     "global_metrics": {
+      "queries": 256,
+      "mrr": 0.4958397168861354,
+      "recall@1": 0.30859375,
+      "recall@5": 0.73828125,
+      "recall@10": 0.86328125,
+      "ndcg@10": 0.578902004896918
+     }
+    }
+   }
+  },
   "per_seed_deltas_all_zero": true
  },
  "train_val_test": {
-  "runner": "original train_retrieval entry, 15 optimizer steps, MAX_SAMPLES=600 EVAL_MAX_SAMPLES=256",
+  "runner": "original train_retrieval entry, 15 optimizer steps x 6 runs (on/off x 3 pairs), MAX_SAMPLES=600 EVAL_MAX_SAMPLES=256",
   "candidate_runs": [
-   "final_on_p8",
-   "final_on_p10",
-   "final_on_p11"
+   "v2_on_p1b",
+   "v2_on_p2",
+   "v2_on_p3"
   ],
   "train_loss": "0.819236",
   "validation_loss": "2.028826",
   "test_loss": "2.067236",
-  "equal_to_off_and_all_15_window_losses_lr": true
+  "equal_to_off_and_all_15_window_losses_lr": true,
+  "short_entry_short_runs": "MAX_SAMPLES=80/100 off/on model.safetensors sha/metrics/fingerprint/log equal (short/short_compare.json)"
  },
+ "retain_reason": "Strict-safe host scheduling: same shared window logic, 3 seeds strict PASS with actual gradient/param/state diagnostics zero, quality bound identical, 3 clean alternating A/B pairs improve window sum 1.53%/throughput 1.55%, all negative/short tests pass.",
+ "limitations": [
+  "speedup 1.53% window sum / 1.55% throughput / 1.66% median-of-run-medians; full-flow -4.12% on these runs; two-card FSDP2 attempt hung (blocked); multi-card pending",
+  "mask wrapper is process-wide persistent after first marked call; verified single-threaded only; fallback original used without marker",
+  "pinned keepalive released by copy-completion event query on subsequent move_features; residual until next call/process exit; hard cap 4096 entries (forced_evictions=0 observed)",
+  "defer finite check happens at accumulation-window end before optimizer.step; first/tail micro NaN/Inf tests confirm no update",
+  "diagnostics disabled during performance runs (FLAGSCALE_STRICT_STATS=0); performance counters off",
+  "platform shared-load outlier pair v2_on_p1/v2_off_p1 excluded and rerun as pair1b with documented basis"
+ ],
  "multi_card": {
   "status": "PENDING / platform blocked",
-  "detail": "During validation only cards 3 and 4 are usable; card 3 was dedicated to single-card runs; card 4 was occupied by another task C2 collection (86GB/0-100%), and quick probes on cards 0/1/2/5/6/7 hang/fail at device sync (watchdog gate/Xid-looped). No candidate 3-card run was possible. Old all_fixed 3-card 5/5 remains old-config evidence only."
- },
- "retain_reason": "First strict-safe acceleration candidate: all three 300-step seeds PASS bit-identically (loss/param/max_abs 0), quality-v1 3/3 PASS with 0 deltas, three clean alternating-order A/B pairs show -1.44% window time/+1.46% throughput; no model/loss/optimizer kernel math changed.",
- "limitations": [
-  "host scheduling optimization only; speedup ~1.4% window sum, not multi-card validated",
-  "pinned H2D keepalive retains up to 4096 pinned tensors (~tens of MB)",
-  "fastmask installs a process-global wrapper around transformers XLM-R _prepare_4d_attention_mask_for_sdpa when enabled; non-tracing single-thread path verified bit-exact",
-  "defer moves non-finite check to accumulation-window end (aborts before optimizer step)",
-  "platform hidden bursts cause occasional outlier steps; only clean rc=0 pairs p8/p10/p11 used"
- ]
+  "source": "results/strict-safe-host-2026-12-16/multi_card/health_and_attempts.json",
+  "available_probe": {
+   "0": "PASS",
+   "3": "PASS",
+   "1": "FAIL free corrupted",
+   "2": "HANG",
+   "4": "occupied other task C2",
+   "5/6/7": "earlier hung/gate fail"
+  },
+  "two_card_attempt": {
+   "cards": "0,3",
+   "result": "rc=124 hang after 240s, last line FSDP2 single-stream workaround enabled; before any optimizer step",
+   "log": "logs/strict-safe-host-2026-12-16/2card/strict_safe_host_2card_r1.log"
+  },
+  "three_card": "not run; old all_fixed 5/5 old config only"
+ }
 }
