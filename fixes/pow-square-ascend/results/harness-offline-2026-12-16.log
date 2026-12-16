@@ -1,0 +1,213 @@
+# 原样导出自 results/verify-2026-12-16-clean.json 的 'pow-square-harness-offline' stdout（测试提交 38522a3；21 offline scenarios (CPU, harness_verdict)）；非重采。
+[PASS] rmsnorm healthy 4x4
+[PASS] rmsnorm both sides missing seed3 group
+[PASS] rmsnorm both sides empty dicts
+[PASS] rmsnorm both sides missing final stage
+[PASS] rmsnorm gems-side stage missing only
+[PASS] rmsnorm shape mismatch
+[PASS] rmsnorm dtype mismatch
+[PASS] rmsnorm bitwise diff
+[PASS] repro healthy
+[PASS] repro only-2.0-broken: reason names ONLY 2.0
+[PASS] repro only-int-2-broken: reason names ONLY int 2
+[PASS] repro routing empty
+[PASS] routing healthy 6 entries
+[PASS] routing empty dict
+[PASS] routing missing pow_ exp=2.0 entry
+[PASS] routing empty list (native fallback)
+[PASS] routing control exponent on square kernel
+[PASS] routing in-place square kernel missing
+[PASS] in-place healthy returns_input True
+[PASS] in-place gems returns new object
+[PASS] in-place returns_input field missing
+{
+  "results": [
+    {
+      "scenario": "rmsnorm healthy 4x4",
+      "pass": true,
+      "ok": true,
+      "failures": []
+    },
+    {
+      "scenario": "rmsnorm both sides missing seed3 group",
+      "pass": true,
+      "ok": true,
+      "failures": [
+        "native:seed3:group-missing",
+        "gems:seed3:group-missing"
+      ]
+    },
+    {
+      "scenario": "rmsnorm both sides empty dicts",
+      "pass": true,
+      "ok": true,
+      "failures": [
+        "native:sides:empty",
+        "gems:sides:empty",
+        "native:issue-fixed:group-missing",
+        "gems:issue-fixed:group-missing",
+        "native:seed1:group-missing",
+        "gems:seed1:group-missing",
+        "native:seed2:group-missing",
+        "gems:seed2:group-missing",
+        "native:seed3:group-missing",
+        "gems:seed3:group-missing"
+      ]
+    },
+    {
+      "scenario": "rmsnorm both sides missing final stage",
+      "pass": true,
+      "ok": true,
+      "failures": [
+        "native:issue-fixed:final:missing",
+        "gems:issue-fixed:final:missing",
+        "native:seed1:final:missing",
+        "gems:seed1:final:missing",
+        "native:seed2:final:missing",
+        "gems:seed2:final:missing",
+        "native:seed3:final:missing",
+        "gems:seed3:final:missing"
+      ]
+    },
+    {
+      "scenario": "rmsnorm gems-side stage missing only",
+      "pass": true,
+      "ok": true,
+      "failures": [
+        "gems:seed1:rsqrt:missing"
+      ]
+    },
+    {
+      "scenario": "rmsnorm shape mismatch",
+      "pass": true,
+      "ok": true,
+      "failures": [
+        "compare:seed2:mean:shape"
+      ]
+    },
+    {
+      "scenario": "rmsnorm dtype mismatch",
+      "pass": true,
+      "ok": true,
+      "failures": [
+        "compare:seed2:square:dtype"
+      ]
+    },
+    {
+      "scenario": "rmsnorm bitwise diff",
+      "pass": true,
+      "ok": true,
+      "failures": [
+        "compare:seed3:final:bitwise"
+      ]
+    },
+    {
+      "scenario": "repro healthy",
+      "pass": true,
+      "ok": true,
+      "failures": []
+    },
+    {
+      "scenario": "repro only-2.0-broken: reason names ONLY 2.0",
+      "pass": true,
+      "ok": true,
+      "failures": [
+        "flaggems pow 2.0 deviation"
+      ]
+    },
+    {
+      "scenario": "repro only-int-2-broken: reason names ONLY int 2",
+      "pass": true,
+      "ok": true,
+      "failures": [
+        "flaggems pow 2 deviation"
+      ]
+    },
+    {
+      "scenario": "repro routing empty",
+      "pass": true,
+      "ok": true,
+      "failures": [
+        "square kernel not hit for exp=2",
+        "generic kernel missing for control exp=3"
+      ]
+    },
+    {
+      "scenario": "routing healthy 6 entries",
+      "pass": true,
+      "ok": true,
+      "failures": []
+    },
+    {
+      "scenario": "routing empty dict",
+      "pass": true,
+      "ok": true,
+      "failures": [
+        "routing:pow exp=2:entry-missing",
+        "routing:pow exp=2.0:entry-missing",
+        "routing:pow_ exp=2:entry-missing",
+        "routing:pow_ exp=2.0:entry-missing",
+        "routing:pow exp=3:entry-missing",
+        "routing:pow_ exp=3:entry-missing"
+      ]
+    },
+    {
+      "scenario": "routing missing pow_ exp=2.0 entry",
+      "pass": true,
+      "ok": true,
+      "failures": [
+        "routing:pow_ exp=2.0:entry-missing"
+      ]
+    },
+    {
+      "scenario": "routing empty list (native fallback)",
+      "pass": true,
+      "ok": true,
+      "failures": [
+        "routing:pow exp=2:empty-or-native-fallback"
+      ]
+    },
+    {
+      "scenario": "routing control exponent on square kernel",
+      "pass": true,
+      "ok": true,
+      "failures": [
+        "routing:pow exp=3:expected-kernel-missing:pow_func_tensor_scalar",
+        "routing:pow exp=3:unexpected-kernel:pow2_square_func_tensor_scalar"
+      ]
+    },
+    {
+      "scenario": "routing in-place square kernel missing",
+      "pass": true,
+      "ok": true,
+      "failures": [
+        "routing:pow_ exp=2:expected-kernel-missing:pow2_square_func_tensor_scalar",
+        "routing:pow_ exp=2:unexpected-kernel:pow_func_tensor_scalar"
+      ]
+    },
+    {
+      "scenario": "in-place healthy returns_input True",
+      "pass": true,
+      "ok": true,
+      "failures": []
+    },
+    {
+      "scenario": "in-place gems returns new object",
+      "pass": true,
+      "ok": true,
+      "failures": [
+        "gems:in-place fp32 exp=2:returns-input-not-true"
+      ]
+    },
+    {
+      "scenario": "in-place returns_input field missing",
+      "pass": true,
+      "ok": true,
+      "failures": [
+        "gems:in-place fp32 exp=2:returns-input-not-true"
+      ]
+    }
+  ],
+  "all_ok": true
+}
+VERDICT: PASS (offline verdict regressions wired)

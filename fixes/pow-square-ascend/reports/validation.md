@@ -34,7 +34,7 @@
 - before strict 失败 12：fp32 exp=2/2.0（2）、in-place fp32 exp=2/2.0（2，pow_tensor_scalar_ 注册后真实命中）、special=inf/probe exp=2/2.0（4）、noncontig=slice/flip exp=2/2.0（4，实际为连续对照）→ after 全部 PASS。
 - 24 informational：9 个非目标指数（fp32 exp=3/-2/-1/0.5/-0.5、fp16 exp=-2/0.5/-0.5、bf16 exp=3）、int-big=4097 exp=2/2.0/3（评审反例：4097²=16785409>2²⁴ 在 fp32 舍入，通用幂路径同样如此）、in-place fp32 exp=3 控制、in-place bf16 exp=2（超出 FP32 范围）、fp16/bf16/int64/int32 exp=2/2.0（非 FP32 底数保留原路径）、noncontig=transpose exp=2/2.0（预存缺陷，issue #29）。
 - **"输出未变"与"零新增错值"分开陈述（评审第 2 轮更正）**：24 个 informational 用例中 **22 个**（9 非目标指数、int-big ×3、in-place fp32 exp=3、in-place bf16 exp=2、fp16/bf16/int exp=2）的 FlagGems 输出 sha256 修复前后**逐字节相同**；**2 个 transpose 用例输出哈希发生变化**（修复改变了部分输出位型）——但按元素对照**零新增错值**（见下节转置专项）。两项断言不可混用：哈希相同仅证明输出未变；转置的正确性边界由元素级分析回答。全表哈希相同的可比用例为 54/68（变化 14 项 = 12 个 strict 修复项 + 2 个 transpose）；native 输出 sha256 68/68 相同。
-- 路由证据与原地语义**纳入退出码**（评审第 3 轮第 3 项）：routing_verdict 对 pow/pow_ × exp=2/2.0/3 六条逐条断言（exp=2/2.0 必须命中 `pow2_square_func_tensor_scalar_kernel_rank_1` 且不得命中通用 kernel、exp=3 相反；缺项/空列表/走错内核均 FAIL 并指明入口与指数）——after 树六条全部正确、`routing_failures=[]`；inplace_verdict 要求 pow_ 在 native/gems 两侧 `returns_input=True` 且写入 JSON（regression-results-after.json 含 native_returns_input/gems_returns_input 字段）——`inplace_semantics_failures=[]`。注入反例（路由缺失/返回新对象/控制指数走错内核）由离线负例覆盖并确认被拒。注：`in-place bf16 exp=2 (out of scope)` 为历史命名的 out-of-place dtype 控制用例（非原地），returns_input 不适用。
+- 路由证据与原地语义**纳入退出码**（评审第 3 轮第 3 项）：routing_verdict 对 pow/pow_ × exp=2/2.0/3 六条逐条断言（exp=2/2.0 必须命中 `pow2_square_func_tensor_scalar_kernel_rank_1` 且不得命中通用 kernel、exp=3 相反；缺项/空列表/走错内核均 FAIL 并指明入口与指数）——after 树六条全部正确、`routing_failures=[]`；inplace_verdict 要求 pow_ 在 native/gems 两侧 `returns_input=True` 且写入 JSON（regression-results-after.json 含 native_returns_input/gems_returns_input 字段；**逐例字段于 12-16 自同轮临时输出 `/tmp/pow-square-gvyb19mm/regression-results.json` 找回并入档**——核对 68 用例与 summary 与归档一致，仅补缺失字段，非手填；`inplace_semantics_failures=[]`、`routing_failures=[]`）。注入反例（路由缺失/返回新对象/控制指数走错内核）由离线负例覆盖并确认被拒。注：`in-place bf16 exp=2 (out of scope)` 为历史命名的 out-of-place dtype 控制用例（非原地），returns_input 不适用。
 - 原始输出：`results/regression-before.log`、`results/regression-after.log`、对应 `regression-results-*.json`。
 
 ## 转置/布局专项核查（issue 停止条件 4 + 评审第 2 轮）
@@ -72,7 +72,7 @@
 
 判定逻辑提取为共享模块 `tests/harness_verdict.py`（repro_verdict / rmsnorm_verdict / routing_verdict / inplace_verdict 纯函数，CPU 可回归），设备 harness 与离线负例共用，防止漂移。
 
-**离线 CPU 负例** `tests/test_harness_verdict_offline.py`（无需 NPU，21 场景全过，`results/harness-verdict-offline.log`）：RMSNorm 8 场景（健康 16 项、双侧缺 seed3 整组、双侧空字典、双侧缺 final、单侧缺阶段、形状不匹配、dtype 不匹配、位级差异——每个负例断言失败串精确命名 side:input:stage:reason）；repro 4 场景（健康、仅坏 2.0 时原因**仅**指向 2.0、仅坏整数 2 时原因仅指向整数 2、路由为空）；routing 6 场景（健康六条、空字典、缺条目、空列表=native 回退、控制指数走错平方内核、平方内核缺失）；in-place 3 场景（健康、返回新对象、缺字段）。
+**离线 CPU 负例** `tests/test_harness_verdict_offline.py`（无需 NPU，21 场景全过，原样导出见 `results/harness-offline-2026-12-16.log`，来源 = `results/verify-2026-12-16-clean.json` 的 `pow-square-harness-offline` stdout）：RMSNorm 8 场景（健康 16 项、双侧缺 seed3 整组、双侧空字典、双侧缺 final、单侧缺阶段、形状不匹配、dtype 不匹配、位级差异——每个负例断言失败串精确命名 side:input:stage:reason）；repro 4 场景（健康、仅坏 2.0 时原因**仅**指向 2.0、仅坏整数 2 时原因仅指向整数 2、路由为空）；routing 6 场景（健康六条、空字典、缺条目、空列表=native 回退、控制指数走错平方内核、平方内核缺失）；in-place 3 场景（健康、返回新对象、缺字段）。
 
 **设备编排** `tests/test_pow_square_negative.py`（观察层注入，不改 flag_gems；注入经环境变量转发至 gems 子进程，8 场景全过，`results/negative-after.log`）：
 

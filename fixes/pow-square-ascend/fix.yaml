@@ -205,9 +205,10 @@ validation:
     flag-fixes 工具实测（最终版本）：validate 通过；check/plan 在
     pristine candidate 树上通过（基线 hash 精确匹配，暂存预演 patch 应用
     后与 src/ 快照逐字节一致）；apply 因 deployable=false 按 v1 规则拒绝
-    （预期行为）；verify 5 命令 rc=0（repro/regression/rmsnorm-caller/
-    negative/bench，results/verify-2026-12-15-clean.json，干净树
-    source_dirty=false，provenance 见该 JSON 的 source_commit 字段）。
+    （预期行为）；verify **6 命令** rc=0（repro/regression/rmsnorm-caller/
+    harness-negative/harness-offline/bench，results/verify-2026-12-16-clean.json，
+    干净树 source_dirty=false，**测试提交 38522a3**，provenance 见该 JSON
+    的 source_commit 字段；12-15 的 5 命令旧记录已被 12-16 版取代）。
     补丁正向应用与反向回滚：results/rollback-check.log（正向 → after
     sha256 488c26ee… 与 src/ 快照一致；反向 → 逐字节恢复 pristine
     6d919451…）。实际加载文件哈希与环境见 results/provenance-loaded-
