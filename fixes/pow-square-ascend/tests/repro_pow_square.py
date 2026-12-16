@@ -28,10 +28,15 @@
 #   --inject routing-missing drop the square kernel from the collected routing
 
 import json
+import os
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import torch
 import torch_npu  # noqa: F401
+
+from harness_verdict import repro_verdict
 
 INJECT = None
 if "--inject" in sys.argv:
@@ -98,7 +103,15 @@ import flag_gems  # noqa: E402
 
 flag_gems.only_enable(include=["pow_tensor_scalar"])
 for exponent in exponents:
-    check(f"flaggems pow {exponent!r}", torch.pow(device_x, exponent), injectable=True)
+    # --inject 2.0-only perturbs ONLY the float-exponent 2.0 result (review
+    # round 3, item 2): the int-2 path must stay bitwise clean so the negative
+    # test can assert the failure reason points exclusively at 2.0.
+    only_float = type(exponent) is float and exponent == 2.0
+    check(
+        f"flaggems pow {exponent!r}",
+        torch.pow(device_x, exponent),
+        injectable=INJECT == "2.0-only" and only_float,
+    )
 
 from torch.profiler import ProfilerActivity, profile  # noqa: E402
 
@@ -132,28 +145,9 @@ for name in ("flaggems pow 2", "flaggems pow 2.0"):
         f"probe={st['probe_bit']} max_abs={st['max_abs_diff']:.6e} max_rel={st['max_rel_diff']:.6e}"
     )
 
-square_routed = any("pow2_square_func_tensor_scalar" in n for n in routing["exp=2"])
-generic_control = any("pow_func_tensor_scalar" in n for n in routing["exp=3"]) and not any(
-    "pow2_square" in n for n in routing["exp=3"]
-)
-gems2_exact = results["flaggems pow 2"]["mismatch"] == 0 and results["flaggems pow 2"]["max_ulp"] == 0
-gems20_exact = (
-    results["flaggems pow 2.0"]["mismatch"] == 0 and results["flaggems pow 2.0"]["max_ulp"] == 0
-)
-verdict_pass = ok and gems2_exact and gems20_exact and square_routed and generic_control
+verdict_pass, reasons = repro_verdict(results, routing)
 
 print(json.dumps({"ulp_stats": results, "routing": routing}, indent=2))
-reasons = []
-if not ok:
-    reasons.append("native-reference deviation")
-if not gems2_exact:
-    reasons.append("flaggems pow 2 deviation")
-if not gems20_exact:
-    reasons.append("flaggems pow 2.0 deviation")
-if not square_routed:
-    reasons.append("square kernel not hit for exp=2")
-if not generic_control:
-    reasons.append("square fast path leaked to control exp=3")
 print(
     "VERDICT:",
     "PASS (bitwise aligned)" if verdict_pass else f"FAIL ({', '.join(reasons) or 'deviation present'})",

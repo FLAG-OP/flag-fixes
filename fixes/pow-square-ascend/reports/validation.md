@@ -34,7 +34,7 @@
 - before strict 失败 12：fp32 exp=2/2.0（2）、in-place fp32 exp=2/2.0（2，pow_tensor_scalar_ 注册后真实命中）、special=inf/probe exp=2/2.0（4）、noncontig=slice/flip exp=2/2.0（4，实际为连续对照）→ after 全部 PASS。
 - 24 informational：9 个非目标指数（fp32 exp=3/-2/-1/0.5/-0.5、fp16 exp=-2/0.5/-0.5、bf16 exp=3）、int-big=4097 exp=2/2.0/3（评审反例：4097²=16785409>2²⁴ 在 fp32 舍入，通用幂路径同样如此）、in-place fp32 exp=3 控制、in-place bf16 exp=2（超出 FP32 范围）、fp16/bf16/int64/int32 exp=2/2.0（非 FP32 底数保留原路径）、noncontig=transpose exp=2/2.0（预存缺陷，issue #29）。
 - **"输出未变"与"零新增错值"分开陈述（评审第 2 轮更正）**：24 个 informational 用例中 **22 个**（9 非目标指数、int-big ×3、in-place fp32 exp=3、in-place bf16 exp=2、fp16/bf16/int exp=2）的 FlagGems 输出 sha256 修复前后**逐字节相同**；**2 个 transpose 用例输出哈希发生变化**（修复改变了部分输出位型）——但按元素对照**零新增错值**（见下节转置专项）。两项断言不可混用：哈希相同仅证明输出未变；转置的正确性边界由元素级分析回答。全表哈希相同的可比用例为 54/68（变化 14 项 = 12 个 strict 修复项 + 2 个 transpose）；native 输出 sha256 68/68 相同。
-- 路由证据（pow 与 pow_ × exp=2/2.0/3）：after 树 pow/pow_ 的 exp=2/2.0 全部命中 `pow2_square_func_tensor_scalar_kernel_rank_1`，exp=3 全部通用 kernel；in-place `returns_input=true` 且内容与 native 逐位一致。
+- 路由证据与原地语义**纳入退出码**（评审第 3 轮第 3 项）：routing_verdict 对 pow/pow_ × exp=2/2.0/3 六条逐条断言（exp=2/2.0 必须命中 `pow2_square_func_tensor_scalar_kernel_rank_1` 且不得命中通用 kernel、exp=3 相反；缺项/空列表/走错内核均 FAIL 并指明入口与指数）——after 树六条全部正确、`routing_failures=[]`；inplace_verdict 要求 pow_ 在 native/gems 两侧 `returns_input=True` 且写入 JSON（regression-results-after.json 含 native_returns_input/gems_returns_input 字段）——`inplace_semantics_failures=[]`。注入反例（路由缺失/返回新对象/控制指数走错内核）由离线负例覆盖并确认被拒。注：`in-place bf16 exp=2 (out of scope)` 为历史命名的 out-of-place dtype 控制用例（非原地），returns_input 不适用。
 - 原始输出：`results/regression-before.log`、`results/regression-after.log`、对应 `regression-results-*.json`。
 
 ## 转置/布局专项核查（issue 停止条件 4 + 评审第 2 轮）
@@ -57,7 +57,7 @@
 
 ## 调用方 RMSNorm（issue 条件 3）
 
-`tests/test_pow_square_rmsnorm.py`，只注册 `pow_tensor_scalar`，native/FlagGems 双进程同输入，逐阶段位级对比；输入 = issue 固定反例 + seed 1/2/3（[1,256,1024]，连续布局）。**默认严格判定**（评审第 1 项）：四组输入 × square/mean/rsqrt/final 全部逐位一致才 exit 0，缺项或任何差异 exit 1；修复前采集用显式 `--record`（exit 0，仅记录）。
+`tests/test_pow_square_rmsnorm.py`，只注册 `pow_tensor_scalar`，native/FlagGems 双进程同输入，逐阶段位级对比；输入 = issue 固定反例 + seed 1/2/3（[1,256,1024]，连续布局）。**默认严格判定对完整预期矩阵**（评审第 3 轮第 1 项）：预期输入 `issue-fixed/seed1/seed2/seed3` × 阶段 `square/mean/rsqrt/final` = 16 项由共享判定函数 `rmsnorm_verdict` 独立定义并逐项核对——**两侧键、形状、dtype、位级**；缺整组、缺任一阶段、两侧为空或数据不匹配都返回非零，失败串指明 side:input:stage:reason（判定循环不再只遍历实际返回的键，双方同时缺组/空字典不可能静默通过）；修复后 16/16 项逐位一致（expected_items=16、evaluated_items=16）。修复前采集用显式 `--record`（exit 0，仅记录）。
 
 | 阶段 | before（--record 采集） | after（严格判定） |
 | --- | --- | --- |
@@ -68,20 +68,24 @@
 
 原始输出 `results/rmsnorm-before.log`（RECORD-MODE 标记）、`results/rmsnorm-after.log`、对应 JSON。
 
-## 验收反误报自检（评审第 1 项）
+## 验收反误报自检（评审第 1 项 + 第 3 轮加固）
 
-`tests/test_pow_square_negative.py`（观察层注入，不改 flag_gems；注入经环境变量转发至 gems 子进程）：
+判定逻辑提取为共享模块 `tests/harness_verdict.py`（repro_verdict / rmsnorm_verdict / routing_verdict / inplace_verdict 纯函数，CPU 可回归），设备 harness 与离线负例共用，防止漂移。
+
+**离线 CPU 负例** `tests/test_harness_verdict_offline.py`（无需 NPU，21 场景全过，`results/harness-verdict-offline.log`）：RMSNorm 8 场景（健康 16 项、双侧缺 seed3 整组、双侧空字典、双侧缺 final、单侧缺阶段、形状不匹配、dtype 不匹配、位级差异——每个负例断言失败串精确命名 side:input:stage:reason）；repro 4 场景（健康、仅坏 2.0 时原因**仅**指向 2.0、仅坏整数 2 时原因仅指向整数 2、路由为空）；routing 6 场景（健康六条、空字典、缺条目、空列表=native 回退、控制指数走错平方内核、平方内核缺失）；in-place 3 场景（健康、返回新对象、缺字段）。
+
+**设备编排** `tests/test_pow_square_negative.py`（观察层注入，不改 flag_gems；注入经环境变量转发至 gems 子进程，8 场景全过，`results/negative-after.log`）：
 
 | 场景 | 期望 | 实测 |
 | --- | --- | --- |
 | baseline repro / rmsnorm-strict（健康树） | exit 0 | exit 0 ✓ |
-| --inject 2.0-only（只坏 2.0） | exit 1 | exit 1 ✓ |
-| --inject routing-missing（目标 kernel 未命中） | exit 1 | exit 1 ✓ |
-| --inject stage=mean（中间阶段坏） | exit 1 | exit 1 ✓ |
-| --inject stage=final（final 阶段坏） | exit 1 | exit 1 ✓ |
+| --inject 2.0-only（只坏浮点 2.0，注入按 `type(exponent) is float` 限定） | exit 1 + int 2 mismatch=0/max_ulp=0 + float 2.0 恰 mismatch=1/max_ulp=1 + 失败原因仅指向 2.0 | 全部满足 ✓ |
+| --inject routing-missing（目标 kernel 未命中） | exit 1 + 原因仅指向路由缺失 + 数值保持逐位精确（0,0） | 全部满足 ✓ |
+| --inject stage=mean / stage=final | exit 1 | exit 1 ✓ |
 | --inject stage=mean --record（记录模式显式 opt-in） | exit 0 | exit 0 ✓ |
+| 离线判定回归（21 场景） | exit 0 | exit 0 ✓ |
 
-首轮负例曾暴露 RMSNorm 注入未转发到子进程的 harness 缺陷（注入无效），已在最终脚本修正并重跑。原始输出 `results/negative-after.log`。
+首轮负例曾暴露注入未转发到子进程的 harness 缺陷；第 3 轮负例进一步暴露注入对两个指数都生效（2.0-only 名不副实）与判定循环只遍历返回键的漏测——均已在最终脚本修正并重跑（负例本身证明了加固的必要性）。
 
 ## 编译产物核对（issue 条件 1"避免平方分支仍计算通用 pow"）
 
@@ -111,10 +115,10 @@
 | `check … --target /root/FlagGems-candidate`（pristine 态） | exit 0（基线 hash 精确匹配、暂存预演后与 src/ 快照逐字节一致） | `results/cli-check.log` |
 | `plan …` | exit 0 | `results/cli-plan.log` |
 | `apply …` | exit 2 "Selected fixes are not approved for deployment"（deployable=false，预期拒绝） | `results/cli-apply.log` |
-| `verify … --python …` | passed=true，5/5 命令 rc=0（repro/regression/rmsnorm-caller/negative/bench），干净树 source_dirty=false | `results/verify-2026-12-15-clean.json` |
+| `verify … --python …` | passed=true，6/6 命令 rc=0（repro/regression/rmsnorm-caller/negative/harness-offline/bench），干净树 source_dirty=false | `results/verify-2026-12-16-clean.json` |
 | 补丁回滚 | 正向 apply → after `488c26ee…` 与 src/ 快照一致；反向 apply -R → 逐字节恢复 pristine `6d919451…` | `results/rollback-check.log` |
 
-评审第 2 轮的材料更正（哈希计数口径、转置仍错数量、布局覆盖限定）仅涉及文档与专项脚本，patch 与验收 harness 逻辑未变，验证记录沿用。
+评审第 2 轮的材料更正仅涉及文档与专项脚本；评审第 3 轮将自动验收补严（共享判定函数 + 完整预期矩阵 + 路由/原地语义入退出码 + 注入限定浮点指数）——harness 逻辑变更，补丁树正常路径已在最终版本重跑（repro/regression/rmsnorm/negative/offline，见下），before 树原始数据不变、patch 哈希不变（算子精度/编译产物/性能/回滚记录复用）。
 
 ## 树状态
 

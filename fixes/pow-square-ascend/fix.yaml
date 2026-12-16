@@ -140,14 +140,32 @@ validation:
     rsqrt 34/256（max_abs 7.63e-06），final BF16 碰巧逐位一致（不能据此
     断言全模型无影响）；修复后（rmsnorm-after.log）四阶段全部逐位一致。
   - |-
-    验收反误报自检（评审第 1 项）：tests/test_pow_square_negative.py 以
-    观察层注入（不改 flag_gems）运行真实 harness 子进程，7 场景全部按预期
-    （results/negative-after.log）：健康树 repro/rmsnorm exit 0；仅坏 2.0
-    （--inject 2.0-only）exit 1；目标 kernel 未命中（--inject routing-
-    missing）exit 1；中间阶段坏（--inject stage=mean）exit 1；final 阶段坏
-    （--inject stage=final）exit 1；--record 显式记录模式不误报（exit 0）。
-    注入转发经环境变量到达 gems 子进程（首轮负例曾暴露注入未转发导致
-    RMSNorm 注入无效，已在最终脚本修正并重跑）。
+    验收反误报自检（评审第 1 项 + 第 3 轮加固）：判定逻辑提取为共享模块
+    tests/harness_verdict.py（repro_verdict / rmsnorm_verdict /
+    routing_verdict / inplace_verdict 纯函数，CPU 可回归，无 NPU 也能跑
+    负例——issue #26 第 3 轮建议）。tests/test_harness_verdict_offline.py
+    21 场景 CPU 负例全过（缺整组、两侧空、缺阶段、形状/dtype 不匹配、
+    仅坏 2.0、路由缺失/泄漏/空列表/控制指数走错内核、in-place 返回新对象
+    /缺字段——每个场景精确断言失败串命名 side:input:stage:reason）；
+    tests/test_pow_square_negative.py 8 场景设备编排全过
+    （results/negative-after.log）：注入 2.0-only 后**整数 2 保持
+    mismatch=0/max_ulp=0、浮点 2.0 恰为 mismatch=1/max_ulp=1、失败原因
+    仅指向 2.0**（注入按 type(exponent) is float 限定，评审第 3 轮第 2 项
+    ——首轮注入对两个指数都生效的缺陷已修正）；routing-missing 的失败
+    原因仅指向路由缺失且数值保持逐位精确；stage=mean/final 注入被拒；
+    --record 显式记录模式不误报。回归脚本将路由与原地语义纳入退出码
+    （routing_verdict：pow/pow_ × 2/2.0/3 六条，exp=2/2.0 必须命中平方
+    kernel 且不得命中通用、exp=3 相反，缺项/空列表/走错内核均 FAIL；
+    inplace_verdict：pow_ 必须 returns_input=True 且入 JSON——
+    regression-results-after.json 含 native/gems 两侧 returns_input），
+    正常树 routing_failures=[]、inplace_semantics_failures=[]。RMSNorm
+    判定改为对**完整预期矩阵**（EXPECTED_INPUTS × EXPECTED_STAGES =
+    4×4=16 项）逐项核对两侧存在性/形状/dtype/位级——缺整组、缺阶段、
+    两侧为空或数据不匹配都返回非零并指明 side:input:stage（评审第 3 轮
+    第 1 项：判定循环不再只遍历实际返回的键），修复后 16/16 项逐位一致
+    （rmsnorm-after.log expected_items=16 evaluated_items=16）。注入转发
+    经环境变量到达 gems 子进程（首轮负例曾暴露注入未转发导致 RMSNorm
+    注入无效，已在最终脚本修正并重跑）。
   - |-
     性能对照（issue 条件 3，非硬门槛；两轮各自 native 单列，评审第 5 项）：
     稳态 p50（200 次同步 wall + NPU event 双口径，30 次预热，
@@ -213,6 +231,10 @@ validation:
     script: tests/test_pow_square_negative.py
     level: regression
     timeout_seconds: 3600
+  - name: pow-square-harness-offline
+    script: tests/test_harness_verdict_offline.py
+    level: regression
+    timeout_seconds: 600
   - name: pow-square-bench
     script: tests/bench_pow_square.py
     level: benchmark

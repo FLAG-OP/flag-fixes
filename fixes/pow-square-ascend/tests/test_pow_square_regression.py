@@ -32,6 +32,9 @@ import sys
 
 import torch
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from harness_verdict import inplace_verdict, routing_verdict  # noqa: E402
+
 PHASES = ("native", "gems")
 
 CASES = []
@@ -321,6 +324,9 @@ def main():
             row["bitwise_equal_native"] = ok
             row["native_output_sha256"] = n["output_sha256"]
             row["gems_output_sha256"] = g["output_sha256"]
+            if _ip:
+                row["native_returns_input"] = n.get("returns_input")
+                row["gems_returns_input"] = g.get("returns_input")
             row["status"] = ("PASS" if ok else "FAIL") if strict else ("PASS" if ok else "DIVERGES")
             if not ok:
                 row["shape_equal"] = gt.dtype == nt.dtype and gt.shape == nt.shape
@@ -342,6 +348,12 @@ def main():
     strict_fail = [r for r in rows if r["status"] == "FAIL"]
     diverges = [r for r in rows if r["status"] == "DIVERGES"]
     errors = [r for r in rows if r["status"].endswith("-error")]
+    # routing and in-place semantics are part of the verdict (review round 3,
+    # item 3): missing/empty/wrong-kernel routing or pow_ not returning the
+    # input object must fail the run even when all numeric cases agree.
+    routing_ok, routing_failures = routing_verdict(gems_bundle.get("routing"))
+    inplace_cases = [name for name, _m, _e, ip, _s in CASES if ip]
+    inplace_ok, inplace_failures = inplace_verdict(natives, gems, inplace_cases)
     summary = {
         "total": len(rows),
         "pass": sum(r["status"] == "PASS" for r in rows),
@@ -350,6 +362,8 @@ def main():
         "errors": len(errors),
         "diverge_cases": [r["case"] for r in diverges],
         "error_cases": [(r["case"], r.get("error")) for r in errors],
+        "routing_failures": routing_failures,
+        "inplace_semantics_failures": inplace_failures,
         "routing": gems_bundle["routing"],
     }
     print(json.dumps({"summary": summary}, indent=2))
@@ -359,7 +373,11 @@ def main():
         print(f"results JSON (transient): {json_path}")
     with open(json_path, "w") as f:
         json.dump({"results": rows, "summary": summary}, f, indent=2)
-    verdict = "PASS" if not strict_fail and not errors else "FAIL"
+    verdict = "PASS" if not strict_fail and not errors and routing_ok and inplace_ok else "FAIL"
+    if not routing_ok:
+        print("ROUTING FAILURES:", routing_failures)
+    if not inplace_ok:
+        print("IN-PLACE SEMANTICS FAILURES:", inplace_failures)
     print("VERDICT:", verdict, flush=True)
     return 0 if verdict == "PASS" else 1
 

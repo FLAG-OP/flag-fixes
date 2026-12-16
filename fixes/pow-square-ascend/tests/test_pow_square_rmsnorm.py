@@ -5,7 +5,7 @@
 # -> rsqrt -> mul -> cast back to BF16. Only pow_tensor_scalar is registered,
 # so every other stage runs natively and any divergence must come from the
 # square. Stage-by-stage bitwise comparisons native vs FlagGems on identical
-# upstream inputs; runs with the issue's fixed input plus 3 seeded inputs.
+# upstream inputs.
 #
 # Two-phase driver (native phase never imports flag_gems):
 #   python3 test_pow_square_rmsnorm.py                     # strict (default)
@@ -13,11 +13,15 @@
 #   python3 test_pow_square_rmsnorm.py --phase native <dump.pt>
 #   python3 test_pow_square_rmsnorm.py --phase gems   <dump.pt>
 #
-# Exit code (default strict): 0 iff, for ALL four inputs, ALL four stages
-# (square/mean/rsqrt/final) are bitwise identical and no stage is missing;
-# any divergence or missing stage exits 1. --record collects divergence
-# details and exits 0 — explicit opt-in for collecting evidence on an
-# unpatched tree; verify uses the strict default.
+# Exit code (default strict): 0 iff, for the COMPLETE expected matrix
+# (EXPECTED_INPUTS x EXPECTED_STAGES = 4 x 4 = 16 items), every item exists on
+# BOTH sides with matching shape/dtype and is bitwise identical. Missing whole
+# groups, missing stages, empty sides, shape/dtype mismatches or bitwise
+# differences all exit 1, and the failure strings name side:input:stage:reason
+# (review round 3, item 1: the verdict must not iterate only over returned
+# keys — a jointly-missing group or empty side can never pass silently).
+# --record collects divergence details and exits 0 — explicit opt-in for
+# collecting evidence on an unpatched tree; verify uses the strict default.
 #
 # Failure-injection mode (--inject stage=<square|mean|rsqrt|final>, harness
 # self-test only): perturbs the FlagGems-side stage output of the issue-fixed
@@ -33,9 +37,11 @@ import time
 
 import torch
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from harness_verdict import EXPECTED_INPUTS, EXPECTED_STAGES, rmsnorm_verdict  # noqa: E402
+
 EPS = 1e-6
 SHAPE = (1, 256, 1024)
-STAGES = ("square", "mean", "rsqrt", "final")
 
 
 def parse_args(argv):
@@ -45,7 +51,7 @@ def parse_args(argv):
         spec = argv[argv.index("--inject") + 1]
         assert spec.startswith("stage="), spec
         inject = spec.split("=", 1)[1]
-        assert inject in STAGES, inject
+        assert inject in EXPECTED_STAGES, inject
     return record, inject
 
 
@@ -58,7 +64,7 @@ if "--inject" in sys.argv:
     INJECT = parse_args(sys.argv)[1]
 INJECT = INJECT or os.environ.get("POWSQUARE_INJECT") or None
 if INJECT is not None:
-    assert INJECT in STAGES, INJECT
+    assert INJECT in EXPECTED_STAGES, INJECT
 
 
 def inputs():
@@ -71,6 +77,7 @@ def inputs():
         g = torch.Generator().manual_seed(seed)
         v = (torch.randn(SHAPE, generator=g) / 64).bfloat16().float()
         out.append((f"seed{seed}", v))
+    assert [n for n, _ in out] == list(EXPECTED_INPUTS)
     return out
 
 
@@ -80,7 +87,9 @@ def rmsnorm_stages(x):
     mean = square.mean(-1, keepdim=True)
     rsq = torch.rsqrt(mean + EPS)
     y = (x_f32 * rsq).to(torch.bfloat16)
-    return {"square": square, "mean": mean, "rsqrt": rsq, "final": y}
+    stages = {"square": square, "mean": mean, "rsqrt": rsq, "final": y}
+    assert sorted(stages) == sorted(EXPECTED_STAGES)
+    return stages
 
 
 def perturb_1ulp(t):
@@ -98,8 +107,7 @@ def run_phase_native(dump_path):
 
     out = {}
     for name, x in inputs():
-        stages = {k: t.cpu().contiguous() for k, t in rmsnorm_stages(x.to("npu")).items()}
-        out[name] = stages
+        out[name] = {k: t.cpu().contiguous() for k, t in rmsnorm_stages(x.to("npu")).items()}
     torch.save(out, dump_path)
     print("native phase done")
     return 0
@@ -123,22 +131,6 @@ def run_phase_gems(dump_path):
     torch.save(out, dump_path)
     print("gems phase done")
     return 0
-
-
-def stats(a, b):
-    if a.dtype == torch.float32:
-        bits, ref_bits = a.view(torch.int32), b.view(torch.int32)
-    else:
-        bits, ref_bits = a.view(torch.int16), b.view(torch.int16)
-    ulp = (bits.to(torch.int64) - ref_bits.to(torch.int64)).abs()
-    is_fp32 = a.dtype == torch.float32
-    return {
-        "elements": a.numel(),
-        "bit_diff": int((a.view(torch.uint8) != b.view(torch.uint8)).sum()),
-        "diff_elements": int((ulp != 0).sum()),
-        "max_ulp": int(ulp.max()) if is_fp32 else None,
-        "max_abs_diff": float((a.to(torch.float64) - b.to(torch.float64)).abs().max()),
-    }
 
 
 def main():
@@ -176,30 +168,25 @@ def main():
         natives = torch.load(dumps["native"], weights_only=False)
         gems = torch.load(dumps["gems"], weights_only=False)
 
-    report = {}
-    failures = []
-    missing = []
-    for name in natives:
-        report[name] = {}
-        for label in STAGES:
-            if label not in natives[name] or label not in gems[name]:
-                missing.append(f"{name}/{label}")
-                continue
-            st = stats(gems[name][label], natives[name][label])
-            report[name][label] = st
-            if st["diff_elements"] or st["bit_diff"]:
-                failures.append(f"{name}/{label}")
-            print(f"{name}/{label}: {st}")
+    ok, failures, report = rmsnorm_verdict(natives, gems)
+    for key, st in report.items():
+        print(f"{key}: {st}")
 
     summary = {
-        "inputs": sorted(natives),
+        "expected_inputs": list(EXPECTED_INPUTS),
+        "expected_stages": list(EXPECTED_STAGES),
+        "expected_items": len(EXPECTED_INPUTS) * len(EXPECTED_STAGES),
+        "evaluated_items": len(report),
         "injection": INJECT,
         "record_mode": RECORD,
-        "missing_stages": missing,
-        "divergent_stages": sorted(failures),
-        "final_bf16_bit_diff_total": sum(r["final"]["bit_diff"] for r in report.values()),
-        "final_bf16_diff_elements_total": sum(r["final"]["diff_elements"] for r in report.values()),
-        "all_stages_bitwise_identical": not failures and not missing,
+        "missing_or_mismatch_failures": sorted(failures),
+        "final_bf16_bit_diff_total": sum(
+            r["bit_diff"] for k, r in report.items() if k.endswith("/final")
+        ),
+        "final_bf16_diff_elements_total": sum(
+            r["diff_elements"] for k, r in report.items() if k.endswith("/final")
+        ),
+        "all_stages_bitwise_identical": ok,
     }
     print(json.dumps({"summary": summary}, indent=2))
     json_path = os.environ.get("RMSNORM_JSON")
@@ -209,7 +196,7 @@ def main():
     with open(json_path, "w") as f:
         json.dump({"stages": report, "summary": summary}, f, indent=2)
 
-    strict_fail = failures or missing
+    strict_fail = bool(failures)
     if RECORD:
         print(
             "VERDICT: RECORD-MODE (divergences recorded, exit 0 by explicit opt-in)"
@@ -221,7 +208,7 @@ def main():
     print(
         "VERDICT: PASS (bitwise aligned)"
         if not strict_fail
-        else f"VERDICT: FAIL (divergent: {sorted(failures)}; missing: {missing})",
+        else f"VERDICT: FAIL (failures: {sorted(failures)})",
         flush=True,
     )
     return 0 if not strict_fail else 1
