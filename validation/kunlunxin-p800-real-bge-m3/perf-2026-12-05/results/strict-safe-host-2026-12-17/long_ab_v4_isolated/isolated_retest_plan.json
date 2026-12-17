@@ -1,0 +1,61 @@
+{
+ "created_utc": "2026-12-17T02:16:17Z",
+ "scope": "isolated-window fixed three-pair retest of strict_safe_host on original FlagScale BGE-M3 entry; same design as 2026-12-16 long_ab_plan plus in-process evidence hooks",
+ "original_plan": "long_ab_plan.json (same file; field typo clarified by long_ab_plan_errata.json)",
+ "preconditions": "Existing exclusive/no-watcher window observed before start: auto_c2_watch loop defunct; card 3 no processes (xpu-smi 4MiB/0%); cards 0/3 red_probe pass; concurrent context captured before/after each run.",
+ "fixed_conditions": {
+  "card": 3,
+  "entry": "flagscale.train.train_retrieval via run_trainer_entry.sh",
+  "source_tree": "/workspace/FlagScale (candidate v2 hashes 734b7922.../0556f895.../36a5e687...)",
+  "batch_size": 10,
+  "gradient_accumulation_steps": 4,
+  "epochs": 1,
+  "seed": 42,
+  "max_samples": 2200,
+  "expected_samples": 2200,
+  "expected_micro_batches": 220,
+  "expected_optimizer_steps": 55,
+  "eval_max_samples": 256,
+  "strict_stats": 0,
+  "off_switches": "FLAGSCALE_PINNED_H2D=0 FLAGSCALE_FAST_ATTN_MASK=0 FLAGSCALE_DEFER_LOSS_SYNC=0 FLAGSCALE_STRICT_STATS=0",
+  "on_switches": "FLAGSCALE_PINNED_H2D=1 FLAGSCALE_FAST_ATTN_MASK=1 FLAGSCALE_DEFER_LOSS_SYNC=1 FLAGSCALE_STRICT_STATS=0",
+  "train_script_wrapper": "/workspace/evidence/train_with_inproc_evidence.py (runtime hooks only; no candidate source changes)",
+  "in_process_evidence": "actual loaded module paths+SHA256, parsed switches, raw training batch digests and CPU tokenized feature digests grouped per optimizer step (4 raw / 20 feature calls per step), flushed at process exit"
+ },
+ "schedule": [
+  {
+   "pair": "pair1",
+   "order": "on->off",
+   "runs": [
+    "v4_on_p1",
+    "v4_off_p1"
+   ]
+  },
+  {
+   "pair": "pair2",
+   "order": "off->on",
+   "runs": [
+    "v4_off_p2",
+    "v4_on_p2"
+   ]
+  },
+  {
+   "pair": "pair3",
+   "order": "on->off",
+   "runs": [
+    "v4_on_p3",
+    "v4_off_p3"
+   ]
+  }
+ ],
+ "window_rule": "steps 1-5 warmup; steps 6-55 timed (50 complete optimizer updates per run, 2000 samples/run); all steps retained",
+ "retention_rule": "All completed runs (rc=0) with 55 steps, 220 in-process raw batches (1100 feature calls), identical in-process step fingerprints, correct parsed switches and loaded module hashes are retained. No outlier/slow-step exclusion. Primary result = all valid paired window sums and throughput.",
+ "retest_rule": "If a run crashes, misses steps, or has input/switch/loaded-module mismatch, keep log/metadata, mark invalid and rerun that whole pair once under same conditions. If valid but slow steps/no stable improvement occur, report them; no repeat reruns to cherry-pick.",
+ "commands": [
+  "TRAIN_SCRIPT=/workspace/evidence/train_with_inproc_evidence.py EV=/workspace/evidence bash /workspace/evidence/run_long_ab_v4.sh"
+ ],
+ "evidence_outputs": [
+  "results/strict-safe-host-2026-12-17/long_ab_v4_isolated/{summary.json,runs/<name>/inproc_evidence.json,...}",
+  "logs/strict-safe-host-2026-12-17/long-ab-v4-isolated/"
+ ]
+}

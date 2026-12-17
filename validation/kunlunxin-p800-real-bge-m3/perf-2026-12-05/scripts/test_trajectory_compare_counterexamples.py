@@ -176,6 +176,9 @@ def main() -> int:
         def mut_state_none(pl, sm):
             pl["optimizer_state"]["w"]["exp_avg"] = None
 
+        def mut_state_dtype(pl, sm):
+            pl["optimizer_state"]["w"]["exp_avg"] = pl["optimizer_state"]["w"]["exp_avg"].to(torch.float16)
+
         def mut_zero_counts(pl, sm):
             for rec in sm["steps_record"]:
                 rec["grad_tensors_checked"] = 0
@@ -210,6 +213,9 @@ def main() -> int:
                ["candidate final optimizer_state non-finite in w.exp_avg"])
         mutate("candidate optimizer_state exp_avg None", "candidate", mut_state_none,
                ["candidate final optimizer_state w.exp_avg has invalid type NoneType"])
+        mutate("candidate optimizer_state exp_avg FP16 dtype", "candidate", mut_state_dtype,
+               ["candidate/ref final optimizer_state dtype differs for w.exp_avg",
+                "torch.float16", "torch.float32"])
         mutate("candidate all three checked counts 0", "candidate", mut_zero_counts,
                ["candidate step 0 grad_tensors_checked=0",
                 "candidate step 0 params_tensors_checked=0",

@@ -21,25 +21,26 @@
 > `all_fixed`；新 `all_bwd` quality 待测。Issue #9 保持 open。
 
 > **Status**: `draft / deployable=false / hardware_status=unverified`。**严格安全主机
-> 调度候选 `strict_safe_host`（§4.2.5）三 seed 严格 300 步（loss/param/max_abs 全 0）、
-> quality-v1 3/3（deltas 0）、负例回归 / 短测通过；但最终预注册长窗口 A/B 主口径
-> 未证实稳定加速**：3 对 each 5 预热+50 计时步，off 423629.5 → on 415634.1 ms
-> （**−1.89%**，144/150 步更快，paired diff median **−39.25 ms**），但 pair1 窗口
-> **+0.41%**（不满足“三对各自窗口均改善”；2 次慢步与外部 watcher gate 超时事件
-> 对齐），pair2 −4.08%、pair3 −1.96%。45-step on/off 短 trace 证实在事件重叠时阻塞
-> 落到 H2D（on）或 window loss 同步（off），非候选特有；按 #9 停止条件报告
-> **“未证实稳定加速”**，不申请单卡阶段验收，保留默认关闭/回退。旧 15-step A/B 修正
-> 口径（29/30 更快、paired diff median、p1 单步原因未确认）保留作对照。多卡
-> PENDING/平台阻塞；旧 `all_fixed` 3 卡 5/5 仅对应旧配置；Issue #9 保持 open。
-
+> 调度候选 `strict_safe_host`（§4.2.5）在隔离窗口（无 watcher 事件）完成固定三对
+> 复测，满足单卡阶段验收判据**：三 seed 严格 300 步（loss/param/max_abs 全 0）、
+> quality-v1 3/3（deltas 0）、负例回归 / 短测通过；隔离复测 3 对 each 5 预热+50 计时步，
+> **三对各自窗口与合计均改善**：off 412973.2 → on 404927.6 ms（**−1.95%**，
+> 150/150 步更快，paired diff median **−43.6 ms**，吞吐 **+1.99%**），各对
+> −1.90% / −2.52% / −1.41%，收益 1.95% 大于同期 off 三窗口波动 1.36%；on 无慢步
+> （最大 3193.7 ms；仅 off pair2 一步 4136.8 ms）。训练进程内包装已记录实际加载模块
+> 哈希、解析开关与逐 step 实际消费批次/特征指纹，六 run 一致且全部校验为真。
+> 首轮 v3 长窗口受外部 watcher 干扰（合计 −1.89% 但 pair1 +0.41%，慢步与 watcher
+> 事件高度相关、原因待确认）保留为历史/全部尝试；旧 15-step A/B 修正口径保留对照。
+> 多卡 PENDING/平台阻塞；旧 `all_fixed` 3 卡 5/5 仅旧配置；Issue #9 保持 open，
+> 等待 owner 阶段复审。
 ## 0. Issue #9 整体验收摘要
 
 | Issue #9 完成标准 | 判定 | 证据 |
 |---|---|---|
 | 1. 原始 BGE-M3 入口、配置、版本、命令可复现 | **PASS** | §8 原始入口表、源码哈希、输入指纹、`scripts/run_trainer_entry.sh` |
 | 2. GELU/cast/GEMM 优化前后同批耗时与占差距比例 | **PASS（归因）** | §9 分类表：GELU -353.8 ms、GEMM -68.4 ms、cast +10.8 ms；GELU 占 device 降幅 81.2% |
-| 3. 优化后 3 次独立运行稳定改善且正确性门槛通过 | **精度/质量 PASS；长窗口性能“未证实稳定加速”（不申请单卡验收）** | §4.2.5：预注册长窗口 3 对（每对 5 预热+50 计时步）合计 off 423629.5→on 415634.1 ms（−1.89%，144/150 步更快），但 pair1 +0.41% 未满足三对各自窗口均改善；pair2 −4.08%、pair3 −1.96%；慢步与外部 watcher 事件对齐且短 trace 证非候选特有，事件对齐诊断 128/128 步更快（仅单列）。3 seeds×300 步严格 loss/param/max_abs=0，quality-v1 3/3 deltas 0，负例回归 exit=0。旧 kernel 候选仍严格 FAIL，仅作诊断 |
-| 4. 未优化项、回退、适用 shape/dtype、多卡限制 | **PASS（旧 3 卡 final 5/5；新候选多卡 PENDING/平台阻塞）** | §4.4 native 10/10、旧 combo 5/5；新 `strict_safe_host` 仅在卡 3 完成单卡验收；探针卡0/3可用但 2 卡 FSDP2 尝试 240s 挂起 rc=124，卡4被其他任务 C2 占用，其他卡设备同步失败/Xid，3 卡候选未跑；§9 cast/transpose/attention 未融合 |
+| 3. 优化后 3 次独立运行稳定改善且正确性门槛通过 | **PASS（隔离复测满足单卡验收判据）** | §4.2.5：隔离窗口固定三对 v4（每对 5 预热+50 计时步）三对各自窗口与合计均改善：off 412973.2→on 404927.6 ms（−1.95%，150/150 步更快，吞吐 +1.99%，paired diff median −43.6 ms），各对 −1.90%/−2.52%/−1.41%，收益超过同期 off 窗口波动 1.36%；on 无慢步。3 seeds×300 步严格 loss/param/max_abs=0、quality-v1 3/3 deltas 0、负例回归 exit=0；归档用新 dtype/计数检查复核 PASS。首轮 v3 受外部 watcher 干扰结果（合计 −1.89%，pair1 +0.41%）保留为历史/全部尝试。旧 kernel 候选仍严格 FAIL，仅作诊断 |
+| 4. 未优化项、回退、适用 shape/dtype、多卡限制 | **旧 3 卡 final 5/5；新候选多卡 PENDING/平台阻塞** | §4.4 native 10/10、旧 combo 5/5；新 `strict_safe_host` 单卡隔离复测通过；多卡刷新探针仅卡 0/3 通过，1/2/4/5/7 device-sync 挂起、卡6 corrupted chunks；卡0,3 两卡 FSDP2 240s 超时未到 optimizer step（faulthandler 两处 rank 最后阶段），3 卡新候选未跑；§9 cast/transpose/attention 未融合；`deployable=false`、`hardware_status=unverified` |
 
 **A–E 范围**：
 
@@ -49,22 +50,23 @@
 | B GELU | 性能 PASS；严格数值 FAIL | 原始入口 -12.0%；fixed GELU backward 232 ms vs native 483 ms；stock `pow` +135% |
 | C cast/transpose | 已测量、未融合 | 255.6→266.4 ms/step，约占 device 14%；本 PR 未改 kernel |
 | D GEMM | 小收益；严格数值 FAIL | FAST 1/1 device -68.4 ms；原始入口 gemm-only -0.7%；quality-v1 PASS |
-| E 组合/多卡 | 单卡新候选精度/质量 PASS，性能 **未证实稳定加速**（主口径 pair1 +0.41%、合计 −1.89%）；旧 3 卡 **PASS（final 5/5）**；新候选多卡 PENDING/平台阻塞 | 长窗口 150 配对步：144/150 更快，但未达三对各自窗口均改善；严格 3/3、quality 3/3、负例 exit=0；旧 all_fixed -12.9%；旧 3 卡 native 10/10、combo 5/5 |
+| E 组合/多卡 | 单卡新候选 **PASS（隔离复测满足单卡验收判据）**；旧 3 卡 **PASS（final 5/5）**；新候选多卡 PENDING/平台阻塞 | 隔离 v4：150/150 配对步更快，三对与合计均改善（−1.95%）；严格 3/3、quality 3/3、负例 exit=0；首轮 v3 受 watcher 干扰保留为历史；旧 all_fixed -12.9%；旧 3 卡 native 10/10、combo 5/5 |
 
-**最新候选（§4.2.5，最终源码，默认关闭）**：`strict_safe_host`（pinned async H2D +
+**最新候选（§4.2.5，最终源码）**：`strict_safe_host`（pinned async H2D +
 event 释放 + fast attention-mask 同步移除 + 共享 LossWindow defer）不改变任何
 模型/算子数值路径：step0 logits/grad/param delta 全 0，3 seeds 300 步严格轨迹
 逐位相同 PASS 且每步 checks/diagnostics 全 0，quality-v1 3/3 deltas 0（按
-checkpoint digest 绑定），负例回归 exit 0 / 短测通过。最终预注册长窗口 3 对
-（5 预热 + 50 计时步）合计 −1.89% / 144/150 步更快，但 pair1 +0.41% 使
-“三对各自窗口均改善”未满足；慢步由时间戳与 45-step on/off 短 trace 证实在外部
-watcher gate 超时事件处阻塞（非候选特有），事件对齐诊断 128/128 步更快（仅单列）。
-按 #9 停止条件报告**未证实稳定加速**，保留默认关闭与回退，不申请单卡阶段验收。
+checkpoint digest 绑定），负例回归 exit 0 / 短测通过。**隔离窗口固定三对 v4 复测**：
+三对各自窗口与合计均改善，off 412973.2→on 404927.6 ms（**−1.95%**，150/150 步更快，
+吞吐 **+1.99%**，各对 −1.90%/−2.52%/−1.41%，收益超过同期 off 窗口波动 1.36%；
+on 无慢步），在训练进程内记录实际加载模块哈希/解析开关/逐 step 消费批次与特征指纹，
+六 run 校验全部一致。满足单卡阶段验收判据，申请 owner 复审/归档；代码默认开关仍为 0，
+`draft / deployable=false / hardware_status=unverified`，多卡独立 PENDING。
+首轮 v3 长窗口受外部 watcher 干扰（合计 −1.89%、pair1 +0.41%，慢步与 watcher 事件
+高度相关、原因待确认）保留为历史/全部尝试；旧 15-step A/B 修正口径保留对照。
 此前 tokenization 线程预取、Q/K/V 预转均 REJECTED；布局 trace 确认 transpose/cast
-为 vendor linear 内部。新候选多卡因仅卡 0/3 健康且 2 卡 FSDP2 首次更新前阻塞
-PENDING；旧 `all_fixed` 3 卡 5/5 仅历史对照。vendor dW GEMM/fused QKV 与 bf16
-直通接口仍待厂商。Issue #9 保持 open。
-
+为 vendor linear 内部。旧 `all_fixed` 3 卡 5/5 仅历史对照；vendor dW GEMM/fused QKV
+与 bf16 直通接口仍待厂商。Issue #9 保持 open。
 ## 1. 单卡 kernel 归因：为什么 stock FlagGems 会 +130.7%
 
 同一完整 step（4 个 micro-batch、含 clip + optimizer + synchronize）在
@@ -856,7 +858,7 @@ text tuple 取回 CPU tensor；`FLAGSCALE_TOKEN_WORKER=1`，patch
   P800 卡窗口。
 
 
-#### 4.2.5 严格安全主机调度候选（2026-12-16，最终源码，默认关闭；单卡长窗口未证实稳定加速）
+#### 4.2.5 严格安全主机调度候选（2026-12-16/17，最终源码；隔离复测满足单卡验收判据）
 
 在不改变任何模型/算子数值路径的前提下，在 baseline `a6ee9d70…` 上加入三个
 环境开关（off=`0` / on=`1`，同一源码树可切换；`FLAGSCALE_STRICT_STATS=1`
@@ -975,13 +977,70 @@ MRR/nDCG@10/Recall@1/Recall@10 delta 全 0.0，`quality_verdict_strict_safe_host
 `train_loss=0.819236`, `validation_loss=2.028826`, `test_loss=2.067236`，
 与 off/native 相同。
 
-**最终长窗口 A/B（2026-12-16 v3，预注册，主性能口径）**：开跑前固定计划
+**隔离窗口固定三对复测（2026-12-17 v4，主性能口径，满足单卡验收判据）**：
+`results/strict-safe-host-2026-12-17/long_ab_v4_isolated/{isolated_retest_plan.json,summary.json,slow_step_analysis.json}`。
+计划在看结果前固定并沿用原计划（原 `long_ab_plan.json` 保留，勘误
+`long_ab_plan_errata.json`：`expected_micro_batches=2200` 是单位笔误，实际
+2200 samples / 220 micro-batch / 55 updates / 40 samples per step）：卡 3、原入口、
+candidate v2 源哈希 `734b7922…`/`0556f895…`/`36a5e687…`、batch 10/accum 4/seed 42、
+`MAX_SAMPLES=2200`/`EVAL_MAX_SAMPLES=256`、strict_stats=0、三对顺序
+on→off、off→on、on→off、每 run 5 预热+50 计时步，保留全部有效步。隔离条件与同期
+上下文（`isolated_context_summary.json`、每 run `context_before/after.json`）：
+watcher 值守进程已 defunct，02:10–02:45 UTC 窗口内 watcher 日志 0 条事件
+（`watcher_events_excerpt.jsonl` 为空）；六 run 前后卡 3 均 4MiB/0% 空闲；02:13 UTC
+曾观察到一个残留 `timeout 60 python3 gate_op.py`（卡7，占 1/384 host core），02:37
+已消失，已记录。
+
+**进程内证据**（`runs/<name>/inproc_evidence.json`，训练进程运行时 wrapper
+`train_with_inproc_evidence.py`，不改候选源码/张量/优化器）：
+六 run 全部 rc=0 / 55 optimizer steps / 220 micro-batch；每 run 220 条实际 raw
+batch digest、1100 条实际 CPU tokenized feature digest（每 step 4 raw / 20 feature），
+六 run 逐 step 指纹完全一致（`all_steps_sha16=04de3876…`）；六 run 实际 loaded module
+paths/SHA256 与源码一致（`loaded_matches=True`）；实际解析开关（off 全 False / on
+全 True，strict_stats=False）与 raw env 一致；`summary.json` 校验
+`plan_required_fields_and_schedule`、步数、输入、开关、source/loaded、loss/lr、
+metrics、`--require-inproc` 全部为 True。另保留训练后独立进程重建/解析的
+`input-fingerprint.json`、`run_env.json` 作对照（口径为“同配置重建输入一致、
+同环境解析路径与文件哈希一致”，非训练进程内记录）。主机 RSS peak
+4,369,036–4,959,996 KB；xpu-smi 设备已用峰值 27,106 MiB（26.47 GiB / 28.42 GB，
+~2s 采样）全部 run；与 300-step 精度组 26.822 GB allocator 口径分开。
+
+| pair | 顺序 | off median / P50 / P95 / max / sum / sps | on median / P50 / P95 / max / sum / sps | paired diff median | on 更快步 | 窗口 sum Δ | full-flow wall off→on (s) |
+|---|---|---|---:|---:|---|---:|---:|
+| pair1 | on→off | 2736.31 / 2736.31 / 3134.4 / 3225.4 / 137359.6 / 14.560 | 2681.60 / 2681.60 / 3075.2 / 3184.1 / 134744.9 / 14.843 | −49.60 ms | 50/50 | **−2614.7 ms (−1.90%)** | 191.697→188.167 |
+| pair2 | off→on | 2720.99 / 2720.99 / 3188.4 / 4136.8 / 138741.8 / 14.415 | 2682.00 / 2682.00 / 3085.8 / 3187.1 / 135244.0 / 14.788 | −43.15 ms | 50/50 | **−3497.8 ms (−2.52%)** | 194.080→187.613 |
+| pair3 | on→off | 2717.17 / 2717.17 / 3123.3 / 3223.3 / 136871.8 / 14.612 | 2682.50 / 2682.50 / 3077.0 / 3193.7 / 134938.7 / 14.822 | −38.45 ms | 50/50 | **−1933.1 ms (−1.41%)** | 190.355→186.689 |
+
+三对合计（150 配对步全部有效、无剔除）：off **412973.2 ms** → on **404927.6 ms**
+（**−8045.6 ms / −1.95%**）；整窗口吞吐 **14.529 → 14.817 samples/s（+1.99%）**；
+paired step diff median **−43.6 ms**；**150/150** 配对步 on 更快；P50
+2733.75→2682.5 ms、P95 3146.6→3077.0 ms、max 4136.8→3193.7 ms；3-run
+median-of-run-medians 2720.99→2682.0 ms（−1.43%）；off 三窗口 sum
+137359.6 / 138741.8 / 136871.8 ms，波动范围 1870.0 ms（中位数 1.36%），合计收益
+1.95% 大于同期 off 波动；on 三窗口 range 499.1 ms（0.37%）。全流程 wall
+（含启动/验证/测试/保存，排除 metadata fingerprint ~9.4 s）median
+191.697→187.613 s（−2.13%）。慢步：唯一 >3300 ms 步为 off pair2 optimizer_step 22
+的 4136.8 ms（无 watcher 事件重叠；`v4/slow_step_analysis.json`），on 无 >3300 ms
+步（最大 3193.7 ms），无反复候选特有慢步。结论：精度/质量通过，三对各自窗口和
+合计均改善、收益超过同期 off 波动、无候选特有慢步，**满足单卡阶段验收判据，申请
+owner 阶段复审/归档**；PR 保持 draft/open，Issue #9 保持 open，开关默认仍为 0，
+`deployable=false`、`hardware_status=unverified`，多卡另行跟踪。
+
+**首轮长窗口 A/B（2026-12-16 v3，预注册，受外部 watcher 干扰；保留为历史/全部尝试）**：开跑前固定计划
 `results/strict-safe-host-2026-12-16/long_ab_v3/long_ab_plan.json`（先于结果）：
 同一健康卡 3、同一原始入口/源码（candidate v2 哈希 `734b7922…`/`0556f895…`/
 `36a5e687…`）、batch 10、accum 4、1 epoch、seed 42、`MAX_SAMPLES=2200`、
 `EVAL_MAX_SAMPLES=256`、strict_stats=0；固定三对独立进程顺序
 on→off、off→on、on→off，每 run **5 预热 + 50 计时更新步**（optimizer steps 6–55，
-2000 timed samples/run），保留所有步、不做异常剔除。6 run 全部 `rc=0`、
+2000 timed samples/run），保留所有步、不做异常剔除。原计划保留不变；勘误
+`long_ab_v3/long_ab_plan_errata.json` 说明原计划字段 `expected_micro_batches=2200`
+是单位笔误：2200 为 samples，实际 220 micro-batch、55 optimizer updates（40 samples/step），
+设计未改。**证据范围**：六次 v3 A/B 的输入一致来自训练结束后独立进程按同配置重建
+loader/tokenizer 的 token/mask 指纹（**同配置重建输入一致**）；`run_env.json` 的
+路径与 `loaded_module_files` 哈希由独立环境解析进程计算（**同环境解析路径与文件哈希
+一致**），不是在训练进程内记录。精度 runner 的进程内证据单列（`strict_trajectory_fast.py`
+在同一进程内记录实际加载模块哈希、解析开关和实际消费 micro-batch）。
+6 run 全部 `rc=0`、
 每 run 55 optimizer steps、每 run 220 micro-batch 且 **55-step token/mask 指纹**
 逐 step 哈希一致（`all_steps_sha16=e2fd9e28…`，input fingerprint 文件记录
 55×4 micro-batch 全部指纹）、55 步 `window_loss`/lr 全部一致、train/val/test
@@ -1006,33 +1065,39 @@ median **−39.25 ms**；on 更快 **144/150** 步；全部 on/off timed step �
 median-of-run-medians 2746.76→2684.62 ms（−2.26%）；三对 run 窗口 sum 范围：
 off 2252.5 ms（1.59% of median）、on 4127.8 ms（2.97%）。全流程 wall
 （启动/验证/测试/保存，排除 metadata fingerprint 9.4–9.9 s）median
-196.396→191.583 s（−2.45%）。**主口径未满足“三对各自窗口和合计均改善”**
-（pair1 +0.41%），因此按 #9 停止条件报告 **未证实稳定加速**，不申请单卡
-阶段验收。
+196.396→191.583 s（−2.45%）。首轮 v3 主口径未满足“三对各自窗口和合计均改善”
+（pair1 +0.41%），当时按 #9 条件报告未证实稳定加速；后续隔离窗口 v4 复测见本节
+开头（三对与合计均改善）；v3 保留为历史与全部尝试，不替代 v4 主结果。
 
-慢步/归因单列（`long_ab_v3/slow_step_analysis.json`）：14 个 >3300 ms 步（6 on、
-8 off）中 13 个与外部 `auto_c2_watch.sh` gate 超时/失败日志事件在 ±1 s 内重叠；
-总 22 个事件重叠步中 13 个为慢步，on 10 步（6 慢）、off 12 步（8 慢）；慢步输入
-padding sum 均值 5370.9 vs 正常 5191.9（输入长度相近）。45-step on/off 短 trace
+慢步/归因单列（`long_ab_v3/slow_step_analysis.json`；对齐脚本
+`scripts/align_slow_steps.py`；脱敏事件时间片段
+`long_ab_v3/watcher_events_excerpt.jsonl`，仅保留时间/卡号/退出码）：14 个
+>3300 ms 慢步（on 6 / off 8）中 13 个与 `auto_c2_watch.sh` gate 超时/失败日志
+事件在 ±1 s 内重叠；总 22 个事件重叠步中 13 个为慢步：**on 10 重叠步中 6 慢；
+off 12 重叠步中 7 慢**，另有 1 个 off 慢步（v3_off_p3 optimizer_step 22，
+3756.2 ms）未与记录事件重叠（即 off 总 8 慢）。慢步输入 padding sum 均值
+5370.9 vs 正常 5191.9（输入长度相近）。45-step on/off 短 trace
 （`long_ab_v3/short_trace_{on,off}_45steps.json`、`short_trace_summary.json`，
 真实训练循环仅外部计时包装）：on 慢步 15/40（4238.6/4325.7 ms）分别与 watcher
 事件偏移 −0.62/+0.81 s 重叠，阻塞发生在 `move_features→_to_device` H2D
 （1779.8/2026.4 ms；fetch 0.88/0.83 ms、flush 0.94/1.02 ms、sync 13.3 ms、
 opt 28.4 ms 正常）；off 慢步 6/29（5416.9/3839.0 ms）分别与事件 +1.18/+1.07 s
 重叠，阻塞发生在 `window_add` 的每 micro `float(raw_loss)` 同步
-（2331.3/1093.3 ms；flush=0、sync 13.3 ms、opt 28.5 ms 正常）。因此慢步是外部
-watcher 事件导致的主机/驱动停顿，不是候选开关特有；无证据指向单一开关，未做
-开关消融。**仅作单列诊断**（不作主口径）：剔除任一侧与 watcher 事件重叠的配对
-步后保留 128 个配对该步所有 on 更快（pair1 −1.11%、pair2 −2.05%、pair3 −2.15%，
-合计 −1.76%）。复测触发：外部 watcher 停止/隔离后按同一预注册计划重跑三对；
-若三对各自窗口及合计均改善且无候选特有慢步，再申请阶段验收，避免反复重跑
-筛选有利样本。
+（2331.3/1093.3 ms；flush=0、sync 13.3 ms、opt 28.5 ms 正常）。慢步与外部
+watcher 事件**高度相关，原因待确认**（缺少隔离对照）；现有证据不指向单一
+候选开关，未做开关消融。**仅作单列诊断**（不作主口径，且筛选依赖服务器本地
+watcher 日志的脱敏片段）：剔除任一侧与 watcher 事件重叠的配对步后保留 128 个
+配对步且 128/128 on 更快（pair1 −1.11%、pair2 −2.05%、pair3 −2.15%，合计
+−1.76%）。复测触发：外部 watcher 停止/隔离后按同一预注册计划重跑三对；若三对
+各自窗口及合计均改善且无候选特有慢步，再申请阶段验收，避免反复重跑筛选
+有利样本。
 
 **先前 15-step 短窗口 A/B（最终源码，修正统计口径；保留作对照）**：
-`run_strict_safe_host_ab.sh` 每个进程独立运行；`run_env.json` 记录开关快照
-（off 全 False / on 全 True，strict_stats=False）和 loaded_module_files（与
-tree 哈希一致），`input-fingerprint.json` 记录 step1/step6 的 token/mask 指纹
-（所有 8 次尝试 9 字段/步一致）；15 步 `window_loss`/lr 全一致。全部 4 对
+`run_strict_safe_host_ab.sh` 每个进程独立运行；证据范围同上：`run_env.json`
+的开关/解析路径/文件哈希来自同环境独立解析进程（**同环境解析路径与文件哈希一致**），
+`input-fingerprint.json` 的 step1/step6 token/mask 指纹来自训练后独立进程按同配置
+重建 loader/tokenizer（**同配置重建输入一致**，所有 8 次尝试 9 字段/步一致），
+不是训练进程内记录；15 步 `window_loss`/lr 全一致。全部 4 对
 尝试的计时窗口为 optimizer steps 6–15（每 run 10 步 / 400 samples）：
 
 | attempt | 顺序 | off median / P95 / sum / sps | on median / P95 / max / sum / sps | paired 差中位数 | on 更快步 | 处理 |
@@ -1068,7 +1133,13 @@ tree 哈希一致），`input-fingerprint.json` 记录 step1/step6 的 token/mas
 
 **复现/回退命令**（在本报告目录）：
 ```bash
-# 长窗口固定三对（5 预热 + 50 计时步，MAX_SAMPLES=2200，预注册计划见 long_ab_v3）
+# 隔离窗口固定三对复测 v4（5 预热 + 50 计时步，训练进程内 evidence）
+TRAIN_SCRIPT=/workspace/evidence/train_with_inproc_evidence.py \
+  OUTROOT=/workspace/evidence/results-clean/strict-safe-host-ab-v4-isolated-2026-12-17 \
+  LOGDIR=/workspace/evidence/logs-clean/strict-safe-host-ab-v4-isolated-2026-12-17 \
+  EV=/workspace/evidence MAX_SAMPLES=2200 EVAL_MAX_SAMPLES=256 \
+  bash scripts/run_long_ab_v4.sh
+# 首轮长窗口固定三对（历史；5 预热 + 50 计时步，MAX_SAMPLES=2200）
 EV=/workspace/evidence MAX_SAMPLES=2200 EVAL_MAX_SAMPLES=256 \
   bash scripts/run_long_ab_v3.sh
 # on/off 单次原始入口（每个进程生成 run_env.json + input-fingerprint.json）
@@ -1079,8 +1150,9 @@ OUTROOT=/tmp/ab LOGDIR=/tmp/ab_logs EV=/workspace/evidence MAX_SAMPLES=2200 EVAL
 # 300 步严格/对照（on 或 off）
 EV=/workspace/evidence bash scripts/run_strict_safe_host_300.sh on  42 /tmp/strict_s42 strict_safe_host 3
 EV=/workspace/evidence bash scripts/run_strict_safe_host_300.sh off 42 /tmp/control_s42 control_native 3
-# 负例、短测与慢步短 trace
+# 验收器/汇总负例、短测与慢步短 trace
 python3 scripts/test_trajectory_compare_counterexamples.py
+python3 scripts/test_summarize_long_ab_counterexamples.py
 python3 scripts/probe_strict_safe_short.py --mode windows
 CUDA_VISIBLE_DEVICES=3 FLAGSCALE_FAST_ATTN_MASK=1 FLAGSCALE_PINNED_H2D=1 \
   FLAGSCALE_DEFER_LOSS_SYNC=1 FLAGSCALE_STRICT_STATS=1 \
@@ -1114,7 +1186,8 @@ optimizer step：共享 `faulthandler.log`（已附 `logs/.../2card/faulthandler
 （模型放置）和首次 forward `embedding_batch→foreach_all_gather→all_gather_into_tensor`
 （集合通信等待）；已清理进程、未反复长挂起。3 卡新候选未跑；旧 `all_fixed`
 3 卡 6/3/2 + phase sync 5/5 只对应旧配置，不映射到新候选。完整无省略号探针、
-单卡、两卡 on/off 复测命令见 `health_and_attempts.json`。
+单卡、两卡 on/off 复测命令见 `health_and_attempts.json`；多卡恢复后按要求按 rank
+分文件采集栈和最后完成阶段（并记录通信等待及 train/val/test 切换）。
 
 证据：`results/strict-safe-host-2026-12-16/`、
 `logs/strict-safe-host-2026-12-16/`、`scripts/strict_trajectory_fast.py`、
@@ -1486,14 +1559,21 @@ python3 scripts/perf_summarize.py --root results --out results/summary.json
 - **独立分词 worker 候选（2026-12-15/16，INCONCLUSIVE/平台阻塞）**：
   `results/token-worker-ab-2026-12-15/summary.json`、
   `logs/token-worker-ab-2026-12-15/`、补丁 `scripts/token_worker.patch`。
-- **严格安全主机调度候选（2026-12-16，最终源码，默认关闭）**：
+- **严格安全主机调度候选（2026-12-16/17，最终源码，默认关闭）**：
   `results/strict-safe-host-2026-12-16/{candidate_record.json,three_seed_compare.json,performance_3run.json,scripts/,step0/,strict_s42/,strict_s43/,strict_s44/,control_s42/,quality/,ab/,short/,multi_card/,long_ab_v3/}`、
   两份 criteria、`logs/strict-safe-host-2026-12-16/{long-ab-v3,ab-v2,2card,short}/`、脚本
   `strict_trajectory_fast.py`、`probe_strict_safe_short.py`、
-  `test_trajectory_compare_counterexamples.py`、`trajectory_candidate_compare.py`、
-  `compare_three_seeds.py`、`run_strict_safe_host_ab.sh`、`run_long_ab_v3.sh`、
+  `test_trajectory_compare_counterexamples.py`、`test_summarize_long_ab_counterexamples.py`、
+  `trajectory_candidate_compare.py`、`compare_three_seeds.py`、
+  `run_strict_safe_host_ab.sh`、`run_long_ab_v3.sh`、`run_long_ab_v4.sh`、
   `run_strict_safe_host_300.sh`、`trace_slow_step_phases.py`、`summarize_long_ab.py`、
-  `red_probe.py`、`sample_host_rss.py`、`capture_device_context.py`。
+  `align_slow_steps.py`、`train_with_inproc_evidence.py`、`red_probe.py`、
+  `sample_host_rss.py`、`capture_device_context.py`；
+  `results/strict-safe-host-2026-12-17/long_ab_v4_isolated/`（隔离复测计划/勘误/
+  summary/slow_step_analysis/context summary、`runs/<name>/` 含 `inproc_evidence.json`）、
+  `logs/strict-safe-host-2026-12-17/long-ab-v4-isolated/`；其中 `long_ab_v3/` 含原计划、
+  `long_ab_plan_errata.json`、`watcher_events_excerpt.jsonl`、`slow_step_analysis.json`、
+  `short_trace_*`。
 - **布局 trace（2026-12-15）**：`results/layout-trace-2026-12-15/summary.json`、
   `qkv_shared_cast.json`、`qkv_layer_summary.json`、`qkv_layer_kernels.json`、
   `linear_groups.json`、`backward_branches.json`、`probe_metadata.json`、

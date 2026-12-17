@@ -1,0 +1,150 @@
+#!/usr/bin/env python3
+"""Offline positive/negative regression for summarize_long_ab.py validation.
+
+Uses the archived six-run stats/plan (no P800 run).  Four cases:
+  baseline -> rc=0, 3 pairs kept, -1.89% reproduced
+  mutated input fingerprint -> rc!=0, names run/pair
+  switches_ok=False -> rc!=0, names run/switch
+  full_wall rc=1 -> rc!=0, names run/pair
+Invalid reports must not contain an aggregate/primary performance result.
+"""
+from __future__ import annotations
+
+import contextlib
+import copy
+import io
+import json
+import os
+import shutil
+import sys
+import tempfile
+import unittest.mock as mock
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import summarize_long_ab as S  # noqa: E402
+
+
+def find_archive():
+    candidates = [
+        os.path.join(HERE, "results-clean", "strict-safe-host-ab-v3-2026-12-16"),
+        os.path.join(HERE, "..", "results", "strict-safe-host-2026-12-16", "long_ab_v3"),
+    ]
+    for root in candidates:
+        summary = os.path.join(root, "summary.json")
+        if os.path.exists(summary):
+            if root.endswith("long_ab_v3"):
+                logdir = os.path.join(HERE, "..", "logs", "strict-safe-host-2026-12-16", "long-ab-v3")
+            else:
+                logdir = os.path.join(HERE, "logs-clean", "strict-safe-host-ab-v3-2026-12-16")
+            plan = os.path.join(root, "long_ab_plan.json")
+            if os.path.exists(plan):
+                return summary, plan, logdir
+    raise SystemExit("cannot locate archived long_ab_v3 summary/plan")
+
+
+def main() -> int:
+    summary_path, plan_path, logdir = find_archive()
+    archive = json.load(open(summary_path))
+    plan = json.load(open(plan_path))
+    base_recs = {}
+    for name, rec in archive["runs"].items():
+        r = copy.deepcopy(rec)
+        # mimic run_stats output: full_wall is supplied separately by main
+        r.pop("full_wall", None)
+        r.pop("full_wall_s", None)
+        base_recs[name] = r
+    base_fw = {name: copy.deepcopy(rec["full_wall"]) for name, rec in archive["runs"].items()}
+    ok = True
+
+    def run_case(name, mutate_recs=None, mutate_fw=None, expect_rc=0, must_contain=None, expect_valid=True):
+        nonlocal ok
+        recs = copy.deepcopy(base_recs)
+        fw = copy.deepcopy(base_fw)
+        if mutate_recs:
+            mutate_recs(recs)
+        if mutate_fw:
+            mutate_fw(fw)
+        with tempfile.TemporaryDirectory() as tmp:
+            json.dump(plan, open(os.path.join(tmp, "long_ab_plan.json"), "w"), indent=1)
+            with open(os.path.join(tmp, "full_wall.jsonl"), "w") as f:
+                for n in S.run_names("v3"):
+                    d = dict(fw[n])
+                    # logdir-like key serialized as full_run_info in archive? keep full_wall record
+                    f.write(json.dumps(d) + "\n")
+            out = os.path.join(tmp, "summary_out.json")
+            buf = io.StringIO()
+            with mock.patch.object(S, "run_stats", side_effect=lambda n, root, ld: copy.deepcopy(recs[n])):
+                with contextlib.redirect_stdout(buf):
+                    rc = S.main(["--root", tmp, "--logdir", logdir, "--out", out, "--prefix", "v3"])
+            data = json.load(open(out)) if os.path.exists(out) else None
+            good = rc == expect_rc
+            if data is not None:
+                good = good and (data.get("valid") is expect_valid)
+                if not expect_valid:
+                    good = good and ("aggregate" not in data) and ("pairs" not in data)
+            if expect_valid:
+                agg = (data or {}).get("aggregate", {})
+                good = good and len((data or {}).get("pairs", {})) == 3
+                good = good and agg.get("on_minus_off_sum_pct") == -1.89
+                good = good and agg.get("off_window_sum_ms") == 423629.5
+                good = good and agg.get("on_window_sum_ms") == 415634.1
+            failures = (data or {}).get("failures", [])
+            if must_contain:
+                for needle, target in must_contain.items():
+                    if target == "failures":
+                        good = good and any(needle in f for f in failures)
+                    elif target == "affected_pairs":
+                        good = good and needle in (data or {}).get("affected_pairs", [])
+                    elif target == "affected_runs":
+                        good = good and needle in (data or {}).get("affected_runs", [])
+            ok &= good
+            print(f"  {'ok  ' if good else 'FAIL'} {name:<48} rc={rc} valid={None if data is None else data.get('valid')} "
+                  f"pairs={len((data or {}).get('pairs', {}))} failures={failures[:2]}")
+        return data
+
+    run_case("normal archive reproduces -1.89%, 3 pairs", expect_rc=0, expect_valid=True)
+
+    def mut_fp(recs):
+        recs["v3_on_p1"]["input_fingerprint"]["all_steps_sha16"] = "0000000000000000"
+    run_case(
+        "mutated input_fingerprint.all_steps_sha16",
+        mutate_recs=mut_fp, expect_rc=1, expect_valid=False,
+        must_contain={
+            "input fingerprint all_steps_sha16 mismatch": "failures",
+            "v3_on_p1": "failures",
+            "pair1": "affected_pairs",
+        },
+    )
+
+    def mut_sw(recs):
+        recs["v3_on_p1"]["switches_ok"] = False
+    run_case(
+        "switches_ok=False for v3_on_p1",
+        mutate_recs=mut_sw, expect_rc=1, expect_valid=False,
+        must_contain={
+            "v3_on_p1": "failures",
+            "switch validation failed": "failures",
+            "FLAGSCALE_PINNED_H2D": "failures",
+            "pair1": "affected_pairs",
+        },
+    )
+
+    def mut_rc_file(fw):
+        fw["v3_on_p1"]["rc"] = 1
+    run_case(
+        "full_wall.jsonl rc=1 for v3_on_p1",
+        mutate_fw=mut_rc_file, expect_rc=1, expect_valid=False,
+        must_contain={
+            "v3_on_p1": "failures",
+            "full_wall rc=1": "failures",
+            "pair1": "affected_pairs",
+        },
+    )
+
+    print("summarize_long_ab counterexamples", "OK" if ok else "FAILED")
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

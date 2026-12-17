@@ -1,14 +1,14 @@
 {
  "candidate": "strict_safe_host_2026-12-16-v2",
- "status": "FINAL_SOURCE_DEFAULT_OFF / long-window stable speedup unconfirmed",
+ "status": "FINAL_SOURCE / SINGLE_CARD_ISOLATED_RETEST_PASS / DEFAULT_SWITCHES_OFF",
  "verdict": {
-  "strict_300_three_seed": "PASS (re-verified archived checkpoints with hardened comparator: 3/3, loss/param/max_abs=0, expected counts 389/391/1167)",
+  "strict_300_three_seed": "PASS (re-verified archived checkpoints with hardened comparator incl dtype: 3/3, loss/param/max_abs=0, expected checks 389/391/1167, dtype/shape/key mismatch 0)",
   "quality_v1": "PASS (bound by identical per-seed checkpoint digest)",
-  "negative_regression": "PASS (exit 0; baseline PASS; 4 requested CPU counterexamples + existing cases all FAIL with concrete reasons; 3-seed failure propagation rc=1)",
+  "negative_regression": "PASS (test_trajectory_compare_counterexamples.py exit 0 incl new FP32->FP16 optimizer-state dtype negative; test_summarize_long_ab_counterexamples.py exit 0 with normal + 3 invalid cases)",
   "short_tests": "PASS (windows/tail/injection/masks/real short entries)",
-  "performance": "UNCONFIRMED_STABLE_SPEEDUP (long-window primary: aggregate -1.89% / +1.92% throughput / 144 of 150 steps faster, but pair1 +0.41% fails all-3-pairs-window-improved rule; pair2 -4.08%, pair3 -1.96%; slow steps aligned external watcher events and short trace; prior 15-step corrected short-window -1.53% retained as comparison)",
-  "train_val_test": "PASS (15-step original entry identical; long-window 55-step all six runs identical)",
-  "multi_card": "PENDING / platform blocked (refreshed red_probe PASS cards 0,3; cards 1/2/4/5/7 device-sync hang rc=137; card6 corrupted chunks; 2-card FSDP2 on 0,3 timed out rc=124 at 240s before optimizer step; faulthandler last stages: _move_states_to_device and foreach_all_gather/all_gather_into_tensor; 3-card not run)",
+  "performance": "PASS in isolated-window fixed 3-pair retest v4 (off 412973.2 -> on 404927.6 ms, -1.95%, 150/150 steps faster, throughput +1.99%, pairs -1.90%/-2.52%/-1.41%, gain 1.95% > off window range 1.36%, no on slow step >3300ms; in-process evidence validated). First-round v3 (aggregate -1.89%, pair1 +0.41%) retained as watcher-confounded history.",
+  "train_val_test": "PASS (15-step original entry identical; 55-step isolated six runs all identical 0.777306/2.031771/2.071067)",
+  "multi_card": "PENDING / platform blocked (refreshed probe: cards 0/3 pass; 1/2/4/5/7 device-sync hang rc=137; card6 corrupted chunks; 2-card FSDP2 on 0,3 timed out rc=124 after 240s before optimizer step; faulthandler stages _move_states_to_device and foreach_all_gather; 3-card not run)",
   "off_control_300": "PASS (seed42 switches all off + strict_stats=1: 300 flushes=0, pinned/mask counters zero, 300 steps diagnostics zero, final param sha native 9ed5ce3c..., hardened comparator PASS)",
   "old_short_ab_corrected": "3 retained pairs 29/30 steps faster, paired diff medians -28.45/-51.15/-42.75 ms, sum -1.53%; all 4 pairs incl. p1 +0.85% (p1 has unexplained single-step 4972.0 ms delay at optimizer_step 14, cause unconfirmed)"
  },
@@ -369,7 +369,8 @@
     "candidate grads[0] scalar NaN -> invalid type float FAIL/1",
     "candidate optimizer_state exp_avg Inf FAIL/1",
     "candidate optimizer_state exp_avg None -> invalid type NoneType FAIL/1",
-    "candidate all three *_tensors_checked=0 with diagnostics true -> step 0 first unchecked step/category for each FAIL/1",
+    "candidate optimizer_state exp_avg FP32->FP16 dtype mismatch FAIL/1 (parameter/key/two dtypes in message)",
+    "candidate all three *_tensors_checked=0 with diagnostics true -> step 0 first unchecked step/category FAIL/1",
     "step 5 grad_nonfinite=1 FAIL/1",
     "step 2 diagnostics missing FAIL/1",
     "step 3 optimizer_state_nonfinite missing FAIL/1",
@@ -379,7 +380,7 @@
     "three-seed baseline PASS/0 with persistent compare JSON beside --out (tempfile staging)",
     "three-seed failing seed propagates rc=1 overall FAIL seed43 FAIL"
    ],
-   "note": "Comparator derives expected 389/391/1167 from payload parameter/no-grad/state sets (no hardcoded BGE sizes), validates candidate and reference final grads/optimizer_state type/shape/key set/finiteness, and validates candidate per-step checked counts."
+   "note": "Comparator derives expected 389/391/1167 from payload sets (no hardcoded BGE sizes), validates both sides final grads/optimizer_state type/shape/dtype/key/finiteness and per-step checked counts; 16 regression cases all pass at suite level (baseline rc=0/PASS, negatives rc=1/FAIL)."
   }
  },
  "short_tests": {
@@ -1454,14 +1455,15 @@
   "equal_to_off_and_all_15_window_losses_lr": true,
   "short_entry_short_runs": "MAX_SAMPLES=80/100 off/on model.safetensors sha/metrics/fingerprint/log equal (short/short_compare.json)"
  },
- "retain_reason": "Accuracy/numerics/quality and regression validations pass; strict_safe_host patch retained as default-off with rollback. Long-window primary did not confirm stable speedup under all-3-pairs-window-improved rule (pair1 +0.41%, aggregate -1.89%); slow steps traced to external watcher gate timeout events affecting both on/off, not candidate-specific.",
+ "retain_reason": "Accuracy/numerics/quality and regression validations pass; isolated-window fixed 3-pair retest v4 meets single-card acceptance criteria (all 3 pairs and aggregate improve -1.95%, 150/150 faster, gain > off fluctuation, no on slow steps; in-process evidence validated). Patch retained; code switches default 0; PR draft/open and Issue #9 open pending owner review; multi-card still platform blocked.",
  "limitations": [
-  "Long-window primary aggregate -1.89% / +1.92% throughput / 144 of 150 steps faster, but pair1 +0.41% and 14 >3300ms slow steps (6 on, 8 off) fail/confound stable accepted speedup; slow steps align external watcher gate timeout events and short trace shows stalls in H2D (on) or loss scalar sync (off). Default switches off; retest after external watcher quiesced.",
-  "Speedup magnitude small (~1.9% aggregate, ~2.3% median-of-run-medians) and bounded to steady-state timed window; full-flow wall -2.45% median; not multi-card validated",
+  "Single-card only: isolation retest covers one healthy card 3, 3 pairs, 50 timed steps each; multi-card not validated (platform blocked)",
+  "v3 first-round long A/B was watcher-confounded (pair1 +0.41% though aggregate -1.89%; slow steps correlated with watcher events; cause pending isolated control); v4 isolated retest resolves performance question on the quiet window",
   "mask wrapper is process-wide persistent after first marked call; verified single-threaded only; fallback original used without marker",
   "pinned keepalive released by copy-completion event query on subsequent move_features; residual until next call/process exit; hard cap 4096 entries (forced_evictions=0 observed)",
   "defer finite check happens at accumulation-window end before optimizer.step; first/tail micro NaN/Inf tests confirm no update",
-  "Performance runs have FLAGSCALE_STRICT_STATS=0 (diagnostics/counters off); phase trace separate with external wrappers + strict_stats=1",
+  "Performance runs have FLAGSCALE_STRICT_STATS=0; in-process evidence wrapper adds lightweight batch/feature hashing on both arms; phase trace separate with external wrappers + strict_stats=1",
+  "v4 isolated window had one residual gate_op process on card 7 at start (1/384 host cores, gone by end); watcher log had 0 events in v4 window; card3 idle before/after",
   "Old 15-step p1 outlier 4972.0ms remains unexplained (cause unconfirmed), retained in all_attempts; corrected short-window summary uses paired diff medians and 29/30 faster steps"
  ],
  "multi_card": {
@@ -1530,7 +1532,11 @@
    "result": "rc=124 hang after 240s, last line FSDP2 single-stream workaround enabled; before any optimizer step",
    "log": "logs/strict-safe-host-2026-12-16/2card/strict_safe_host_2card_r1.log"
   },
-  "three_card": "not run; old all_fixed 5/5 old config only"
+  "three_card": "not run; old all_fixed 5/5 old config only",
+  "recovery_rank_separated_collection": {
+   "requirement": "After devices recover, run 2-card FSDP2 off/on first with per-rank stdout/stderr and per-rank faulthandler stack files (no shared faulthandler file), recording each rank last completed phase, collective wait, parameter update and train/val/test transition timings; only after 2-card passes, extend to 3-card. Do not repeat long hangs while blocked.",
+   "commands_note": "Use torchrun --log-dir <per-rank-log-dir> (or per-rank redirect) and distinct FLAGSCALE_FAULT_LOG per rank if supported; current 2-card attempt used a shared faulthandler.log and is retained only as blocked evidence."
+  }
  },
  "archived_recheck_v3": {
   "three_seed_compare": "results/strict-safe-host-2026-12-16/three_seed_compare.json",
@@ -2182,7 +2188,47 @@
   },
   "verdict": "UNCONFIRMED_STABLE_SPEEDUP: primary all-step aggregate improved -1.89% and 144/150 paired steps faster, but pair1 +0.41% fails the all-3-pairs-window-improved rule; per-pair medians improved. Slow steps recurred on both arms due external watcher events; per stop condition report unconfirmed stable speedup and keep default off."
  },
- "slow_step_analysis": {
+ "short_trace": {
+  "summary": "results/strict-safe-host-2026-12-16/long_ab_v3/short_trace_summary.json",
+  "on": "results/strict-safe-host-2026-12-16/long_ab_v3/short_trace_on_45steps.json",
+  "off": "results/strict-safe-host-2026-12-16/long_ab_v3/short_trace_off_45steps.json",
+  "conclusion": "\u6162\u6b65\u4e0e\u5916\u90e8 watcher gate \u8d85\u65f6/\u5931\u8d25\u4e8b\u4ef6\u9ad8\u5ea6\u76f8\u5173\uff08on/off \u5747\u51fa\u73b0\uff0c\u65f6\u95f4\u91cd\u53e0\u5728 \u22641.2 s\uff09\uff1b45-step \u76f8\u4f4d trace \u663e\u793a on \u6162\u6b65\u963b\u585e\u5728 move_features->_to_device H2D \u8c03\u7528\u3001off \u6162\u6b65\u963b\u585e\u5728 window_add \u7684\u9010 micro float(raw_loss) \u540c\u6b65\uff0cfetch/defer flush/optimizer/final sync \u6b63\u5e38\u3002\u8be5\u8bc1\u636e\u4e0e\u5916\u90e8\u4e8b\u4ef6\u5f71\u54cd\u91cd\u53e0\u7684\u540c\u6b65\u8c03\u7528\u4e00\u81f4\uff0c\u4f46\u7f3a\u5c11\u9694\u79bb\u5bf9\u7167\uff0c\u56e0\u679c\u4ecd\u5f85\u786e\u8ba4\uff1b\u4e0d\u636e\u6b64\u65ad\u8a00\u4e3a\u5019\u9009\u7279\u6709\u6216\u975e\u5019\u9009\u7279\u6709\u3002"
+ },
+ "summarize_validation": {
+  "script": "scripts/test_summarize_long_ab_counterexamples.py",
+  "log": "results/strict-safe-host-2026-12-16/short/test_summarize_long_ab_counterexamples.log",
+  "exit_code": 0,
+  "cases": [
+   "normal archive: rc=0, 3 pairs, reproduces -1.89%",
+   "mutated input_fingerprint.all_steps_sha16: rc=1, INVALID, names run/pair, no aggregate/pairs emitted",
+   "switches_ok=False: rc=1, INVALID, names run/switch, no aggregate/pairs emitted",
+   "full_wall.jsonl rc=1: rc=1, INVALID, names run/pair, no aggregate/pairs emitted"
+  ],
+  "note": "summarize_long_ab.py validates plan fields/schedule, step counts, input fingerprints, switches, source/loaded hashes, resources, rc and optional in-process evidence before computing primary aggregate; invalid output omits primary gains and returns nonzero."
+ },
+ "evidence_scope_note": "v3 A/B: input equality from independent post-training process rebuilding loader/tokenizer (\u540c\u914d\u7f6e\u91cd\u5efa\u8f93\u5165\u4e00\u81f4); switches/paths/loaded hashes from independent process (\u540c\u73af\u5883\u89e3\u6790\u8def\u5f84\u4e0e\u6587\u4ef6\u54c8\u5e0c\u4e00\u81f4); not in-training-process. Precision runner in-process evidence separate. Isolated v4 uses in-process runtime wrapper train_with_inproc_evidence.py.",
+ "plan_errata": {
+  "created_utc": "2026-12-17T02:16:17Z",
+  "original_plan": "long_ab_plan.json (created 2026-12-16T13:10:43Z; preserved unchanged)",
+  "typo_field": "fixed_conditions.expected_micro_batches = 2200",
+  "correction": "The field is mislabeled: 2200 is the number of training samples (MAX_SAMPLES), not micro-batches. Actual counts for the fixed plan are: expected_samples=2200, expected_micro_batches=220, expected_optimizer_steps=55 (batch 10 x accum 4 = 40 samples per optimizer step; 2200/40=55; 55x4=220 micro-batches).",
+  "design_unchanged": true,
+  "window_rule_unchanged": "steps 1-5 warmup; steps 6-55 timed (50 optimizer updates; 2000 samples per run)",
+  "note": "Errata recorded after execution while preserving original plan; no design parameter or result selection was changed.",
+  "original_plan_sha256": "76a0852f5d58157c6805b2f797933fad68ec21c9b63136e549bae389ab44f094",
+  "original_plan_modified": false
+ },
+ "archived_recheck_v5": {
+  "three_seed_compare": "results/strict-safe-host-2026-12-16/three_seed_compare.json",
+  "seed_compares": {
+   "42": "results/strict-safe-host-2026-12-16/strict_s42/compare.json",
+   "43": "results/strict-safe-host-2026-12-16/strict_s43/compare.json",
+   "44": "results/strict-safe-host-2026-12-16/strict_s44/compare.json"
+  },
+  "control_s42_compare": "results/strict-safe-host-2026-12-16/control_s42/compare.json",
+  "verdict": "3 seeds + off control PASS rc=0; expected checks 389/391/1167; final grads 389, optimizer state 1167; dtype_mismatch=0; no retraining"
+ },
+ "slow_step_analysis_v3": {
   "generated_utc": "2026-12-16T13:37:24.151975+00:00",
   "source_summary": "results/strict-safe-host-2026-12-16/long_ab_v3/summary.json",
   "watcher_events_source": "/tmp/opencode/p800-work/scratch/watcher_out.log (local time UTC+8)",
@@ -2867,12 +2913,586 @@
    "note": "post-hoc diagnostic only; primary retains all 150 paired steps and does not meet all-3-pairs-window-improved criterion (pair1 +0.41%). All 128 kept paired steps are faster on."
   },
   "conclusion": "13 of 14 slow (>3300 ms) steps overlap external watcher gate timeout events; slow steps occur in both on (6) and off (8) arms; no evidence points to a candidate switch, so no switch ablation was performed. Input padded lengths are similar. xpu-smi used memory constant 27106 MiB all runs; host RSS peaks 4.38-5.32 GiB.",
-  "short_trace_summary": "results/strict-safe-host-2026-12-16/long_ab_v3/short_trace_summary.json"
+  "short_trace_summary": "results/strict-safe-host-2026-12-16/long_ab_v3/short_trace_summary.json",
+  "events_excerpt": "results/strict-safe-host-2026-12-16/long_ab_v3/watcher_events_excerpt.jsonl",
+  "alignment_script": "scripts/align_slow_steps.py",
+  "alignment_note": "Alignment uses sanitized watcher_events_excerpt.jsonl (server-local watcher gate log excerpt, times/card/exit code only); 128/128 event-excluded diagnostic is diagnostic only; causal isolation control has not been run for v3."
  },
- "short_trace": {
-  "summary": "results/strict-safe-host-2026-12-16/long_ab_v3/short_trace_summary.json",
-  "on": "results/strict-safe-host-2026-12-16/long_ab_v3/short_trace_on_45steps.json",
-  "off": "results/strict-safe-host-2026-12-16/long_ab_v3/short_trace_off_45steps.json",
-  "conclusion": "Both on and off slow steps overlap external watcher gate timeout/failure events within ~1.2 s. On trace stall appears inside move_features->_to_device pinned H2D (1.78/2.02 s); off trace stall appears in window_add (per-micro float(raw_loss) sync 2.33/1.09 s); fetch, defer flush, optimizer and final device sync remain normal. This confirms the long-window slow steps are external-event stalls, not candidate-specific."
+ "isolated_retest_v4": {
+  "plan": "results/strict-safe-host-2026-12-17/long_ab_v4_isolated/isolated_retest_plan.json",
+  "summary": "results/strict-safe-host-2026-12-17/long_ab_v4_isolated/summary.json",
+  "slow_step_analysis": {
+   "generated_utc": "2026-12-17T02:36:55Z",
+   "source_summary": "results/strict-safe-host-2026-12-17/long_ab_v4_isolated/summary.json",
+   "events_excerpt": "results/strict-safe-host-2026-12-17/long_ab_v4_isolated/watcher_events_excerpt.jsonl",
+   "alignment_script": "scripts/align_slow_steps.py",
+   "slow_threshold_ms": 3300.0,
+   "slow_steps_total": 1,
+   "slow_on": 0,
+   "slow_off": 1,
+   "slow_steps_overlapping_event_1s": 0,
+   "slow_overlap_by_mode": {
+    "on": 0,
+    "off": 0
+   },
+   "slow_off_not_overlapping_event": 1,
+   "slow_without_event": [
+    {
+     "run": "v4_off_p2",
+     "mode": "off",
+     "optimizer_step": 22,
+     "wall_ms": 4136.8
+    }
+   ],
+   "steps_overlapping_event_1s": 0,
+   "overlap_steps_by_mode": {
+    "on": 0,
+    "off": 0
+   },
+   "overlap_steps_slow": 0,
+   "overlap_steps_slow_by_mode": {
+    "on": 0,
+    "off": 0
+   },
+   "slow_steps": [
+    {
+     "run": "v4_off_p2",
+     "pair": "pair2",
+     "mode": "off",
+     "optimizer_step": 22,
+     "timed_step_index": 17,
+     "wall_ms": 4136.8,
+     "start_epoch": 1797474264.6745348,
+     "end_epoch": 1797474268.811331,
+     "watcher_events_within_1s": [],
+     "input_sum_padded": 5297,
+     "input_max_padded": 472
+    }
+   ],
+   "overlap_steps": [],
+   "input_padded_sum_slow_mean": 5297,
+   "input_padded_sum_slow_median": 5297,
+   "input_padded_sum_normal_mean": 5199.9,
+   "input_padded_sum_normal_median": 5175,
+   "run_resources": {
+    "v4_on_p1": {
+     "host_rss_peak_kb": 4369036,
+     "device_used_peak_mib": 27106
+    },
+    "v4_off_p1": {
+     "host_rss_peak_kb": 4719660,
+     "device_used_peak_mib": 27106
+    },
+    "v4_on_p2": {
+     "host_rss_peak_kb": 4917152,
+     "device_used_peak_mib": 27106
+    },
+    "v4_off_p2": {
+     "host_rss_peak_kb": 4792644,
+     "device_used_peak_mib": 27106
+    },
+    "v4_on_p3": {
+     "host_rss_peak_kb": 4959996,
+     "device_used_peak_mib": 27106
+    },
+    "v4_off_p3": {
+     "host_rss_peak_kb": 4916172,
+     "device_used_peak_mib": 27106
+    }
+   },
+   "event_excluded_diagnostic_not_primary": {
+    "kept_steps_per_pair": {
+     "pair1": 50,
+     "pair2": 50,
+     "pair3": 50
+    },
+    "on_sum_ms": 404927.9,
+    "off_sum_ms": 412973.1,
+    "criterion": "exclude a paired step if EITHER arm interval overlaps any sanitized watcher gate-failure event within \u00b11s (same step indices retained across arms)",
+    "kept_steps_total": 150,
+    "on_faster_steps": 150,
+    "delta_pct": -1.95,
+    "paired_diff_median_ms": -43.6,
+    "pair_delta_pct": {
+     "pair1": -1.9,
+     "pair2": -2.52,
+     "pair3": -1.41
+    },
+    "note": "post-hoc diagnostic only; primary retains all 150 paired steps; do not use as primary acceptance result"
+   },
+   "conclusion": "Slow steps are highly correlated with external watcher gate timeout/failure events (timestamps align within \u00b11s) and occur on both arms; phase-only trace shows on blocking in H2D path and off in loss scalar sync. Causality is not proven without an isolated control; cause remains pending confirmation. The 128/128 event-excluded result is diagnostic only and relies on the sanitized server-local watcher log excerpt provided alongside this analysis.",
+   "align_context_note": "v4 isolated window: sanitized watcher gate log had 0 events between 02:10-02:45 UTC; context_before/after show card 3 idle (4MiB/0%) and no related watcher process; 1 off-arm step >3300ms (v4_off_p2 step 22 4136.8ms) with no event overlap; on arm max 3193.7ms; all 150 paired steps on faster."
+  },
+  "context_summary": {
+   "window_utc": [
+    "2026-12-17T02:16:23Z",
+    "2026-12-17T02:36:21Z"
+   ],
+   "watcher_loop_status_observed": "/tmp/opencode/p800-work/scratch/auto_c2_watch.sh process was defunct/zombie (no active loop); watcher_out.log last line 2026-12-16T22:25:09+08:00 (14:25:09Z Dec16), zero watcher log lines in v4 window",
+   "watcher_events_excerpt": "watcher_events_excerpt.jsonl contains 0 events in 02:10-02:45 UTC window",
+   "card3_context": "context_before/after xpu-smi snapshots for all six runs: card3 4MiB/98304MiB, 0% util, 92-94W idle between runs; no processes on card3",
+   "other_process_observed": "A residual `timeout 60 python3 gate_op.py` (card7) was observed running at 100% of one host core at 02:13 UTC before the retest; by 02:37 UTC it was gone. Host has 384 cores; load average observed 3.6-5.5 across context snapshots. No other watcher gate events occurred during the retest window.",
+   "note": "Full context_before/after JSON per run is archived under runs/<name>/; no active watcher process or event in the v4 window; v4 ran sequentially on card 3."
+  },
+  "plan_errata": "results/strict-safe-host-2026-12-17/long_ab_v4_isolated/long_ab_plan_errata.json",
+  "validations": {
+   "plan_required_fields_and_schedule": true,
+   "all_runs_rc0": true,
+   "all_runs_55_optimizer_steps": true,
+   "all_runs_220_micro_batches_55_step_fingerprints": true,
+   "input_fingerprint_all_steps_sha16": {
+    "v4_on_p1": "e2fd9e28584435d9",
+    "v4_off_p1": "e2fd9e28584435d9",
+    "v4_on_p2": "e2fd9e28584435d9",
+    "v4_off_p2": "e2fd9e28584435d9",
+    "v4_on_p3": "e2fd9e28584435d9",
+    "v4_off_p3": "e2fd9e28584435d9"
+   },
+   "input_fingerprint_step_hashes_equal_all_runs": true,
+   "input_fingerprint_all_runs_equal": true,
+   "loss_lr_equal_all_runs": true,
+   "metrics_train_val_test_equal_all_runs": true,
+   "metrics_config_fields_equal_all_runs": true,
+   "source_hashes_equal_all_runs": true,
+   "loaded_module_hashes_match_tree_all_runs": true,
+   "switch_snapshots_correct_all_runs": true,
+   "inprocess_evidence_required": true,
+   "inprocess_evidence_present_all_runs": true,
+   "inprocess_input_fingerprints_equal_all_runs": true
+  },
+  "aggregate": {
+   "all_pairs_retained": true,
+   "off_window_sum_ms": 412973.2,
+   "on_window_sum_ms": 404927.6,
+   "off_sum_from_raw_timestamps_s": 412.9732,
+   "on_sum_from_raw_timestamps_s": 404.92760000000004,
+   "on_minus_off_sum_ms": -8045.6,
+   "on_minus_off_sum_pct": -1.95,
+   "off_throughput_sps": 14.529,
+   "on_throughput_sps": 14.817,
+   "throughput_pct": 1.99,
+   "on_faster_steps": 150,
+   "total_paired_steps": 150,
+   "paired_diff_median_ms": -43.6,
+   "on_p50_all_steps_ms": 2682.5,
+   "off_p50_all_steps_ms": 2733.75,
+   "on_p95_all_steps_ms": 3077.0,
+   "off_p95_all_steps_ms": 3146.6,
+   "on_max_step_ms": 3193.7,
+   "off_max_step_ms": 4136.8,
+   "on_median_of_run_medians_ms": 2682.0,
+   "off_median_of_run_medians_ms": 2720.99,
+   "median_of_run_medians_pct": -1.43,
+   "off_full_wall_s": [
+    191.697,
+    194.08,
+    190.355
+   ],
+   "on_full_wall_s": [
+    188.167,
+    187.613,
+    186.689
+   ],
+   "off_full_wall_median_s": 191.697,
+   "on_full_wall_median_s": 187.613,
+   "full_wall_median_pct": -2.13,
+   "off_window_sums_ms": [
+    137359.6,
+    138741.8,
+    136871.8
+   ],
+   "on_window_sums_ms": [
+    134744.9,
+    135244.0,
+    134938.7
+   ],
+   "off_window_sum_range_ms": 1870.0,
+   "on_window_sum_range_ms": 499.1,
+   "off_window_sum_range_pct_of_median": 1.36,
+   "on_window_sum_range_pct_of_median": 0.37,
+   "off_host_rss_peak_kb": [
+    4719660,
+    4792644,
+    4916172
+   ],
+   "on_host_rss_peak_kb": [
+    4369036,
+    4917152,
+    4959996
+   ],
+   "off_host_rss_peak_max_kb": 4916172,
+   "on_host_rss_peak_max_kb": 4959996,
+   "off_device_peak_mib": [
+    27106,
+    27106,
+    27106
+   ],
+   "on_device_peak_mib": [
+    27106,
+    27106,
+    27106
+   ],
+   "off_device_peak_max_mib": 27106,
+   "on_device_peak_max_mib": 27106,
+   "pairs_improved": {
+    "pair1": true,
+    "pair2": true,
+    "pair3": true
+   },
+   "all_pairs_individual_sum_improved": true,
+   "on_slower_or_equal_steps": []
+  },
+  "pairs": {
+   "pair1": {
+    "order": "on->off",
+    "on_run": "v4_on_p1",
+    "off_run": "v4_off_p1",
+    "on": {
+     "median_ms": 2681.6,
+     "p50_ms": 2681.6,
+     "p95_ms": 3075.2,
+     "max_ms": 3184.1,
+     "min_ms": 2217.1,
+     "sum_ms": 134744.9,
+     "throughput_sps": 14.843,
+     "full_wall_s": 188.167,
+     "resource": {
+      "rss_samples": 307,
+      "host_rss_peak_kb": 4369036,
+      "host_rss_peak_gib": 4.167,
+      "host_rss_median_kb": 3473944.0,
+      "device_mem_samples": 86,
+      "device_used_peak_mib": 27106,
+      "device_used_peak_gb": 28.423,
+      "device_used_peak_gib": 26.471,
+      "device_process_peak_mib": 27102,
+      "optimizer_step_count": 55,
+      "first_optimizer_step": 1,
+      "last_optimizer_step": 55,
+      "note": "host RSS sampled 0.5s from /proc for trainer/torchrun commands matching the run config; device used memory sampled ~2s by xpu-smi"
+     }
+    },
+    "off": {
+     "median_ms": 2736.31,
+     "p50_ms": 2736.31,
+     "p95_ms": 3134.4,
+     "max_ms": 3225.4,
+     "min_ms": 2248.2,
+     "sum_ms": 137359.6,
+     "throughput_sps": 14.56,
+     "full_wall_s": 191.697,
+     "resource": {
+      "rss_samples": 313,
+      "host_rss_peak_kb": 4719660,
+      "host_rss_peak_gib": 4.501,
+      "host_rss_median_kb": 3480352,
+      "device_mem_samples": 88,
+      "device_used_peak_mib": 27106,
+      "device_used_peak_gb": 28.423,
+      "device_used_peak_gib": 26.471,
+      "device_process_peak_mib": 27102,
+      "optimizer_step_count": 55,
+      "first_optimizer_step": 1,
+      "last_optimizer_step": 55,
+      "note": "host RSS sampled 0.5s from /proc for trainer/torchrun commands matching the run config; device used memory sampled ~2s by xpu-smi"
+     }
+    },
+    "paired_step_diffs_ms": [
+     -55.5,
+     -43.6,
+     -95.0,
+     -55.3,
+     -76.8,
+     -40.9,
+     -85.4,
+     -41.3,
+     -54.2,
+     -31.1,
+     -47.3,
+     -37.3,
+     -42.4,
+     -44.3,
+     -39.6,
+     -43.6,
+     -96.1,
+     -39.2,
+     -46.8,
+     -29.1,
+     -41.9,
+     -45.1,
+     -52.2,
+     -57.0,
+     -38.1,
+     -51.4,
+     -59.2,
+     -58.8,
+     -41.7,
+     -46.9,
+     -52.6,
+     -51.9,
+     -27.0,
+     -66.6,
+     -79.4,
+     -46.4,
+     -50.5,
+     -64.8,
+     -68.3,
+     -61.6,
+     -51.4,
+     -68.1,
+     -48.7,
+     -52.4,
+     -62.7,
+     -54.5,
+     -38.0,
+     -39.7,
+     -47.1,
+     -45.8
+    ],
+    "paired_diff_median_ms": -49.6,
+    "on_minus_off_median_ms": -54.71,
+    "on_minus_off_median_pct": -2.0,
+    "on_minus_off_sum_ms": -2614.7,
+    "on_minus_off_sum_pct": -1.9,
+    "throughput_pct": 1.94,
+    "on_faster_steps": 50,
+    "on_slower_or_equal_steps": [],
+    "full_wall_delta_pct": -1.84
+   },
+   "pair2": {
+    "order": "off->on",
+    "on_run": "v4_on_p2",
+    "off_run": "v4_off_p2",
+    "on": {
+     "median_ms": 2682.0,
+     "p50_ms": 2682.0,
+     "p95_ms": 3085.8,
+     "max_ms": 3187.1,
+     "min_ms": 2223.5,
+     "sum_ms": 135244.0,
+     "throughput_sps": 14.788,
+     "full_wall_s": 187.613,
+     "resource": {
+      "rss_samples": 306,
+      "host_rss_peak_kb": 4917152,
+      "host_rss_peak_gib": 4.689,
+      "host_rss_median_kb": 3985080.0,
+      "device_mem_samples": 86,
+      "device_used_peak_mib": 27106,
+      "device_used_peak_gb": 28.423,
+      "device_used_peak_gib": 26.471,
+      "device_process_peak_mib": 27102,
+      "optimizer_step_count": 55,
+      "first_optimizer_step": 1,
+      "last_optimizer_step": 55,
+      "note": "host RSS sampled 0.5s from /proc for trainer/torchrun commands matching the run config; device used memory sampled ~2s by xpu-smi"
+     }
+    },
+    "off": {
+     "median_ms": 2720.99,
+     "p50_ms": 2720.99,
+     "p95_ms": 3188.4,
+     "max_ms": 4136.8,
+     "min_ms": 2250.9,
+     "sum_ms": 138741.8,
+     "throughput_sps": 14.415,
+     "full_wall_s": 194.08,
+     "resource": {
+      "rss_samples": 317,
+      "host_rss_peak_kb": 4792644,
+      "host_rss_peak_gib": 4.571,
+      "host_rss_median_kb": 3486300,
+      "device_mem_samples": 89,
+      "device_used_peak_mib": 27106,
+      "device_used_peak_gb": 28.423,
+      "device_used_peak_gib": 26.471,
+      "device_process_peak_mib": 27102,
+      "optimizer_step_count": 55,
+      "first_optimizer_step": 1,
+      "last_optimizer_step": 55,
+      "note": "host RSS sampled 0.5s from /proc for trainer/torchrun commands matching the run config; device used memory sampled ~2s by xpu-smi"
+     }
+    },
+    "paired_step_diffs_ms": [
+     -45.1,
+     -42.2,
+     -40.6,
+     -49.7,
+     -32.5,
+     -28.5,
+     -47.3,
+     -43.2,
+     -44.7,
+     -27.4,
+     -38.3,
+     -31.7,
+     -38.3,
+     -42.2,
+     -31.7,
+     -38.6,
+     -1391.6,
+     -42.8,
+     -51.8,
+     -55.8,
+     -42.0,
+     -54.6,
+     -50.0,
+     -51.8,
+     -36.6,
+     -49.0,
+     -60.8,
+     -36.1,
+     -26.1,
+     -32.3,
+     -51.2,
+     -44.3,
+     -38.4,
+     -43.1,
+     -43.5,
+     -31.7,
+     -38.7,
+     -37.0,
+     -76.5,
+     -46.7,
+     -35.8,
+     -49.9,
+     -37.2,
+     -41.9,
+     -46.3,
+     -47.3,
+     -43.6,
+     -50.8,
+     -45.0,
+     -45.6
+    ],
+    "paired_diff_median_ms": -43.15,
+    "on_minus_off_median_ms": -38.99,
+    "on_minus_off_median_pct": -1.43,
+    "on_minus_off_sum_ms": -3497.8,
+    "on_minus_off_sum_pct": -2.52,
+    "throughput_pct": 2.59,
+    "on_faster_steps": 50,
+    "on_slower_or_equal_steps": [],
+    "full_wall_delta_pct": -3.33
+   },
+   "pair3": {
+    "order": "on->off",
+    "on_run": "v4_on_p3",
+    "off_run": "v4_off_p3",
+    "on": {
+     "median_ms": 2682.5,
+     "p50_ms": 2682.5,
+     "p95_ms": 3077.0,
+     "max_ms": 3193.7,
+     "min_ms": 2212.1,
+     "sum_ms": 134938.7,
+     "throughput_sps": 14.822,
+     "full_wall_s": 186.689,
+     "resource": {
+      "rss_samples": 305,
+      "host_rss_peak_kb": 4959996,
+      "host_rss_peak_gib": 4.73,
+      "host_rss_median_kb": 3990380.0,
+      "device_mem_samples": 86,
+      "device_used_peak_mib": 27106,
+      "device_used_peak_gb": 28.423,
+      "device_used_peak_gib": 26.471,
+      "device_process_peak_mib": 27102,
+      "optimizer_step_count": 55,
+      "first_optimizer_step": 1,
+      "last_optimizer_step": 55,
+      "note": "host RSS sampled 0.5s from /proc for trainer/torchrun commands matching the run config; device used memory sampled ~2s by xpu-smi"
+     }
+    },
+    "off": {
+     "median_ms": 2717.17,
+     "p50_ms": 2717.17,
+     "p95_ms": 3123.3,
+     "max_ms": 3223.3,
+     "min_ms": 2246.5,
+     "sum_ms": 136871.8,
+     "throughput_sps": 14.612,
+     "full_wall_s": 190.355,
+     "resource": {
+      "rss_samples": 310,
+      "host_rss_peak_kb": 4916172,
+      "host_rss_peak_gib": 4.688,
+      "host_rss_median_kb": 3981440.0,
+      "device_mem_samples": 87,
+      "device_used_peak_mib": 27106,
+      "device_used_peak_gb": 28.423,
+      "device_used_peak_gib": 26.471,
+      "device_process_peak_mib": 27102,
+      "optimizer_step_count": 55,
+      "first_optimizer_step": 1,
+      "last_optimizer_step": 55,
+      "note": "host RSS sampled 0.5s from /proc for trainer/torchrun commands matching the run config; device used memory sampled ~2s by xpu-smi"
+     }
+    },
+    "paired_step_diffs_ms": [
+     -29.8,
+     -31.5,
+     -34.2,
+     -48.1,
+     -23.7,
+     -37.7,
+     -47.7,
+     -29.6,
+     -51.4,
+     -34.4,
+     -13.4,
+     -39.4,
+     -40.5,
+     -48.4,
+     -38.2,
+     -49.4,
+     -53.4,
+     -41.2,
+     -45.7,
+     -47.7,
+     -43.6,
+     -49.3,
+     -50.8,
+     -45.4,
+     -30.2,
+     -39.4,
+     -46.3,
+     -38.2,
+     -13.6,
+     -22.0,
+     -25.2,
+     -36.5,
+     -34.5,
+     -45.4,
+     -42.3,
+     -27.2,
+     -25.5,
+     -26.2,
+     -43.9,
+     -78.6,
+     -31.2,
+     -51.6,
+     -30.2,
+     -37.0,
+     -47.9,
+     -39.8,
+     -35.6,
+     -33.1,
+     -38.7,
+     -38.2
+    ],
+    "paired_diff_median_ms": -38.45,
+    "on_minus_off_median_ms": -34.67,
+    "on_minus_off_median_pct": -1.28,
+    "on_minus_off_sum_ms": -1933.1,
+    "on_minus_off_sum_pct": -1.41,
+    "throughput_pct": 1.44,
+    "on_faster_steps": 50,
+    "on_slower_or_equal_steps": [],
+    "full_wall_delta_pct": -1.93
+   }
+  },
+  "inprocess_evidence_note": "training-process runtime wrapper recorded actual loaded module paths/SHA256, parsed switches, 220 raw batch digests and 1100 CPU tokenized feature digests per run; all six runs all_steps_sha16=04de38762b12f0a9 with identical per-step hashes; counts 55 steps/220 raw/1100 features valid; loaded hashes match source; parsed switches off/on correct",
+  "verdict": "ISOLATED SINGLE-CARD ACCEPTANCE CRITERIA MET: all three pairs and aggregate improve; -1.95% aggregate (150/150 steps faster, +1.99% throughput); off-window range 1.36% < 1.95% gain; no on slow step (max 3193.7ms); one off pair2 step 4136.8ms. Apply for single-card stage review/archive; switches remain default off, deployable=false, hardware_status=unverified."
  }
 }

@@ -101,5 +101,9 @@
   "two_card_note": "Replace CARDS=0,3 with the healthy pair from health_probe_all_cards. Logs: $LOGDIR/<name>_r1.log; config dir: $OUTROOT/<name>/r1 (faulthandler.log includes per-rank timeout stacks; add FLAGSCALE_FAULT_SEC=30 to shorten the stack interval).",
   "three_card_note": "Only after 2-card off/on completes: use NPROC=3 PARALLEL=fsdp2 CARDS=<three healthy cards> with the same env (plus full 300-step/quality validation) and record each rank stage; old all_fixed 3-card 5/5 remains historical only."
  },
- "timestamp_utc": "2026-12-16T13:45:54.927084+00:00"
+ "timestamp_utc": "2026-12-16T13:45:54.927084+00:00",
+ "recovery_rank_separated_collection": {
+  "requirement": "After devices recover, run 2-card FSDP2 off/on first with per-rank stdout/stderr and per-rank faulthandler stack files (no shared faulthandler file), recording each rank last completed phase, collective wait, parameter update and train/val/test transition timings; only after 2-card passes, extend to 3-card. Do not repeat long hangs while blocked.",
+  "commands_note": "Use torchrun --log-dir <per-rank-log-dir> (or per-rank redirect) and distinct FLAGSCALE_FAULT_LOG per rank if supported; current 2-card attempt used a shared faulthandler.log and is retained only as blocked evidence."
+ }
 }

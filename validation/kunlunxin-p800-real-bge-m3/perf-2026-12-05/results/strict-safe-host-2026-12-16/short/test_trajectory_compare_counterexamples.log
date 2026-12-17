@@ -6,6 +6,7 @@ XCCL /root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/to
   ok   candidate grads[0] scalar NaN type               rc=1 verdict=FAIL failures=['candidate final grad w has invalid type float (expected Tensor or declared no-grad None)']
   ok   candidate optimizer_state exp_avg Inf            rc=1 verdict=FAIL failures=['candidate final optimizer_state non-finite in w.exp_avg: 1 elements']
   ok   candidate optimizer_state exp_avg None           rc=1 verdict=FAIL failures=['candidate final optimizer_state w.exp_avg has invalid type NoneType (expected Tensor)']
+  ok   candidate optimizer_state exp_avg FP16 dtype     rc=1 verdict=FAIL failures=['candidate/ref final optimizer_state dtype differs for w.exp_avg: candidate=torch.float16 reference=torch.float32']
   ok   candidate all three checked counts 0             rc=1 verdict=FAIL failures=['candidate step 0 grad_tensors_checked=0 != expected 1 (first unchecked/mismatched step/category)', 'candidate step 0 params_tensors_checked=0 != expected 2 (first unchecked/mismatched step/category)']
   ok   step 5 grad_nonfinite=1                          rc=1 verdict=FAIL failures=['candidate step 5 grad_nonfinite=1 > 0']
   ok   step 2 diagnostics missing/untested              rc=1 verdict=FAIL failures=['candidate step 2 diagnostics missing/untested: None']

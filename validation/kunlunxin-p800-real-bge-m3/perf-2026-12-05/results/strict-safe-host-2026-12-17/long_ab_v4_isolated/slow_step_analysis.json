@@ -1,0 +1,102 @@
+{
+ "generated_utc": "2026-12-17T02:36:55Z",
+ "source_summary": "results/strict-safe-host-2026-12-17/long_ab_v4_isolated/summary.json",
+ "events_excerpt": "results/strict-safe-host-2026-12-17/long_ab_v4_isolated/watcher_events_excerpt.jsonl",
+ "alignment_script": "scripts/align_slow_steps.py",
+ "slow_threshold_ms": 3300.0,
+ "slow_steps_total": 1,
+ "slow_on": 0,
+ "slow_off": 1,
+ "slow_steps_overlapping_event_1s": 0,
+ "slow_overlap_by_mode": {
+  "on": 0,
+  "off": 0
+ },
+ "slow_off_not_overlapping_event": 1,
+ "slow_without_event": [
+  {
+   "run": "v4_off_p2",
+   "mode": "off",
+   "optimizer_step": 22,
+   "wall_ms": 4136.8
+  }
+ ],
+ "steps_overlapping_event_1s": 0,
+ "overlap_steps_by_mode": {
+  "on": 0,
+  "off": 0
+ },
+ "overlap_steps_slow": 0,
+ "overlap_steps_slow_by_mode": {
+  "on": 0,
+  "off": 0
+ },
+ "slow_steps": [
+  {
+   "run": "v4_off_p2",
+   "pair": "pair2",
+   "mode": "off",
+   "optimizer_step": 22,
+   "timed_step_index": 17,
+   "wall_ms": 4136.8,
+   "start_epoch": 1797474264.6745348,
+   "end_epoch": 1797474268.811331,
+   "watcher_events_within_1s": [],
+   "input_sum_padded": 5297,
+   "input_max_padded": 472
+  }
+ ],
+ "overlap_steps": [],
+ "input_padded_sum_slow_mean": 5297,
+ "input_padded_sum_slow_median": 5297,
+ "input_padded_sum_normal_mean": 5199.9,
+ "input_padded_sum_normal_median": 5175,
+ "run_resources": {
+  "v4_on_p1": {
+   "host_rss_peak_kb": 4369036,
+   "device_used_peak_mib": 27106
+  },
+  "v4_off_p1": {
+   "host_rss_peak_kb": 4719660,
+   "device_used_peak_mib": 27106
+  },
+  "v4_on_p2": {
+   "host_rss_peak_kb": 4917152,
+   "device_used_peak_mib": 27106
+  },
+  "v4_off_p2": {
+   "host_rss_peak_kb": 4792644,
+   "device_used_peak_mib": 27106
+  },
+  "v4_on_p3": {
+   "host_rss_peak_kb": 4959996,
+   "device_used_peak_mib": 27106
+  },
+  "v4_off_p3": {
+   "host_rss_peak_kb": 4916172,
+   "device_used_peak_mib": 27106
+  }
+ },
+ "event_excluded_diagnostic_not_primary": {
+  "kept_steps_per_pair": {
+   "pair1": 50,
+   "pair2": 50,
+   "pair3": 50
+  },
+  "on_sum_ms": 404927.9,
+  "off_sum_ms": 412973.1,
+  "criterion": "exclude a paired step if EITHER arm interval overlaps any sanitized watcher gate-failure event within \u00b11s (same step indices retained across arms)",
+  "kept_steps_total": 150,
+  "on_faster_steps": 150,
+  "delta_pct": -1.95,
+  "paired_diff_median_ms": -43.6,
+  "pair_delta_pct": {
+   "pair1": -1.9,
+   "pair2": -2.52,
+   "pair3": -1.41
+  },
+  "note": "post-hoc diagnostic only; primary retains all 150 paired steps; do not use as primary acceptance result"
+ },
+ "conclusion": "Slow steps are highly correlated with external watcher gate timeout/failure events (timestamps align within \u00b11s) and occur on both arms; phase-only trace shows on blocking in H2D path and off in loss scalar sync. Causality is not proven without an isolated control; cause remains pending confirmation. The 128/128 event-excluded result is diagnostic only and relies on the sanitized server-local watcher log excerpt provided alongside this analysis.",
+ "align_context_note": "v4 isolated window: sanitized watcher gate log had 0 events between 02:10-02:45 UTC; context_before/after show card 3 idle (4MiB/0%) and no related watcher process; 1 off-arm step >3300ms (v4_off_p2 step 22 4136.8ms) with no event overlap; on arm max 3193.7ms; all 150 paired steps on faster."
+}

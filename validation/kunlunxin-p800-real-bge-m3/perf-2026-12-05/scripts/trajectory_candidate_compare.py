@@ -242,7 +242,8 @@ def main():
     final_state_info = {"reference_present": False, "candidate_present": False,
                         "tensors_checked": 0, "reference_tensors_checked": 0,
                         "nonfinite": 0, "reference_nonfinite": 0,
-                        "type_errors": 0, "key_mismatch": 0}
+                        "type_errors": 0, "key_mismatch": 0,
+                        "shape_errors": 0, "dtype_mismatch": 0}
     ref_os = R.get("optimizer_state")
     cand_os = C.get("optimizer_state")
     final_state_info["reference_present"] = isinstance(ref_os, dict)
@@ -316,11 +317,17 @@ def main():
                     f"{sorted(cs.keys())} vs {sorted(rs.keys())}")
             for key in sorted(set(cs.keys()) & set(rs.keys())):
                 cv, rv = cs.get(key), rs.get(key)
-                if torch.is_tensor(cv) and torch.is_tensor(rv) and tuple(cv.shape) != tuple(rv.shape):
-                    final_state_info["shape_errors"] = final_state_info.get("shape_errors", 0) + 1
-                    failures.append(
-                        f"candidate/ref final optimizer_state shape differs for {name}.{key}: "
-                        f"{tuple(cv.shape)} vs {tuple(rv.shape)}")
+                if torch.is_tensor(cv) and torch.is_tensor(rv):
+                    if tuple(cv.shape) != tuple(rv.shape):
+                        final_state_info["shape_errors"] += 1
+                        failures.append(
+                            f"candidate/ref final optimizer_state shape differs for {name}.{key}: "
+                            f"{tuple(cv.shape)} vs {tuple(rv.shape)}")
+                    if cv.dtype != rv.dtype:
+                        final_state_info["dtype_mismatch"] += 1
+                        failures.append(
+                            f"candidate/ref final optimizer_state dtype differs for {name}.{key}: "
+                            f"candidate={cv.dtype} reference={rv.dtype}")
 
     expected_grad_checked = len(names) - len(declared_no_grad) if isinstance(names_C, list) else None
     expected_param_checked = len(names) if isinstance(names_C, list) else None
