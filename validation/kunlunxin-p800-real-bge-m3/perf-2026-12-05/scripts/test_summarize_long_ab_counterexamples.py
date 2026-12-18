@@ -25,6 +25,20 @@ sys.path.insert(0, HERE)
 import summarize_long_ab as S  # noqa: E402
 
 
+def pairs_improve(pairs):
+    """Strict per-pair gate (review round-5 P3): every pair must carry on/off
+    sums and the on arm must be faster. Missing fields or any non-improving
+    pair raises AssertionError (the caller turns that into a test failure)."""
+    for pname, p in pairs.items():
+        on = (p.get("on") or {}).get("sum_ms")
+        off = (p.get("off") or {}).get("sum_ms")
+        if on is None or off is None:
+            raise AssertionError(f"{pname}: missing on/off sum_ms (on={on!r}, off={off!r})")
+        if not on < off:
+            raise AssertionError(f"{pname}: on_sum_ms {on} is not faster than off_sum_ms {off}")
+    return True
+
+
 def find_archive():
     candidates = [
         os.path.join(HERE, "results-clean", "strict-safe-host-ab-v3-2026-12-16"),
@@ -145,6 +159,7 @@ def main() -> int:
     # ---- v4 (isolated retest): full in-process evidence validation ----
     v4_summary_path = os.path.join(HERE, "..", "results", "strict-safe-host-2026-12-17",
                                    "long_ab_v4_isolated", "summary.json")
+    v4_dir = os.path.dirname(v4_summary_path)
     if os.path.exists(v4_summary_path):
         v4_archive = json.load(open(v4_summary_path))
         v4_plan = v4_archive.get("plan")
@@ -158,6 +173,10 @@ def main() -> int:
             v4_fw[name] = copy.deepcopy(fw) if isinstance(fw, dict) else {
                 "name": name, "rc": 0, "wall_s": r.get("full_wall_s")}
 
+        shared_out = os.path.join(v4_dir, "_regression_summary_out.json")
+        if os.path.exists(shared_out):
+            os.remove(shared_out)  # no stale report may survive into this regression
+
         def v4_case(name, mutate_recs=None, expect_rc=0, expect_valid=True, must_contain=None):
             nonlocal ok
             recs = copy.deepcopy(v4_recs)
@@ -169,13 +188,22 @@ def main() -> int:
                 with open(os.path.join(tmp, "full_wall.jsonl"), "w") as f:
                     for n in S.run_names("v4"):
                         f.write(json.dumps(dict(fw[n])) + "\n")
-                out = os.path.join(tmp, "summary_out.json")
+                # reuse the SAME --out across cases: a failing later run must
+                # REPLACE the previous report at this path — a stale valid
+                # report left behind is itself a failure (review round-5 P2)
+                out = shared_out
+                stale = json.load(open(out)) if os.path.exists(out) else None
                 buf = io.StringIO()
                 with mock.patch.object(S, "run_stats", side_effect=lambda n, root, ld: copy.deepcopy(recs[n])):
                     with contextlib.redirect_stdout(buf):
                         rc = S.main(["--root", tmp, "--logdir", os.path.dirname(tmp), "--out", out,
                                      "--prefix", "v4", "--require-inproc"])
                 data = json.load(open(out)) if os.path.exists(out) else None
+                if not expect_valid and stale is not None and stale.get("valid"):
+                    # the previous report must have been overwritten
+                    if data is None or data.get("valid") is not False or "aggregate" in (data or {}):
+                        good = False
+                        print(f"      STALE REPORT LEFT: previous valid=true survived at {out}")
                 good = rc == expect_rc
                 if data is not None:
                     good = good and (data.get("valid") is expect_valid)
@@ -190,8 +218,11 @@ def main() -> int:
                     good = good and agg.get("off_window_sum_ms") == 412973.2
                     good = good and agg.get("on_window_sum_ms") == 404927.6
                     if pairs:
-                        good = good and all((p.get("on_sum_ms") or 0) < (p.get("off_sum_ms") or 1e18)
-                                            for p in pairs.values())
+                        try:
+                            good = good and pairs_improve(pairs)
+                        except AssertionError as perr:
+                            good = False
+                            print(f"      per-pair assertion failed: {perr}")
                 failures = (data or {}).get("failures", [])
                 if must_contain:
                     for needle, target in must_contain.items():
@@ -234,6 +265,43 @@ def main() -> int:
                 "in-process all_steps_sha16 missing/untested": "failures",
             },
         )
+
+        def mut_v4_drop_step_hashes_only(recs):
+            # delete ONLY step_hashes, keep all_steps_sha16 — the previous
+            # implementation crashed with AttributeError here and left the
+            # previous valid report in place (review round-5 P2 case 1)
+            recs["v4_on_p1"]["inproc_evidence"].pop("step_hashes", None)
+        v4_case(
+            "v4_on_p1 step_hashes deleted, all_steps kept",
+            mutate_recs=mut_v4_drop_step_hashes_only, expect_rc=1, expect_valid=False,
+            must_contain={
+                "v4_on_p1 in-process step_hashes missing/invalid": "failures",
+                "v4_on_p1": "affected_runs",
+                "pair1": "affected_pairs",
+            },
+        )
+
+        def mut_v4_step1_null(recs):
+            # steps["1"] = null — the previous implementation crashed with
+            # AttributeError on this too (review round-5 P2 case 2)
+            recs["v4_on_p1"]["inproc_evidence"]["steps"]["1"] = None
+        v4_case(
+            "v4_on_p1 steps['1'] set to null",
+            mutate_recs=mut_v4_step1_null, expect_rc=1, expect_valid=False,
+            must_contain={
+                "v4_on_p1 in-process step 1 evidence is not an object": "failures",
+                "v4_on_p1": "affected_runs",
+                "pair1": "affected_pairs",
+            },
+        )
+
+        # per-pair assertion self-test: an equal pair must fail the strict gate
+        try:
+            pairs_improve({"pair1": {"on": {"sum_ms": 100}, "off": {"sum_ms": 100}}})
+            print("  FAIL per-pair assertion accepted an equal pair")
+            ok = False
+        except AssertionError:
+            print("  ok   per-pair assertion rejects an equal pair")
     else:
         print("  SKIP v4 checks: archive not found at", v4_summary_path)
 

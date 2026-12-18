@@ -433,7 +433,14 @@ def summarize_records(run_recs, full_wall, plan, prefix="v3", require_inproc=Fal
                     )
                 recomputed = {}
                 for k in declared_numbers:
-                    v = steps_map_full[k]
+                    v = steps_map_full.get(k)
+                    if not isinstance(v, dict):
+                        add_fail(
+                            f"run {n} in-process step {k} evidence is not an object "
+                            f"(got {type(v).__name__!r}) — dependent checks skipped for this step",
+                            [n],
+                        )
+                        continue
                     raw = v.get("raw_batch_digests")
                     feats = v.get("feature_digests")
                     declared_sha = v.get("step_sha16")
@@ -467,13 +474,14 @@ def summarize_records(run_recs, full_wall, plan, prefix="v3", require_inproc=Fal
                         f"{len(declared_hashes) if isinstance(declared_hashes, dict) else declared_hashes!r})",
                         [n],
                     )
-                if ip.get("all_steps_sha16") is None:
+                declared_all = ip.get("all_steps_sha16")
+                if declared_all is None:
                     add_fail(
                         f"run {n} in-process all_steps_sha16 missing/untested "
                         f"(step_hashes also missing — evidence cannot be validated)",
                         [n],
                     )
-                else:
+                if isinstance(declared_hashes, dict):
                     for k, expect in recomputed.items():
                         got = declared_hashes.get(k)
                         if got != expect:
@@ -482,13 +490,14 @@ def summarize_records(run_recs, full_wall, plan, prefix="v3", require_inproc=Fal
                                 f"declared {got!r}, recomputed {expect!r}",
                                 [n],
                             )
-                    declared_all = ip.get("all_steps_sha16")
-                    recomp_all = hashlib.sha256(
-                        json.dumps(declared_hashes, sort_keys=True).encode()).hexdigest()[:16]
-                    if declared_all != recomp_all:
-                        add_fail(
-                            f"run {n} in-process all_steps_sha16 mismatch: "
-                            f"declared {declared_all!r}, recomputed {recomp_all!r}",
+                    if declared_all is not None:
+                        recomp_all = hashlib.sha256(
+                            json.dumps(declared_hashes, sort_keys=True).encode()).hexdigest()[:16]
+                        if declared_all != recomp_all:
+                            add_fail(
+                                f"run {n} in-process all_steps_sha16 mismatch: "
+                                f"declared {declared_all!r}, recomputed {recomp_all!r}",
+                                [n],
                             [n],
                         )
             inproc_hashes[n] = ip.get("all_steps_sha16")
