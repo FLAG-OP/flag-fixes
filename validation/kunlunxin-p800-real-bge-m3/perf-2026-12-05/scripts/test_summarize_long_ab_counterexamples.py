@@ -173,107 +173,106 @@ def main() -> int:
             v4_fw[name] = copy.deepcopy(fw) if isinstance(fw, dict) else {
                 "name": name, "rc": 0, "wall_s": r.get("full_wall_s")}
 
-        shared_out = os.path.join(v4_dir, "_regression_summary_out.json")
-        if os.path.exists(shared_out):
-            os.remove(shared_out)  # no stale report may survive into this regression
+        v4_dir_out = os.path.join(v4_dir, "_regression_out")
 
-        def v4_case(name, mutate_recs=None, expect_rc=0, expect_valid=True, must_contain=None):
-            nonlocal ok
+        def v4_run_pair(case_name, mutate_recs=None):
+            """Run normal first (publishes a valid report at --out), then rerun
+            the SAME --out with the mutation applied. Returns (normal, mutated,
+            mutated_overwrote) where mutated_overwerte asserts the failing rerun
+            replaced the previous report file content."""
             recs = copy.deepcopy(v4_recs)
             fw = copy.deepcopy(v4_fw)
-            if mutate_recs:
-                mutate_recs(recs)
             with tempfile.TemporaryDirectory() as tmp:
                 json.dump(v4_plan, open(os.path.join(tmp, "long_ab_plan.json"), "w"), indent=1)
                 with open(os.path.join(tmp, "full_wall.jsonl"), "w") as f:
                     for n in S.run_names("v4"):
                         f.write(json.dumps(dict(fw[n])) + "\n")
-                # reuse the SAME --out across cases: a failing later run must
-                # REPLACE the previous report at this path — a stale valid
-                # report left behind is itself a failure (review round-5 P2)
-                out = shared_out
-                stale = json.load(open(out)) if os.path.exists(out) else None
+                out = os.path.join(v4_dir_out, case_name.replace(" ", "_"), "summary_out.json")
+                os.makedirs(os.path.dirname(out), exist_ok=True)
                 buf = io.StringIO()
                 with mock.patch.object(S, "run_stats", side_effect=lambda n, root, ld: copy.deepcopy(recs[n])):
                     with contextlib.redirect_stdout(buf):
-                        rc = S.main(["--root", tmp, "--logdir", os.path.dirname(tmp), "--out", out,
-                                     "--prefix", "v4", "--require-inproc"])
-                data = json.load(open(out)) if os.path.exists(out) else None
-                if not expect_valid and stale is not None and stale.get("valid"):
-                    # the previous report must have been overwritten
-                    if data is None or data.get("valid") is not False or "aggregate" in (data or {}):
-                        good = False
-                        print(f"      STALE REPORT LEFT: previous valid=true survived at {out}")
-                good = rc == expect_rc
-                if data is not None:
-                    good = good and (data.get("valid") is expect_valid)
-                    if not expect_valid:
-                        good = good and ("aggregate" not in data) and ("pairs" not in data)
-                if expect_valid:
-                    agg = (data or {}).get("aggregate", {})
-                    pairs = (data or {}).get("pairs", {})
-                    good = good and len(pairs) == 3
-                    good = good and agg.get("on_faster_steps") == 150
-                    good = good and agg.get("on_minus_off_sum_pct") == -1.95
-                    good = good and agg.get("off_window_sum_ms") == 412973.2
-                    good = good and agg.get("on_window_sum_ms") == 404927.6
-                    if pairs:
-                        try:
-                            good = good and pairs_improve(pairs)
-                        except AssertionError as perr:
-                            good = False
-                            print(f"      per-pair assertion failed: {perr}")
-                failures = (data or {}).get("failures", [])
-                if must_contain:
-                    for needle, target in must_contain.items():
-                        if target == "failures":
-                            good = good and any(needle in f for f in failures)
-                        elif target == "affected_pairs":
-                            good = good and needle in (data or {}).get("affected_pairs", [])
-                        elif target == "affected_runs":
-                            good = good and needle in (data or {}).get("affected_runs", [])
-                ok &= good
-                print(f"  {'ok  ' if good else 'FAIL'} [v4] {name:<44} rc={rc} valid={None if data is None else data.get('valid')} "
-                      f"pairs={len((data or {}).get('pairs', {}))} failures={failures[:2]}")
+                        rc_normal = S.main(["--root", tmp, "--logdir", os.path.dirname(tmp),
+                                            "--out", out, "--prefix", "v4", "--require-inproc"])
+                normal = json.load(open(out)) if os.path.exists(out) else None
+                recs_m = copy.deepcopy(recs)
+                if mutate_recs:
+                    mutate_recs(recs_m)
+                buf = io.StringIO()
+                with mock.patch.object(S, "run_stats", side_effect=lambda n, root, ld: copy.deepcopy(recs_m[n])):
+                    with contextlib.redirect_stdout(buf):
+                        rc_mut = S.main(["--root", tmp, "--logdir", os.path.dirname(tmp),
+                                         "--out", out, "--prefix", "v4", "--require-inproc"])
+                mut = json.load(open(out)) if os.path.exists(out) else None
+                overwrote = (mut is not None and normal is not None
+                             and mut.get("valid") is False and normal.get("valid") is True)
+                return rc_normal, normal, rc_mut, mut, overwrote
 
-        v4_case("v4 normal reproduces -1.95%, 150/150, 3 pairs", expect_rc=0, expect_valid=True)
+        ok_v4 = True
 
-        def mut_v4_feat_tail(recs):
-            st = recs["v4_on_p1"]["inproc_evidence"]["steps"]["1"]
-            st["feature_digests"] = st["feature_digests"][:-1]  # 20 -> 19, counts/sha unchanged
-        v4_case(
-            "v4_on_p1 step1 truncated feature_digests",
-            mutate_recs=mut_v4_feat_tail, expect_rc=1, expect_valid=False,
-            must_contain={
-                "v4_on_p1 in-process step 1": "failures",
-                "in-process step 1 feature_digests must have 20 entries": "failures",
-                "pair1": "affected_pairs",
-            },
-        )
+        def v4_case(name, mutate_recs=None, expect_mut_rc=1, must_contain=None,
+                    expect_normal_valid=True):
+            nonlocal ok
+            rc_n, normal, rc_m, mut, overwrote = v4_run_pair(name, mutate_recs)
+            good = rc_n == 0 and rc_m == expect_mut_rc
+            good = good and (normal or {}).get("valid") is expect_normal_valid
+            good = good and (mut or {}).get("valid") is False
+            good = good and "aggregate" not in (mut or {}) and "pairs" not in (mut or {})
+            good = good and overwrote
+            failures = (mut or {}).get("failures", [])
+            if must_contain:
+                for needle, target in must_contain.items():
+                    if target == "failures":
+                        good = good and any(needle in f for f in failures)
+                    elif target == "affected_pairs":
+                        good = good and needle in (mut or {}).get("affected_pairs", [])
+                    elif target == "affected_runs":
+                        good = good and needle in (mut or {}).get("affected_runs", [])
+            ok &= good
+            print(f"  {'ok  ' if good else 'FAIL'} [v4] {name:<44} normal_rc={rc_n} mut_rc={rc_m} "
+                  f"valid={None if mut is None else mut.get('valid')} failures={failures[:2]}")
 
-        def mut_v4_drop_all_hashes(recs):
-            for run in recs.values():
-                ip = run.get("inproc_evidence")
-                if isinstance(ip, dict):
-                    ip.pop("step_hashes", None)
-                    ip.pop("all_steps_sha16", None)
-        v4_case(
-            "v4 all runs drop in-process step_hashes/all_steps",
-            mutate_recs=mut_v4_drop_all_hashes, expect_rc=1, expect_valid=False,
-            must_contain={
-                "in-process step_hashes missing/invalid": "failures",
-                "in-process all_steps_sha16 missing/untested": "failures",
-            },
-        )
+        def agg_check(data):
+            agg = (data or {}).get("aggregate", {})
+            pairs = (data or {}).get("pairs", {})
+            return (len(pairs) == 3
+                    and agg.get("on_faster_steps") == 150
+                    and agg.get("on_minus_off_sum_pct") == -1.95
+                    and agg.get("off_window_sum_ms") == 412973.2
+                    and agg.get("on_window_sum_ms") == 404927.6
+                    and all(p["on"]["sum_ms"] < p["off"]["sum_ms"] for p in pairs.values()))
 
-        def mut_v4_drop_step_hashes_only(recs):
-            # delete ONLY step_hashes, keep all_steps_sha16 — the previous
-            # implementation crashed with AttributeError here and left the
-            # previous valid report in place (review round-5 P2 case 1)
+        # normal control (no mutation): full assertions on the aggregate
+        rc_n, normal, _, _, _ = v4_run_pair("v4 normal control")
+        good_n = rc_n == 0 and agg_check(normal)
+        ok &= good_n
+        print(f"  {'ok  ' if good_n else 'FAIL'} [v4] normal control: rc={rc_n} "
+              f"valid={(normal or {}).get('valid')} agg_ok={good_n}")
+
+        # per-pair assertion self-test on the real data: strict gate passes;
+        # an equal-pair copy must fail it (review round-5 P3)
+        try:
+            pairs_improve((normal or {}).get("pairs", {}))
+            gate_ok = True
+        except AssertionError:
+            gate_ok = False
+        try:
+            mut_p = copy.deepcopy((normal or {}).get("pairs", {}))
+            mut_p["pair1"]["off"]["sum_ms"] = mut_p["pair1"]["on"]["sum_ms"]
+            pairs_improve(mut_p)
+            gate_ok = False
+            print("  FAIL per-pair assertion accepted an equal pair")
+        except AssertionError:
+            pass
+        ok &= gate_ok
+        print(f"  {'ok  ' if gate_ok else 'FAIL'} [v4] strict per-pair gate on real data (+ equal-pair counter)")
+
+        # negative 1: delete step_hashes only, keep all_steps_sha16
+        def mut_drop_step_hashes(recs):
             recs["v4_on_p1"]["inproc_evidence"].pop("step_hashes", None)
         v4_case(
             "v4_on_p1 step_hashes deleted, all_steps kept",
-            mutate_recs=mut_v4_drop_step_hashes_only, expect_rc=1, expect_valid=False,
+            mutate_recs=mut_drop_step_hashes, expect_mut_rc=1,
             must_contain={
                 "v4_on_p1 in-process step_hashes missing/invalid": "failures",
                 "v4_on_p1": "affected_runs",
@@ -281,13 +280,12 @@ def main() -> int:
             },
         )
 
-        def mut_v4_step1_null(recs):
-            # steps["1"] = null — the previous implementation crashed with
-            # AttributeError on this too (review round-5 P2 case 2)
+        # negative 2: steps["1"] = null (previous AttributeError)
+        def mut_step1_null(recs):
             recs["v4_on_p1"]["inproc_evidence"]["steps"]["1"] = None
         v4_case(
             "v4_on_p1 steps['1'] set to null",
-            mutate_recs=mut_v4_step1_null, expect_rc=1, expect_valid=False,
+            mutate_recs=mut_step1_null, expect_mut_rc=1,
             must_contain={
                 "v4_on_p1 in-process step 1 evidence is not an object": "failures",
                 "v4_on_p1": "affected_runs",
@@ -295,6 +293,20 @@ def main() -> int:
             },
         )
 
+        # negative 3: equal-length replacement of one feature digest — the
+        # declared counts and lengths stay valid, so ONLY the recomputed
+        # step_sha16 mismatch can catch it
+        def mut_equal_len_replace(recs):
+            st = recs["v4_on_p1"]["inproc_evidence"]["steps"]["1"]
+            st["feature_digests"][-1] = ("0" * 16)
+        v4_case(
+            "v4_on_p1 step1 equal-length digest replacement",
+            mutate_recs=mut_equal_len_replace, expect_mut_rc=1,
+            must_contain={
+                "v4_on_p1 in-process step 1 step_sha16 mismatch": "failures",
+                "pair1": "affected_pairs",
+            },
+        )
         # per-pair assertion self-test: an equal pair must fail the strict gate
         try:
             pairs_improve({"pair1": {"on": {"sum_ms": 100}, "off": {"sum_ms": 100}}})

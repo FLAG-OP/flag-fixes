@@ -476,10 +476,11 @@ def summarize_records(run_recs, full_wall, plan, prefix="v3", require_inproc=Fal
                     )
                 declared_all = ip.get("all_steps_sha16")
                 if declared_all is None:
+                    # note: no [n] argument — a run name must not leak into
+                    # affected_pairs; the pair mapping already covers the run
                     add_fail(
                         f"run {n} in-process all_steps_sha16 missing/untested "
                         f"(step_hashes also missing — evidence cannot be validated)",
-                        [n],
                     )
                 if isinstance(declared_hashes, dict):
                     for k, expect in recomputed.items():
