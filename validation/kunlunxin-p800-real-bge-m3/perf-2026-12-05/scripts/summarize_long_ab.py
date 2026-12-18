@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import collections
+import hashlib
 import json
 import math
 import os
@@ -414,6 +415,82 @@ def summarize_records(run_recs, full_wall, plan, prefix="v3", require_inproc=Fal
                 got = (loaded.get(mod) or {}).get("sha256") if isinstance(loaded.get(mod), dict) else None
                 if got != src.get(rel):
                     add_fail(f"run {n} in-process loaded module hash mismatch for {mod}: got {got!r}, source {src.get(rel)!r}", [n])
+            # deep validation of the in-process per-step details (review
+            # round-4 P2): recompute each step's sha from raw/feature digests
+            # using the collector's exact serialization, verify the declared
+            # step_hashes and all_steps_sha16, and require steps 1..55 with
+            # 4 raw + 20 feature entries per step. Absence of any field is a
+            # failure — missing data can never satisfy an equality check.
+            steps_map_full = ip.get("steps") if isinstance(ip.get("steps"), dict) else {}
+            if require_inproc:
+                declared_numbers = sorted((k for k in steps_map_full if isinstance(k, str) and k.isdigit()), key=int)
+                if declared_numbers != [str(i) for i in range(1, 56)]:
+                    add_fail(
+                        f"run {n} in-process steps must be exactly 1..55 "
+                        f"(got {len(declared_numbers)} numeric steps, "
+                        f"first={declared_numbers[:1]}, last={declared_numbers[-1:]})",
+                        [n],
+                    )
+                recomputed = {}
+                for k in declared_numbers:
+                    v = steps_map_full[k]
+                    raw = v.get("raw_batch_digests")
+                    feats = v.get("feature_digests")
+                    declared_sha = v.get("step_sha16")
+                    if not isinstance(raw, list) or len(raw) != 4:
+                        add_fail(f"run {n} in-process step {k} raw_batch_digests must have 4 entries (got {len(raw) if isinstance(raw, list) else 'non-list'})", [n])
+                    if not isinstance(feats, list) or len(feats) != 20:
+                        add_fail(f"run {n} in-process step {k} feature_digests must have 20 entries (got {len(feats) if isinstance(feats, list) else 'non-list'})", [n])
+                    if not isinstance(raw, list) or not isinstance(feats, list):
+                        continue
+                    if len(raw) != v.get("raw_count") or len(feats) != v.get("feature_count"):
+                        add_fail(
+                            f"run {n} in-process step {k} declared counts disagree with details "
+                            f"(raw_count={v.get('raw_count')!r} vs len {len(raw)}, "
+                            f"feature_count={v.get('feature_count')!r} vs len {len(feats)})",
+                            [n],
+                        )
+                    payload = {"raw_batch_digests": raw, "feature_digests": feats}
+                    expect = hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()[:16]
+                    recomputed[k] = expect
+                    if declared_sha != expect:
+                        add_fail(
+                            f"run {n} in-process step {k} step_sha16 mismatch: "
+                            f"declared {declared_sha!r}, recomputed from details {expect!r}",
+                            [n],
+                        )
+                declared_hashes = ip.get("step_hashes")
+                if not isinstance(declared_hashes, dict) or len(declared_hashes) != 55:
+                    add_fail(
+                        f"run {n} in-process step_hashes missing/invalid "
+                        f"(expected 55 entries covering steps 1..55, got "
+                        f"{len(declared_hashes) if isinstance(declared_hashes, dict) else declared_hashes!r})",
+                        [n],
+                    )
+                if ip.get("all_steps_sha16") is None:
+                    add_fail(
+                        f"run {n} in-process all_steps_sha16 missing/untested "
+                        f"(step_hashes also missing — evidence cannot be validated)",
+                        [n],
+                    )
+                else:
+                    for k, expect in recomputed.items():
+                        got = declared_hashes.get(k)
+                        if got != expect:
+                            add_fail(
+                                f"run {n} in-process step_hashes[{k}] mismatch: "
+                                f"declared {got!r}, recomputed {expect!r}",
+                                [n],
+                            )
+                    declared_all = ip.get("all_steps_sha16")
+                    recomp_all = hashlib.sha256(
+                        json.dumps(declared_hashes, sort_keys=True).encode()).hexdigest()[:16]
+                    if declared_all != recomp_all:
+                        add_fail(
+                            f"run {n} in-process all_steps_sha16 mismatch: "
+                            f"declared {declared_all!r}, recomputed {recomp_all!r}",
+                            [n],
+                        )
             inproc_hashes[n] = ip.get("all_steps_sha16")
         expected_ip = majority_expected(list(inproc_hashes.values()))
         for n in names:

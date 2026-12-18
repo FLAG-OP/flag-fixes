@@ -203,8 +203,37 @@ def main():
             for name, rec in runs.items()
         },
         "event_excluded_diagnostic_not_primary": diag,
-        "conclusion": "Slow steps are highly correlated with external watcher gate timeout/failure events (timestamps align within ±1s) and occur on both arms; phase-only trace shows on blocking in H2D path and off in loss scalar sync. Causality is not proven without an isolated control; cause remains pending confirmation. The 128/128 event-excluded result is diagnostic only and relies on the sanitized server-local watcher log excerpt provided alongside this analysis.",
     }
+    # Conclusion is generated from THIS round's own events and slow-step stats
+    # (review round-4 P3: never carry a fixed v3 sentence into another round).
+    total_paired = 50 * len(summary["pairs"])
+    slow_total = out["slow_steps_total"]
+    overlap_total = out["steps_overlapping_event_1s"]
+    if slow_total == 0:
+        out["conclusion"] = (
+            f"No slow steps (>= {a.threshold_ms:.0f} ms) in this window: all "
+            f"{total_paired} paired steps retained; no watcher-event overlap to attribute."
+        )
+    else:
+        parts = [f"{slow_total} slow step(s) (>= {a.threshold_ms:.0f} ms): "
+                 f"on={out['slow_on']}, off={out['slow_off']}"]
+        if overlap_total > 0:
+            parts.append(
+                f"{overlap_total} steps overlap external watcher events within ±1s "
+                f"(slow overlap: on={out['overlap_steps_slow_by_mode'].get('on', 0)}, "
+                f"off={out['overlap_steps_slow_by_mode'].get('off', 0)}); high correlation, "
+                "causality pending an isolated control"
+            )
+        else:
+            parts.append("no overlap with recorded external watcher events in this window")
+        if slow_without:
+            parts.append(f"{len(slow_without)} slow step(s) have no overlapping event "
+                         "(intrinsic, unattributed)")
+        if diag:
+            parts.append("the event-excluded result is diagnostic only and relies on the "
+                         "sanitized server-local watcher log excerpt alongside this analysis")
+        parts.append(f"all {total_paired} paired steps retained")
+        out["conclusion"] = "; ".join(parts) + "."
     json.dump(out, open(a.out, "w"), indent=1)
     print(json.dumps({
         k: out[k] for k in (

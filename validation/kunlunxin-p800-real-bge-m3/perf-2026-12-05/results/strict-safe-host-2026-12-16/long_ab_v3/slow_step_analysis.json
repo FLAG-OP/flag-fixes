@@ -1,5 +1,5 @@
 {
- "generated_utc": "2026-12-17T02:20:11Z",
+ "generated_utc": "2026-12-18T00:00:00Z",
  "source_summary": "results/strict-safe-host-2026-12-16/long_ab_v3/summary.json",
  "events_excerpt": "results/strict-safe-host-2026-12-16/long_ab_v3/watcher_events_excerpt.jsonl",
  "alignment_script": "scripts/align_slow_steps.py",
@@ -798,7 +798,7 @@
   },
   "note": "post-hoc diagnostic only; primary retains all 150 paired steps; do not use as primary acceptance result"
  },
- "conclusion": "Slow steps are highly correlated with external watcher gate timeout/failure events (timestamps align within \u00b11s) and occur on both arms; phase-only trace shows on blocking in H2D path and off in loss scalar sync. Causality is not proven without an isolated control; cause remains pending confirmation. The 128/128 event-excluded result is diagnostic only and relies on the sanitized server-local watcher log excerpt provided alongside this analysis.",
+ "conclusion": "14 slow step(s) (>= 3300 ms): on=6, off=8; 22 steps overlap external watcher events within \u00b11s (slow overlap: on=6, off=7); high correlation, causality pending an isolated control; 1 slow step(s) have no overlapping event (intrinsic, unattributed); the event-excluded result is diagnostic only and relies on the sanitized server-local watcher log excerpt alongside this analysis; all 150 paired steps retained.",
  "short_trace_summary": "results/strict-safe-host-2026-12-16/long_ab_v3/short_trace_summary.json",
  "alignment_note": "Alignment uses sanitized watcher_events_excerpt.jsonl (server-local watcher gate log excerpt, times/card/exit code only); 128/128 event-excluded diagnostic is diagnostic only; v3 causal isolation control was not run; isolated retest v4 completed separately on 2026-12-17."
 }

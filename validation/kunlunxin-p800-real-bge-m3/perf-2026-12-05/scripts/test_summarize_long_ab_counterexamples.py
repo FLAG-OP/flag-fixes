@@ -142,6 +142,101 @@ def main() -> int:
         },
     )
 
+    # ---- v4 (isolated retest): full in-process evidence validation ----
+    v4_summary_path = os.path.join(HERE, "..", "results", "strict-safe-host-2026-12-17",
+                                   "long_ab_v4_isolated", "summary.json")
+    if os.path.exists(v4_summary_path):
+        v4_archive = json.load(open(v4_summary_path))
+        v4_plan = v4_archive.get("plan")
+        v4_recs = {}
+        v4_fw = {}
+        for name, rec in v4_archive["runs"].items():
+            r = copy.deepcopy(rec)
+            fw = r.pop("full_wall", None)
+            r.pop("full_wall_s", None)
+            v4_recs[name] = r
+            v4_fw[name] = copy.deepcopy(fw) if isinstance(fw, dict) else {
+                "name": name, "rc": 0, "wall_s": r.get("full_wall_s")}
+
+        def v4_case(name, mutate_recs=None, expect_rc=0, expect_valid=True, must_contain=None):
+            nonlocal ok
+            recs = copy.deepcopy(v4_recs)
+            fw = copy.deepcopy(v4_fw)
+            if mutate_recs:
+                mutate_recs(recs)
+            with tempfile.TemporaryDirectory() as tmp:
+                json.dump(v4_plan, open(os.path.join(tmp, "long_ab_plan.json"), "w"), indent=1)
+                with open(os.path.join(tmp, "full_wall.jsonl"), "w") as f:
+                    for n in S.run_names("v4"):
+                        f.write(json.dumps(dict(fw[n])) + "\n")
+                out = os.path.join(tmp, "summary_out.json")
+                buf = io.StringIO()
+                with mock.patch.object(S, "run_stats", side_effect=lambda n, root, ld: copy.deepcopy(recs[n])):
+                    with contextlib.redirect_stdout(buf):
+                        rc = S.main(["--root", tmp, "--logdir", os.path.dirname(tmp), "--out", out,
+                                     "--prefix", "v4", "--require-inproc"])
+                data = json.load(open(out)) if os.path.exists(out) else None
+                good = rc == expect_rc
+                if data is not None:
+                    good = good and (data.get("valid") is expect_valid)
+                    if not expect_valid:
+                        good = good and ("aggregate" not in data) and ("pairs" not in data)
+                if expect_valid:
+                    agg = (data or {}).get("aggregate", {})
+                    pairs = (data or {}).get("pairs", {})
+                    good = good and len(pairs) == 3
+                    good = good and agg.get("on_faster_steps") == 150
+                    good = good and agg.get("on_minus_off_sum_pct") == -1.95
+                    good = good and agg.get("off_window_sum_ms") == 412973.2
+                    good = good and agg.get("on_window_sum_ms") == 404927.6
+                    if pairs:
+                        good = good and all((p.get("on_sum_ms") or 0) < (p.get("off_sum_ms") or 1e18)
+                                            for p in pairs.values())
+                failures = (data or {}).get("failures", [])
+                if must_contain:
+                    for needle, target in must_contain.items():
+                        if target == "failures":
+                            good = good and any(needle in f for f in failures)
+                        elif target == "affected_pairs":
+                            good = good and needle in (data or {}).get("affected_pairs", [])
+                        elif target == "affected_runs":
+                            good = good and needle in (data or {}).get("affected_runs", [])
+                ok &= good
+                print(f"  {'ok  ' if good else 'FAIL'} [v4] {name:<44} rc={rc} valid={None if data is None else data.get('valid')} "
+                      f"pairs={len((data or {}).get('pairs', {}))} failures={failures[:2]}")
+
+        v4_case("v4 normal reproduces -1.95%, 150/150, 3 pairs", expect_rc=0, expect_valid=True)
+
+        def mut_v4_feat_tail(recs):
+            st = recs["v4_on_p1"]["inproc_evidence"]["steps"]["1"]
+            st["feature_digests"] = st["feature_digests"][:-1]  # 20 -> 19, counts/sha unchanged
+        v4_case(
+            "v4_on_p1 step1 truncated feature_digests",
+            mutate_recs=mut_v4_feat_tail, expect_rc=1, expect_valid=False,
+            must_contain={
+                "v4_on_p1 in-process step 1": "failures",
+                "in-process step 1 feature_digests must have 20 entries": "failures",
+                "pair1": "affected_pairs",
+            },
+        )
+
+        def mut_v4_drop_all_hashes(recs):
+            for run in recs.values():
+                ip = run.get("inproc_evidence")
+                if isinstance(ip, dict):
+                    ip.pop("step_hashes", None)
+                    ip.pop("all_steps_sha16", None)
+        v4_case(
+            "v4 all runs drop in-process step_hashes/all_steps",
+            mutate_recs=mut_v4_drop_all_hashes, expect_rc=1, expect_valid=False,
+            must_contain={
+                "in-process step_hashes missing/invalid": "failures",
+                "in-process all_steps_sha16 missing/untested": "failures",
+            },
+        )
+    else:
+        print("  SKIP v4 checks: archive not found at", v4_summary_path)
+
     print("summarize_long_ab counterexamples", "OK" if ok else "FAILED")
     return 0 if ok else 1
 
