@@ -1,0 +1,16 @@
+{
+ "generated": "2026-12-18 (post-wedge probe)",
+ "incident_ref": "F-P800-1 / error-299 wedge 2026-12-17",
+ "probe": "trivial cuda init + matmul + sync, 25s timeout per card, parallel",
+ "probe_results": {
+  "card_1": "CRASHED (heap corruption abort)",
+  "card_2": "HUNG at init (no completion within probe window)",
+  "card_3": "HUNG at init (no completion within probe window)",
+  "card_4": "CRASHED (heap corruption abort)",
+  "card_5": "HUNG at init (no completion within probe window)",
+  "card_6": "HUNG at init (no completion within probe window)",
+  "card_7": "CRASHED (heap corruption abort)"
+ },
+ "healthy_cards": [],
+ "verdict": "BLOCKED \u2014 no healthy card pair; device stack requires platform-side reset"
+}
