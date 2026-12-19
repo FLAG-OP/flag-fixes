@@ -1,0 +1,236 @@
+{
+ "groups": {
+  "qkv:query": {
+   "input_shape": [
+    10,
+    492,
+    1024
+   ],
+   "input_dtype": "torch.float32",
+   "device_us_total": 132.9,
+   "kernel_calls": 4,
+   "transpose_calls": 0,
+   "transpose_us": 0,
+   "cast_calls": 1,
+   "cast_us": 20.8,
+   "rows": [
+    {
+     "name": "void xblas_xpu3::fc_bf16_rn_one_loop<ArgsJL1_7688372687262396678>(gemm::algo9::MMArgsBase<ArgsJL1_7688372687262396678>, gemm::algo9::GlobalBlockArgs<ArgsJL1_7688372687262396678>, gemm::algo9::FragmentArgs<ArgsJL1_7688372687262396678>, gemm::algo9::UnisramArgs<ArgsJL1_7688372687262396678>, gemm::algo9::L1inArgs<ArgsJL1_7688372687262396678>)",
+     "calls": 1,
+     "device_us": 85.8
+    },
+    {
+     "name": "void xpukernel_xpu3::cluster_cast_kl3<float, bfloat16>(float const*, bfloat16*, long)",
+     "calls": 1,
+     "device_us": 20.8
+    },
+    {
+     "name": "void xpukernel_xpu3::tensor_calc_basic<0, bfloat16, float, bfloat16, bfloat16>(bfloat16 const*, bfloat16 const*, bfloat16*, float, long)",
+     "calls": 1,
+     "device_us": 18.0
+    },
+    {
+     "name": "xpukernel_xpu3::broadcast_mtn_kl3(signed char const*, signed char*, long, long, long)",
+     "calls": 1,
+     "device_us": 8.3
+    }
+   ],
+   "broadcast_calls": 1,
+   "broadcast_us": 8.3
+  },
+  "qkv:key": {
+   "input_shape": [
+    10,
+    492,
+    1024
+   ],
+   "input_dtype": "torch.float32",
+   "device_us_total": 133.1,
+   "kernel_calls": 4,
+   "transpose_calls": 0,
+   "transpose_us": 0,
+   "cast_calls": 1,
+   "cast_us": 20.9,
+   "rows": [
+    {
+     "name": "void xblas_xpu3::fc_bf16_rn_one_loop<ArgsJL1_7688372687262396678>(gemm::algo9::MMArgsBase<ArgsJL1_7688372687262396678>, gemm::algo9::GlobalBlockArgs<ArgsJL1_7688372687262396678>, gemm::algo9::FragmentArgs<ArgsJL1_7688372687262396678>, gemm::algo9::UnisramArgs<ArgsJL1_7688372687262396678>, gemm::algo9::L1inArgs<ArgsJL1_7688372687262396678>)",
+     "calls": 1,
+     "device_us": 85.8
+    },
+    {
+     "name": "void xpukernel_xpu3::cluster_cast_kl3<float, bfloat16>(float const*, bfloat16*, long)",
+     "calls": 1,
+     "device_us": 20.9
+    },
+    {
+     "name": "void xpukernel_xpu3::tensor_calc_basic<0, bfloat16, float, bfloat16, bfloat16>(bfloat16 const*, bfloat16 const*, bfloat16*, float, long)",
+     "calls": 1,
+     "device_us": 18.0
+    },
+    {
+     "name": "xpukernel_xpu3::broadcast_mtn_kl3(signed char const*, signed char*, long, long, long)",
+     "calls": 1,
+     "device_us": 8.4
+    }
+   ],
+   "broadcast_calls": 1,
+   "broadcast_us": 8.4
+  },
+  "qkv:value": {
+   "input_shape": [
+    10,
+    492,
+    1024
+   ],
+   "input_dtype": "torch.float32",
+   "device_us_total": 133.2,
+   "kernel_calls": 4,
+   "transpose_calls": 0,
+   "transpose_us": 0,
+   "cast_calls": 1,
+   "cast_us": 20.8,
+   "rows": [
+    {
+     "name": "void xblas_xpu3::fc_bf16_rn_one_loop<ArgsJL1_7688372687262396678>(gemm::algo9::MMArgsBase<ArgsJL1_7688372687262396678>, gemm::algo9::GlobalBlockArgs<ArgsJL1_7688372687262396678>, gemm::algo9::FragmentArgs<ArgsJL1_7688372687262396678>, gemm::algo9::UnisramArgs<ArgsJL1_7688372687262396678>, gemm::algo9::L1inArgs<ArgsJL1_7688372687262396678>)",
+     "calls": 1,
+     "device_us": 85.7
+    },
+    {
+     "name": "void xpukernel_xpu3::cluster_cast_kl3<float, bfloat16>(float const*, bfloat16*, long)",
+     "calls": 1,
+     "device_us": 20.8
+    },
+    {
+     "name": "void xpukernel_xpu3::tensor_calc_basic<0, bfloat16, float, bfloat16, bfloat16>(bfloat16 const*, bfloat16 const*, bfloat16*, float, long)",
+     "calls": 1,
+     "device_us": 18.0
+    },
+    {
+     "name": "xpukernel_xpu3::broadcast_mtn_kl3(signed char const*, signed char*, long, long, long)",
+     "calls": 1,
+     "device_us": 8.7
+    }
+   ],
+   "broadcast_calls": 1,
+   "broadcast_us": 8.7
+  },
+  "attn_out:dense": {
+   "input_shape": [
+    10,
+    492,
+    1024
+   ],
+   "input_dtype": "torch.bfloat16",
+   "device_us_total": 97.0,
+   "kernel_calls": 6,
+   "transpose_calls": 0,
+   "transpose_us": 0,
+   "cast_calls": 2,
+   "cast_us": 19.6,
+   "rows": [
+    {
+     "name": "void xblas_xpu3::fc_bf16_rn_one_loop<ArgsJL1_5089895436789239416>(gemm::algo9::MMArgsBase<ArgsJL1_5089895436789239416>, gemm::algo9::GlobalBlockArgs<ArgsJL1_5089895436789239416>, gemm::algo9::FragmentArgs<ArgsJL1_5089895436789239416>, gemm::algo9::UnisramArgs<ArgsJL1_5089895436789239416>, gemm::algo9::L1inArgs<ArgsJL1_5089895436789239416>)",
+     "calls": 1,
+     "device_us": 42.8
+    },
+    {
+     "name": "void xpukernel_xpu3::tensor_calc_k_nk<0, true, bfloat16, float, bfloat16, bfloat16>(bfloat16 const*, bfloat16 const*, bfloat16*, float, long, long)",
+     "calls": 1,
+     "device_us": 21.7
+    },
+    {
+     "name": "hydra_internal_kernel::cast_te(bfloat16 const*, float const*, float16*, float*, long)",
+     "calls": 2,
+     "device_us": 19.6
+    },
+    {
+     "name": "void xpu3::findmax1d_cluster<bfloat16>(bfloat16 const*, long, float*)",
+     "calls": 2,
+     "device_us": 12.9
+    }
+   ],
+   "broadcast_calls": 0,
+   "broadcast_us": 0
+  },
+  "ffn:intermediate.dense": {
+   "input_shape": [
+    10,
+    492,
+    1024
+   ],
+   "input_dtype": "torch.float32",
+   "device_us_total": 439.8,
+   "kernel_calls": 4,
+   "transpose_calls": 0,
+   "transpose_us": 0,
+   "cast_calls": 1,
+   "cast_us": 20.6,
+   "rows": [
+    {
+     "name": "void xblas_xpu3::fc_bf16_rn_kn_mnk<ArgsJL1_7688372687262396678>(gemm::algo9::MMArgsBase<ArgsJL1_7688372687262396678>, gemm::algo9::GlobalBlockArgs<ArgsJL1_7688372687262396678>, gemm::algo9::FragmentArgs<ArgsJL1_7688372687262396678>, gemm::algo9::UnisramArgs<ArgsJL1_7688372687262396678>, gemm::algo9::L1inArgs<ArgsJL1_7688372687262396678>)",
+     "calls": 1,
+     "device_us": 322.9
+    },
+    {
+     "name": "void xpukernel_xpu3::tensor_calc_basic<0, bfloat16, float, bfloat16, bfloat16>(bfloat16 const*, bfloat16 const*, bfloat16*, float, long)",
+     "calls": 1,
+     "device_us": 62.3
+    },
+    {
+     "name": "xpukernel_xpu3::broadcast_mtn_kl3(signed char const*, signed char*, long, long, long)",
+     "calls": 1,
+     "device_us": 34.0
+    },
+    {
+     "name": "void xpukernel_xpu3::cluster_cast_kl3<float, bfloat16>(float const*, bfloat16*, long)",
+     "calls": 1,
+     "device_us": 20.6
+    }
+   ],
+   "broadcast_calls": 1,
+   "broadcast_us": 34.0
+  },
+  "ffn:output.dense": {
+   "input_shape": [
+    10,
+    492,
+    4096
+   ],
+   "input_dtype": "torch.bfloat16",
+   "device_us_total": 266.6,
+   "kernel_calls": 6,
+   "transpose_calls": 0,
+   "transpose_us": 0,
+   "cast_calls": 2,
+   "cast_us": 58.4,
+   "rows": [
+    {
+     "name": "void xblas_xpu3::fc_bf16_rn_mn_kmn<ArgsJL1_5089895436789239416>(gemm::algo9::MMArgsBase<ArgsJL1_5089895436789239416>, gemm::algo9::GlobalBlockArgs<ArgsJL1_5089895436789239416>, gemm::algo9::FragmentArgs<ArgsJL1_5089895436789239416>, gemm::algo9::UnisramArgs<ArgsJL1_5089895436789239416>, gemm::algo9::L1inArgs<ArgsJL1_5089895436789239416>)",
+     "calls": 1,
+     "device_us": 154.4
+    },
+    {
+     "name": "hydra_internal_kernel::cast_te(bfloat16 const*, float const*, float16*, float*, long)",
+     "calls": 2,
+     "device_us": 58.4
+    },
+    {
+     "name": "void xpu3::findmax1d_cluster<bfloat16>(bfloat16 const*, long, float*)",
+     "calls": 2,
+     "device_us": 31.2
+    },
+    {
+     "name": "void xpukernel_xpu3::tensor_calc_k_nk<0, true, bfloat16, float, bfloat16, bfloat16>(bfloat16 const*, bfloat16 const*, bfloat16*, float, long, long)",
+     "calls": 1,
+     "device_us": 22.6
+    }
+   ],
+   "broadcast_calls": 0,
+   "broadcast_us": 0
+  }
+ },
+ "totals": {
+  "cast_us": 161.1,
+  "broadcast_us": 59.4
+ }
+}

@@ -1,0 +1,58 @@
+{
+ "criteria": "trajectory-v1",
+ "reference": "native",
+ "candidate": "candidate",
+ "reference_summary": "/tmp/opencode/all-bwd-s42/native/summary.json",
+ "candidate_summary": "/tmp/opencode/all-bwd-s42/candidate/summary.json",
+ "input_fingerprint": "3b1d68c2266f2e0e",
+ "consumed_micro_batches": 1200,
+ "steps": 300,
+ "candidate_optimizer": {
+  "type": "AdamW",
+  "fused": true,
+  "foreach": "None",
+  "param_groups": 1,
+  "lr": 1.0000000000000001e-07,
+  "weight_decay": 0.01,
+  "betas": [
+   0.9,
+   0.999
+  ],
+  "eps": 1e-08
+ },
+ "loss": {
+  "max_rel": 0.10187377343137279,
+  "first_over": {
+   "step": 130,
+   "native_loss": 0.823709,
+   "candidate_loss": 0.851233,
+   "rel": 0.033414713205755904
+  },
+  "step0_ref": 1.257288,
+  "step0_cand": 1.25719
+ },
+ "final": {
+  "params": 391,
+  "names_equal": true,
+  "reference_param_sha16": "9ed5ce3cd764d958",
+  "candidate_param_sha16": "e4740cf468f2a4a4",
+  "reference_matches_summary": true,
+  "candidate_matches_summary": true,
+  "param_l2_rel_max": 0.01619579521680242,
+  "worst_tensor": "backbone.encoder.layer.5.attention.self.value.bias",
+  "param_max_abs": 0.0014069080352783203,
+  "max_abs_tensor": "backbone.encoder.layer.7.intermediate.dense.weight"
+ },
+ "thresholds": {
+  "loss_rel_max_per_step": 0.02,
+  "param_l2_rel_max_per_tensor": 0.01,
+  "param_max_abs": 0.001
+ },
+ "notes": [],
+ "failures": [
+  "per-step loss rel max 0.101874 above 0.02",
+  "final param l2_rel max 0.016196 (backbone.encoder.layer.5.attention.self.value.bias) above 0.01",
+  "final param max_abs 0.001407 (backbone.encoder.layer.7.intermediate.dense.weight) above 0.001"
+ ],
+ "verdict": "FAIL"
+}

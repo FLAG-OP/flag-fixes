@@ -1,0 +1,25 @@
+XCCL /root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch_xmlir/libbkcl.so loaded
+[35mSYMBOL_REWRITE [0m[32mtorch success[0m
+/root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch/library.py:364: UserWarning: Warning only once for all operators,  other operators may also be overridden.
+  Overriding a previously registered kernel for the same operator and the same dispatch key
+  operator: aten::gelu_backward(Tensor grad_output, Tensor self, *, str approximate="none") -> Tensor
+    registered at /pytorch/build/aten/src/ATen/RegisterSchema.cpp:6
+  dispatch key: CUDA
+  previous kernel: registered at /pytorch/aten/src/ATen/functorch/BatchRulesBinaryOps.cpp:352
+       new kernel: registered at /root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/flag_gems/__init__.py:20 (Triggered internally at /pytorch/aten/src/ATen/core/dispatch/OperatorEntry.cpp:218.)
+  self.m.impl(
+[flaggems] enabled vendor=kunlunxin version=5.0.0 mode=include ops=['gelu', 'gelu_backward'] (FLAGGEMS_CACHE_DIR=/tmp/opencode/perf-single-cache/all/r2/flaggems, TRITON_CACHE_DIR=/tmp/opencode/perf-single-cache/all/r2/triton, TORCH_EXTENSIONS_DIR=/tmp/opencode/perf-single-cache/all/r2/ext)
+`torch_dtype` is deprecated! Use `dtype` instead!
+prewarm 0: 48677.1 ms
+prewarm 1: 47538.1 ms
+prewarm 2: 45591.2 ms
+prewarm 3: 30185.5 ms
+prewarm 4: 33465.8 ms
+prewarm 5: 20516.9 ms
+step 0: 6051.1 ms loss 0.338623
+step 1: 6126.6 ms loss 0.706982
+step 2: 5656.4 ms loss 0.518921
+step 3: 5822.1 ms loss 0.352374
+step 4: 6630.6 ms loss 0.923145
+step 5: 6804.6 ms loss 0.362524
+run2: cold 48677.1 ms, steady median 6088.9 ms, 6.57 samples/s -> /workspace/evidence/results-clean/perf-2026-12-05/single/all/run2.json

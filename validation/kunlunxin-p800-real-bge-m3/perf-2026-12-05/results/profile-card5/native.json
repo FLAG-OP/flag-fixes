@@ -1,0 +1,3497 @@
+{
+ "label": "native",
+ "wall_ms": 2965.4,
+ "gems": false,
+ "flaggems_include": null,
+ "prewarm_ms": [
+  2894.4,
+  2706.9,
+  2470.5,
+  2555.3,
+  2853.1,
+  2932.8
+ ],
+ "optimizer_impl": {
+  "type": "AdamW",
+  "fused": false,
+  "foreach": "None",
+  "param_groups": 1,
+  "lr": 2e-05,
+  "weight_decay": 0.01,
+  "betas": [
+   0.9,
+   0.999
+  ],
+  "eps": 1e-08
+ },
+ "env_snapshot": {
+  "XMLIR_MATMUL_FAST_MODE": null,
+  "XMLIR_MATMUL_FAST_TUNE": null,
+  "KLX_USE_AUTOTUNE": "0",
+  "XMLIR_ENABLE_LINEAR_FC_FUSION": null,
+  "XMLIR_ENABLE_XBLAS_ADDMM": null,
+  "XMLIR_FC_AUTOTUNE_BOOL": null,
+  "XMLIR_BMM_DISPATCH_VALUE": null,
+  "FLAGSCALE_ADAMW_FUSED": null,
+  "GEMS_VENDOR": "kunlunxin",
+  "FLAGGEMS_INCLUDE": null,
+  "XPU_EVENT_KL3_ENABLE": "1",
+  "PYDEPS": null
+ },
+ "flaggems_actual": {
+  "module": "/root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/flag_gems/__init__.py",
+  "gelu_sha256": "6c53c738d15695ab974489f98ac703dbb9e0908e3364969055185f6c5c8b762c"
+ },
+ "device_us_total": 2296138.1,
+ "cpu_us_total": 3289810.8,
+ "kernel_calls": 475715,
+ "kernels_top": [
+  {
+   "name": "void xpukernel_xpu3::gelu_bwd_highprecision_nv<bfloat16>(bfloat16 const*, bfloat16 const*, bfloat16*, long)",
+   "calls": 480,
+   "device_us": 483274.8,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xpukernel_xpu3::gelu_highprecision_nv<bfloat16>(bfloat16 const*, bfloat16*, long)",
+   "calls": 480,
+   "device_us": 276982.6,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xblas_xpu3::fc_bf16_rn_mn_kmn<ArgsJL1_7478687724941877419>(gemm::algo9::MMArgsBase<ArgsJL1_7478687724941877419>, gemm::algo9::GlobalBlockArgs<ArgsJL1_7478687724941877419>, gemm::algo9::FragmentArgs<ArgsJL1_7478687724941877419>, gemm::algo9::UnisramArgs<ArgsJL1_7478687724941877419>, gemm::algo9::L1inArgs<ArgsJL1_7478687724941877419>)",
+   "calls": 1560,
+   "device_us": 219198.6,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void fa_xpu3::flash_attn_bwd_xpu3_radical_v2<bfloat16, bfloat16, bfloat16, bfloat16, bfloat16, float, tfloat32, float, float>(fa_bwd_xpu3::FABwdParams, fa_bwd_xpu3::FABwdCalcConfig, float const*, int, fa_bwd_xpu3::FaBwdUnisramDesc, fa_bwd_xpu3::FaBwdL1DWDesc, float const*, float const*, float const*, float const*, float*, float)",
+   "calls": 480,
+   "device_us": 107977.3,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xblas_xpu3::fc_bf16_rn_one_loop<ArgsJL1_7478687724941877419>(gemm::algo9::MMArgsBase<ArgsJL1_7478687724941877419>, gemm::algo9::GlobalBlockArgs<ArgsJL1_7478687724941877419>, gemm::algo9::FragmentArgs<ArgsJL1_7478687724941877419>, gemm::algo9::UnisramArgs<ArgsJL1_7478687724941877419>, gemm::algo9::L1inArgs<ArgsJL1_7478687724941877419>)",
+   "calls": 2264,
+   "device_us": 90271.8,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xpukernel_xpu3::transpose_021_sdnn_bsp<float16>(float16 const*, float16*, long, long, long)",
+   "calls": 1936,
+   "device_us": 82438.4,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xpukernel_xpu3::tensor_calc_basic<0, bfloat16, float, bfloat16, bfloat16>(bfloat16 const*, bfloat16 const*, bfloat16*, float, long)",
+   "calls": 9371,
+   "device_us": 81183.0,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void fa_xpu3::flash_attention_fwd_2_sdnn_two_layer_loop_in_q_dropout<bfloat16, bfloat16, float, tfloat32, float, float>(bfloat16 const*, bfloat16 const*, bfloat16 const*, float const*, bfloat16*, float, float*, int, int, int, int, int, int, int, int, int, int const*, int const*, int const*, int const*, float const*, int, bool, float, int, bool, bool, long, float*, bool, TwoLayerLoopInQBlockArgs, TwoLayerLoopInQUnisramArgs, TwoLayerLoopInQL1DWArgs, TwoLayerLoopInQLoadStoreConfig, int, float const*, int, float*, float*, float*, int)",
+   "calls": 480,
+   "device_us": 80932.6,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xblas_xpu3::fc_bf16_rn_one_loop<ArgsJL1_7688372687262396678>(gemm::algo9::MMArgsBase<ArgsJL1_7688372687262396678>, gemm::algo9::GlobalBlockArgs<ArgsJL1_7688372687262396678>, gemm::algo9::FragmentArgs<ArgsJL1_7688372687262396678>, gemm::algo9::UnisramArgs<ArgsJL1_7688372687262396678>, gemm::algo9::L1inArgs<ArgsJL1_7688372687262396678>)",
+   "calls": 1540,
+   "device_us": 71297.9,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xblas_xpu3::fc_bf16_rn_kn_mnk<ArgsJL1_7688372687262396678>(gemm::algo9::MMArgsBase<ArgsJL1_7688372687262396678>, gemm::algo9::GlobalBlockArgs<ArgsJL1_7688372687262396678>, gemm::algo9::FragmentArgs<ArgsJL1_7688372687262396678>, gemm::algo9::UnisramArgs<ArgsJL1_7688372687262396678>, gemm::algo9::L1inArgs<ArgsJL1_7688372687262396678>)",
+   "calls": 240,
+   "device_us": 63918.5,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "hydra_internal_kernel::cast_te(bfloat16 const*, float const*, float16*, float*, long)",
+   "calls": 4800,
+   "device_us": 56236.8,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xblas_xpu3::fc_bf16_rn_mn_kmn<ArgsJL1_9206085401046207930>(gemm::algo9::MMArgsBase<ArgsJL1_9206085401046207930>, gemm::algo9::GlobalBlockArgs<ArgsJL1_9206085401046207930>, gemm::algo9::FragmentArgs<ArgsJL1_9206085401046207930>, gemm::algo9::UnisramArgs<ArgsJL1_9206085401046207930>, gemm::algo9::L1inArgs<ArgsJL1_9206085401046207930>)",
+   "calls": 552,
+   "device_us": 51225.0,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xpukernel_xpu3::tensor_calc_basic<0, float, float, float, float>(float const*, float const*, float*, float, long)",
+   "calls": 2900,
+   "device_us": 46950.1,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xpukernel_xpu3::cluster_cast_kl3<bfloat16, float>(bfloat16 const*, float*, long)",
+   "calls": 6610,
+   "device_us": 41424.2,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xpukernel_xpu3::cluster_cast_kl3<float, bfloat16>(float const*, bfloat16*, long)",
+   "calls": 5789,
+   "device_us": 40957.6,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xblas_xpu3::fc_bf16_rn_mn_kmn<ArgsJL1_5089895436789239416>(gemm::algo9::MMArgsBase<ArgsJL1_5089895436789239416>, gemm::algo9::GlobalBlockArgs<ArgsJL1_5089895436789239416>, gemm::algo9::FragmentArgs<ArgsJL1_5089895436789239416>, gemm::algo9::UnisramArgs<ArgsJL1_5089895436789239416>, gemm::algo9::L1inArgs<ArgsJL1_5089895436789239416>)",
+   "calls": 384,
+   "device_us": 37552.1,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xpu3::findmax1d_cluster<bfloat16>(bfloat16 const*, long, float*)",
+   "calls": 4800,
+   "device_us": 35068.0,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xblas_xpu3::fc_bf16_rn_kn_mnk<ArgsJL1_5744101378125734252>(gemm::algo9::MMArgsBase<ArgsJL1_5744101378125734252>, gemm::algo9::GlobalBlockArgs<ArgsJL1_5744101378125734252>, gemm::algo9::FragmentArgs<ArgsJL1_5744101378125734252>, gemm::algo9::UnisramArgs<ArgsJL1_5744101378125734252>, gemm::algo9::L1inArgs<ArgsJL1_5744101378125734252>)",
+   "calls": 288,
+   "device_us": 31811.9,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xpukernel_xpu3::layernorm_bwd_dx<float, float>(float, long, long, float const*, float const*, float const*, float const*, float const*, float*, bool)",
+   "calls": 980,
+   "device_us": 28597.7,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xpukernel_xpu3::transpose_0213_cluster<float16>(float16 const*, float16*, long, long, long, long)",
+   "calls": 2880,
+   "device_us": 27875.4,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xpukernel_xpu3::dropout_sdnn<bfloat16>(long, int, float, unsigned int, bfloat16 const*, bfloat16*, unsigned char*)",
+   "calls": 960,
+   "device_us": 25005.4,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xpukernel_xpu3::dropout_rand_bwd_v2<bfloat16>(unsigned char const*, bfloat16 const*, bfloat16*, float, long)",
+   "calls": 960,
+   "device_us": 19803.8,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "xpukernel_xpu3::broadcast_mtn_kl3(signed char const*, signed char*, long, long, long)",
+   "calls": 2120,
+   "device_us": 19504.8,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xpukernel_xpu3::layer_norm_fwd<float, float>(float, long, long, float const*, float*, float const*, float const*, float*, float*, bool)",
+   "calls": 980,
+   "device_us": 19190.6,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xpukernel_xpu3::reduce_tn<0, bfloat16, float>(bfloat16 const*, float*, long, long, long, ReduceParam)",
+   "calls": 1584,
+   "device_us": 19112.0,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xblas_xpu3::fc_bf16_rn_one_loop<ArgsJL1_5744101378125734252>(gemm::algo9::MMArgsBase<ArgsJL1_5744101378125734252>, gemm::algo9::GlobalBlockArgs<ArgsJL1_5744101378125734252>, gemm::algo9::FragmentArgs<ArgsJL1_5744101378125734252>, gemm::algo9::UnisramArgs<ArgsJL1_5744101378125734252>, gemm::algo9::L1inArgs<ArgsJL1_5744101378125734252>)",
+   "calls": 672,
+   "device_us": 17513.3,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xpukernel_xpu3::layernorm_bwd_scale_bias_part<float, float>(long, long, long, long, float, long, long, float const*, float const*, float const*, float const*, float*, float*, bool, bool, bool)",
+   "calls": 980,
+   "device_us": 15814.9,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xblas_xpu3::fc_bf16_rn_mn_kmn<ArgsJL1_7688372687262396678>(gemm::algo9::MMArgsBase<ArgsJL1_7688372687262396678>, gemm::algo9::GlobalBlockArgs<ArgsJL1_7688372687262396678>, gemm::algo9::FragmentArgs<ArgsJL1_7688372687262396678>, gemm::algo9::UnisramArgs<ArgsJL1_7688372687262396678>, gemm::algo9::L1inArgs<ArgsJL1_7688372687262396678>)",
+   "calls": 168,
+   "device_us": 15402.5,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xpukernel_xpu3::tensor_calc_k_nk<0, true, bfloat16, float, bfloat16, bfloat16>(bfloat16 const*, bfloat16 const*, bfloat16*, float, long, long)",
+   "calls": 960,
+   "device_us": 14129.5,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xpukernel_xpu3::torch_addcdiv<bfloat16>(bfloat16 const*, bfloat16 const*, bfloat16 const*, bfloat16*, float, long)",
+   "calls": 389,
+   "device_us": 13870.7,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xblas_xpu3::fc_bf16_rn_one_loop<ArgsJL1_5089895436789239416>(gemm::algo9::MMArgsBase<ArgsJL1_5089895436789239416>, gemm::algo9::GlobalBlockArgs<ArgsJL1_5089895436789239416>, gemm::algo9::FragmentArgs<ArgsJL1_5089895436789239416>, gemm::algo9::UnisramArgs<ArgsJL1_5089895436789239416>, gemm::algo9::L1inArgs<ArgsJL1_5089895436789239416>)",
+   "calls": 528,
+   "device_us": 13850.0,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xpukernel_xpu3::embedding_bwd_small<bfloat16, long>(long const*, bfloat16 const*, float*, long, long, long, long, long)",
+   "calls": 20,
+   "device_us": 13603.0,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xpukernel_xpu3::reduce_tn<0, bfloat16, bfloat16>(bfloat16 const*, bfloat16*, long, long, long, ReduceParam)",
+   "calls": 1296,
+   "device_us": 11972.5,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void fa_xpu3::flash_bwd_dot_do_o_kernel<bfloat16, float, int>(int, int, int, int, int const*, bfloat16 const*, bfloat16 const*, float*, long)",
+   "calls": 480,
+   "device_us": 8887.2,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xblas_xpu3::fc_bf16_rn_mn_knm<ArgsJL1_7478687724941877419>(gemm::algo9::MMArgsBase<ArgsJL1_7478687724941877419>, gemm::algo9::GlobalBlockArgs<ArgsJL1_7478687724941877419>, gemm::algo9::FragmentArgs<ArgsJL1_7478687724941877419>, gemm::algo9::UnisramArgs<ArgsJL1_7478687724941877419>, gemm::algo9::L1inArgs<ArgsJL1_7478687724941877419>)",
+   "calls": 24,
+   "device_us": 8091.2,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xpukernel_xpu3::nan_to_num<float>(float const*, float*, long, float, float, float)",
+   "calls": 960,
+   "device_us": 7427.1,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xpukernel_xpu3::sqrt_fwd_kl3<bfloat16>(bfloat16 const*, bfloat16*, long)",
+   "calls": 389,
+   "device_us": 6796.0,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xblas_xpu3::fc_bf16_rn_one_loop<ArgsJL1_9206085401046207930>(gemm::algo9::MMArgsBase<ArgsJL1_9206085401046207930>, gemm::algo9::GlobalBlockArgs<ArgsJL1_9206085401046207930>, gemm::algo9::FragmentArgs<ArgsJL1_9206085401046207930>, gemm::algo9::UnisramArgs<ArgsJL1_9206085401046207930>, gemm::algo9::L1inArgs<ArgsJL1_9206085401046207930>)",
+   "calls": 336,
+   "device_us": 6743.5,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "xpukernel_xpu3::memcpy_1d(char const*, char*, long)",
+   "calls": 1012,
+   "device_us": 6662.2,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xpukernel_xpu3::reduce_tn<0, float, bfloat16>(float const*, bfloat16*, long, long, long, ReduceParam)",
+   "calls": 1584,
+   "device_us": 6424.1,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xpukernel_xpu3::constant<bfloat16>(char*, long, bfloat16)",
+   "calls": 472,
+   "device_us": 6197.0,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xpukernel_xpu3::tensor_calc_scalar<3, bfloat16, float, true, bfloat16>(bfloat16 const*, bfloat16*, float, float, long)",
+   "calls": 401,
+   "device_us": 5942.1,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "xpukernel_xpu3::strided_slice_copy2d(signed char const*, signed char*, long, long, long, long)",
+   "calls": 996,
+   "device_us": 5869.2,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xpukernel_xpu3::layernorm_bwd_scale_bias_reduce<float>(long, long, float const*, float*)",
+   "calls": 1960,
+   "device_us": 5172.6,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xpukernel_xpu3::sum_and_scatter<bfloat16, int>(bfloat16 const*, bfloat16*, long, long, long, int*, int*, unsigned int*, int*, int, int)",
+   "calls": 40,
+   "device_us": 4599.6,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xblas_xpu3::fc_bf16_rn_kn_mnk<ArgsJL1_5089895436789239416>(gemm::algo9::MMArgsBase<ArgsJL1_5089895436789239416>, gemm::algo9::GlobalBlockArgs<ArgsJL1_5089895436789239416>, gemm::algo9::FragmentArgs<ArgsJL1_5089895436789239416>, gemm::algo9::UnisramArgs<ArgsJL1_5089895436789239416>, gemm::algo9::L1inArgs<ArgsJL1_5089895436789239416>)",
+   "calls": 48,
+   "device_us": 4297.9,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xpukernel_xpu3::tensor_calc_scalar<2, bfloat16, float, false, bfloat16>(bfloat16 const*, bfloat16*, float, float, long)",
+   "calls": 779,
+   "device_us": 4262.8,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xpukernel_xpu3::addcmul<bfloat16>(bfloat16 const*, bfloat16 const*, bfloat16 const*, bfloat16*, float, long)",
+   "calls": 389,
+   "device_us": 3947.5,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "xpukernel_xpu3::pad_single_dim_kl(char const*, char*, long, long, long, long)",
+   "calls": 432,
+   "device_us": 3615.5,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xpukernel_xpu3::tensor_calc_1_k<2, false, bfloat16, float, bfloat16, bfloat16>(bfloat16 const*, bfloat16 const*, bfloat16*, float, long)",
+   "calls": 389,
+   "device_us": 3127.8,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xpukernel_xpu3::lerp_scalar_basic<bfloat16, float>(bfloat16 const*, bfloat16 const*, float, bfloat16*, long)",
+   "calls": 389,
+   "device_us": 2725.4,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void fa_xpu3::fa_fwd_after_process<bfloat16, float>(bfloat16*, float*, int, int, int, int, int, int*)",
+   "calls": 480,
+   "device_us": 2674.8,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void fa_xpu3::flash_attention_bwd_cluster_reduce_dq_v2<float, bfloat16, int>(long, long, long, long, long, int const*, int const*, float const*, bfloat16*, int, int, bool, bool, long, int, int, int)",
+   "calls": 192,
+   "device_us": 2453.6,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xpukernel_xpu3::reduce_mt<5, float, float>(float const*, float*, long, long, ReduceParam)",
+   "calls": 409,
+   "device_us": 2301.8,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xpukernel_xpu3::embedding_fwd<long>(long const*, char const*, char*, long, long, long, long)",
+   "calls": 60,
+   "device_us": 2158.7,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xpukernel_xpu3::tensor_calc_scalar<0, bfloat16, float, true, bfloat16>(bfloat16 const*, bfloat16*, float, float, long)",
+   "calls": 390,
+   "device_us": 2138.4,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xblas_xpu3::fc_bf16_rn_mn_knm<ArgsJL1_9206085401046207930>(gemm::algo9::MMArgsBase<ArgsJL1_9206085401046207930>, gemm::algo9::GlobalBlockArgs<ArgsJL1_9206085401046207930>, gemm::algo9::FragmentArgs<ArgsJL1_9206085401046207930>, gemm::algo9::UnisramArgs<ArgsJL1_9206085401046207930>, gemm::algo9::L1inArgs<ArgsJL1_9206085401046207930>)",
+   "calls": 24,
+   "device_us": 1519.5,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xpu3::host2device_async_sdnn<64>(signed char*, KernelParams<64>, int)",
+   "calls": 960,
+   "device_us": 1117.5,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xblas_xpu3::fc_bf16_rn_km_nkm<ArgsJL1_9206085401046207930>(gemm::algo9::MMArgsBase<ArgsJL1_9206085401046207930>, gemm::algo9::GlobalBlockArgs<ArgsJL1_9206085401046207930>, gemm::algo9::FragmentArgs<ArgsJL1_9206085401046207930>, gemm::algo9::UnisramArgs<ArgsJL1_9206085401046207930>, gemm::algo9::L1inArgs<ArgsJL1_9206085401046207930>)",
+   "calls": 24,
+   "device_us": 1035.4,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xblas_xpu3::fc_bf16_rn_km_nmk<ArgsJL1_9206085401046207930>(gemm::algo9::MMArgsBase<ArgsJL1_9206085401046207930>, gemm::algo9::GlobalBlockArgs<ArgsJL1_9206085401046207930>, gemm::algo9::FragmentArgs<ArgsJL1_9206085401046207930>, gemm::algo9::UnisramArgs<ArgsJL1_9206085401046207930>, gemm::algo9::L1inArgs<ArgsJL1_9206085401046207930>)",
+   "calls": 24,
+   "device_us": 975.4,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xpukernel_xpu3::radixsort_with_index<int, int>(int const*, unsigned int, int*, int*)",
+   "calls": 40,
+   "device_us": 879.7,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xpukernel_xpu3::reduce_tn<5, float, float>(float const*, float*, long, long, long, ReduceParam)",
+   "calls": 146,
+   "device_us": 428.5,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xpukernel_xpu3::cluster_cast_kl3<long, float>(long const*, float*, long)",
+   "calls": 20,
+   "device_us": 391.4,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xpukernel_xpu3::dropout_sdnn<float>(long, int, float, unsigned int, float const*, float*, unsigned char*)",
+   "calls": 20,
+   "device_us": 335.5,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xpukernel_xpu3::dropout_rand_bwd_v2<float>(unsigned char const*, float const*, float*, float, long)",
+   "calls": 20,
+   "device_us": 295.0,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xpukernel_xpu3::host2device_async<3072>(signed char*, KernelParams<3072>, int)",
+   "calls": 23,
+   "device_us": 211.5,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xpukernel_xpu3::tensor_calc_basic<3, float, float, float, float>(float const*, float const*, float*, float, long)",
+   "calls": 80,
+   "device_us": 198.0,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xpukernel_xpu3::constant<float>(char*, long, float)",
+   "calls": 64,
+   "device_us": 192.7,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xpukernel_xpu3::unique<int, int>(int const*, unsigned int, int*, int*, unsigned int*)",
+   "calls": 40,
+   "device_us": 179.6,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xpukernel_xpu3::masked_fill_scalar<float>(signed char const*, long, float const*, float, long, float*)",
+   "calls": 40,
+   "device_us": 172.8,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xpukernel_xpu3::cluster_cast_kl3<long, int>(long const*, int*, long)",
+   "calls": 60,
+   "device_us": 139.9,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xpukernel_xpu3::tensor_calc_scalar<2, float, float, false, float>(float const*, float*, float, float, long)",
+   "calls": 20,
+   "device_us": 111.4,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xpukernel_xpu3::tensor_calc_scalar<1, float, float, false, float>(float const*, float*, float, float, long)",
+   "calls": 20,
+   "device_us": 108.7,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xpukernel_xpu3::cluster_cast_kl3<float, bool>(float const*, bool*, long)",
+   "calls": 20,
+   "device_us": 94.5,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xpukernel_xpu3::tensor_calc_n_nk<3, true, float, float, float, float>(float const*, float const*, float*, float, long, long)",
+   "calls": 20,
+   "device_us": 92.2,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xpukernel_xpu3::cumsum_mt1<long>(long const*, long*, bool, bool, long, long)",
+   "calls": 20,
+   "device_us": 85.3,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "xpukernel_xpu3::memcpy_2d(char const*, long, char*, long, long, long)",
+   "calls": 36,
+   "device_us": 84.0,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xpukernel_xpu3::cluster_cast_kl3<int, long>(int const*, long*, long)",
+   "calls": 40,
+   "device_us": 81.4,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xpukernel_xpu3::tensor_calc_n_nk<2, false, float, float, float, float>(float const*, float const*, float*, float, long, long)",
+   "calls": 20,
+   "device_us": 61.1,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xpukernel_xpu3::reduce_mt<0, float, float>(float const*, float*, long, long, ReduceParam)",
+   "calls": 20,
+   "device_us": 59.9,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xpukernel_xpu3::tanh_fwd<bfloat16>(bfloat16 const*, bfloat16*, long)",
+   "calls": 20,
+   "device_us": 58.4,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xpukernel_xpu3::transpose_021_sdnn_bsp<float>(float const*, float*, long, long, long)",
+   "calls": 12,
+   "device_us": 57.7,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xpukernel_xpu3::tensor_calc_scalar<0, long, long, true, long>(long const*, long*, long, long, long)",
+   "calls": 20,
+   "device_us": 51.5,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xpukernel_xpu3::tensor_calc_scalar<15, long, long, false, bool>(long const*, bool*, long, long, long)",
+   "calls": 20,
+   "device_us": 45.8,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xpukernel_xpu3::tensor_calc_scalar<10, long, long, false, bool>(long const*, bool*, long, long, long)",
+   "calls": 20,
+   "device_us": 45.7,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xpukernel_xpu3::tensor_calc_basic<2, float, float, float, float>(float const*, float const*, float*, float, long)",
+   "calls": 20,
+   "device_us": 44.9,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xpukernel_xpu3::cluster_cast_kl3<bool, int>(bool const*, int*, long)",
+   "calls": 20,
+   "device_us": 44.6,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xpukernel_xpu3::neg<float>(float const*, float*, long)",
+   "calls": 20,
+   "device_us": 44.3,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xpukernel_xpu3::tensor_calc_basic<2, int, int, int, int>(int const*, int const*, int*, int, long)",
+   "calls": 20,
+   "device_us": 42.6,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xpukernel_xpu3::reduce_1d<6, bool, bool>(bool const*, bool*, long, AuxParam)",
+   "calls": 20,
+   "device_us": 39.9,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xpukernel_xpu3::clamp<float>(float const*, float*, long, float, float)",
+   "calls": 20,
+   "device_us": 38.7,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xpukernel_xpu3::host2device_async<2048>(signed char*, KernelParams<2048>, int)",
+   "calls": 12,
+   "device_us": 38.1,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "xpukernel_xpu3::concat_allonedim(char*, long, long, char*, long)",
+   "calls": 5,
+   "device_us": 37.8,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xpukernel_xpu3::tensor_calc_3in_basic<21, float, signed char, float, float, signed char>(float const*, signed char const*, float const*, float*, signed char, long)",
+   "calls": 20,
+   "device_us": 37.6,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xpukernel_xpu3::tensor_calc_scalar<12, float, float, true, bool>(float const*, bool*, float, float, long)",
+   "calls": 20,
+   "device_us": 37.2,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xpukernel_xpu3::tensor_calc_scalar<10, float, float, false, bool>(float const*, bool*, float, float, long)",
+   "calls": 20,
+   "device_us": 37.2,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xpukernel_xpu3::nll_loss_bwd<float, long>(float const*, float*, long, long, long const*, float const*, int, long, float const*)",
+   "calls": 4,
+   "device_us": 22.2,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xpukernel_xpu3::nll_loss_fwd_stage1<float, long>(float const*, float*, float*, float*, float*, long, long, long const*, float const*, long, long)",
+   "calls": 4,
+   "device_us": 16.4,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xpukernel_xpu3::tensor_calc_scalar<3, float, float, true, float>(float const*, float*, float, float, long)",
+   "calls": 8,
+   "device_us": 14.6,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xpukernel_xpu3::log_softmax<bfloat16>(bfloat16 const*, bfloat16*, long, long)",
+   "calls": 4,
+   "device_us": 12.6,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xpukernel_xpu3::log_softmax_bwd<bfloat16>(bfloat16 const*, bfloat16 const*, bfloat16*, long, long)",
+   "calls": 4,
+   "device_us": 11.7,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xpukernel_xpu3::host2device_async<1024>(signed char*, KernelParams<1024>, int)",
+   "calls": 4,
+   "device_us": 10.7,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xpukernel_xpu3::tensor_calc_scalar<2, long, long, false, long>(long const*, long*, long, long, long)",
+   "calls": 4,
+   "device_us": 7.6,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xpukernel_xpu3::nll_loss_fwd_stage2<float, 1>(float*, float*, float*, float*, long)",
+   "calls": 4,
+   "device_us": 7.1,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xpukernel_xpu3::arange<long, long>(long*, long, long, long)",
+   "calls": 4,
+   "device_us": 6.4,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xpukernel_xpu3::host2device_async<32>(signed char*, KernelParams<32>, int)",
+   "calls": 4,
+   "device_us": 5.0,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xpukernel_xpu3::reduce_mt<5, bfloat16, bfloat16>(bfloat16 const*, bfloat16*, long, long, ReduceParam)",
+   "calls": 1,
+   "device_us": 2.6,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xpukernel_xpu3::reciprocal_fwd<bfloat16>(bfloat16 const*, bfloat16*, long)",
+   "calls": 1,
+   "device_us": 1.9,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xpukernel_xpu3::clamp<bfloat16>(bfloat16 const*, bfloat16*, long, bfloat16, bfloat16)",
+   "calls": 1,
+   "device_us": 1.9,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "void xpukernel_xpu3::host2device_async<64>(signed char*, KernelParams<64>, int)",
+   "calls": 1,
+   "device_us": 1.2,
+   "cpu_us": 0.0
+  },
+  {
+   "name": "Optimizer.zero_grad#AdamW.zero_grad",
+   "calls": 1,
+   "device_us": 0.0,
+   "cpu_us": 1495.2
+  },
+  {
+   "name": "enumerate(DataLoader)#_SingleProcessDataLoaderIter.__next__",
+   "calls": 4,
+   "device_us": 0.0,
+   "cpu_us": 13831.4
+  },
+  {
+   "name": "aten::empty",
+   "calls": 49588,
+   "device_us": 0.0,
+   "cpu_us": 149768.6
+  },
+  {
+   "name": "aten::to",
+   "calls": 10889,
+   "device_us": 0.0,
+   "cpu_us": 10420.8
+  },
+  {
+   "name": "aten::lift_fresh",
+   "calls": 61,
+   "device_us": 0.0,
+   "cpu_us": 29.9
+  },
+  {
+   "name": "aten::detach_",
+   "calls": 61,
+   "device_us": 0.0,
+   "cpu_us": 72.9
+  },
+  {
+   "name": "detach_",
+   "calls": 61,
+   "device_us": 0.0,
+   "cpu_us": 51.3
+  },
+  {
+   "name": "aten::_to_copy",
+   "calls": 10412,
+   "device_us": 0.0,
+   "cpu_us": 29610.7
+  },
+  {
+   "name": "aten::empty_strided",
+   "calls": 18576,
+   "device_us": 0.0,
+   "cpu_us": 70917.9
+  },
+  {
+   "name": "aten::copy_",
+   "calls": 18236,
+   "device_us": 0.0,
+   "cpu_us": 221502.4
+  },
+  {
+   "name": "cudaLaunchKernel",
+   "calls": 75180,
+   "device_us": 0.0,
+   "cpu_us": 878588.1
+  },
+  {
+   "name": "cudaStreamSynchronize",
+   "calls": 82,
+   "device_us": 0.0,
+   "cpu_us": 96481.4
+  },
+  {
+   "name": "aten::slice",
+   "calls": 452,
+   "device_us": 0.0,
+   "cpu_us": 1743.7
+  },
+  {
+   "name": "aten::as_strided",
+   "calls": 29972,
+   "device_us": 0.0,
+   "cpu_us": 28986.0
+  },
+  {
+   "name": "aten::expand",
+   "calls": 540,
+   "device_us": 0.0,
+   "cpu_us": 1370.0
+  },
+  {
+   "name": "aten::ne",
+   "calls": 20,
+   "device_us": 0.0,
+   "cpu_us": 736.0
+  },
+  {
+   "name": "aten::cumsum",
+   "calls": 20,
+   "device_us": 0.0,
+   "cpu_us": 307.0
+  },
+  {
+   "name": "aten::type_as",
+   "calls": 20,
+   "device_us": 0.0,
+   "cpu_us": 39.0
+  },
+  {
+   "name": "aten::add",
+   "calls": 1789,
+   "device_us": 0.0,
+   "cpu_us": 54807.9
+  },
+  {
+   "name": "aten::item",
+   "calls": 1344,
+   "device_us": 0.0,
+   "cpu_us": 1362.9
+  },
+  {
+   "name": "aten::_local_scalar_dense",
+   "calls": 1344,
+   "device_us": 0.0,
+   "cpu_us": 755.4
+  },
+  {
+   "name": "aten::mul",
+   "calls": 65,
+   "device_us": 0.0,
+   "cpu_us": 1060.7
+  },
+  {
+   "name": "aten::embedding",
+   "calls": 60,
+   "device_us": 0.0,
+   "cpu_us": 841.5
+  },
+  {
+   "name": "aten::add_",
+   "calls": 11872,
+   "device_us": 0.0,
+   "cpu_us": 182549.9
+  },
+  {
+   "name": "aten::layer_norm",
+   "calls": 1960,
+   "device_us": 0.0,
+   "cpu_us": 4764.2
+  },
+  {
+   "name": "aten::native_layer_norm",
+   "calls": 980,
+   "device_us": 0.0,
+   "cpu_us": 16577.4
+  },
+  {
+   "name": "aten::dropout",
+   "calls": 980,
+   "device_us": 0.0,
+   "cpu_us": 2555.3
+  },
+  {
+   "name": "aten::native_dropout",
+   "calls": 980,
+   "device_us": 0.0,
+   "cpu_us": 14907.8
+  },
+  {
+   "name": "aten::eq",
+   "calls": 40,
+   "device_us": 0.0,
+   "cpu_us": 789.1
+  },
+  {
+   "name": "aten::all",
+   "calls": 20,
+   "device_us": 0.0,
+   "cpu_us": 218.3
+  },
+  {
+   "name": "aten::is_nonzero",
+   "calls": 20,
+   "device_us": 0.0,
+   "cpu_us": 34.1
+  },
+  {
+   "name": "cudaMemcpy",
+   "calls": 42,
+   "device_us": 0.0,
+   "cpu_us": 1555.1
+  },
+  {
+   "name": "aten::unsqueeze",
+   "calls": 40,
+   "device_us": 0.0,
+   "cpu_us": 143.3
+  },
+  {
+   "name": "aten::sub",
+   "calls": 20,
+   "device_us": 0.0,
+   "cpu_us": 387.1
+  },
+  {
+   "name": "aten::masked_fill",
+   "calls": 20,
+   "device_us": 0.0,
+   "cpu_us": 314.5
+  },
+  {
+   "name": "aten::linear",
+   "calls": 3880,
+   "device_us": 0.0,
+   "cpu_us": 13582.5
+  },
+  {
+   "name": "aten::reshape",
+   "calls": 8168,
+   "device_us": 0.0,
+   "cpu_us": 6969.4
+  },
+  {
+   "name": "aten::view",
+   "calls": 20168,
+   "device_us": 0.0,
+   "cpu_us": 41593.5
+  },
+  {
+   "name": "aten::t",
+   "calls": 9632,
+   "device_us": 0.0,
+   "cpu_us": 19769.5
+  },
+  {
+   "name": "aten::addmm",
+   "calls": 1940,
+   "device_us": 0.0,
+   "cpu_us": 73593.1
+  },
+  {
+   "name": "aten::contiguous",
+   "calls": 6804,
+   "device_us": 0.0,
+   "cpu_us": 7776.0
+  },
+  {
+   "name": "aten::clone",
+   "calls": 6804,
+   "device_us": 0.0,
+   "cpu_us": 15858.4
+  },
+  {
+   "name": "aten::empty_like",
+   "calls": 14968,
+   "device_us": 0.0,
+   "cpu_us": 26633.8
+  },
+  {
+   "name": "aten::transpose",
+   "calls": 12480,
+   "device_us": 0.0,
+   "cpu_us": 17303.9
+  },
+  {
+   "name": "aten::scaled_dot_product_attention",
+   "calls": 960,
+   "device_us": 0.0,
+   "cpu_us": 5611.7
+  },
+  {
+   "name": "aten::_scaled_dot_product_efficient_attention",
+   "calls": 480,
+   "device_us": 0.0,
+   "cpu_us": 6896.5
+  },
+  {
+   "name": "aten::_efficient_attention_forward",
+   "calls": 480,
+   "device_us": 0.0,
+   "cpu_us": 20847.9
+  },
+  {
+   "name": "aten::nan_to_num",
+   "calls": 960,
+   "device_us": 0.0,
+   "cpu_us": 8301.4
+  },
+  {
+   "name": "aten::scalar_tensor",
+   "calls": 980,
+   "device_us": 0.0,
+   "cpu_us": 2006.6
+  },
+  {
+   "name": "LinearFunction",
+   "calls": 960,
+   "device_us": 0.0,
+   "cpu_us": 109925.3
+  },
+  {
+   "name": "aten::new_empty",
+   "calls": 10560,
+   "device_us": 0.0,
+   "cpu_us": 10811.2
+  },
+  {
+   "name": "aten::_has_same_storage_numel",
+   "calls": 3840,
+   "device_us": 0.0,
+   "cpu_us": 2909.9
+  },
+  {
+   "name": "aten::gelu",
+   "calls": 480,
+   "device_us": 0.0,
+   "cpu_us": 7022.6
+  },
+  {
+   "name": "aten::select",
+   "calls": 76,
+   "device_us": 0.0,
+   "cpu_us": 448.0
+  },
+  {
+   "name": "aten::tanh",
+   "calls": 20,
+   "device_us": 0.0,
+   "cpu_us": 383.1
+  },
+  {
+   "name": "aten::linalg_vector_norm",
+   "calls": 21,
+   "device_us": 0.0,
+   "cpu_us": 651.4
+  },
+  {
+   "name": "aten::clamp_min",
+   "calls": 20,
+   "device_us": 0.0,
+   "cpu_us": 257.5
+  },
+  {
+   "name": "aten::expand_as",
+   "calls": 20,
+   "device_us": 0.0,
+   "cpu_us": 30.1
+  },
+  {
+   "name": "aten::div",
+   "calls": 120,
+   "device_us": 0.0,
+   "cpu_us": 3691.2
+  },
+  {
+   "name": "aten::pad",
+   "calls": 432,
+   "device_us": 0.0,
+   "cpu_us": 662.0
+  },
+  {
+   "name": "aten::constant_pad_nd",
+   "calls": 432,
+   "device_us": 0.0,
+   "cpu_us": 3839.4
+  },
+  {
+   "name": "aten::cat",
+   "calls": 4,
+   "device_us": 0.0,
+   "cpu_us": 123.9
+  },
+  {
+   "name": "aten::numpy_T",
+   "calls": 8,
+   "device_us": 0.0,
+   "cpu_us": 13.6
+  },
+  {
+   "name": "aten::permute",
+   "calls": 12,
+   "device_us": 0.0,
+   "cpu_us": 58.5
+  },
+  {
+   "name": "aten::matmul",
+   "calls": 16,
+   "device_us": 0.0,
+   "cpu_us": 55.0
+  },
+  {
+   "name": "aten::mm",
+   "calls": 3856,
+   "device_us": 0.0,
+   "cpu_us": 278098.7
+  },
+  {
+   "name": "aten::arange",
+   "calls": 1924,
+   "device_us": 0.0,
+   "cpu_us": 4648.6
+  },
+  {
+   "name": "aten::stack",
+   "calls": 5,
+   "device_us": 0.0,
+   "cpu_us": 893.7
+  },
+  {
+   "name": "aten::cross_entropy_loss",
+   "calls": 4,
+   "device_us": 0.0,
+   "cpu_us": 25.8
+  },
+  {
+   "name": "aten::log_softmax",
+   "calls": 4,
+   "device_us": 0.0,
+   "cpu_us": 35.0
+  },
+  {
+   "name": "aten::_log_softmax",
+   "calls": 4,
+   "device_us": 0.0,
+   "cpu_us": 49.8
+  },
+  {
+   "name": "aten::nll_loss_nd",
+   "calls": 4,
+   "device_us": 0.0,
+   "cpu_us": 13.3
+  },
+  {
+   "name": "aten::nll_loss",
+   "calls": 8,
+   "device_us": 0.0,
+   "cpu_us": 25.0
+  },
+  {
+   "name": "aten::nll_loss_forward",
+   "calls": 4,
+   "device_us": 0.0,
+   "cpu_us": 96.0
+  },
+  {
+   "name": "aten::ones_like",
+   "calls": 4,
+   "device_us": 0.0,
+   "cpu_us": 16.7
+  },
+  {
+   "name": "aten::fill_",
+   "calls": 24,
+   "device_us": 0.0,
+   "cpu_us": 619.0
+  },
+  {
+   "name": "autograd::engine::evaluate_function: DivBackward0",
+   "calls": 28,
+   "device_us": 0.0,
+   "cpu_us": 445.5
+  },
+  {
+   "name": "DivBackward0",
+   "calls": 28,
+   "device_us": 0.0,
+   "cpu_us": 278.4
+  },
+  {
+   "name": "autograd::engine::evaluate_function: NllLossBackward0",
+   "calls": 4,
+   "device_us": 0.0,
+   "cpu_us": 100.0
+  },
+  {
+   "name": "NllLossBackward0",
+   "calls": 4,
+   "device_us": 0.0,
+   "cpu_us": 27.1
+  },
+  {
+   "name": "aten::nll_loss_backward",
+   "calls": 4,
+   "device_us": 0.0,
+   "cpu_us": 125.9
+  },
+  {
+   "name": "autograd::engine::evaluate_function: ToCopyBackward0",
+   "calls": 3912,
+   "device_us": 0.0,
+   "cpu_us": 23335.0
+  },
+  {
+   "name": "ToCopyBackward0",
+   "calls": 3912,
+   "device_us": 0.0,
+   "cpu_us": 4359.0
+  },
+  {
+   "name": "autograd::engine::evaluate_function: LogSoftmaxBackward0",
+   "calls": 4,
+   "device_us": 0.0,
+   "cpu_us": 30.9
+  },
+  {
+   "name": "LogSoftmaxBackward0",
+   "calls": 4,
+   "device_us": 0.0,
+   "cpu_us": 38.0
+  },
+  {
+   "name": "aten::_log_softmax_backward_data",
+   "calls": 4,
+   "device_us": 0.0,
+   "cpu_us": 89.1
+  },
+  {
+   "name": "autograd::engine::evaluate_function: MmBackward0",
+   "calls": 4,
+   "device_us": 0.0,
+   "cpu_us": 56.9
+  },
+  {
+   "name": "MmBackward0",
+   "calls": 4,
+   "device_us": 0.0,
+   "cpu_us": 42.5
+  },
+  {
+   "name": "autograd::engine::evaluate_function: PermuteBackward0",
+   "calls": 4,
+   "device_us": 0.0,
+   "cpu_us": 12.0
+  },
+  {
+   "name": "PermuteBackward0",
+   "calls": 4,
+   "device_us": 0.0,
+   "cpu_us": 12.1
+  },
+  {
+   "name": "autograd::engine::evaluate_function: ViewBackward0",
+   "calls": 5764,
+   "device_us": 0.0,
+   "cpu_us": 13853.1
+  },
+  {
+   "name": "ViewBackward0",
+   "calls": 5764,
+   "device_us": 0.0,
+   "cpu_us": 4884.8
+  },
+  {
+   "name": "autograd::engine::evaluate_function: StackBackward0",
+   "calls": 4,
+   "device_us": 0.0,
+   "cpu_us": 34.8
+  },
+  {
+   "name": "StackBackward0",
+   "calls": 4,
+   "device_us": 0.0,
+   "cpu_us": 17.7
+  },
+  {
+   "name": "aten::neg",
+   "calls": 20,
+   "device_us": 0.0,
+   "cpu_us": 666.8
+  },
+  {
+   "name": "autograd::engine::evaluate_function: ExpandBackward0",
+   "calls": 20,
+   "device_us": 0.0,
+   "cpu_us": 85.2
+  },
+  {
+   "name": "ExpandBackward0",
+   "calls": 20,
+   "device_us": 0.0,
+   "cpu_us": 118.1
+  },
+  {
+   "name": "aten::sum",
+   "calls": 2900,
+   "device_us": 0.0,
+   "cpu_us": 166867.4
+  },
+  {
+   "name": "autograd::engine::evaluate_function: ClampMinBackward0",
+   "calls": 20,
+   "device_us": 0.0,
+   "cpu_us": 106.5
+  },
+  {
+   "name": "ClampMinBackward0",
+   "calls": 20,
+   "device_us": 0.0,
+   "cpu_us": 176.4
+  },
+  {
+   "name": "aten::ge",
+   "calls": 20,
+   "device_us": 0.0,
+   "cpu_us": 549.9
+  },
+  {
+   "name": "aten::where",
+   "calls": 20,
+   "device_us": 0.0,
+   "cpu_us": 741.8
+  },
+  {
+   "name": "autograd::engine::evaluate_function: LinalgVectorNormBackward0",
+   "calls": 20,
+   "device_us": 0.0,
+   "cpu_us": 312.9
+  },
+  {
+   "name": "LinalgVectorNormBackward0",
+   "calls": 20,
+   "device_us": 0.0,
+   "cpu_us": 283.4
+  },
+  {
+   "name": "aten::masked_fill_",
+   "calls": 20,
+   "device_us": 0.0,
+   "cpu_us": 607.4
+  },
+  {
+   "name": "autograd::engine::evaluate_function: SelectBackward0",
+   "calls": 20,
+   "device_us": 0.0,
+   "cpu_us": 90.9
+  },
+  {
+   "name": "SelectBackward0",
+   "calls": 20,
+   "device_us": 0.0,
+   "cpu_us": 54.0
+  },
+  {
+   "name": "aten::select_backward",
+   "calls": 20,
+   "device_us": 0.0,
+   "cpu_us": 121.8
+  },
+  {
+   "name": "aten::zeros",
+   "calls": 20,
+   "device_us": 0.0,
+   "cpu_us": 87.4
+  },
+  {
+   "name": "aten::zero_",
+   "calls": 20,
+   "device_us": 0.0,
+   "cpu_us": 170.9
+  },
+  {
+   "name": "autograd::engine::evaluate_function: NativeLayerNormBackward0",
+   "calls": 980,
+   "device_us": 0.0,
+   "cpu_us": 16865.2
+  },
+  {
+   "name": "NativeLayerNormBackward0",
+   "calls": 980,
+   "device_us": 0.0,
+   "cpu_us": 3030.4
+  },
+  {
+   "name": "aten::native_layer_norm_backward",
+   "calls": 980,
+   "device_us": 0.0,
+   "cpu_us": 50843.3
+  },
+  {
+   "name": "autograd::engine::evaluate_function: AddBackward0",
+   "calls": 1000,
+   "device_us": 0.0,
+   "cpu_us": 4269.1
+  },
+  {
+   "name": "AddBackward0",
+   "calls": 1000,
+   "device_us": 0.0,
+   "cpu_us": 898.5
+  },
+  {
+   "name": "autograd::engine::evaluate_function: NativeDropoutBackward0",
+   "calls": 980,
+   "device_us": 0.0,
+   "cpu_us": 5925.8
+  },
+  {
+   "name": "NativeDropoutBackward0",
+   "calls": 980,
+   "device_us": 0.0,
+   "cpu_us": 1826.1
+  },
+  {
+   "name": "aten::native_dropout_backward",
+   "calls": 980,
+   "device_us": 0.0,
+   "cpu_us": 13231.1
+  },
+  {
+   "name": "autograd::engine::evaluate_function: LinearFunctionBackward",
+   "calls": 960,
+   "device_us": 0.0,
+   "cpu_us": 15405.3
+  },
+  {
+   "name": "LinearFunctionBackward",
+   "calls": 960,
+   "device_us": 0.0,
+   "cpu_us": 307102.7
+  },
+  {
+   "name": "autograd::engine::evaluate_function: GeluBackward0",
+   "calls": 480,
+   "device_us": 0.0,
+   "cpu_us": 3756.6
+  },
+  {
+   "name": "GeluBackward0",
+   "calls": 480,
+   "device_us": 0.0,
+   "cpu_us": 1278.2
+  },
+  {
+   "name": "aten::gelu_backward",
+   "calls": 480,
+   "device_us": 0.0,
+   "cpu_us": 11135.1
+  },
+  {
+   "name": "autograd::engine::evaluate_function: AddmmBackward0",
+   "calls": 1920,
+   "device_us": 0.0,
+   "cpu_us": 27499.6
+  },
+  {
+   "name": "AddmmBackward0",
+   "calls": 1920,
+   "device_us": 0.0,
+   "cpu_us": 11819.7
+  },
+  {
+   "name": "autograd::engine::evaluate_function: TBackward0",
+   "calls": 1920,
+   "device_us": 0.0,
+   "cpu_us": 9878.1
+  },
+  {
+   "name": "TBackward0",
+   "calls": 1920,
+   "device_us": 0.0,
+   "cpu_us": 2052.8
+  },
+  {
+   "name": "autograd::engine::evaluate_function: TransposeBackward0",
+   "calls": 1920,
+   "device_us": 0.0,
+   "cpu_us": 5098.7
+  },
+  {
+   "name": "TransposeBackward0",
+   "calls": 1920,
+   "device_us": 0.0,
+   "cpu_us": 2126.3
+  },
+  {
+   "name": "autograd::engine::evaluate_function: ScaledDotProductEfficientAttentionBackward0",
+   "calls": 480,
+   "device_us": 0.0,
+   "cpu_us": 11264.0
+  },
+  {
+   "name": "ScaledDotProductEfficientAttentionBackward0",
+   "calls": 480,
+   "device_us": 0.0,
+   "cpu_us": 2698.6
+  },
+  {
+   "name": "aten::_scaled_dot_product_efficient_attention_backward",
+   "calls": 480,
+   "device_us": 0.0,
+   "cpu_us": 5447.0
+  },
+  {
+   "name": "aten::_efficient_attention_backward",
+   "calls": 480,
+   "device_us": 0.0,
+   "cpu_us": 40362.9
+  },
+  {
+   "name": "aten::resize_",
+   "calls": 960,
+   "device_us": 0.0,
+   "cpu_us": 1204.1
+  },
+  {
+   "name": "autograd::engine::evaluate_function: EmbeddingBackward0",
+   "calls": 60,
+   "device_us": 0.0,
+   "cpu_us": 423.7
+  },
+  {
+   "name": "EmbeddingBackward0",
+   "calls": 60,
+   "device_us": 0.0,
+   "cpu_us": 115.1
+  },
+  {
+   "name": "aten::embedding_backward",
+   "calls": 60,
+   "device_us": 0.0,
+   "cpu_us": 80.7
+  },
+  {
+   "name": "aten::embedding_dense_backward",
+   "calls": 60,
+   "device_us": 0.0,
+   "cpu_us": 3632.9
+  },
+  {
+   "name": "autograd::engine::evaluate_function: torch::autograd::AccumulateGrad",
+   "calls": 1556,
+   "device_us": 0.0,
+   "cpu_us": 3331.5
+  },
+  {
+   "name": "torch::autograd::AccumulateGrad",
+   "calls": 1556,
+   "device_us": 0.0,
+   "cpu_us": 5597.2
+  },
+  {
+   "name": "aten::detach",
+   "calls": 389,
+   "device_us": 0.0,
+   "cpu_us": 257.5
+  },
+  {
+   "name": "detach",
+   "calls": 389,
+   "device_us": 0.0,
+   "cpu_us": 481.8
+  },
+  {
+   "name": "aten::_foreach_norm",
+   "calls": 1,
+   "device_us": 0.0,
+   "cpu_us": 6943.9
+  },
+  {
+   "name": "aten::reciprocal",
+   "calls": 1,
+   "device_us": 0.0,
+   "cpu_us": 15.3
+  },
+  {
+   "name": "aten::clamp",
+   "calls": 1,
+   "device_us": 0.0,
+   "cpu_us": 17.0
+  },
+  {
+   "name": "aten::_foreach_mul_",
+   "calls": 3,
+   "device_us": 0.0,
+   "cpu_us": 1840.2
+  },
+  {
+   "name": "aten::mul_",
+   "calls": 389,
+   "device_us": 0.0,
+   "cpu_us": 1240.5
+  },
+  {
+   "name": "Optimizer.step#AdamW.step",
+   "calls": 1,
+   "device_us": 0.0,
+   "cpu_us": 3478.4
+  },
+  {
+   "name": "aten::_foreach_add_",
+   "calls": 2,
+   "device_us": 0.0,
+   "cpu_us": 987.5
+  },
+  {
+   "name": "aten::_foreach_lerp_",
+   "calls": 1,
+   "device_us": 0.0,
+   "cpu_us": 255.1
+  },
+  {
+   "name": "aten::lerp_",
+   "calls": 389,
+   "device_us": 0.0,
+   "cpu_us": 1314.9
+  },
+  {
+   "name": "aten::_foreach_addcmul_",
+   "calls": 1,
+   "device_us": 0.0,
+   "cpu_us": 1047.0
+  },
+  {
+   "name": "aten::_foreach_sqrt",
+   "calls": 1,
+   "device_us": 0.0,
+   "cpu_us": 1425.8
+  },
+  {
+   "name": "aten::_foreach_div_",
+   "calls": 1,
+   "device_us": 0.0,
+   "cpu_us": 687.7
+  },
+  {
+   "name": "aten::_foreach_addcdiv_",
+   "calls": 1,
+   "device_us": 0.0,
+   "cpu_us": 1109.0
+  }
+ ],
+ "by_input_shape_top": [
+  {
+   "name": "void xpukernel_xpu3::gelu_bwd_highprecision_nv<bfloat16>(bfloat16 const*, bfloat16 const*, bfloat16*, long)",
+   "calls": 480,
+   "device_us": 483274.8,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xpukernel_xpu3::gelu_highprecision_nv<bfloat16>(bfloat16 const*, bfloat16*, long)",
+   "calls": 480,
+   "device_us": 276982.6,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xblas_xpu3::fc_bf16_rn_mn_kmn<ArgsJL1_7478687724941877419>(gemm::algo9::MMArgsBase<ArgsJL1_7478687724941877419>, gemm::algo9::GlobalBlockArgs<ArgsJL1_7478687724941877419>, gemm::algo9::FragmentArgs<ArgsJL1_7478687724941877419>, gemm::algo9::UnisramArgs<ArgsJL1_7478687724941877419>, gemm::algo9::L1inArgs<ArgsJL1_7478687724941877419>)",
+   "calls": 1560,
+   "device_us": 219198.6,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void fa_xpu3::flash_attn_bwd_xpu3_radical_v2<bfloat16, bfloat16, bfloat16, bfloat16, bfloat16, float, tfloat32, float, float>(fa_bwd_xpu3::FABwdParams, fa_bwd_xpu3::FABwdCalcConfig, float const*, int, fa_bwd_xpu3::FaBwdUnisramDesc, fa_bwd_xpu3::FaBwdL1DWDesc, float const*, float const*, float const*, float const*, float*, float)",
+   "calls": 480,
+   "device_us": 107977.3,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xblas_xpu3::fc_bf16_rn_one_loop<ArgsJL1_7478687724941877419>(gemm::algo9::MMArgsBase<ArgsJL1_7478687724941877419>, gemm::algo9::GlobalBlockArgs<ArgsJL1_7478687724941877419>, gemm::algo9::FragmentArgs<ArgsJL1_7478687724941877419>, gemm::algo9::UnisramArgs<ArgsJL1_7478687724941877419>, gemm::algo9::L1inArgs<ArgsJL1_7478687724941877419>)",
+   "calls": 2264,
+   "device_us": 90271.8,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xpukernel_xpu3::transpose_021_sdnn_bsp<float16>(float16 const*, float16*, long, long, long)",
+   "calls": 1936,
+   "device_us": 82438.4,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xpukernel_xpu3::tensor_calc_basic<0, bfloat16, float, bfloat16, bfloat16>(bfloat16 const*, bfloat16 const*, bfloat16*, float, long)",
+   "calls": 9371,
+   "device_us": 81183.0,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void fa_xpu3::flash_attention_fwd_2_sdnn_two_layer_loop_in_q_dropout<bfloat16, bfloat16, float, tfloat32, float, float>(bfloat16 const*, bfloat16 const*, bfloat16 const*, float const*, bfloat16*, float, float*, int, int, int, int, int, int, int, int, int, int const*, int const*, int const*, int const*, float const*, int, bool, float, int, bool, bool, long, float*, bool, TwoLayerLoopInQBlockArgs, TwoLayerLoopInQUnisramArgs, TwoLayerLoopInQL1DWArgs, TwoLayerLoopInQLoadStoreConfig, int, float const*, int, float*, float*, float*, int)",
+   "calls": 480,
+   "device_us": 80932.6,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xblas_xpu3::fc_bf16_rn_one_loop<ArgsJL1_7688372687262396678>(gemm::algo9::MMArgsBase<ArgsJL1_7688372687262396678>, gemm::algo9::GlobalBlockArgs<ArgsJL1_7688372687262396678>, gemm::algo9::FragmentArgs<ArgsJL1_7688372687262396678>, gemm::algo9::UnisramArgs<ArgsJL1_7688372687262396678>, gemm::algo9::L1inArgs<ArgsJL1_7688372687262396678>)",
+   "calls": 1540,
+   "device_us": 71297.9,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xblas_xpu3::fc_bf16_rn_kn_mnk<ArgsJL1_7688372687262396678>(gemm::algo9::MMArgsBase<ArgsJL1_7688372687262396678>, gemm::algo9::GlobalBlockArgs<ArgsJL1_7688372687262396678>, gemm::algo9::FragmentArgs<ArgsJL1_7688372687262396678>, gemm::algo9::UnisramArgs<ArgsJL1_7688372687262396678>, gemm::algo9::L1inArgs<ArgsJL1_7688372687262396678>)",
+   "calls": 240,
+   "device_us": 63918.5,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "hydra_internal_kernel::cast_te(bfloat16 const*, float const*, float16*, float*, long)",
+   "calls": 4800,
+   "device_us": 56236.8,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xblas_xpu3::fc_bf16_rn_mn_kmn<ArgsJL1_9206085401046207930>(gemm::algo9::MMArgsBase<ArgsJL1_9206085401046207930>, gemm::algo9::GlobalBlockArgs<ArgsJL1_9206085401046207930>, gemm::algo9::FragmentArgs<ArgsJL1_9206085401046207930>, gemm::algo9::UnisramArgs<ArgsJL1_9206085401046207930>, gemm::algo9::L1inArgs<ArgsJL1_9206085401046207930>)",
+   "calls": 552,
+   "device_us": 51225.0,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xpukernel_xpu3::tensor_calc_basic<0, float, float, float, float>(float const*, float const*, float*, float, long)",
+   "calls": 2900,
+   "device_us": 46950.1,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xpukernel_xpu3::cluster_cast_kl3<bfloat16, float>(bfloat16 const*, float*, long)",
+   "calls": 6610,
+   "device_us": 41424.2,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xpukernel_xpu3::cluster_cast_kl3<float, bfloat16>(float const*, bfloat16*, long)",
+   "calls": 5789,
+   "device_us": 40957.6,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xblas_xpu3::fc_bf16_rn_mn_kmn<ArgsJL1_5089895436789239416>(gemm::algo9::MMArgsBase<ArgsJL1_5089895436789239416>, gemm::algo9::GlobalBlockArgs<ArgsJL1_5089895436789239416>, gemm::algo9::FragmentArgs<ArgsJL1_5089895436789239416>, gemm::algo9::UnisramArgs<ArgsJL1_5089895436789239416>, gemm::algo9::L1inArgs<ArgsJL1_5089895436789239416>)",
+   "calls": 384,
+   "device_us": 37552.1,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xpu3::findmax1d_cluster<bfloat16>(bfloat16 const*, long, float*)",
+   "calls": 4800,
+   "device_us": 35068.0,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xblas_xpu3::fc_bf16_rn_kn_mnk<ArgsJL1_5744101378125734252>(gemm::algo9::MMArgsBase<ArgsJL1_5744101378125734252>, gemm::algo9::GlobalBlockArgs<ArgsJL1_5744101378125734252>, gemm::algo9::FragmentArgs<ArgsJL1_5744101378125734252>, gemm::algo9::UnisramArgs<ArgsJL1_5744101378125734252>, gemm::algo9::L1inArgs<ArgsJL1_5744101378125734252>)",
+   "calls": 288,
+   "device_us": 31811.9,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xpukernel_xpu3::layernorm_bwd_dx<float, float>(float, long, long, float const*, float const*, float const*, float const*, float const*, float*, bool)",
+   "calls": 980,
+   "device_us": 28597.7,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xpukernel_xpu3::transpose_0213_cluster<float16>(float16 const*, float16*, long, long, long, long)",
+   "calls": 2880,
+   "device_us": 27875.4,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xpukernel_xpu3::dropout_sdnn<bfloat16>(long, int, float, unsigned int, bfloat16 const*, bfloat16*, unsigned char*)",
+   "calls": 960,
+   "device_us": 25005.4,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xpukernel_xpu3::dropout_rand_bwd_v2<bfloat16>(unsigned char const*, bfloat16 const*, bfloat16*, float, long)",
+   "calls": 960,
+   "device_us": 19803.8,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "xpukernel_xpu3::broadcast_mtn_kl3(signed char const*, signed char*, long, long, long)",
+   "calls": 2120,
+   "device_us": 19504.8,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xpukernel_xpu3::layer_norm_fwd<float, float>(float, long, long, float const*, float*, float const*, float const*, float*, float*, bool)",
+   "calls": 980,
+   "device_us": 19190.6,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xpukernel_xpu3::reduce_tn<0, bfloat16, float>(bfloat16 const*, float*, long, long, long, ReduceParam)",
+   "calls": 1584,
+   "device_us": 19112.0,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xblas_xpu3::fc_bf16_rn_one_loop<ArgsJL1_5744101378125734252>(gemm::algo9::MMArgsBase<ArgsJL1_5744101378125734252>, gemm::algo9::GlobalBlockArgs<ArgsJL1_5744101378125734252>, gemm::algo9::FragmentArgs<ArgsJL1_5744101378125734252>, gemm::algo9::UnisramArgs<ArgsJL1_5744101378125734252>, gemm::algo9::L1inArgs<ArgsJL1_5744101378125734252>)",
+   "calls": 672,
+   "device_us": 17513.3,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xpukernel_xpu3::layernorm_bwd_scale_bias_part<float, float>(long, long, long, long, float, long, long, float const*, float const*, float const*, float const*, float*, float*, bool, bool, bool)",
+   "calls": 980,
+   "device_us": 15814.9,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xblas_xpu3::fc_bf16_rn_mn_kmn<ArgsJL1_7688372687262396678>(gemm::algo9::MMArgsBase<ArgsJL1_7688372687262396678>, gemm::algo9::GlobalBlockArgs<ArgsJL1_7688372687262396678>, gemm::algo9::FragmentArgs<ArgsJL1_7688372687262396678>, gemm::algo9::UnisramArgs<ArgsJL1_7688372687262396678>, gemm::algo9::L1inArgs<ArgsJL1_7688372687262396678>)",
+   "calls": 168,
+   "device_us": 15402.5,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xpukernel_xpu3::tensor_calc_k_nk<0, true, bfloat16, float, bfloat16, bfloat16>(bfloat16 const*, bfloat16 const*, bfloat16*, float, long, long)",
+   "calls": 960,
+   "device_us": 14129.5,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xpukernel_xpu3::torch_addcdiv<bfloat16>(bfloat16 const*, bfloat16 const*, bfloat16 const*, bfloat16*, float, long)",
+   "calls": 389,
+   "device_us": 13870.7,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xblas_xpu3::fc_bf16_rn_one_loop<ArgsJL1_5089895436789239416>(gemm::algo9::MMArgsBase<ArgsJL1_5089895436789239416>, gemm::algo9::GlobalBlockArgs<ArgsJL1_5089895436789239416>, gemm::algo9::FragmentArgs<ArgsJL1_5089895436789239416>, gemm::algo9::UnisramArgs<ArgsJL1_5089895436789239416>, gemm::algo9::L1inArgs<ArgsJL1_5089895436789239416>)",
+   "calls": 528,
+   "device_us": 13850.0,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xpukernel_xpu3::embedding_bwd_small<bfloat16, long>(long const*, bfloat16 const*, float*, long, long, long, long, long)",
+   "calls": 20,
+   "device_us": 13603.0,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xpukernel_xpu3::reduce_tn<0, bfloat16, bfloat16>(bfloat16 const*, bfloat16*, long, long, long, ReduceParam)",
+   "calls": 1296,
+   "device_us": 11972.5,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void fa_xpu3::flash_bwd_dot_do_o_kernel<bfloat16, float, int>(int, int, int, int, int const*, bfloat16 const*, bfloat16 const*, float*, long)",
+   "calls": 480,
+   "device_us": 8887.2,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xblas_xpu3::fc_bf16_rn_mn_knm<ArgsJL1_7478687724941877419>(gemm::algo9::MMArgsBase<ArgsJL1_7478687724941877419>, gemm::algo9::GlobalBlockArgs<ArgsJL1_7478687724941877419>, gemm::algo9::FragmentArgs<ArgsJL1_7478687724941877419>, gemm::algo9::UnisramArgs<ArgsJL1_7478687724941877419>, gemm::algo9::L1inArgs<ArgsJL1_7478687724941877419>)",
+   "calls": 24,
+   "device_us": 8091.2,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xpukernel_xpu3::nan_to_num<float>(float const*, float*, long, float, float, float)",
+   "calls": 960,
+   "device_us": 7427.1,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xpukernel_xpu3::sqrt_fwd_kl3<bfloat16>(bfloat16 const*, bfloat16*, long)",
+   "calls": 389,
+   "device_us": 6796.0,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xblas_xpu3::fc_bf16_rn_one_loop<ArgsJL1_9206085401046207930>(gemm::algo9::MMArgsBase<ArgsJL1_9206085401046207930>, gemm::algo9::GlobalBlockArgs<ArgsJL1_9206085401046207930>, gemm::algo9::FragmentArgs<ArgsJL1_9206085401046207930>, gemm::algo9::UnisramArgs<ArgsJL1_9206085401046207930>, gemm::algo9::L1inArgs<ArgsJL1_9206085401046207930>)",
+   "calls": 336,
+   "device_us": 6743.5,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "xpukernel_xpu3::memcpy_1d(char const*, char*, long)",
+   "calls": 1012,
+   "device_us": 6662.2,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xpukernel_xpu3::reduce_tn<0, float, bfloat16>(float const*, bfloat16*, long, long, long, ReduceParam)",
+   "calls": 1584,
+   "device_us": 6424.1,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xpukernel_xpu3::constant<bfloat16>(char*, long, bfloat16)",
+   "calls": 472,
+   "device_us": 6197.0,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xpukernel_xpu3::tensor_calc_scalar<3, bfloat16, float, true, bfloat16>(bfloat16 const*, bfloat16*, float, float, long)",
+   "calls": 401,
+   "device_us": 5942.1,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "xpukernel_xpu3::strided_slice_copy2d(signed char const*, signed char*, long, long, long, long)",
+   "calls": 996,
+   "device_us": 5869.2,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xpukernel_xpu3::layernorm_bwd_scale_bias_reduce<float>(long, long, float const*, float*)",
+   "calls": 1960,
+   "device_us": 5172.6,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xpukernel_xpu3::sum_and_scatter<bfloat16, int>(bfloat16 const*, bfloat16*, long, long, long, int*, int*, unsigned int*, int*, int, int)",
+   "calls": 40,
+   "device_us": 4599.6,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xblas_xpu3::fc_bf16_rn_kn_mnk<ArgsJL1_5089895436789239416>(gemm::algo9::MMArgsBase<ArgsJL1_5089895436789239416>, gemm::algo9::GlobalBlockArgs<ArgsJL1_5089895436789239416>, gemm::algo9::FragmentArgs<ArgsJL1_5089895436789239416>, gemm::algo9::UnisramArgs<ArgsJL1_5089895436789239416>, gemm::algo9::L1inArgs<ArgsJL1_5089895436789239416>)",
+   "calls": 48,
+   "device_us": 4297.9,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xpukernel_xpu3::tensor_calc_scalar<2, bfloat16, float, false, bfloat16>(bfloat16 const*, bfloat16*, float, float, long)",
+   "calls": 779,
+   "device_us": 4262.8,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xpukernel_xpu3::addcmul<bfloat16>(bfloat16 const*, bfloat16 const*, bfloat16 const*, bfloat16*, float, long)",
+   "calls": 389,
+   "device_us": 3947.5,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "xpukernel_xpu3::pad_single_dim_kl(char const*, char*, long, long, long, long)",
+   "calls": 432,
+   "device_us": 3615.5,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xpukernel_xpu3::tensor_calc_1_k<2, false, bfloat16, float, bfloat16, bfloat16>(bfloat16 const*, bfloat16 const*, bfloat16*, float, long)",
+   "calls": 389,
+   "device_us": 3127.8,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xpukernel_xpu3::lerp_scalar_basic<bfloat16, float>(bfloat16 const*, bfloat16 const*, float, bfloat16*, long)",
+   "calls": 389,
+   "device_us": 2725.4,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void fa_xpu3::fa_fwd_after_process<bfloat16, float>(bfloat16*, float*, int, int, int, int, int, int*)",
+   "calls": 480,
+   "device_us": 2674.8,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void fa_xpu3::flash_attention_bwd_cluster_reduce_dq_v2<float, bfloat16, int>(long, long, long, long, long, int const*, int const*, float const*, bfloat16*, int, int, bool, bool, long, int, int, int)",
+   "calls": 192,
+   "device_us": 2453.6,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xpukernel_xpu3::reduce_mt<5, float, float>(float const*, float*, long, long, ReduceParam)",
+   "calls": 409,
+   "device_us": 2301.8,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xpukernel_xpu3::embedding_fwd<long>(long const*, char const*, char*, long, long, long, long)",
+   "calls": 60,
+   "device_us": 2158.7,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xpukernel_xpu3::tensor_calc_scalar<0, bfloat16, float, true, bfloat16>(bfloat16 const*, bfloat16*, float, float, long)",
+   "calls": 390,
+   "device_us": 2138.4,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xblas_xpu3::fc_bf16_rn_mn_knm<ArgsJL1_9206085401046207930>(gemm::algo9::MMArgsBase<ArgsJL1_9206085401046207930>, gemm::algo9::GlobalBlockArgs<ArgsJL1_9206085401046207930>, gemm::algo9::FragmentArgs<ArgsJL1_9206085401046207930>, gemm::algo9::UnisramArgs<ArgsJL1_9206085401046207930>, gemm::algo9::L1inArgs<ArgsJL1_9206085401046207930>)",
+   "calls": 24,
+   "device_us": 1519.5,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xpu3::host2device_async_sdnn<64>(signed char*, KernelParams<64>, int)",
+   "calls": 960,
+   "device_us": 1117.5,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xblas_xpu3::fc_bf16_rn_km_nkm<ArgsJL1_9206085401046207930>(gemm::algo9::MMArgsBase<ArgsJL1_9206085401046207930>, gemm::algo9::GlobalBlockArgs<ArgsJL1_9206085401046207930>, gemm::algo9::FragmentArgs<ArgsJL1_9206085401046207930>, gemm::algo9::UnisramArgs<ArgsJL1_9206085401046207930>, gemm::algo9::L1inArgs<ArgsJL1_9206085401046207930>)",
+   "calls": 24,
+   "device_us": 1035.4,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xblas_xpu3::fc_bf16_rn_km_nmk<ArgsJL1_9206085401046207930>(gemm::algo9::MMArgsBase<ArgsJL1_9206085401046207930>, gemm::algo9::GlobalBlockArgs<ArgsJL1_9206085401046207930>, gemm::algo9::FragmentArgs<ArgsJL1_9206085401046207930>, gemm::algo9::UnisramArgs<ArgsJL1_9206085401046207930>, gemm::algo9::L1inArgs<ArgsJL1_9206085401046207930>)",
+   "calls": 24,
+   "device_us": 975.4,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xpukernel_xpu3::radixsort_with_index<int, int>(int const*, unsigned int, int*, int*)",
+   "calls": 40,
+   "device_us": 879.7,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xpukernel_xpu3::reduce_tn<5, float, float>(float const*, float*, long, long, long, ReduceParam)",
+   "calls": 146,
+   "device_us": 428.5,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xpukernel_xpu3::cluster_cast_kl3<long, float>(long const*, float*, long)",
+   "calls": 20,
+   "device_us": 391.4,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xpukernel_xpu3::dropout_sdnn<float>(long, int, float, unsigned int, float const*, float*, unsigned char*)",
+   "calls": 20,
+   "device_us": 335.5,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xpukernel_xpu3::dropout_rand_bwd_v2<float>(unsigned char const*, float const*, float*, float, long)",
+   "calls": 20,
+   "device_us": 295.0,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xpukernel_xpu3::host2device_async<3072>(signed char*, KernelParams<3072>, int)",
+   "calls": 23,
+   "device_us": 211.5,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xpukernel_xpu3::tensor_calc_basic<3, float, float, float, float>(float const*, float const*, float*, float, long)",
+   "calls": 80,
+   "device_us": 198.0,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xpukernel_xpu3::constant<float>(char*, long, float)",
+   "calls": 64,
+   "device_us": 192.7,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xpukernel_xpu3::unique<int, int>(int const*, unsigned int, int*, int*, unsigned int*)",
+   "calls": 40,
+   "device_us": 179.6,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xpukernel_xpu3::masked_fill_scalar<float>(signed char const*, long, float const*, float, long, float*)",
+   "calls": 40,
+   "device_us": 172.8,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xpukernel_xpu3::cluster_cast_kl3<long, int>(long const*, int*, long)",
+   "calls": 60,
+   "device_us": 139.9,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xpukernel_xpu3::tensor_calc_scalar<2, float, float, false, float>(float const*, float*, float, float, long)",
+   "calls": 20,
+   "device_us": 111.4,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xpukernel_xpu3::tensor_calc_scalar<1, float, float, false, float>(float const*, float*, float, float, long)",
+   "calls": 20,
+   "device_us": 108.7,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xpukernel_xpu3::cluster_cast_kl3<float, bool>(float const*, bool*, long)",
+   "calls": 20,
+   "device_us": 94.5,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xpukernel_xpu3::tensor_calc_n_nk<3, true, float, float, float, float>(float const*, float const*, float*, float, long, long)",
+   "calls": 20,
+   "device_us": 92.2,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xpukernel_xpu3::cumsum_mt1<long>(long const*, long*, bool, bool, long, long)",
+   "calls": 20,
+   "device_us": 85.3,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "xpukernel_xpu3::memcpy_2d(char const*, long, char*, long, long, long)",
+   "calls": 36,
+   "device_us": 84.0,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xpukernel_xpu3::cluster_cast_kl3<int, long>(int const*, long*, long)",
+   "calls": 40,
+   "device_us": 81.4,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xpukernel_xpu3::tensor_calc_n_nk<2, false, float, float, float, float>(float const*, float const*, float*, float, long, long)",
+   "calls": 20,
+   "device_us": 61.1,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xpukernel_xpu3::reduce_mt<0, float, float>(float const*, float*, long, long, ReduceParam)",
+   "calls": 20,
+   "device_us": 59.9,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xpukernel_xpu3::tanh_fwd<bfloat16>(bfloat16 const*, bfloat16*, long)",
+   "calls": 20,
+   "device_us": 58.4,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xpukernel_xpu3::transpose_021_sdnn_bsp<float>(float const*, float*, long, long, long)",
+   "calls": 12,
+   "device_us": 57.7,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xpukernel_xpu3::tensor_calc_scalar<0, long, long, true, long>(long const*, long*, long, long, long)",
+   "calls": 20,
+   "device_us": 51.5,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xpukernel_xpu3::tensor_calc_scalar<15, long, long, false, bool>(long const*, bool*, long, long, long)",
+   "calls": 20,
+   "device_us": 45.8,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xpukernel_xpu3::tensor_calc_scalar<10, long, long, false, bool>(long const*, bool*, long, long, long)",
+   "calls": 20,
+   "device_us": 45.7,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xpukernel_xpu3::tensor_calc_basic<2, float, float, float, float>(float const*, float const*, float*, float, long)",
+   "calls": 20,
+   "device_us": 44.9,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xpukernel_xpu3::cluster_cast_kl3<bool, int>(bool const*, int*, long)",
+   "calls": 20,
+   "device_us": 44.6,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xpukernel_xpu3::neg<float>(float const*, float*, long)",
+   "calls": 20,
+   "device_us": 44.3,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xpukernel_xpu3::tensor_calc_basic<2, int, int, int, int>(int const*, int const*, int*, int, long)",
+   "calls": 20,
+   "device_us": 42.6,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xpukernel_xpu3::reduce_1d<6, bool, bool>(bool const*, bool*, long, AuxParam)",
+   "calls": 20,
+   "device_us": 39.9,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xpukernel_xpu3::clamp<float>(float const*, float*, long, float, float)",
+   "calls": 20,
+   "device_us": 38.7,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xpukernel_xpu3::host2device_async<2048>(signed char*, KernelParams<2048>, int)",
+   "calls": 12,
+   "device_us": 38.1,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "xpukernel_xpu3::concat_allonedim(char*, long, long, char*, long)",
+   "calls": 5,
+   "device_us": 37.8,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xpukernel_xpu3::tensor_calc_3in_basic<21, float, signed char, float, float, signed char>(float const*, signed char const*, float const*, float*, signed char, long)",
+   "calls": 20,
+   "device_us": 37.6,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xpukernel_xpu3::tensor_calc_scalar<12, float, float, true, bool>(float const*, bool*, float, float, long)",
+   "calls": 20,
+   "device_us": 37.2,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xpukernel_xpu3::tensor_calc_scalar<10, float, float, false, bool>(float const*, bool*, float, float, long)",
+   "calls": 20,
+   "device_us": 37.2,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xpukernel_xpu3::nll_loss_bwd<float, long>(float const*, float*, long, long, long const*, float const*, int, long, float const*)",
+   "calls": 4,
+   "device_us": 22.2,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xpukernel_xpu3::nll_loss_fwd_stage1<float, long>(float const*, float*, float*, float*, float*, long, long, long const*, float const*, long, long)",
+   "calls": 4,
+   "device_us": 16.4,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xpukernel_xpu3::tensor_calc_scalar<3, float, float, true, float>(float const*, float*, float, float, long)",
+   "calls": 8,
+   "device_us": 14.6,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xpukernel_xpu3::log_softmax<bfloat16>(bfloat16 const*, bfloat16*, long, long)",
+   "calls": 4,
+   "device_us": 12.6,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xpukernel_xpu3::log_softmax_bwd<bfloat16>(bfloat16 const*, bfloat16 const*, bfloat16*, long, long)",
+   "calls": 4,
+   "device_us": 11.7,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xpukernel_xpu3::host2device_async<1024>(signed char*, KernelParams<1024>, int)",
+   "calls": 4,
+   "device_us": 10.7,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xpukernel_xpu3::tensor_calc_scalar<2, long, long, false, long>(long const*, long*, long, long, long)",
+   "calls": 4,
+   "device_us": 7.6,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xpukernel_xpu3::nll_loss_fwd_stage2<float, 1>(float*, float*, float*, float*, long)",
+   "calls": 4,
+   "device_us": 7.1,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xpukernel_xpu3::arange<long, long>(long*, long, long, long)",
+   "calls": 4,
+   "device_us": 6.4,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xpukernel_xpu3::host2device_async<32>(signed char*, KernelParams<32>, int)",
+   "calls": 4,
+   "device_us": 5.0,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xpukernel_xpu3::reduce_mt<5, bfloat16, bfloat16>(bfloat16 const*, bfloat16*, long, long, ReduceParam)",
+   "calls": 1,
+   "device_us": 2.6,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xpukernel_xpu3::reciprocal_fwd<bfloat16>(bfloat16 const*, bfloat16*, long)",
+   "calls": 1,
+   "device_us": 1.9,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xpukernel_xpu3::clamp<bfloat16>(bfloat16 const*, bfloat16*, long, bfloat16, bfloat16)",
+   "calls": 1,
+   "device_us": 1.9,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "void xpukernel_xpu3::host2device_async<64>(signed char*, KernelParams<64>, int)",
+   "calls": 1,
+   "device_us": 1.2,
+   "cpu_us": 0.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "Optimizer.zero_grad#AdamW.zero_grad",
+   "calls": 1,
+   "device_us": 0.0,
+   "cpu_us": 1495.2,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "enumerate(DataLoader)#_SingleProcessDataLoaderIter.__next__",
+   "calls": 4,
+   "device_us": 0.0,
+   "cpu_us": 13831.4,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::empty",
+   "calls": 49588,
+   "device_us": 0.0,
+   "cpu_us": 149768.6,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::to",
+   "calls": 10889,
+   "device_us": 0.0,
+   "cpu_us": 10420.8,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::lift_fresh",
+   "calls": 61,
+   "device_us": 0.0,
+   "cpu_us": 29.9,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::detach_",
+   "calls": 61,
+   "device_us": 0.0,
+   "cpu_us": 72.9,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "detach_",
+   "calls": 61,
+   "device_us": 0.0,
+   "cpu_us": 51.3,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::_to_copy",
+   "calls": 10412,
+   "device_us": 0.0,
+   "cpu_us": 29610.7,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::empty_strided",
+   "calls": 18576,
+   "device_us": 0.0,
+   "cpu_us": 70917.9,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::copy_",
+   "calls": 18236,
+   "device_us": 0.0,
+   "cpu_us": 221502.4,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "cudaLaunchKernel",
+   "calls": 75180,
+   "device_us": 0.0,
+   "cpu_us": 878588.1,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "cudaStreamSynchronize",
+   "calls": 82,
+   "device_us": 0.0,
+   "cpu_us": 96481.4,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::slice",
+   "calls": 452,
+   "device_us": 0.0,
+   "cpu_us": 1743.7,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::as_strided",
+   "calls": 29972,
+   "device_us": 0.0,
+   "cpu_us": 28986.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::expand",
+   "calls": 540,
+   "device_us": 0.0,
+   "cpu_us": 1370.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::ne",
+   "calls": 20,
+   "device_us": 0.0,
+   "cpu_us": 736.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::cumsum",
+   "calls": 20,
+   "device_us": 0.0,
+   "cpu_us": 307.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::type_as",
+   "calls": 20,
+   "device_us": 0.0,
+   "cpu_us": 39.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::add",
+   "calls": 1789,
+   "device_us": 0.0,
+   "cpu_us": 54807.9,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::item",
+   "calls": 1344,
+   "device_us": 0.0,
+   "cpu_us": 1362.9,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::_local_scalar_dense",
+   "calls": 1344,
+   "device_us": 0.0,
+   "cpu_us": 755.4,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::mul",
+   "calls": 65,
+   "device_us": 0.0,
+   "cpu_us": 1060.7,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::embedding",
+   "calls": 60,
+   "device_us": 0.0,
+   "cpu_us": 841.5,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::add_",
+   "calls": 11872,
+   "device_us": 0.0,
+   "cpu_us": 182549.9,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::layer_norm",
+   "calls": 1960,
+   "device_us": 0.0,
+   "cpu_us": 4764.2,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::native_layer_norm",
+   "calls": 980,
+   "device_us": 0.0,
+   "cpu_us": 16577.4,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::dropout",
+   "calls": 980,
+   "device_us": 0.0,
+   "cpu_us": 2555.3,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::native_dropout",
+   "calls": 980,
+   "device_us": 0.0,
+   "cpu_us": 14907.8,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::eq",
+   "calls": 40,
+   "device_us": 0.0,
+   "cpu_us": 789.1,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::all",
+   "calls": 20,
+   "device_us": 0.0,
+   "cpu_us": 218.3,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::is_nonzero",
+   "calls": 20,
+   "device_us": 0.0,
+   "cpu_us": 34.1,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "cudaMemcpy",
+   "calls": 42,
+   "device_us": 0.0,
+   "cpu_us": 1555.1,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::unsqueeze",
+   "calls": 40,
+   "device_us": 0.0,
+   "cpu_us": 143.3,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::sub",
+   "calls": 20,
+   "device_us": 0.0,
+   "cpu_us": 387.1,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::masked_fill",
+   "calls": 20,
+   "device_us": 0.0,
+   "cpu_us": 314.5,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::linear",
+   "calls": 3880,
+   "device_us": 0.0,
+   "cpu_us": 13582.5,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::reshape",
+   "calls": 8168,
+   "device_us": 0.0,
+   "cpu_us": 6969.4,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::view",
+   "calls": 20168,
+   "device_us": 0.0,
+   "cpu_us": 41593.5,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::t",
+   "calls": 9632,
+   "device_us": 0.0,
+   "cpu_us": 19769.5,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::addmm",
+   "calls": 1940,
+   "device_us": 0.0,
+   "cpu_us": 73593.1,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::contiguous",
+   "calls": 6804,
+   "device_us": 0.0,
+   "cpu_us": 7776.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::clone",
+   "calls": 6804,
+   "device_us": 0.0,
+   "cpu_us": 15858.4,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::empty_like",
+   "calls": 14968,
+   "device_us": 0.0,
+   "cpu_us": 26633.8,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::transpose",
+   "calls": 12480,
+   "device_us": 0.0,
+   "cpu_us": 17303.9,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::scaled_dot_product_attention",
+   "calls": 960,
+   "device_us": 0.0,
+   "cpu_us": 5611.7,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::_scaled_dot_product_efficient_attention",
+   "calls": 480,
+   "device_us": 0.0,
+   "cpu_us": 6896.5,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::_efficient_attention_forward",
+   "calls": 480,
+   "device_us": 0.0,
+   "cpu_us": 20847.9,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::nan_to_num",
+   "calls": 960,
+   "device_us": 0.0,
+   "cpu_us": 8301.4,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::scalar_tensor",
+   "calls": 980,
+   "device_us": 0.0,
+   "cpu_us": 2006.6,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "LinearFunction",
+   "calls": 960,
+   "device_us": 0.0,
+   "cpu_us": 109925.3,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::new_empty",
+   "calls": 10560,
+   "device_us": 0.0,
+   "cpu_us": 10811.2,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::_has_same_storage_numel",
+   "calls": 3840,
+   "device_us": 0.0,
+   "cpu_us": 2909.9,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::gelu",
+   "calls": 480,
+   "device_us": 0.0,
+   "cpu_us": 7022.6,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::select",
+   "calls": 76,
+   "device_us": 0.0,
+   "cpu_us": 448.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::tanh",
+   "calls": 20,
+   "device_us": 0.0,
+   "cpu_us": 383.1,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::linalg_vector_norm",
+   "calls": 21,
+   "device_us": 0.0,
+   "cpu_us": 651.4,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::clamp_min",
+   "calls": 20,
+   "device_us": 0.0,
+   "cpu_us": 257.5,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::expand_as",
+   "calls": 20,
+   "device_us": 0.0,
+   "cpu_us": 30.1,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::div",
+   "calls": 120,
+   "device_us": 0.0,
+   "cpu_us": 3691.2,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::pad",
+   "calls": 432,
+   "device_us": 0.0,
+   "cpu_us": 662.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::constant_pad_nd",
+   "calls": 432,
+   "device_us": 0.0,
+   "cpu_us": 3839.4,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::cat",
+   "calls": 4,
+   "device_us": 0.0,
+   "cpu_us": 123.9,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::numpy_T",
+   "calls": 8,
+   "device_us": 0.0,
+   "cpu_us": 13.6,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::permute",
+   "calls": 12,
+   "device_us": 0.0,
+   "cpu_us": 58.5,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::matmul",
+   "calls": 16,
+   "device_us": 0.0,
+   "cpu_us": 55.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::mm",
+   "calls": 3856,
+   "device_us": 0.0,
+   "cpu_us": 278098.7,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::arange",
+   "calls": 1924,
+   "device_us": 0.0,
+   "cpu_us": 4648.6,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::stack",
+   "calls": 5,
+   "device_us": 0.0,
+   "cpu_us": 893.7,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::cross_entropy_loss",
+   "calls": 4,
+   "device_us": 0.0,
+   "cpu_us": 25.8,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::log_softmax",
+   "calls": 4,
+   "device_us": 0.0,
+   "cpu_us": 35.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::_log_softmax",
+   "calls": 4,
+   "device_us": 0.0,
+   "cpu_us": 49.8,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::nll_loss_nd",
+   "calls": 4,
+   "device_us": 0.0,
+   "cpu_us": 13.3,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::nll_loss",
+   "calls": 8,
+   "device_us": 0.0,
+   "cpu_us": 25.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::nll_loss_forward",
+   "calls": 4,
+   "device_us": 0.0,
+   "cpu_us": 96.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::ones_like",
+   "calls": 4,
+   "device_us": 0.0,
+   "cpu_us": 16.7,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::fill_",
+   "calls": 24,
+   "device_us": 0.0,
+   "cpu_us": 619.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "autograd::engine::evaluate_function: DivBackward0",
+   "calls": 28,
+   "device_us": 0.0,
+   "cpu_us": 445.5,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "DivBackward0",
+   "calls": 28,
+   "device_us": 0.0,
+   "cpu_us": 278.4,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "autograd::engine::evaluate_function: NllLossBackward0",
+   "calls": 4,
+   "device_us": 0.0,
+   "cpu_us": 100.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "NllLossBackward0",
+   "calls": 4,
+   "device_us": 0.0,
+   "cpu_us": 27.1,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::nll_loss_backward",
+   "calls": 4,
+   "device_us": 0.0,
+   "cpu_us": 125.9,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "autograd::engine::evaluate_function: ToCopyBackward0",
+   "calls": 3912,
+   "device_us": 0.0,
+   "cpu_us": 23335.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "ToCopyBackward0",
+   "calls": 3912,
+   "device_us": 0.0,
+   "cpu_us": 4359.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "autograd::engine::evaluate_function: LogSoftmaxBackward0",
+   "calls": 4,
+   "device_us": 0.0,
+   "cpu_us": 30.9,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "LogSoftmaxBackward0",
+   "calls": 4,
+   "device_us": 0.0,
+   "cpu_us": 38.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::_log_softmax_backward_data",
+   "calls": 4,
+   "device_us": 0.0,
+   "cpu_us": 89.1,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "autograd::engine::evaluate_function: MmBackward0",
+   "calls": 4,
+   "device_us": 0.0,
+   "cpu_us": 56.9,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "MmBackward0",
+   "calls": 4,
+   "device_us": 0.0,
+   "cpu_us": 42.5,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "autograd::engine::evaluate_function: PermuteBackward0",
+   "calls": 4,
+   "device_us": 0.0,
+   "cpu_us": 12.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "PermuteBackward0",
+   "calls": 4,
+   "device_us": 0.0,
+   "cpu_us": 12.1,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "autograd::engine::evaluate_function: ViewBackward0",
+   "calls": 5764,
+   "device_us": 0.0,
+   "cpu_us": 13853.1,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "ViewBackward0",
+   "calls": 5764,
+   "device_us": 0.0,
+   "cpu_us": 4884.8,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "autograd::engine::evaluate_function: StackBackward0",
+   "calls": 4,
+   "device_us": 0.0,
+   "cpu_us": 34.8,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "StackBackward0",
+   "calls": 4,
+   "device_us": 0.0,
+   "cpu_us": 17.7,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::neg",
+   "calls": 20,
+   "device_us": 0.0,
+   "cpu_us": 666.8,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "autograd::engine::evaluate_function: ExpandBackward0",
+   "calls": 20,
+   "device_us": 0.0,
+   "cpu_us": 85.2,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "ExpandBackward0",
+   "calls": 20,
+   "device_us": 0.0,
+   "cpu_us": 118.1,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::sum",
+   "calls": 2900,
+   "device_us": 0.0,
+   "cpu_us": 166867.4,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "autograd::engine::evaluate_function: ClampMinBackward0",
+   "calls": 20,
+   "device_us": 0.0,
+   "cpu_us": 106.5,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "ClampMinBackward0",
+   "calls": 20,
+   "device_us": 0.0,
+   "cpu_us": 176.4,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::ge",
+   "calls": 20,
+   "device_us": 0.0,
+   "cpu_us": 549.9,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::where",
+   "calls": 20,
+   "device_us": 0.0,
+   "cpu_us": 741.8,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "autograd::engine::evaluate_function: LinalgVectorNormBackward0",
+   "calls": 20,
+   "device_us": 0.0,
+   "cpu_us": 312.9,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "LinalgVectorNormBackward0",
+   "calls": 20,
+   "device_us": 0.0,
+   "cpu_us": 283.4,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::masked_fill_",
+   "calls": 20,
+   "device_us": 0.0,
+   "cpu_us": 607.4,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "autograd::engine::evaluate_function: SelectBackward0",
+   "calls": 20,
+   "device_us": 0.0,
+   "cpu_us": 90.9,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "SelectBackward0",
+   "calls": 20,
+   "device_us": 0.0,
+   "cpu_us": 54.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::select_backward",
+   "calls": 20,
+   "device_us": 0.0,
+   "cpu_us": 121.8,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::zeros",
+   "calls": 20,
+   "device_us": 0.0,
+   "cpu_us": 87.4,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::zero_",
+   "calls": 20,
+   "device_us": 0.0,
+   "cpu_us": 170.9,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "autograd::engine::evaluate_function: NativeLayerNormBackward0",
+   "calls": 980,
+   "device_us": 0.0,
+   "cpu_us": 16865.2,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "NativeLayerNormBackward0",
+   "calls": 980,
+   "device_us": 0.0,
+   "cpu_us": 3030.4,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::native_layer_norm_backward",
+   "calls": 980,
+   "device_us": 0.0,
+   "cpu_us": 50843.3,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "autograd::engine::evaluate_function: AddBackward0",
+   "calls": 1000,
+   "device_us": 0.0,
+   "cpu_us": 4269.1,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "AddBackward0",
+   "calls": 1000,
+   "device_us": 0.0,
+   "cpu_us": 898.5,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "autograd::engine::evaluate_function: NativeDropoutBackward0",
+   "calls": 980,
+   "device_us": 0.0,
+   "cpu_us": 5925.8,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "NativeDropoutBackward0",
+   "calls": 980,
+   "device_us": 0.0,
+   "cpu_us": 1826.1,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::native_dropout_backward",
+   "calls": 980,
+   "device_us": 0.0,
+   "cpu_us": 13231.1,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "autograd::engine::evaluate_function: LinearFunctionBackward",
+   "calls": 960,
+   "device_us": 0.0,
+   "cpu_us": 15405.3,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "LinearFunctionBackward",
+   "calls": 960,
+   "device_us": 0.0,
+   "cpu_us": 307102.7,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "autograd::engine::evaluate_function: GeluBackward0",
+   "calls": 480,
+   "device_us": 0.0,
+   "cpu_us": 3756.6,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "GeluBackward0",
+   "calls": 480,
+   "device_us": 0.0,
+   "cpu_us": 1278.2,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::gelu_backward",
+   "calls": 480,
+   "device_us": 0.0,
+   "cpu_us": 11135.1,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "autograd::engine::evaluate_function: AddmmBackward0",
+   "calls": 1920,
+   "device_us": 0.0,
+   "cpu_us": 27499.6,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "AddmmBackward0",
+   "calls": 1920,
+   "device_us": 0.0,
+   "cpu_us": 11819.7,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "autograd::engine::evaluate_function: TBackward0",
+   "calls": 1920,
+   "device_us": 0.0,
+   "cpu_us": 9878.1,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "TBackward0",
+   "calls": 1920,
+   "device_us": 0.0,
+   "cpu_us": 2052.8,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "autograd::engine::evaluate_function: TransposeBackward0",
+   "calls": 1920,
+   "device_us": 0.0,
+   "cpu_us": 5098.7,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "TransposeBackward0",
+   "calls": 1920,
+   "device_us": 0.0,
+   "cpu_us": 2126.3,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "autograd::engine::evaluate_function: ScaledDotProductEfficientAttentionBackward0",
+   "calls": 480,
+   "device_us": 0.0,
+   "cpu_us": 11264.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "ScaledDotProductEfficientAttentionBackward0",
+   "calls": 480,
+   "device_us": 0.0,
+   "cpu_us": 2698.6,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::_scaled_dot_product_efficient_attention_backward",
+   "calls": 480,
+   "device_us": 0.0,
+   "cpu_us": 5447.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::_efficient_attention_backward",
+   "calls": 480,
+   "device_us": 0.0,
+   "cpu_us": 40362.9,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::resize_",
+   "calls": 960,
+   "device_us": 0.0,
+   "cpu_us": 1204.1,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "autograd::engine::evaluate_function: EmbeddingBackward0",
+   "calls": 60,
+   "device_us": 0.0,
+   "cpu_us": 423.7,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "EmbeddingBackward0",
+   "calls": 60,
+   "device_us": 0.0,
+   "cpu_us": 115.1,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::embedding_backward",
+   "calls": 60,
+   "device_us": 0.0,
+   "cpu_us": 80.7,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::embedding_dense_backward",
+   "calls": 60,
+   "device_us": 0.0,
+   "cpu_us": 3632.9,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "autograd::engine::evaluate_function: torch::autograd::AccumulateGrad",
+   "calls": 1556,
+   "device_us": 0.0,
+   "cpu_us": 3331.5,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "torch::autograd::AccumulateGrad",
+   "calls": 1556,
+   "device_us": 0.0,
+   "cpu_us": 5597.2,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::detach",
+   "calls": 389,
+   "device_us": 0.0,
+   "cpu_us": 257.5,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "detach",
+   "calls": 389,
+   "device_us": 0.0,
+   "cpu_us": 481.8,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::_foreach_norm",
+   "calls": 1,
+   "device_us": 0.0,
+   "cpu_us": 6943.9,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::reciprocal",
+   "calls": 1,
+   "device_us": 0.0,
+   "cpu_us": 15.3,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::clamp",
+   "calls": 1,
+   "device_us": 0.0,
+   "cpu_us": 17.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::_foreach_mul_",
+   "calls": 3,
+   "device_us": 0.0,
+   "cpu_us": 1840.2,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::mul_",
+   "calls": 389,
+   "device_us": 0.0,
+   "cpu_us": 1240.5,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "Optimizer.step#AdamW.step",
+   "calls": 1,
+   "device_us": 0.0,
+   "cpu_us": 3478.4,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::_foreach_add_",
+   "calls": 2,
+   "device_us": 0.0,
+   "cpu_us": 987.5,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::_foreach_lerp_",
+   "calls": 1,
+   "device_us": 0.0,
+   "cpu_us": 255.1,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::lerp_",
+   "calls": 389,
+   "device_us": 0.0,
+   "cpu_us": 1314.9,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::_foreach_addcmul_",
+   "calls": 1,
+   "device_us": 0.0,
+   "cpu_us": 1047.0,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::_foreach_sqrt",
+   "calls": 1,
+   "device_us": 0.0,
+   "cpu_us": 1425.8,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::_foreach_div_",
+   "calls": 1,
+   "device_us": 0.0,
+   "cpu_us": 687.7,
+   "input_shapes": "[]"
+  },
+  {
+   "name": "aten::_foreach_addcdiv_",
+   "calls": 1,
+   "device_us": 0.0,
+   "cpu_us": 1109.0,
+   "input_shapes": "[]"
+  }
+ ]
+}

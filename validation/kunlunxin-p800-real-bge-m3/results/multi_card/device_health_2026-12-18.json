@@ -1,0 +1,31 @@
+{
+ "generated": "2026-12-18 (post-wedge probe)",
+ "incident_ref": "F-P800-1 / error-299 wedge 2026-12-17",
+ "probe": "trivial cuda init + matmul + sync, 25s timeout per card, parallel",
+ "probe_results": {
+  "card_1": "CRASHED (heap corruption abort)",
+  "card_2": "HUNG at init (no completion within probe window)",
+  "card_3": "HUNG at init (no completion within probe window)",
+  "card_4": "CRASHED (heap corruption abort)",
+  "card_5": "HUNG at init (no completion within probe window)",
+  "card_6": "HUNG at init (no completion within probe window)",
+  "card_7": "CRASHED (heap corruption abort)"
+ },
+ "healthy_cards": [],
+ "verdict": "BLOCKED \u2014 wedge persists across 2026-12-18/19 probes; platform reset required",
+ "reprobe_2026-12-19": {
+  "method": "same trivial init+matmul+sync probe, sequential, 30s timeout per card",
+  "results": {
+   "card_1": "HUNG at init \u2014 SIGTERM not honored (stuck in driver ioctl), SIGKILLed",
+   "card_2": "no completion within window",
+   "card_3": "no completion within window",
+   "card_4": "no completion within window",
+   "card_5": "no completion within window",
+   "card_6": "no completion within window",
+   "card_7": "no completion within window"
+  },
+  "card_0_note": "external tenant workload (100% util, 6.7 GiB) \u2014 not part of this task",
+  "healthy_cards": [],
+  "verdict": "wedge persists (day 2); platform-side reset still required; collectives/FSDP2 remain blocked"
+ }
+}

@@ -1,0 +1,42 @@
+1796900216.333357040 XCCL /root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch_xmlir/libbkcl.so loaded
+1796900216.805608473 [35mSYMBOL_REWRITE [0m[32mtorch success[0m
+1796900216.809749843 /root/miniconda/envs/python310_torch29_cuda/lib/python3.10/runpy.py:126: RuntimeWarning: 'torch.distributed.run' found in sys.modules after import of package 'torch.distributed', but prior to execution of 'torch.distributed.run'; this may result in unpredictable behaviour
+1796900216.813576333   warn(RuntimeWarning(msg))
+1796900218.113711796 XCCL /root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch_xmlir/libbkcl.so loaded
+1796900218.585539141 [35mSYMBOL_REWRITE [0m[32mtorch success[0m
+1796900224.604394247 /root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch/library.py:364: UserWarning: Warning only once for all operators,  other operators may also be overridden.
+1796900224.608143954   Overriding a previously registered kernel for the same operator and the same dispatch key
+1796900224.611928758   operator: aten::gelu_backward(Tensor grad_output, Tensor self, *, str approximate="none") -> Tensor
+1796900224.614881853     registered at /pytorch/build/aten/src/ATen/RegisterSchema.cpp:6
+1796900224.618487055   dispatch key: CUDA
+1796900224.622218954   previous kernel: registered at /pytorch/aten/src/ATen/functorch/BatchRulesBinaryOps.cpp:352
+1796900224.625707067        new kernel: registered at /workspace/FlagGems-fixed/src/flag_gems/__init__.py:20 (Triggered internally at /pytorch/aten/src/ATen/core/dispatch/OperatorEntry.cpp:218.)
+1796900224.628969921   self.m.impl(
+1796900224.632551345 [flaggems] enabled vendor=kunlunxin version=5.0.0 mode=include ops=['gelu_backward'] (FLAGGEMS_CACHE_DIR=/workspace/evidence/results-clean/trainer-entry-gelu-bwd-2026-12-10/strict_safe/cache/flaggems, TRITON_CACHE_DIR=/workspace/evidence/results-clean/trainer-entry-gelu-bwd-2026-12-10/strict_safe/cache/triton, TORCH_EXTENSIONS_DIR=/workspace/evidence/results-clean/trainer-entry-gelu-bwd-2026-12-10/strict_safe/cache/ext)
+1796900224.635055823 reproducibility: seed=42 per_rank=42 deterministic=False world_size=1 platform=cuda
+1796900226.351393967 `torch_dtype` is deprecated! Use `dtype` instead!
+1796900228.729926066 parallelism=ddp master_dtype=bf16 compute_dtype=bf16
+1796900228.732899708 lr schedule: cosine 2e-05 -> 2e-06 (total_steps=estimated after epoch 1), warmup 200 steps
+1796900228.735495047 WANDB_API_KEY is not set; continuing without W&B logging
+1796900232.011854154 epoch=1 optimizer_step=1 running_loss=0.756525 window_loss=0.756525 lr=2.000e-07
+1796900234.294187751 epoch=1 optimizer_step=2 running_loss=0.712239 window_loss=0.667953 lr=3.000e-07
+1796900236.492850805 epoch=1 optimizer_step=3 running_loss=0.731109 window_loss=0.768848 lr=4.000e-07
+1796900239.028666241 epoch=1 optimizer_step=4 running_loss=0.728033 window_loss=0.718805 lr=5.000e-07
+1796900241.551782704 epoch=1 optimizer_step=5 running_loss=0.769586 window_loss=0.935797 lr=6.000e-07
+1796900244.181866178 epoch=1 optimizer_step=6 running_loss=0.748526 window_loss=0.643228 lr=7.000e-07
+1796900246.840127799 epoch=1 optimizer_step=7 running_loss=0.805036 window_loss=1.144099 lr=8.000e-07
+1796900249.172562393 epoch=1 optimizer_step=8 running_loss=0.812865 window_loss=0.867664 lr=9.000e-07
+1796900251.552553711 epoch=1 optimizer_step=9 running_loss=0.827382 window_loss=0.943518 lr=1.000e-06
+1796900253.725764655 epoch=1 optimizer_step=10 running_loss=0.815355 window_loss=0.707111 lr=1.100e-06
+1796900256.295707962 epoch=1 optimizer_step=11 running_loss=0.809469 window_loss=0.750616 lr=1.200e-06
+1796900258.785535263 epoch=1 optimizer_step=12 running_loss=0.792714 window_loss=0.608405 lr=1.300e-06
+1796900261.501597097 epoch=1 optimizer_step=13 running_loss=0.798783 window_loss=0.871606 lr=1.400e-06
+1796900263.632098659 epoch=1 optimizer_step=14 running_loss=0.817400 window_loss=1.059424 lr=1.500e-06
+1796900266.285928318 epoch=1 optimizer_step=15 running_loss=0.817997 window_loss=0.826355 lr=1.600e-06
+1796900266.300091589 lr schedule anchored at epoch 1: 15 steps so far -> total 15 for 1 epochs
+1796900266.304085153 phase_sync stage=validation enabled=false
+1796900272.450872223 epoch=1/1 train_loss=0.817997 validation_loss=2.030301 device=cuda:0
+1796900273.488741006 saved epoch 1 checkpoint to /workspace/evidence/results-clean/trainer-entry-gelu-bwd-2026-12-10/strict_safe/r3/checkpoint-epoch-1
+1796900273.492663087 phase_sync stage=test enabled=false
+1796900279.398011584 test_loss=2.067481 epochs=1 elapsed=50.7s
+1796900280.419784353 saved checkpoint to /workspace/evidence/results-clean/trainer-entry-gelu-bwd-2026-12-10/strict_safe/r3

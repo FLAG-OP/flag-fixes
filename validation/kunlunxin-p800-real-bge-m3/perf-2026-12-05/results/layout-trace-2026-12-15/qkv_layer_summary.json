@@ -1,0 +1,138 @@
+{
+ "input_dtype": "torch.float32",
+ "input_shape": [
+  10,
+  12,
+  1024
+ ],
+ "upstream_grad_dtype": "torch.bfloat16",
+ "native_replay_vs_captured": {
+  "q": {
+   "rel_l2": 0.0,
+   "max_abs": 0.0,
+   "equal_frac": 1.0
+  },
+  "k": {
+   "rel_l2": 0.0,
+   "max_abs": 0.0,
+   "equal_frac": 1.0
+  },
+  "v": {
+   "rel_l2": 0.0,
+   "max_abs": 0.0,
+   "equal_frac": 1.0
+  }
+ },
+ "native_vs_independent": {
+  "q": {
+   "rel_l2": 2.1601314074359834e-05,
+   "max_abs": 0.0078125,
+   "equal_frac": 0.9999837279319763
+  },
+  "k": {
+   "rel_l2": 3.5680066503118724e-05,
+   "max_abs": 0.015625,
+   "equal_frac": 0.9999837279319763
+  },
+  "v": {
+   "rel_l2": 2.0605542886187322e-05,
+   "max_abs": 0.00390625,
+   "equal_frac": 0.9999674558639526
+  },
+  "input_grad": {
+   "rel_l2": 0.0023924349807202816,
+   "max_abs": 2.7894973754882812e-05,
+   "equal_frac": 0.34618327021598816
+  },
+  "wq_grad": {
+   "rel_l2": 7.325524165935349e-06,
+   "max_abs": 1.9073486328125e-06,
+   "equal_frac": 0.9999561309814453
+  },
+  "wk_grad": {
+   "rel_l2": 1.3969900464871898e-05,
+   "max_abs": 3.814697265625e-06,
+   "equal_frac": 0.9999628067016602
+  },
+  "wv_grad": {
+   "rel_l2": 8.93215383257484e-06,
+   "max_abs": 7.62939453125e-06,
+   "equal_frac": 0.9998397827148438
+  }
+ },
+ "native_vs_shared": {
+  "q": {
+   "rel_l2": 2.1601314074359834e-05,
+   "max_abs": 0.0078125,
+   "equal_frac": 0.9999837279319763
+  },
+  "k": {
+   "rel_l2": 3.5680066503118724e-05,
+   "max_abs": 0.015625,
+   "equal_frac": 0.9999837279319763
+  },
+  "v": {
+   "rel_l2": 2.0605542886187322e-05,
+   "max_abs": 0.00390625,
+   "equal_frac": 0.9999674558639526
+  },
+  "input_grad": {
+   "rel_l2": 2.029923507507192e-06,
+   "max_abs": 1.1920928955078125e-07,
+   "equal_frac": 0.9999755620956421
+  },
+  "wq_grad": {
+   "rel_l2": 7.325524165935349e-06,
+   "max_abs": 1.9073486328125e-06,
+   "equal_frac": 0.9999561309814453
+  },
+  "wk_grad": {
+   "rel_l2": 1.3969900464871898e-05,
+   "max_abs": 3.814697265625e-06,
+   "equal_frac": 0.9999628067016602
+  },
+  "wv_grad": {
+   "rel_l2": 8.93215383257484e-06,
+   "max_abs": 7.62939453125e-06,
+   "equal_frac": 0.9998397827148438
+  }
+ },
+ "independent_vs_shared": {
+  "q": {
+   "rel_l2": 0.0,
+   "max_abs": 0.0,
+   "equal_frac": 1.0
+  },
+  "k": {
+   "rel_l2": 0.0,
+   "max_abs": 0.0,
+   "equal_frac": 1.0
+  },
+  "v": {
+   "rel_l2": 0.0,
+   "max_abs": 0.0,
+   "equal_frac": 1.0
+  },
+  "input_grad": {
+   "rel_l2": 0.0023923551198095083,
+   "max_abs": 2.7894973754882812e-05,
+   "equal_frac": 0.34618327021598816
+  },
+  "wq_grad": {
+   "rel_l2": 0.0,
+   "max_abs": 0.0,
+   "equal_frac": 1.0
+  },
+  "wk_grad": {
+   "rel_l2": 0.0,
+   "max_abs": 0.0,
+   "equal_frac": 1.0
+  },
+  "wv_grad": {
+   "rel_l2": 0.0,
+   "max_abs": 0.0,
+   "equal_frac": 1.0
+  }
+ },
+ "conclusion": "If native_vs_independent forward already differs, the Linear entry/dtype path is the cause; if independent_vs_shared forward is identical and only grads differ, the shared cast node changes branch gradient accumulation."
+}

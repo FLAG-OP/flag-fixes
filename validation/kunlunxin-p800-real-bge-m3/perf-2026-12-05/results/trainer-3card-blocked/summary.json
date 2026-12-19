@@ -1,0 +1,112 @@
+{
+ "status": "BLOCKED",
+ "scope": "3-card original entry first optimizer step; current P800 PCIe/XCCL platform",
+ "native_trainer_smoke": {
+  "command": "NPROC=3 PARALLEL=fsdp2 CARDS=3,4,5 MAX_SAMPLES=80 EVAL_MAX_SAMPLES=8 FS_TREE=/workspace/FlagScale-stock bash scripts/run_trainer_entry.sh native_notrace 1",
+  "config": "no FlagGems, no FAST, no fused; stock trainer tree",
+  "result": "timeout at first forward, no optimizer_step printed",
+  "error": "WorkXCCL SeqNum=18 _ALLGATHER_BASE NumelIn=4,204,892 NumelOut=12,614,676 Timeout(ms)=600000",
+  "log": "logs/trainer-3card-blocked/native_notrace.log",
+  "rank_to_physical": {
+   "rank0": 3,
+   "rank1": 4,
+   "rank2": 5
+  },
+  "first_device_error": {
+   "time": "2026-12-08 14:25:56 (epoch 1796711156.619)",
+   "rank": "rank2 (physical card 5)",
+   "error": "KL3 channel status 702 / kernel exception 714; layer_norm launch timeout in XLM-R attention output; stack in embedding_batch forward",
+   "watchdog": "rank1/rank0 SeqNum=18 _ALLGATHER_BASE 4,204,892/12,614,676 reported 390.3 s later",
+   "timeline": "results/trainer-3card-blocked/timeline.json"
+  }
+ },
+ "final_combo": {
+  "date": "2026-12-07 20:01-20:12",
+  "config": "fixed GELU + FAST GEMM + fused AdamW=auto (DTensor guard -> fused=false); 600 samples/rank, eval_max=64",
+  "result": "timeout at first step, SeqNum=26 _ALLGATHER_BASE NumelIn=88,483,842",
+  "log": "logs/trainer-3card-blocked/final_combo_timeout.log",
+  "log_sha256": "2b12a43217d4daf82621d510c1c3824924a5d1a876b6f07bc11edebf9816df77",
+  "provenance": "identical SHA-256 to the earlier logs/trainer-entry-3card/all_reset_3card_r1.log; this is the 2026-12-07 600-sample/64-eval run, NOT a current 80-sample rerun"
+ },
+ "isolated_allgather": {
+  "command": "torchrun --nproc_per_node=3 probe_allgather_3rank.py --sizes 4204892,88483842",
+  "topology": "cards 3/4/5, bf16, XCCL PCIe fallback, same sizes",
+  "result": "size 4,204,892 -> 0.58-0.82 s; size 88,483,842 -> 0.010 s",
+  "log": "logs/trainer-3card-blocked/allgather_probe.log",
+  "device_sync": "torch.cuda.synchronize() before and after each all-gather; output validated all==1",
+  "output_ok": true
+ },
+ "effective_timeout": {
+  "sitecustomize_requested": "30 min via dist.init_process_group(timeout=...)",
+  "workxccl_log": "Timeout(ms)=600000",
+  "env_TORCH_XCCL_HEARTBEAT_TIMEOUT_SEC": "1800 did not change the WorkXCCL 600 s value",
+  "conclusion": "the raw all-gather works; the trainer/FSDP2 path still hits the 600 s watchdog"
+ },
+ "input_trace": {
+  "native_probe_ranks": {
+   "rank0": "2 micro-batches (20 rows)",
+   "rank1": "2 micro-batches (20 rows)",
+   "rank2": "2 micro-batches (20 rows)"
+  },
+  "files": [
+   "results/trainer-3card-blocked/rank0_input.jsonl",
+   "results/trainer-3card-blocked/rank1_input.jsonl",
+   "results/trainer-3card-blocked/rank2_input.jsonl"
+  ],
+  "faulthandler": "first forward embedding_batch; no optimizer_step",
+  "note": "the first optimizer step needs 4 micro-batches; each rank stopped after 2, matching a first-forward hang"
+ },
+ "historical_native_3card": {
+  "result": "97.7 s, train_loss 0.755804, validation_loss 1.272060, test_loss 1.276933 on 2026-12-04",
+  "issue": "same stock native config completed earlier; current native trainer smoke times out, so the current platform/trainer path must be restored before switch comparison"
+ },
+ "switch_probe": {
+  "native": "BLOCKED (timeout)",
+  "gelu_only": "not run: native baseline blocked",
+  "fast_only": "not run: native baseline blocked",
+  "combo": "historical 2026-12-07 timeout; no current 80-sample rerun"
+ },
+ "coordination": {
+  "owner": "XCCL/XPULINK + FSDP2/trainer",
+  "cards": "3/4/5",
+  "minimal_repro": "native 3-card original entry, 80 samples/rank, no FlagGems/FAST/fused; see native_notrace.log",
+  "raw_collective": "same all-gather sizes complete in 0.58-0.82 s / 0.010 s",
+  "ask": "restore the FSDP2 native trainer baseline or identify the trainer collective ordering/compile that blocks the first forward; the switch comparison cannot proceed until native passes"
+ },
+ "healthy_group_attempts": {
+  "cards_3_4_6_native_80": "all ranks _ALLGATHER_BASE SeqNum=13, 4,204,892/12,614,676, 600 s; no optimizer step; no rank device error",
+  "cards_3_4_6_native_600": "all ranks _ALLGATHER_BASE SeqNum=13, 600 s; no rank device error",
+  "cards_3_4_6_native_80_warm_retry": "all ranks SeqNum=28, 600 s; cache warm did not help",
+  "cards_3_4_6_always_sync": "all ranks SeqNum=4, 600 s; gradient_sync_disabled=nullcontext did not fix",
+  "cards_2_3_6_native_80": "all ranks SeqNum=4, 600 s; no rank device error",
+  "logs": "logs/trainer-3card-blocked/native_{346,346_600,346_warm,346_always_sync,236}.log"
+ },
+ "card_health": {
+  "rank2_first_input_single_card": {
+   "input": "rank2 loader batch, seed 42+2, set_epoch(1), 80 samples/rank; torch seed 42; CUDA_LAUNCH_BLOCKING=1; fwd+bwd+sync",
+   "loss_all_cards": 0.959863,
+   "wall_s": {
+    "card2": 6.066,
+    "card3": 1.25,
+    "card4": 50.878,
+    "card5": 32.734,
+    "card6": 1.267,
+    "card7": "timeout 180 s",
+    "card0": "error 299",
+    "card1": "corrupted/hang"
+   }
+  },
+  "fast_cards": "only 3 and 6 (~1.25 s); card2 6.1 s; card4/5 30-51 s; card7 timeout; card0/1 faulty",
+  "xpu_smi_bus": {
+   "card3": "00000000:2E:00.0",
+   "card4": "00000000:84:00.0",
+   "card5": "00000000:9C:00.0",
+   "card6": "00000000:B6:00.0"
+  },
+  "files": "logs/card-health/"
+ },
+ "group_table": "results/trainer-3card-blocked/group_table.json",
+ "conclusion": "No 3-card group with a working native baseline. Raw all-gather and single-card rank2 input work; the trainer/FSDP2 collective path is the blocker on every group. 3-card acceptance BLOCKED; need XCCL/XPULINK + FSDP2/trainer owner.",
+ "superseded_by": "results/trainer-3card-recovered/summary.json",
+ "superseded_note": "The 2026-12-08 afternoon event+stream workaround recovered the native trainer; this file is kept as the historical blocked record."
+}

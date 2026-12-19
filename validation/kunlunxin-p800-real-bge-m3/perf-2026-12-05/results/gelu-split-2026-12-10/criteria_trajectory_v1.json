@@ -1,0 +1,15 @@
+{
+ "version": "trajectory-v1 (declared 2026-12-02, before the first trajectory run of this batch; proposed by the AI agent, pending owner sign-off)",
+ "scope": "numerics_trajectory.py free-training trajectories of N / G / M / O / A / G+M, same seed, same consumed token stream; 6 and 30 steps in this batch. The 100-300 step, 3-seed screening and the task-quality check are separate checks and are PENDING until run.",
+ "lineage": "The parameter and loss rules carry over the provisional thresholds declared before the 2026-11-17 run (param L2 rel <= 1e-2 per tensor, param max_abs <= 1e-3, non-finite == 0), which that run met. The gradient rule of that run (per-tensor L2 diff norm <= 2e-3) failed on small-norm LayerNorm tensors and is NOT reused here: gradients are judged in isolation by the fixed-step and replay checks; in trajectories they are reported as observations only.",
+ "signoff": "PENDING: owner sign-off required; until then the verdicts are reported against these proposed rules and are not a formal acceptance.",
+ "rules": {
+  "input_alignment": {"desc": "every configuration consumed the identical token stream (fingerprint over all micro-batches)", "type": "exact"},
+  "optimizer_impl_as_declared": {"desc": "fused flag actually run: false for N/G/M/G+M, true for O/A", "type": "exact"},
+  "nonfinite": {"max": 0, "desc": "non-finite loss, parameters, gradients or optimizer state"},
+  "native_same_seed_rerun_identical": {"desc": "a second native run with the same seed reproduces loss, parameter and gradient digests exactly (noise floor 0); reported when two native runs exist", "type": "exact"},
+  "loss_rel_max_per_step": {"max": 0.02, "desc": "max over steps of |loss_cfg - loss_native| / |loss_native|"},
+  "param_l2_rel_max_per_tensor": {"max": 0.01, "desc": "final parameters, max over tensors with non-zero reference norm of ||p_cfg - p_native||_2 / ||p_native||_2 (from --save-final tensors)"},
+  "param_max_abs": {"max": 0.001, "desc": "final parameters, max |p_cfg - p_native|"}
+ }
+}
