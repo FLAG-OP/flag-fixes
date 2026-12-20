@@ -12,7 +12,7 @@
   "card_7": "CRASHED (heap corruption abort)"
  },
  "healthy_cards": [],
- "verdict": "BLOCKED \u2014 wedge persists across 2026-12-18/19 probes; platform reset required",
+ "verdict": "BLOCKED \u2014 error-721 driver exceptions captured on all 7 cards (12-20); platform reset required",
  "reprobe_2026-12-19": {
   "method": "same trivial init+matmul+sync probe, sequential, 30s timeout per card",
   "results": {
@@ -27,5 +27,21 @@
   "card_0_note": "external tenant workload (100% util, 6.7 GiB) \u2014 not part of this task",
   "healthy_cards": [],
   "verdict": "wedge persists (day 2); platform-side reset still required; collectives/FSDP2 remain blocked"
+ },
+ "reprobe_2026-12-20": {
+  "method": "same trivial init+matmul+sync probe, sequential, 30s timeout per card",
+  "results": {
+   "card_1": "DRIVER EXCEPTION \u2014 kl3ChannelCheckErrors error 721, status 299; 'A kernel exception has occurred' (user-space log health3_c.log); hangs in cuiStreamSynchronize",
+   "card_2": "DRIVER EXCEPTION \u2014 kl3ChannelCheckErrors error 721, status 299; 'A kernel exception has occurred' (user-space log health3_c.log); hangs in cuiStreamSynchronize",
+   "card_3": "DRIVER EXCEPTION \u2014 kl3ChannelCheckErrors error 721, status 299; 'A kernel exception has occurred' (user-space log health3_c.log); hangs in cuiStreamSynchronize",
+   "card_4": "DRIVER EXCEPTION \u2014 kl3ChannelCheckErrors error 721, status 299; 'A kernel exception has occurred' (user-space log health3_c.log); hangs in cuiStreamSynchronize",
+   "card_5": "DRIVER EXCEPTION \u2014 kl3ChannelCheckErrors error 721, status 299; 'A kernel exception has occurred' (user-space log health3_c.log); hangs in cuiStreamSynchronize",
+   "card_6": "DRIVER EXCEPTION \u2014 kl3ChannelCheckErrors error 721, status 299; 'A kernel exception has occurred' (user-space log health3_c.log); hangs in cuiStreamSynchronize",
+   "card_7": "DRIVER EXCEPTION \u2014 kl3ChannelCheckErrors error 721, status 299; 'A kernel exception has occurred' (user-space log health3_c.log); hangs in cuiStreamSynchronize"
+  },
+  "dmesg_kernel_side": "KL_XID_KERNEL_EXCEPTION captured (PCI:0000:16:00 = card 1, pid/name recorded) + KLRM XPUW cluster register dump; excerpt archived at logs/multi_card/dmesg_excerpt_2026-12-20.log",
+  "signature_match": "identical to the PR #3 incident signature (error 721 / kl3ChannelCheckErrors / cuiStreamSynchronize hang) recorded 2026-11-12",
+  "healthy_cards": [],
+  "verdict": "wedge persists (day 3) \u2014 now with kernel-side KL_XID_KERNEL_EXCEPTION + register-dump evidence on all 7 cards; platform-side reset required before any device run"
  }
 }
