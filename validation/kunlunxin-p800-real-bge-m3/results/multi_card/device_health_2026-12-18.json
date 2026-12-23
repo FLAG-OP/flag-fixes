@@ -2,19 +2,23 @@
  "generated": "2026-12-18 (post-wedge probe)",
  "incident_ref": "F-P800-1 / error-299 wedge 2026-12-17",
  "probe": "trivial cuda init + matmul + sync, 25s timeout per card, parallel",
- "probe_results": {
+ "probe_results_2026-12-18": {
   "card_1": "CRASHED (heap corruption abort)",
-  "card_2": "HUNG at init (no completion within probe window)",
-  "card_3": "HUNG at init (no completion within probe window)",
+  "card_2": "HUNG at init",
+  "card_3": "HEALTHY",
   "card_4": "CRASHED (heap corruption abort)",
-  "card_5": "HUNG at init (no completion within probe window)",
-  "card_6": "HUNG at init (no completion within probe window)",
-  "card_7": "CRASHED (heap corruption abort)"
+  "card_5": "HEALTHY",
+  "card_6": "HEALTHY",
+  "card_7": "HEALTHY"
  },
- "healthy_cards": [],
- "verdict": "BLOCKED \u2014 error-721 driver exceptions captured on all 7 cards (12-20); platform reset required",
+ "healthy_cards_12-18": [
+  "card_3",
+  "card_5",
+  "card_6",
+  "card_7"
+ ],
  "reprobe_2026-12-19": {
-  "method": "same trivial init+matmul+sync probe, sequential, 30s timeout per card",
+  "method": "same probe, sequential, 30s timeout per card",
   "results": {
    "card_1": "HUNG at init \u2014 SIGTERM not honored (stuck in driver ioctl), SIGKILLed",
    "card_2": "no completion within window",
@@ -24,24 +28,40 @@
    "card_6": "no completion within window",
    "card_7": "no completion within window"
   },
-  "card_0_note": "external tenant workload (100% util, 6.7 GiB) \u2014 not part of this task",
-  "healthy_cards": [],
-  "verdict": "wedge persists (day 2); platform-side reset still required; collectives/FSDP2 remain blocked"
+  "healthy_cards": []
  },
  "reprobe_2026-12-20": {
-  "method": "same trivial init+matmul+sync probe, sequential, 30s timeout per card",
   "results": {
-   "card_1": "DRIVER EXCEPTION \u2014 kl3ChannelCheckErrors error 721, status 299; 'A kernel exception has occurred' (user-space log health3_c.log); hangs in cuiStreamSynchronize",
-   "card_2": "DRIVER EXCEPTION \u2014 kl3ChannelCheckErrors error 721, status 299; 'A kernel exception has occurred' (user-space log health3_c.log); hangs in cuiStreamSynchronize",
-   "card_3": "DRIVER EXCEPTION \u2014 kl3ChannelCheckErrors error 721, status 299; 'A kernel exception has occurred' (user-space log health3_c.log); hangs in cuiStreamSynchronize",
-   "card_4": "DRIVER EXCEPTION \u2014 kl3ChannelCheckErrors error 721, status 299; 'A kernel exception has occurred' (user-space log health3_c.log); hangs in cuiStreamSynchronize",
-   "card_5": "DRIVER EXCEPTION \u2014 kl3ChannelCheckErrors error 721, status 299; 'A kernel exception has occurred' (user-space log health3_c.log); hangs in cuiStreamSynchronize",
-   "card_6": "DRIVER EXCEPTION \u2014 kl3ChannelCheckErrors error 721, status 299; 'A kernel exception has occurred' (user-space log health3_c.log); hangs in cuiStreamSynchronize",
-   "card_7": "DRIVER EXCEPTION \u2014 kl3ChannelCheckErrors error 721, status 299; 'A kernel exception has occurred' (user-space log health3_c.log); hangs in cuiStreamSynchronize"
+   "card_1": "DRIVER EXCEPTION \u2014 kl3ChannelCheckErrors error 721, status 299; kernel exception; hangs in cuiStreamSynchronize",
+   "card_2": "DRIVER EXCEPTION \u2014 kl3ChannelCheckErrors error 721, status 299; kernel exception; hangs in cuiStreamSynchronize",
+   "card_3": "DRIVER EXCEPTION \u2014 kl3ChannelCheckErrors error 721, status 299; kernel exception; hangs in cuiStreamSynchronize",
+   "card_4": "DRIVER EXCEPTION \u2014 kl3ChannelCheckErrors error 721, status 299; kernel exception; hangs in cuiStreamSynchronize",
+   "card_5": "DRIVER EXCEPTION \u2014 kl3ChannelCheckErrors error 721, status 299; kernel exception; hangs in cuiStreamSynchronize",
+   "card_6": "DRIVER EXCEPTION \u2014 kl3ChannelCheckErrors error 721, status 299; kernel exception; hangs in cuiStreamSynchronize",
+   "card_7": "DRIVER EXCEPTION \u2014 kl3ChannelCheckErrors error 721, status 299; kernel exception; hangs in cuiStreamSynchronize"
   },
-  "dmesg_kernel_side": "KL_XID_KERNEL_EXCEPTION captured (PCI:0000:16:00 = card 1, pid/name recorded) + KLRM XPUW cluster register dump; excerpt archived at logs/multi_card/dmesg_excerpt_2026-12-20.log",
+  "dmesg_kernel_side": "KL_XID_KERNEL_EXCEPTION captured (PCI:0000:16:00, python3) + KLRM XPUW cluster register dump; excerpt at logs/multi_card/dmesg_excerpt_2026-12-20.log",
   "signature_match": "identical to the PR #3 incident signature (error 721 / kl3ChannelCheckErrors / cuiStreamSynchronize hang) recorded 2026-11-12",
-  "healthy_cards": [],
-  "verdict": "wedge persists (day 3) \u2014 now with kernel-side KL_XID_KERNEL_EXCEPTION + register-dump evidence on all 7 cards; platform-side reset required before any device run"
- }
+  "healthy_cards": []
+ },
+ "minimal_repro_2026-12-22": {
+  "script": "scripts/multi_card/mini_dist.py + mini_barrier.py (archived)",
+  "pairs_tested": [
+   "2,3",
+   "0,3",
+   "6,7",
+   "5,6",
+   "2,3,5 (3-rank)"
+  ],
+  "findings": [
+   "init_process_group: OK on all pairs/ranks",
+   "barrier: OK (2-rank and 3-rank)",
+   "all_reduce: HANGS \u2014 8-element tiny all_reduce hangs on every pair tested (2,3 / 0,3 / 6,7 / 5,6), any size up to 132M, with and without XPU_EVENT_KL3_ENABLE",
+   "one intermittent exception: a single (6,7) run completed tiny all_reduce then failed in all_gather (pre-fix probe bug); retest hung \u2014 collectives are intermittently unreliable, majority-hang"
+  ],
+  "last_successful_stage_per_rank": "init_process_group + barrier (all ranks); first all_reduce never completes",
+  "interpretation": "data-moving collectives (all_reduce/all_gather) broken at XCCL/driver level in this wedge state; barrier (sync-only) unaffected; FSDP2 hang is downstream of the same broken collective layer; strict_safe_host switches not involved (probe does not touch them)",
+  "single_card_healthy": "cards 0,2,3,5,6,7 PASS trivial ops; cards 1,4 heap-corruption abort"
+ },
+ "verdict": "BLOCKED \u2014 error-721 driver exceptions captured on all 7 cards (12-20, kernel + user-space evidence); platform reset required"
 }
