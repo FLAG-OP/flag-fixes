@@ -143,10 +143,12 @@ def load_release_yaml(root: Path, version: str) -> dict[str, object]:
     if not isinstance(manifest, dict) or manifest.get("release_id") != version:
         raise ReleaseError(f"release manifest release_id does not match {version}")
     actual = run(root, "rev-parse", "HEAD").strip()
-    if manifest.get("source_commit") != actual:
+    declared = manifest.get("source_commit")
+    if declared not in {"build-time", "auto", actual}:
         raise ReleaseError(
-            f"release manifest source_commit {manifest.get('source_commit')} does not match HEAD {actual}"
+            f"release manifest source_commit {declared} does not match HEAD {actual}"
         )
+    manifest["source_commit"] = actual
     return manifest
 
 

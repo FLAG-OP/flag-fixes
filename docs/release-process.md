@@ -30,7 +30,7 @@ python tools/release/build_release.py verify \
   build/flag-fixes-0.2.0rc1/flag-fixes-0.2.0rc1-source.tar.gz
 ```
 
-构建器会检查 tracked 文件和 submodule 工作树，展开每个 submodule 的固定 commit，生成包内 `release-manifest.json` 和 `checksums.sha256`，并生成同名包外校验文件。构建结果不应依赖 GitHub 自动生成的源码压缩包，因为那类压缩包不保证包含 submodule 内容。
+构建器会检查 tracked 文件和 submodule 工作树，展开每个 submodule 的固定 commit，生成包内 `release-manifest.json` 和 `checksums.sha256`，并生成同名包外校验文件。候选 manifest 的 `source_commit` 使用 `build-time`，构建器会将实际 HEAD 写入包内 manifest，避免把包含自身的 Git 提交哈希硬编码进文件。构建结果不应依赖 GitHub 自动生成的源码压缩包，因为那类压缩包不保证包含 submodule 内容。
 
 Python wheel 是管理 CLI 的独立制品，可使用 `python -m build` 生成。它不包含平台 fix 源码和验证证据。
 
