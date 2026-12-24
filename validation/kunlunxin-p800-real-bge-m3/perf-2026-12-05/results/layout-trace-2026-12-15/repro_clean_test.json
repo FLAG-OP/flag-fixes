@@ -1,0 +1,74 @@
+{
+ "tree": "/workspace/FlagScale-stock (non-default)",
+ "initial": "/tmp/opencode/clean-repro/deep/initial.pt (fresh parent dirs)",
+ "step0_prepare": {
+  "input": "e35c08498bd855bb",
+  "initial_param_sha16": "74fb309b3eeac427",
+  "tree": "/workspace/FlagScale-stock",
+  "config": "/workspace/FlagScale-stock/examples/retrieval/conf/train/bge_m3.yaml",
+  "flagscale_file": "/workspace/FlagScale-stock/flagscale/__init__.py"
+ },
+ "probe_qkv_layer": {
+  "native_vs_independent": {
+   "q": 2.16e-05,
+   "k": 3.568e-05,
+   "v": 2.061e-05,
+   "input_grad": 0.00239243,
+   "wq_grad": 7.33e-06,
+   "wk_grad": 1.397e-05,
+   "wv_grad": 8.93e-06
+  },
+  "independent_vs_shared": {
+   "q": 0.0,
+   "k": 0.0,
+   "v": 0.0,
+   "input_grad": 0.00239236,
+   "wq_grad": 0.0,
+   "wk_grad": 0.0,
+   "wv_grad": 0.0
+  }
+ },
+ "profile_qkv_layer_kernels": {
+  "native_forward": {
+   "device_us": 379.2,
+   "transpose_calls": 0,
+   "cast_us": 21.4,
+   "broadcast_us": 24.9
+  },
+  "native_fwd_bwd": {
+   "device_us": 1131.5,
+   "transpose_calls": 3,
+   "cast_us": 39.8,
+   "broadcast_us": 25.4
+  },
+  "independent_forward": {
+   "device_us": 374.1,
+   "transpose_calls": 0,
+   "cast_us": 121.2,
+   "broadcast_us": 0
+  },
+  "independent_fwd_bwd": {
+   "device_us": 1094.0,
+   "transpose_calls": 0,
+   "cast_us": 339.9,
+   "broadcast_us": 0
+  },
+  "shared_forward": {
+   "device_us": 333.6,
+   "transpose_calls": 0,
+   "cast_us": 80.6,
+   "broadcast_us": 0
+  },
+  "shared_fwd_bwd": {
+   "device_us": 986.5,
+   "transpose_calls": 0,
+   "cast_us": 260.0,
+   "broadcast_us": 0
+  }
+ },
+ "probe_layout_reuse": {
+  "records": 9078,
+  "qkv_groups": 120
+ },
+ "note": "All commands launched from PR scripts/ with --tree /workspace/FlagScale-stock and fresh output directories; offline tests require PyTorch."
+}

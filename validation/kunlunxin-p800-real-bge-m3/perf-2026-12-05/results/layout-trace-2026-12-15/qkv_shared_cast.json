@@ -1,0 +1,655 @@
+{
+ "date": "2026-12-15",
+ "candidate": "attention Q/K/V input pre-cast to bf16 before the vendor linear",
+ "variants": {
+  "shared": {
+   "loss": {
+    "native": 1.257288,
+    "fixed": 1.2547,
+    "abs": 0.002588,
+    "rel": 0.002058
+   },
+   "logits": [
+    {
+     "micro": 0,
+     "rel_l2": 0.00285508,
+     "max_abs": 0.125,
+     "equal_frac": 0.8
+    },
+    {
+     "micro": 1,
+     "rel_l2": 0.00261843,
+     "max_abs": 0.125,
+     "equal_frac": 0.8325
+    },
+    {
+     "micro": 2,
+     "rel_l2": 0.002751,
+     "max_abs": 0.125,
+     "equal_frac": 0.7875
+    },
+    {
+     "micro": 3,
+     "rel_l2": 0.00329602,
+     "max_abs": 0.125,
+     "equal_frac": 0.7475
+    }
+   ],
+   "grad_norm_preclip": {
+    "native": 12.08579471,
+    "fixed": 12.53688644,
+    "rel": 0.037324
+   },
+   "grad_vector_rel_l2": 0.46594024,
+   "grad_vector_max_abs": 1.09472656,
+   "param_delta_rel_l2": 0.53506688,
+   "param_delta_max_abs": 6.104e-05
+  },
+  "independent": {
+   "loss": {
+    "native": 1.257288,
+    "fixed": 1.2547,
+    "abs": 0.002588,
+    "rel": 0.002058
+   },
+   "logits": [
+    {
+     "micro": 0,
+     "rel_l2": 0.00285508,
+     "max_abs": 0.125,
+     "equal_frac": 0.8
+    },
+    {
+     "micro": 1,
+     "rel_l2": 0.00261843,
+     "max_abs": 0.125,
+     "equal_frac": 0.8325
+    },
+    {
+     "micro": 2,
+     "rel_l2": 0.002751,
+     "max_abs": 0.125,
+     "equal_frac": 0.7875
+    },
+    {
+     "micro": 3,
+     "rel_l2": 0.00329602,
+     "max_abs": 0.125,
+     "equal_frac": 0.7475
+    }
+   ],
+   "grad_norm_preclip": {
+    "native": 12.08579471,
+    "fixed": 12.53287296,
+    "rel": 0.036992
+   },
+   "grad_vector_rel_l2": 0.46388587,
+   "grad_vector_max_abs": 1.08691406,
+   "param_delta_rel_l2": 0.5342791,
+   "param_delta_max_abs": 6.104e-05
+  }
+ },
+ "trace_finding": "improved probe with weakref/source_seq + attention_call: 120 attention calls, each with Q/K/V sharing the same live source object/version and target bf16 (3 conversions per call); same LayerNorm parameter object cast 5 times per micro-batch (one per field).",
+ "comparison": "One-layer probe: native replay matches the captured Q/K/V exactly (0). Native vs independent and native vs shared have the same forward output difference (q/k/v rel 2.16e-5/3.57e-5/2.06e-5); independent vs shared forward is bit-identical (rel 0). Shared vs independent differs only in input-grad accumulation (0.239%) and not in forward or weight grads. Thus the forward divergence comes from the dtype-changing pre-cast (Linear input path), not from sharing the cast node.",
+ "verdict": "REJECTED for this pre-conversion implementation: step0 loss rel 0.206%, logits 0.262-0.330% (micro1 0.261843%), grad vector ~46.4-46.6%, param delta ~53.4-53.5%.",
+ "scope": "The pre-conversion implementation is rejected, but internal reuse with the original float32 Linear input semantics remains untested. A fused QKV linear or a reusable preconvert handle from torch_xmlir is needed.",
+ "grouping_note": "previous id+version grouping produced 5 false groups with different shapes; weakref/source_seq and attention_call now separate those lifetimes and give 120 same-layer Q/K/V groups of count 3.",
+ "switch_stats": {
+  "shared": {
+   "mode": "shared",
+   "layers": 24,
+   "shared_hits": 1440,
+   "independent_casts": 0
+  },
+  "independent": {
+   "mode": "independent",
+   "layers": 24,
+   "shared_hits": 0,
+   "independent_casts": 1440
+  }
+ },
+ "reuse_counts": "4 micro-batches x 5 fields x 24 layers x 3 projections = 1440 shared_hits (shared) or 1440 independent_casts (independent); 24 layers hit.",
+ "one_layer_probe": {
+  "input_dtype": "torch.float32",
+  "input_shape": [
+   10,
+   12,
+   1024
+  ],
+  "upstream_grad_dtype": "torch.bfloat16",
+  "native_replay_vs_captured": {
+   "q": {
+    "rel_l2": 0.0,
+    "max_abs": 0.0,
+    "equal_frac": 1.0
+   },
+   "k": {
+    "rel_l2": 0.0,
+    "max_abs": 0.0,
+    "equal_frac": 1.0
+   },
+   "v": {
+    "rel_l2": 0.0,
+    "max_abs": 0.0,
+    "equal_frac": 1.0
+   }
+  },
+  "native_vs_independent": {
+   "q": {
+    "rel_l2": 2.1601314074359834e-05,
+    "max_abs": 0.0078125,
+    "equal_frac": 0.9999837279319763
+   },
+   "k": {
+    "rel_l2": 3.5680066503118724e-05,
+    "max_abs": 0.015625,
+    "equal_frac": 0.9999837279319763
+   },
+   "v": {
+    "rel_l2": 2.0605542886187322e-05,
+    "max_abs": 0.00390625,
+    "equal_frac": 0.9999674558639526
+   },
+   "input_grad": {
+    "rel_l2": 0.0023924349807202816,
+    "max_abs": 2.7894973754882812e-05,
+    "equal_frac": 0.34618327021598816
+   },
+   "wq_grad": {
+    "rel_l2": 7.325524165935349e-06,
+    "max_abs": 1.9073486328125e-06,
+    "equal_frac": 0.9999561309814453
+   },
+   "wk_grad": {
+    "rel_l2": 1.3969900464871898e-05,
+    "max_abs": 3.814697265625e-06,
+    "equal_frac": 0.9999628067016602
+   },
+   "wv_grad": {
+    "rel_l2": 8.93215383257484e-06,
+    "max_abs": 7.62939453125e-06,
+    "equal_frac": 0.9998397827148438
+   }
+  },
+  "native_vs_shared": {
+   "q": {
+    "rel_l2": 2.1601314074359834e-05,
+    "max_abs": 0.0078125,
+    "equal_frac": 0.9999837279319763
+   },
+   "k": {
+    "rel_l2": 3.5680066503118724e-05,
+    "max_abs": 0.015625,
+    "equal_frac": 0.9999837279319763
+   },
+   "v": {
+    "rel_l2": 2.0605542886187322e-05,
+    "max_abs": 0.00390625,
+    "equal_frac": 0.9999674558639526
+   },
+   "input_grad": {
+    "rel_l2": 2.029923507507192e-06,
+    "max_abs": 1.1920928955078125e-07,
+    "equal_frac": 0.9999755620956421
+   },
+   "wq_grad": {
+    "rel_l2": 7.325524165935349e-06,
+    "max_abs": 1.9073486328125e-06,
+    "equal_frac": 0.9999561309814453
+   },
+   "wk_grad": {
+    "rel_l2": 1.3969900464871898e-05,
+    "max_abs": 3.814697265625e-06,
+    "equal_frac": 0.9999628067016602
+   },
+   "wv_grad": {
+    "rel_l2": 8.93215383257484e-06,
+    "max_abs": 7.62939453125e-06,
+    "equal_frac": 0.9998397827148438
+   }
+  },
+  "independent_vs_shared": {
+   "q": {
+    "rel_l2": 0.0,
+    "max_abs": 0.0,
+    "equal_frac": 1.0
+   },
+   "k": {
+    "rel_l2": 0.0,
+    "max_abs": 0.0,
+    "equal_frac": 1.0
+   },
+   "v": {
+    "rel_l2": 0.0,
+    "max_abs": 0.0,
+    "equal_frac": 1.0
+   },
+   "input_grad": {
+    "rel_l2": 0.0023923551198095083,
+    "max_abs": 2.7894973754882812e-05,
+    "equal_frac": 0.34618327021598816
+   },
+   "wq_grad": {
+    "rel_l2": 0.0,
+    "max_abs": 0.0,
+    "equal_frac": 1.0
+   },
+   "wk_grad": {
+    "rel_l2": 0.0,
+    "max_abs": 0.0,
+    "equal_frac": 1.0
+   },
+   "wv_grad": {
+    "rel_l2": 0.0,
+    "max_abs": 0.0,
+    "equal_frac": 1.0
+   }
+  },
+  "conclusion": "If native_vs_independent forward already differs, the Linear entry/dtype path is the cause; if independent_vs_shared forward is identical and only grads differ, the shared cast node changes branch gradient accumulation."
+ },
+ "one_layer_kernels": {
+  "shape": [
+   10,
+   492,
+   1024
+  ],
+  "native_forward": {
+   "device_us_total": 378.3,
+   "kernel_calls": 11,
+   "cast_calls": 1,
+   "cast_us": 20.9,
+   "transpose_calls": 0,
+   "transpose_us": 0,
+   "broadcast_calls": 3,
+   "broadcast_us": 25.1,
+   "layout_rows": [
+    {
+     "name": "void xpukernel_xpu3::cluster_cast_kl3<float, bfloat16>(float const*, bfloat16*, long)",
+     "calls": 1,
+     "device_us": 20.9
+    }
+   ],
+   "broadcast_rows": [
+    {
+     "name": "xpukernel_xpu3::broadcast_mtn_kl3(signed char const*, signed char*, long, long, long)",
+     "calls": 3,
+     "device_us": 25.1
+    }
+   ]
+  },
+  "native_fwd_bwd": {
+   "device_us_total": 1126.7,
+   "kernel_calls": 23,
+   "cast_calls": 2,
+   "cast_us": 39.4,
+   "transpose_calls": 3,
+   "transpose_us": 110.5,
+   "broadcast_calls": 3,
+   "broadcast_us": 24.7,
+   "layout_rows": [
+    {
+     "name": "void xpukernel_xpu3::cluster_cast_kl3<float, bfloat16>(float const*, bfloat16*, long)",
+     "calls": 1,
+     "device_us": 20.8
+    },
+    {
+     "name": "void xpukernel_xpu3::cluster_cast_kl3<bfloat16, float>(bfloat16 const*, float*, long)",
+     "calls": 1,
+     "device_us": 18.6
+    },
+    {
+     "name": "void xpukernel_xpu3::transpose_021_sdnn_bsp<float16>(float16 const*, float16*, long, long, long)",
+     "calls": 3,
+     "device_us": 110.5
+    }
+   ],
+   "broadcast_rows": [
+    {
+     "name": "xpukernel_xpu3::broadcast_mtn_kl3(signed char const*, signed char*, long, long, long)",
+     "calls": 3,
+     "device_us": 24.7
+    }
+   ]
+  },
+  "independent_forward": {
+   "device_us_total": 375.8,
+   "kernel_calls": 22,
+   "cast_calls": 9,
+   "cast_us": 122.1,
+   "transpose_calls": 0,
+   "transpose_us": 0,
+   "broadcast_calls": 0,
+   "broadcast_us": 0,
+   "layout_rows": [
+    {
+     "name": "void xpukernel_xpu3::cluster_cast_kl3<float, bfloat16>(float const*, bfloat16*, long)",
+     "calls": 3,
+     "device_us": 62.8
+    },
+    {
+     "name": "hydra_internal_kernel::cast_te(bfloat16 const*, float const*, float16*, float*, long)",
+     "calls": 6,
+     "device_us": 59.3
+    }
+   ],
+   "broadcast_rows": []
+  },
+  "independent_fwd_bwd": {
+   "device_us_total": 1096.3,
+   "kernel_calls": 63,
+   "cast_calls": 27,
+   "cast_us": 342.8,
+   "transpose_calls": 0,
+   "transpose_us": 0,
+   "broadcast_calls": 0,
+   "broadcast_us": 0,
+   "layout_rows": [
+    {
+     "name": "hydra_internal_kernel::cast_te(bfloat16 const*, float const*, float16*, float*, long)",
+     "calls": 15,
+     "device_us": 162.4
+    },
+    {
+     "name": "void xpukernel_xpu3::cluster_cast_kl3<bfloat16, float>(bfloat16 const*, float*, long)",
+     "calls": 6,
+     "device_us": 111.9
+    },
+    {
+     "name": "void xpukernel_xpu3::cluster_cast_kl3<float, bfloat16>(float const*, bfloat16*, long)",
+     "calls": 6,
+     "device_us": 68.5
+    }
+   ],
+   "broadcast_rows": []
+  },
+  "shared_forward": {
+   "device_us_total": 333.8,
+   "kernel_calls": 20,
+   "cast_calls": 7,
+   "cast_us": 79.8,
+   "transpose_calls": 0,
+   "transpose_us": 0,
+   "broadcast_calls": 0,
+   "broadcast_us": 0,
+   "layout_rows": [
+    {
+     "name": "hydra_internal_kernel::cast_te(bfloat16 const*, float const*, float16*, float*, long)",
+     "calls": 6,
+     "device_us": 59.0
+    },
+    {
+     "name": "void xpukernel_xpu3::cluster_cast_kl3<float, bfloat16>(float const*, bfloat16*, long)",
+     "calls": 1,
+     "device_us": 20.8
+    }
+   ],
+   "broadcast_rows": []
+  },
+  "shared_fwd_bwd": {
+   "device_us_total": 989.5,
+   "kernel_calls": 59,
+   "cast_calls": 23,
+   "cast_us": 258.5,
+   "transpose_calls": 0,
+   "transpose_us": 0,
+   "broadcast_calls": 0,
+   "broadcast_us": 0,
+   "layout_rows": [
+    {
+     "name": "hydra_internal_kernel::cast_te(bfloat16 const*, float const*, float16*, float*, long)",
+     "calls": 15,
+     "device_us": 156.8
+    },
+    {
+     "name": "void xpukernel_xpu3::cluster_cast_kl3<bfloat16, float>(bfloat16 const*, float*, long)",
+     "calls": 4,
+     "device_us": 74.5
+    },
+    {
+     "name": "void xpukernel_xpu3::cluster_cast_kl3<float, bfloat16>(float const*, bfloat16*, long)",
+     "calls": 4,
+     "device_us": 27.2
+    }
+   ],
+   "broadcast_rows": []
+  }
+ },
+ "linear_groups_forward": {
+  "groups": {
+   "qkv:query": {
+    "input_shape": [
+     10,
+     492,
+     1024
+    ],
+    "input_dtype": "torch.float32",
+    "device_us_total": 132.9,
+    "kernel_calls": 4,
+    "transpose_calls": 0,
+    "transpose_us": 0,
+    "cast_calls": 1,
+    "cast_us": 20.8,
+    "rows": [
+     {
+      "name": "void xblas_xpu3::fc_bf16_rn_one_loop<ArgsJL1_7688372687262396678>(gemm::algo9::MMArgsBase<ArgsJL1_7688372687262396678>, gemm::algo9::GlobalBlockArgs<ArgsJL1_7688372687262396678>, gemm::algo9::FragmentArgs<ArgsJL1_7688372687262396678>, gemm::algo9::UnisramArgs<ArgsJL1_7688372687262396678>, gemm::algo9::L1inArgs<ArgsJL1_7688372687262396678>)",
+      "calls": 1,
+      "device_us": 85.8
+     },
+     {
+      "name": "void xpukernel_xpu3::cluster_cast_kl3<float, bfloat16>(float const*, bfloat16*, long)",
+      "calls": 1,
+      "device_us": 20.8
+     },
+     {
+      "name": "void xpukernel_xpu3::tensor_calc_basic<0, bfloat16, float, bfloat16, bfloat16>(bfloat16 const*, bfloat16 const*, bfloat16*, float, long)",
+      "calls": 1,
+      "device_us": 18.0
+     },
+     {
+      "name": "xpukernel_xpu3::broadcast_mtn_kl3(signed char const*, signed char*, long, long, long)",
+      "calls": 1,
+      "device_us": 8.3
+     }
+    ],
+    "broadcast_calls": 1,
+    "broadcast_us": 8.3
+   },
+   "qkv:key": {
+    "input_shape": [
+     10,
+     492,
+     1024
+    ],
+    "input_dtype": "torch.float32",
+    "device_us_total": 133.1,
+    "kernel_calls": 4,
+    "transpose_calls": 0,
+    "transpose_us": 0,
+    "cast_calls": 1,
+    "cast_us": 20.9,
+    "rows": [
+     {
+      "name": "void xblas_xpu3::fc_bf16_rn_one_loop<ArgsJL1_7688372687262396678>(gemm::algo9::MMArgsBase<ArgsJL1_7688372687262396678>, gemm::algo9::GlobalBlockArgs<ArgsJL1_7688372687262396678>, gemm::algo9::FragmentArgs<ArgsJL1_7688372687262396678>, gemm::algo9::UnisramArgs<ArgsJL1_7688372687262396678>, gemm::algo9::L1inArgs<ArgsJL1_7688372687262396678>)",
+      "calls": 1,
+      "device_us": 85.8
+     },
+     {
+      "name": "void xpukernel_xpu3::cluster_cast_kl3<float, bfloat16>(float const*, bfloat16*, long)",
+      "calls": 1,
+      "device_us": 20.9
+     },
+     {
+      "name": "void xpukernel_xpu3::tensor_calc_basic<0, bfloat16, float, bfloat16, bfloat16>(bfloat16 const*, bfloat16 const*, bfloat16*, float, long)",
+      "calls": 1,
+      "device_us": 18.0
+     },
+     {
+      "name": "xpukernel_xpu3::broadcast_mtn_kl3(signed char const*, signed char*, long, long, long)",
+      "calls": 1,
+      "device_us": 8.4
+     }
+    ],
+    "broadcast_calls": 1,
+    "broadcast_us": 8.4
+   },
+   "qkv:value": {
+    "input_shape": [
+     10,
+     492,
+     1024
+    ],
+    "input_dtype": "torch.float32",
+    "device_us_total": 133.2,
+    "kernel_calls": 4,
+    "transpose_calls": 0,
+    "transpose_us": 0,
+    "cast_calls": 1,
+    "cast_us": 20.8,
+    "rows": [
+     {
+      "name": "void xblas_xpu3::fc_bf16_rn_one_loop<ArgsJL1_7688372687262396678>(gemm::algo9::MMArgsBase<ArgsJL1_7688372687262396678>, gemm::algo9::GlobalBlockArgs<ArgsJL1_7688372687262396678>, gemm::algo9::FragmentArgs<ArgsJL1_7688372687262396678>, gemm::algo9::UnisramArgs<ArgsJL1_7688372687262396678>, gemm::algo9::L1inArgs<ArgsJL1_7688372687262396678>)",
+      "calls": 1,
+      "device_us": 85.7
+     },
+     {
+      "name": "void xpukernel_xpu3::cluster_cast_kl3<float, bfloat16>(float const*, bfloat16*, long)",
+      "calls": 1,
+      "device_us": 20.8
+     },
+     {
+      "name": "void xpukernel_xpu3::tensor_calc_basic<0, bfloat16, float, bfloat16, bfloat16>(bfloat16 const*, bfloat16 const*, bfloat16*, float, long)",
+      "calls": 1,
+      "device_us": 18.0
+     },
+     {
+      "name": "xpukernel_xpu3::broadcast_mtn_kl3(signed char const*, signed char*, long, long, long)",
+      "calls": 1,
+      "device_us": 8.7
+     }
+    ],
+    "broadcast_calls": 1,
+    "broadcast_us": 8.7
+   },
+   "attn_out:dense": {
+    "input_shape": [
+     10,
+     492,
+     1024
+    ],
+    "input_dtype": "torch.bfloat16",
+    "device_us_total": 97.0,
+    "kernel_calls": 6,
+    "transpose_calls": 0,
+    "transpose_us": 0,
+    "cast_calls": 2,
+    "cast_us": 19.6,
+    "rows": [
+     {
+      "name": "void xblas_xpu3::fc_bf16_rn_one_loop<ArgsJL1_5089895436789239416>(gemm::algo9::MMArgsBase<ArgsJL1_5089895436789239416>, gemm::algo9::GlobalBlockArgs<ArgsJL1_5089895436789239416>, gemm::algo9::FragmentArgs<ArgsJL1_5089895436789239416>, gemm::algo9::UnisramArgs<ArgsJL1_5089895436789239416>, gemm::algo9::L1inArgs<ArgsJL1_5089895436789239416>)",
+      "calls": 1,
+      "device_us": 42.8
+     },
+     {
+      "name": "void xpukernel_xpu3::tensor_calc_k_nk<0, true, bfloat16, float, bfloat16, bfloat16>(bfloat16 const*, bfloat16 const*, bfloat16*, float, long, long)",
+      "calls": 1,
+      "device_us": 21.7
+     },
+     {
+      "name": "hydra_internal_kernel::cast_te(bfloat16 const*, float const*, float16*, float*, long)",
+      "calls": 2,
+      "device_us": 19.6
+     },
+     {
+      "name": "void xpu3::findmax1d_cluster<bfloat16>(bfloat16 const*, long, float*)",
+      "calls": 2,
+      "device_us": 12.9
+     }
+    ],
+    "broadcast_calls": 0,
+    "broadcast_us": 0
+   },
+   "ffn:intermediate.dense": {
+    "input_shape": [
+     10,
+     492,
+     1024
+    ],
+    "input_dtype": "torch.float32",
+    "device_us_total": 439.8,
+    "kernel_calls": 4,
+    "transpose_calls": 0,
+    "transpose_us": 0,
+    "cast_calls": 1,
+    "cast_us": 20.6,
+    "rows": [
+     {
+      "name": "void xblas_xpu3::fc_bf16_rn_kn_mnk<ArgsJL1_7688372687262396678>(gemm::algo9::MMArgsBase<ArgsJL1_7688372687262396678>, gemm::algo9::GlobalBlockArgs<ArgsJL1_7688372687262396678>, gemm::algo9::FragmentArgs<ArgsJL1_7688372687262396678>, gemm::algo9::UnisramArgs<ArgsJL1_7688372687262396678>, gemm::algo9::L1inArgs<ArgsJL1_7688372687262396678>)",
+      "calls": 1,
+      "device_us": 322.9
+     },
+     {
+      "name": "void xpukernel_xpu3::tensor_calc_basic<0, bfloat16, float, bfloat16, bfloat16>(bfloat16 const*, bfloat16 const*, bfloat16*, float, long)",
+      "calls": 1,
+      "device_us": 62.3
+     },
+     {
+      "name": "xpukernel_xpu3::broadcast_mtn_kl3(signed char const*, signed char*, long, long, long)",
+      "calls": 1,
+      "device_us": 34.0
+     },
+     {
+      "name": "void xpukernel_xpu3::cluster_cast_kl3<float, bfloat16>(float const*, bfloat16*, long)",
+      "calls": 1,
+      "device_us": 20.6
+     }
+    ],
+    "broadcast_calls": 1,
+    "broadcast_us": 34.0
+   },
+   "ffn:output.dense": {
+    "input_shape": [
+     10,
+     492,
+     4096
+    ],
+    "input_dtype": "torch.bfloat16",
+    "device_us_total": 266.6,
+    "kernel_calls": 6,
+    "transpose_calls": 0,
+    "transpose_us": 0,
+    "cast_calls": 2,
+    "cast_us": 58.4,
+    "rows": [
+     {
+      "name": "void xblas_xpu3::fc_bf16_rn_mn_kmn<ArgsJL1_5089895436789239416>(gemm::algo9::MMArgsBase<ArgsJL1_5089895436789239416>, gemm::algo9::GlobalBlockArgs<ArgsJL1_5089895436789239416>, gemm::algo9::FragmentArgs<ArgsJL1_5089895436789239416>, gemm::algo9::UnisramArgs<ArgsJL1_5089895436789239416>, gemm::algo9::L1inArgs<ArgsJL1_5089895436789239416>)",
+      "calls": 1,
+      "device_us": 154.4
+     },
+     {
+      "name": "hydra_internal_kernel::cast_te(bfloat16 const*, float const*, float16*, float*, long)",
+      "calls": 2,
+      "device_us": 58.4
+     },
+     {
+      "name": "void xpu3::findmax1d_cluster<bfloat16>(bfloat16 const*, long, float*)",
+      "calls": 2,
+      "device_us": 31.2
+     },
+     {
+      "name": "void xpukernel_xpu3::tensor_calc_k_nk<0, true, bfloat16, float, bfloat16, bfloat16>(bfloat16 const*, bfloat16 const*, bfloat16*, float, long, long)",
+      "calls": 1,
+      "device_us": 22.6
+     }
+    ],
+    "broadcast_calls": 0,
+    "broadcast_us": 0
+   }
+  },
+  "totals": {
+   "cast_us": 161.1,
+   "broadcast_us": 59.4
+  }
+ },
+ "stage_finding": "Single-layer native Q/K/V forward has 0 transpose_021 calls (11 calls/379.5 us); native fwd+bwd has 3 transpose_021 calls (111.1 us). Independent/shared fwd+bwd have 0 transpose_021. Thus the FP16 transpose is in the native linear backward path, not forward. Forward-only layer0 linear groups (qkv, attn_out, ffn) also show 0 transpose_021.",
+ "classification_note": "Broadcast is separated from cast: linear_groups totals cast=161.1us, broadcast=59.4us (previously 220.5us combined). QKV profiler rows also separate cast and broadcast."
+}

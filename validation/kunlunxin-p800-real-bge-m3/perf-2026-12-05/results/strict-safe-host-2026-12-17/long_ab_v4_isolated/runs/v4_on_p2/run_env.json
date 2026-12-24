@@ -1,0 +1,80 @@
+{
+ "config": "/workspace/evidence/results-clean/strict-safe-host-ab-v4-isolated-2026-12-17/v4_on_p2/r1/config.yaml",
+ "config_sha256": "057ea444da581fdd7e4de0ad8297afa8b0dc9956a071f1df3ea5f54623de0985",
+ "flagscale_tree": "/workspace/FlagScale",
+ "flaggems_tree": null,
+ "source_sha256": {
+  "flagscale/train/train_retrieval.py": "734b792208de9cb5ecfbd14db1cd3cf57759a8ffe82fccb61158d0fb0509ff46",
+  "flagscale/train/utils/flaggems.py": "725d26f9af01ccd70316ed3fa00289f541719b43e932e6fdb5ece23f4ef47e13",
+  "flagscale/train/losses/retrieval.py": "36a5e687bfa1e003b926b4500e5a4433b9a64b7c42a0d49a870f700bcfc09cbe",
+  "flagscale/train/datasets/retrieval.py": "f129d8e47e5d94a4480fc8b0b041f9a194700990d25a04b33706f5e6e4845c22",
+  "flagscale/models/retrieval/bge_m3.py": "fe220b489287a30f6b301ed780dfcd1634acfafe9c9423b133a03cf2089a59f4",
+  "flagscale/models/retrieval/transformer_encoder.py": "0556f895cf21384cd2fb015f802d381ceb87c672890cd3b0c303add523c14512"
+ },
+ "fixed_gelu_sha256": null,
+ "command": "python3 -m torch.distributed.run --standalone --nproc_per_node=1 /workspace/evidence/train_with_inproc_evidence.py --config-file /workspace/evidence/results-clean/strict-safe-host-ab-v4-isolated-2026-12-17/v4_on_p2/r1/config.yaml",
+ "card": "3",
+ "env": {
+  "PYTHONPATH": "/tmp/opencode/pydeps:/workspace/FlagScale",
+  "GEMS_VENDOR": "kunlunxin",
+  "FLAGSCALE_ADAMW_FUSED": "0",
+  "XMLIR_MATMUL_FAST_MODE": null,
+  "XMLIR_MATMUL_FAST_TUNE": null,
+  "XMLIR_ENABLE_LINEAR_FC_FUSION": null,
+  "USE_FLAGGEMS_CFG": "false",
+  "FLAGGEMS_INCLUDE": "",
+  "MAX_SAMPLES": "2200",
+  "EVAL_MAX_SAMPLES": "256",
+  "TRITON_CACHE_DIR": "/workspace/evidence/results-clean/strict-safe-host-ab-v4-isolated-2026-12-17/v4_on_p2/r1/cache/triton",
+  "FLAGGEMS_CACHE_DIR": "/workspace/evidence/results-clean/strict-safe-host-ab-v4-isolated-2026-12-17/v4_on_p2/r1/cache/flaggems",
+  "TORCH_EXTENSIONS_DIR": "/workspace/evidence/results-clean/strict-safe-host-ab-v4-isolated-2026-12-17/v4_on_p2/r1/cache/ext",
+  "FLAGSCALE_PINNED_H2D": "1",
+  "FLAGSCALE_FAST_ATTN_MASK": "1",
+  "FLAGSCALE_DEFER_LOSS_SYNC": "1",
+  "FLAGSCALE_STRICT_STATS": "0"
+ },
+ "switch_snapshot": {
+  "FLAGSCALE_PINNED_H2D": {
+   "raw": "1",
+   "parsed": true
+  },
+  "FLAGSCALE_FAST_ATTN_MASK": {
+   "raw": "1",
+   "parsed": true
+  },
+  "FLAGSCALE_DEFER_LOSS_SYNC": {
+   "raw": "1",
+   "parsed": true
+  },
+  "FLAGSCALE_STRICT_STATS": {
+   "raw": "0",
+   "parsed": false
+  }
+ },
+ "extra": {
+  "name": "v4_on_p2",
+  "rep": 1,
+  "nproc": 1,
+  "parallel": "ddp",
+  "max_samples": 2200,
+  "eval_max_samples": 256
+ },
+ "flaggems_actual": {
+  "module": "/root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/flag_gems/__init__.py",
+  "gelu_sha256": "6c53c738d15695ab974489f98ac703dbb9e0908e3364969055185f6c5c8b762c"
+ },
+ "loaded_module_files": {
+  "flagscale.train.train_retrieval": {
+   "path": "/workspace/FlagScale/flagscale/train/train_retrieval.py",
+   "sha256": "734b792208de9cb5ecfbd14db1cd3cf57759a8ffe82fccb61158d0fb0509ff46"
+  },
+  "flagscale.models.retrieval.transformer_encoder": {
+   "path": "/workspace/FlagScale/flagscale/models/retrieval/transformer_encoder.py",
+   "sha256": "0556f895cf21384cd2fb015f802d381ceb87c672890cd3b0c303add523c14512"
+  },
+  "flagscale.train.losses.retrieval": {
+   "path": "/workspace/FlagScale/flagscale/train/losses/retrieval.py",
+   "sha256": "36a5e687bfa1e003b926b4500e5a4433b9a64b7c42a0d49a870f700bcfc09cbe"
+  }
+ }
+}

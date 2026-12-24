@@ -1,0 +1,118 @@
+--- a/flagscale/train/train_retrieval.py
++++ b/flagscale/train/train_retrieval.py
+@@ -35,6 +35,7 @@
+ import argparse
+ import contextlib
+ import json
++import math
+ import os
+ import random
+ import time
+@@ -73,6 +74,58 @@
+ from flagscale.train.utils import parallel as parallel_utils
+ from flagscale.train.utils.flaggems import enable_flaggems
+ 
++_DEFER_LOSS_SYNC = os.environ.get("FLAGSCALE_DEFER_LOSS_SYNC", "0").strip().lower() in {"1", "true", "on"}
++_STRICT_STATS = os.environ.get("FLAGSCALE_STRICT_STATS", "0").strip().lower() in {"1", "true", "on"}
++_LOSS_WINDOW_STATS = {
++    "defer_enabled": bool(_DEFER_LOSS_SYNC),
++    "strict_stats": bool(_STRICT_STATS),
++    "micro_batches": 0,
++    "flushes": 0,
++    "flushed_values": 0,
++}
++
++
++class LossWindow:
++    """Shared accumulation-window loss handling for train_epoch and strict probes."""
++
++    def __init__(self, defer_sync: bool | None = None):
++        self.defer_sync = bool(_DEFER_LOSS_SYNC if defer_sync is None else defer_sync)
++        self.pending: list[Any] = []
++        self.adds = 0
++        self.flushes = 0
++        self.values = 0
++
++    def add(self, raw_loss: Any) -> list[float]:
++        self.adds += 1
++        if _STRICT_STATS:
++            _LOSS_WINDOW_STATS["micro_batches"] += 1
++        if self.defer_sync:
++            self.pending.append(raw_loss.detach())
++            return []
++        return [float(raw_loss.detach())]
++
++    def flush(self) -> list[float]:
++        if not self.defer_sync or not self.pending:
++            return []
++        values = torch.stack([loss.reshape(()) for loss in self.pending]).cpu().tolist()
++        self.pending.clear()
++        self.flushes += 1
++        self.values += len(values)
++        if _STRICT_STATS:
++            _LOSS_WINDOW_STATS["flushes"] += 1
++            _LOSS_WINDOW_STATS["flushed_values"] += len(values)
++        return values
++
++
++def check_loss_values(values: list[float]) -> None:
++    for value in values:
++        if not math.isfinite(value):
++            raise FloatingPointError(f"Non-finite training loss: {value}")
++
++
++def defer_loss_stats() -> dict:
++    return dict(_LOSS_WINDOW_STATS)
++
+ try:
+     from flagscale.platforms import get_platform
+ except ImportError:  # pragma: no cover - direct standalone invocation
+@@ -733,6 +786,16 @@
+     window_loss = 0.0
+     window_batches = 0
+     optimizer_steps = 0
++    loss_window = LossWindow()
++
++    def accumulate_loss_values(values: list[float]) -> None:
++        nonlocal total_loss, window_loss, window_batches
++        check_loss_values(values)
++        for value in values:
++            total_loss += value
++            window_loss += value
++            window_batches += 1
++
+     # One-batch lookahead: the final micro-batch of an epoch must run with
+     # gradient sync enabled even when it does not fill a whole accumulation
+     # window, otherwise the partial-window step below would update from
+@@ -744,7 +807,7 @@
+         with autocast_context(device, dtype_name):
+             raw_loss = loss_for_batch(model, processor, task, batch, device, temperature)
+             loss = raw_loss / grad_accum
+-        if not torch.isfinite(raw_loss):
++        if not loss_window.defer_sync and not torch.isfinite(raw_loss):
+             raise FloatingPointError(f"Non-finite training loss: {raw_loss.detach().item()}")
+         # Only the last micro-step of an accumulation window needs the gradient
+         # all-reduce; syncing on every micro-step multiplies collective traffic
+@@ -755,12 +818,10 @@
+         batch = nxt
+         micro_count += 1
+         micro_batches += 1
+-        batch_loss = float(raw_loss.detach())
+-        total_loss += batch_loss
+-        window_loss += batch_loss
+-        window_batches += 1
++        accumulate_loss_values(loss_window.add(raw_loss))
+         if micro_count < grad_accum:
+             continue
++        accumulate_loss_values(loss_window.flush())
+         if max_grad_norm > 0:
+             torch.nn.utils.clip_grad_norm_(trainable, max_grad_norm)
+         optimizer.step()
+@@ -810,6 +871,7 @@
+     # it.  Its gradient is already scaled by grad_accum, matching the normal
+     # path and keeping epoch boundaries deterministic.
+     if micro_count:
++        accumulate_loss_values(loss_window.flush())
+         if max_grad_norm > 0:
+             torch.nn.utils.clip_grad_norm_(trainable, max_grad_norm)
+         optimizer.step()

@@ -1,0 +1,148 @@
+--- /tmp/opencode/perf-pr/validation/kunlunxin-p800-real-bge-m3/perf-2026-12-05/scripts/train_retrieval.py	2026-12-09 17:29:02.131391512 +0800
++++ /workspace/FlagScale/flagscale/train/train_retrieval.py	2026-12-15 22:33:09.078486751 +0800
+@@ -60,6 +60,10 @@
+             "with the CUDA-only training environment."
+         ) from exc
+ 
++import multiprocessing as mp
++import queue
++import threading
++
+ import torch
+ import torch.distributed as dist
+ from omegaconf import DictConfig, OmegaConf
+@@ -73,6 +77,109 @@
+ from flagscale.train.utils import parallel as parallel_utils
+ from flagscale.train.utils.flaggems import enable_flaggems
+ 
++_TOKEN_WORKER = os.environ.get("FLAGSCALE_TOKEN_WORKER", "0").strip().lower() in {"1", "true", "on"}
++
++
++def _token_cache_key(texts):
++    return tuple(str(t) for t in texts)
++
++
++def _token_worker_main(tokenizer, max_length, in_q, out_q):
++    while True:
++        item = in_q.get()
++        if item is None:
++            break
++        for key, texts in item:
++            feats = tokenizer(list(texts), padding=True, truncation=True,
++                              max_length=max_length, return_tensors="pt")
++            out_q.put((key, feats))
++
++
++def _start_token_worker(model):
++    base = unwrap_model(model)
++    tokenizer = getattr(base, "tokenizer", None)
++    orig = getattr(base, "prepare_embedding_inputs", None)
++    if tokenizer is None or orig is None:
++        return None
++    max_length = int(getattr(base, "max_length", 8192))
++    try:
++        ctx = mp.get_context("spawn")
++        in_q = ctx.Queue(maxsize=2)
++        out_q = ctx.Queue(maxsize=2)
++        proc = ctx.Process(target=_token_worker_main,
++                           args=(tokenizer, max_length, in_q, out_q), daemon=True)
++        proc.start()
++    except Exception as exc:
++        print(f"[token-worker] start failed: {type(exc).__name__}: {exc}", flush=True)
++        return None
++    cache = {}
++    inflight = set()
++    cond = threading.Condition()
++
++    def receiver():
++        while True:
++            item = out_q.get()
++            if item is None:
++                break
++            key, feats = item
++            with cond:
++                cache[key] = feats
++                inflight.discard(key)
++                cond.notify_all()
++
++    rthread = threading.Thread(target=receiver, daemon=True)
++    rthread.start()
++
++    def worker_prepare(texts):
++        key = _token_cache_key(texts)
++        with cond:
++            if key in cache:
++                return cache.pop(key)
++            is_pf = key in inflight
++        if is_pf:
++            with cond:
++                if cond.wait_for(lambda: key in cache, timeout=30.0):
++                    return cache.pop(key)
++        return orig(texts)
++
++    base.prepare_embedding_inputs = worker_prepare
++
++    def submit(batch):
++        if not batch:
++            return
++        items = []
++        for field in sorted(batch):
++            texts = list(batch[field])
++            key = _token_cache_key(texts)
++            with cond:
++                if key in cache or key in inflight:
++                    continue
++                inflight.add(key)
++            items.append((key, texts))
++        if not items:
++            return
++        try:
++            in_q.put_nowait(items)
++        except queue.Full:
++            with cond:
++                for key, _ in items:
++                    inflight.discard(key)
++
++    def stop():
++        try:
++            in_q.put_nowait(None)
++        except Exception:
++            pass
++        proc.join(timeout=5)
++        if proc.is_alive():
++            proc.terminate()
++        try:
++            out_q.put_nowait(None)
++        except Exception:
++            pass
++
++    return {"submit": submit, "stop": stop, "pid": proc.pid}
++
+ try:
+     from flagscale.platforms import get_platform
+ except ImportError:  # pragma: no cover - direct standalone invocation
+@@ -737,10 +844,15 @@
+     # gradient sync enabled even when it does not fill a whole accumulation
+     # window, otherwise the partial-window step below would update from
+     # gradients that were never reduced across ranks.
++    token_worker = _start_token_worker(model) if _TOKEN_WORKER else None
++    if token_worker is not None:
++        log(f"token worker enabled pid={token_worker['pid']}")
+     stream = iter(loader)
+     batch = next(stream, None)
+     while batch is not None:
+         nxt = next(stream, None)
++        if token_worker is not None and nxt is not None:
++            token_worker["submit"](nxt)
+         with autocast_context(device, dtype_name):
+             raw_loss = loss_for_batch(model, processor, task, batch, device, temperature)
+             loss = raw_loss / grad_accum
+@@ -820,6 +932,8 @@
+ 
+     if optimizer_steps == 0:
+         raise RuntimeError("Training dataset is empty for this split")
++    if token_worker is not None:
++        token_worker["stop"]()
+     return reduce_metrics(total_loss, micro_batches, device)
+ 
+ 

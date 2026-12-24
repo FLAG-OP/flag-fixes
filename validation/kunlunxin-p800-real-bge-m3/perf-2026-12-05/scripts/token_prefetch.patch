@@ -1,0 +1,79 @@
+--- /tmp/opencode/perf-pr/validation/kunlunxin-p800-real-bge-m3/perf-2026-12-05/scripts/train_retrieval.py	2026-12-09 17:29:02.131391512 +0800
++++ /workspace/FlagScale/flagscale/train/train_retrieval.py	2026-12-11 13:01:39.165354536 +0800
+@@ -73,6 +73,62 @@
+ from flagscale.train.utils import parallel as parallel_utils
+ from flagscale.train.utils.flaggems import enable_flaggems
+ 
++import threading
++
++_TOKEN_PREFETCH = os.environ.get("FLAGSCALE_TOKEN_PREFETCH", "0").strip().lower() in {"1", "true", "on"}
++_TOKEN_CACHE: dict[tuple, dict[str, torch.Tensor]] = {}
++_TOKEN_CACHE_LOCK = threading.Lock()
++_TOKEN_TOKENIZER_LOCK = threading.Lock()
++
++
++def _token_cache_key(texts) -> tuple:
++    return tuple(str(t) for t in texts)
++
++
++def _install_token_cache(model):
++    """Cache tokenizer outputs keyed by the exact text tuple.
++
++    The cache never changes batch order, token ids, masks or the model call.
++    It only avoids re-tokenizing the same text tuple in a later micro-batch.
++    """
++    base = unwrap_model(model)
++    if not hasattr(base, "_orig_prepare_embedding_inputs"):
++        base._orig_prepare_embedding_inputs = base.prepare_embedding_inputs
++
++        def cached_prepare(texts):
++            key = _token_cache_key(texts)
++            with _TOKEN_CACHE_LOCK:
++                cached = _TOKEN_CACHE.get(key)
++            if cached is not None:
++                return cached
++            with _TOKEN_TOKENIZER_LOCK:
++                with _TOKEN_CACHE_LOCK:
++                    cached = _TOKEN_CACHE.get(key)
++                if cached is None:
++                    cached = base._orig_prepare_embedding_inputs(texts)
++                    with _TOKEN_CACHE_LOCK:
++                        _TOKEN_CACHE[key] = cached
++            return cached
++
++        base.prepare_embedding_inputs = cached_prepare
++    return base
++
++
++def _prefetch_token_batch(base, batch):
++    for field in sorted(batch):
++        texts = list(batch[field])
++        key = _token_cache_key(texts)
++        with _TOKEN_CACHE_LOCK:
++            if key in _TOKEN_CACHE:
++                continue
++        with _TOKEN_TOKENIZER_LOCK:
++            with _TOKEN_CACHE_LOCK:
++                if key in _TOKEN_CACHE:
++                    continue
++            feats = base._orig_prepare_embedding_inputs(texts)
++            with _TOKEN_CACHE_LOCK:
++                _TOKEN_CACHE[key] = feats
++
+ try:
+     from flagscale.platforms import get_platform
+ except ImportError:  # pragma: no cover - direct standalone invocation
+@@ -737,10 +793,13 @@
+     # gradient sync enabled even when it does not fill a whole accumulation
+     # window, otherwise the partial-window step below would update from
+     # gradients that were never reduced across ranks.
++    token_base = _install_token_cache(model) if _TOKEN_PREFETCH else None
+     stream = iter(loader)
+     batch = next(stream, None)
+     while batch is not None:
+         nxt = next(stream, None)
++        if token_base is not None and nxt is not None:
++            threading.Thread(target=_prefetch_token_batch, args=(token_base, nxt), daemon=True).start()
+         with autocast_context(device, dtype_name):
+             raw_loss = loss_for_batch(model, processor, task, batch, device, temperature)
+             loss = raw_loss / grad_accum

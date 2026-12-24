@@ -1,0 +1,17 @@
+import os, torch, torch.distributed as dist
+rank = int(os.environ["RANK"]); dev = torch.device("cuda", 0)
+torch.cuda.set_device(dev)
+print(f"[{rank}] init_process_group start", flush=True)
+dist.init_process_group("nccl")
+print(f"[{rank}] init done", flush=True)
+x = torch.ones(8, device=dev) * (rank + 1)
+print(f"[{rank}] before tiny all_reduce", flush=True)
+dist.all_reduce(x)
+print(f"[{rank}] after tiny all_reduce:", x.tolist(), flush=True)
+g = torch.randn(4_402_000, device=dev, dtype=torch.bfloat16) * 0.01
+out = torch.empty(g.numel() * world, device=dev, dtype=g.dtype)
+print(f"[{rank}] before all_gather 4.4M", flush=True)
+dist.all_gather_into_tensor(out, g)
+print(f"[{rank}] after all_gather 4.4M", flush=True)
+dist.destroy_process_group()
+print(f"[{rank}] done", flush=True)

@@ -1,0 +1,167 @@
+{
+ "shape": [
+  10,
+  492,
+  1024
+ ],
+ "native_forward": {
+  "device_us_total": 378.3,
+  "kernel_calls": 11,
+  "cast_calls": 1,
+  "cast_us": 20.9,
+  "transpose_calls": 0,
+  "transpose_us": 0,
+  "broadcast_calls": 3,
+  "broadcast_us": 25.1,
+  "layout_rows": [
+   {
+    "name": "void xpukernel_xpu3::cluster_cast_kl3<float, bfloat16>(float const*, bfloat16*, long)",
+    "calls": 1,
+    "device_us": 20.9
+   }
+  ],
+  "broadcast_rows": [
+   {
+    "name": "xpukernel_xpu3::broadcast_mtn_kl3(signed char const*, signed char*, long, long, long)",
+    "calls": 3,
+    "device_us": 25.1
+   }
+  ]
+ },
+ "native_fwd_bwd": {
+  "device_us_total": 1126.7,
+  "kernel_calls": 23,
+  "cast_calls": 2,
+  "cast_us": 39.4,
+  "transpose_calls": 3,
+  "transpose_us": 110.5,
+  "broadcast_calls": 3,
+  "broadcast_us": 24.7,
+  "layout_rows": [
+   {
+    "name": "void xpukernel_xpu3::cluster_cast_kl3<float, bfloat16>(float const*, bfloat16*, long)",
+    "calls": 1,
+    "device_us": 20.8
+   },
+   {
+    "name": "void xpukernel_xpu3::cluster_cast_kl3<bfloat16, float>(bfloat16 const*, float*, long)",
+    "calls": 1,
+    "device_us": 18.6
+   },
+   {
+    "name": "void xpukernel_xpu3::transpose_021_sdnn_bsp<float16>(float16 const*, float16*, long, long, long)",
+    "calls": 3,
+    "device_us": 110.5
+   }
+  ],
+  "broadcast_rows": [
+   {
+    "name": "xpukernel_xpu3::broadcast_mtn_kl3(signed char const*, signed char*, long, long, long)",
+    "calls": 3,
+    "device_us": 24.7
+   }
+  ]
+ },
+ "independent_forward": {
+  "device_us_total": 375.8,
+  "kernel_calls": 22,
+  "cast_calls": 9,
+  "cast_us": 122.1,
+  "transpose_calls": 0,
+  "transpose_us": 0,
+  "broadcast_calls": 0,
+  "broadcast_us": 0,
+  "layout_rows": [
+   {
+    "name": "void xpukernel_xpu3::cluster_cast_kl3<float, bfloat16>(float const*, bfloat16*, long)",
+    "calls": 3,
+    "device_us": 62.8
+   },
+   {
+    "name": "hydra_internal_kernel::cast_te(bfloat16 const*, float const*, float16*, float*, long)",
+    "calls": 6,
+    "device_us": 59.3
+   }
+  ],
+  "broadcast_rows": []
+ },
+ "independent_fwd_bwd": {
+  "device_us_total": 1096.3,
+  "kernel_calls": 63,
+  "cast_calls": 27,
+  "cast_us": 342.8,
+  "transpose_calls": 0,
+  "transpose_us": 0,
+  "broadcast_calls": 0,
+  "broadcast_us": 0,
+  "layout_rows": [
+   {
+    "name": "hydra_internal_kernel::cast_te(bfloat16 const*, float const*, float16*, float*, long)",
+    "calls": 15,
+    "device_us": 162.4
+   },
+   {
+    "name": "void xpukernel_xpu3::cluster_cast_kl3<bfloat16, float>(bfloat16 const*, float*, long)",
+    "calls": 6,
+    "device_us": 111.9
+   },
+   {
+    "name": "void xpukernel_xpu3::cluster_cast_kl3<float, bfloat16>(float const*, bfloat16*, long)",
+    "calls": 6,
+    "device_us": 68.5
+   }
+  ],
+  "broadcast_rows": []
+ },
+ "shared_forward": {
+  "device_us_total": 333.8,
+  "kernel_calls": 20,
+  "cast_calls": 7,
+  "cast_us": 79.8,
+  "transpose_calls": 0,
+  "transpose_us": 0,
+  "broadcast_calls": 0,
+  "broadcast_us": 0,
+  "layout_rows": [
+   {
+    "name": "hydra_internal_kernel::cast_te(bfloat16 const*, float const*, float16*, float*, long)",
+    "calls": 6,
+    "device_us": 59.0
+   },
+   {
+    "name": "void xpukernel_xpu3::cluster_cast_kl3<float, bfloat16>(float const*, bfloat16*, long)",
+    "calls": 1,
+    "device_us": 20.8
+   }
+  ],
+  "broadcast_rows": []
+ },
+ "shared_fwd_bwd": {
+  "device_us_total": 989.5,
+  "kernel_calls": 59,
+  "cast_calls": 23,
+  "cast_us": 258.5,
+  "transpose_calls": 0,
+  "transpose_us": 0,
+  "broadcast_calls": 0,
+  "broadcast_us": 0,
+  "layout_rows": [
+   {
+    "name": "hydra_internal_kernel::cast_te(bfloat16 const*, float const*, float16*, float*, long)",
+    "calls": 15,
+    "device_us": 156.8
+   },
+   {
+    "name": "void xpukernel_xpu3::cluster_cast_kl3<bfloat16, float>(bfloat16 const*, float*, long)",
+    "calls": 4,
+    "device_us": 74.5
+   },
+   {
+    "name": "void xpukernel_xpu3::cluster_cast_kl3<float, bfloat16>(float const*, bfloat16*, long)",
+    "calls": 4,
+    "device_us": 27.2
+   }
+  ],
+  "broadcast_rows": []
+ }
+}
