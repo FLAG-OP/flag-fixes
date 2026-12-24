@@ -1,4 +1,16 @@
 {
+ "current_status_2026-12-24": {
+  "summary": "2-card VERIFIED-FUNCTIONAL / benefit UNPROVEN; 3-card BLOCKED at 3-rank all_gather; training UNTESTED",
+  "two_card_collectives": "PASS 6/6 (cards 0,3, LOCAL_RANK: barrier, all_reduce 8el/6.3M/132.7M correctness-checked, broadcast, all_gather, reduce_scatter)",
+  "two_card_fsdp2": "PASS - switches OFF and ON both complete 15 steps + train/val/test + checkpoint (six runs rc=0)",
+  "two_card_performance": "off/on A/B 3 alternating pairs, 5 warmup + 50 timed steps each, batch 10 x accum 4: pair deltas -2.30% / +1.37% / -0.46%; aggregate on 719.79 s vs off 723.25 s = -0.48% (throughput +0.48%), 80/150 steps faster; off-baseline window range 1.49% > 0.48% -> stable benefit UNPROVEN, switches default OFF",
+  "two_card_correctness": "numerics-neutral: all six runs end with identical final train_loss 0.859472 and test_loss 0.780884",
+  "three_card": "collectives 5/6 PASS (init/barrier/all_reduce/broadcast/reduce_scatter; values correct); all_gather_into_tensor HANGS at 3 ranks (into_tensor and list form; trios 0,3,5 cross-NUMA and 5,6,7 in-NUMA full-XL); 3-card FSDP2 hangs at the first parameter all_gather (ranks spin ~99% CPU, timeout -k 5 400 -> SIGKILL, EXIT=137) -> 3-card training UNTESTED (explicitly marked)",
+  "probe_root_cause": "pre-fix probes pinned every rank to cuda:0 (torchrun does not split CVD) -> rank crowding -> no inter-card transport. The earlier 'all 2-rank data collectives hang / XCCL driver broken' reads are WITHDRAWN as artifacts. All active probes now use LOCAL_RANK; pre-fix copies archived as *.bak-hardcode0",
+  "card_health": "per PR #24 12-24 status: 6 cards single-card healthy; cards 1/2/4 need admin reset (see recovery)",
+  "evidence": "logs/multi_card/{mini_local_c03.log, op3*.log, fixed_full_matrix_3_5.log, fsdp2_3card_min*.log}, ladder-2card-2026-12-24/ (ab_summary.json + 6 run logs), perf-2026-12-05 A/B comments",
+  "refs": "PR #24 12-24 comments (8017789971, 8020002625, 8030100500, 8031015559); Issue #9 stays open; draft / deployable=false / hardware_status=unverified unchanged"
+ },
  "generated": "2026-12-24 (post-reboot probes 12-22/23/24 + minimal repro + signature matrix)",
  "incident_ref": "F-P800-1 / KL_XID_KERNEL_EXCEPTION + error-299 wedge (2026-12-17 onwards)",
  "probe_method": "trivial cuda init + matmul + sync, 20-30s timeout per card",
@@ -17,11 +29,11 @@
    "note": "cards healthy at single-card level; multi-card collective tests begin"
   },
   "2026-12-24": {
-   "note": "single-card still healthy; 2-card data collectives hang (see signature matrix)"
+   "note": "single-card healthy; the morning '2-card data collectives hang' reading was SUPERSEDED later the same day - it was a probe rank-crowding artifact (see current_status_2026-12-24)"
   }
  },
  "signature_matrix_2026-12-24": {
-  "method": "scripts/multi_card/op_matrix.py \u2014 each op in a separate torchrun process, CUDA_VISIBLE_DEVICES=2,3, XPU_EVENT_KL3_ENABLE=1, 90s timeout; logs diag2_op_*.log",
+  "method": "scripts/multi_card/op_matrix.py — each op in a separate torchrun process, CUDA_VISIBLE_DEVICES=2,3, XPU_EVENT_KL3_ENABLE=1, 90s timeout; logs diag2_op_*.log",
   "results_2rank": {
    "init_process_group": "OK",
    "barrier_2rank": "OK (both ranks DONE)",
@@ -31,7 +43,7 @@
    "all_gather_into_tensor_bf16": "HANG",
    "reduce_scatter_bf16": "HANG (partial: 1 rank entered DONE print before hang)"
   },
-  "world_size_1_all_reduce_8el": "OK (control \u2014 no transport path needed)",
+  "world_size_1_all_reduce_8el": "OK (control — no transport path needed)",
   "pairs_tested": [
    "2,3 (adjacent, XPUlink in-group)",
    "0,3",
@@ -39,10 +51,23 @@
    "6,7",
    "3,5"
   ],
-  "topology_note": "xpu-smi topo -mo: OAM0-3 intra-XL (NUMA0), OAM4-7 intra-XL (NUMA1); all tested pairs are XL-connected; torchrun log warns 'Fallback to PCIE, because no XPULINK ring found' for every 2-rank group"
+  "topology_note": "xpu-smi topo -mo: OAM0-3 intra-XL (NUMA0), OAM4-7 intra-XL (NUMA1); all tested pairs are XL-connected; torchrun log warns 'Fallback to PCIE, because no XPULINK ring found' for every 2-rank group",
+  "status": "SUPERSEDED 2026-12-24 (evening): this matrix ran probes that pinned every rank to cuda:0 (torchrun does not split CUDA_VISIBLE_DEVICES), so both ranks crowded one card -> no inter-card transport -> the HANG entries are a rank-crowding artifact, NOT an XCCL/driver failure. Corrected LOCAL_RANK results below. Historical HANG rows kept verbatim for the record.",
+  "results_2rank_corrected_localrank": {
+   "method": "op_matrix.py / mini_local.py with LOCAL_RANK device selection, CUDA_VISIBLE_DEVICES=0,3",
+   "init_process_group": "OK",
+   "barrier_2rank": "OK",
+   "all_reduce_fp32_8el": "OK",
+   "all_reduce_fp32_6.3M": "OK (correctness-checked)",
+   "all_reduce_132.7M": "OK (correctness-checked)",
+   "broadcast_fp32_8el": "OK",
+   "all_gather_into_tensor_bf16": "OK",
+   "reduce_scatter_bf16": "OK",
+   "logs": "logs/multi_card/mini_local_c03.log + op2/fixed_full_matrix logs"
+  }
  },
  "minimal_repro_2026-12-22": {
-  "script": "scripts/multi_card/mini_dist.py + mini_barrier.py (archived)",
+  "script": "scripts/multi_card/mini_dist.py + mini_barrier.py (LOCAL_RANK-fixed active entries; pre-fix versions archived as *.bak-hardcode0; original 2026-12-22 runs used the pre-fix pinned-cuda:0 copies)",
   "pairs_tested": [
    "2,3",
    "0,3",
@@ -53,22 +78,22 @@
   "findings": [
    "init_process_group: OK on all pairs/ranks",
    "barrier: OK (2-rank and 3-rank)",
-   "all_reduce: HANGS \u2014 8-element tiny all_reduce hangs on every pair tested (2,3 / 0,3 / 6,7 / 5,6), any size up to 132M, with and without XPU_EVENT_KL3_ENABLE",
-   "one intermittent exception: a single (6,7) run completed tiny all_reduce then failed in all_gather (pre-fix probe bug); retest hung \u2014 collectives are intermittently unreliable, majority-hang"
+   "all_reduce: HANGS — 8-element tiny all_reduce hangs on every pair tested (2,3 / 0,3 / 6,7 / 5,6), any size up to 132M, with and without XPU_EVENT_KL3_ENABLE",
+   "one intermittent exception: a single (6,7) run completed tiny all_reduce then failed in all_gather (pre-fix probe bug); retest hung — collectives are intermittently unreliable, majority-hang"
   ],
   "last_successful_stage_per_rank": "init_process_group + barrier (all ranks); first all_reduce never completes",
-  "interpretation": "data-moving collectives (all_reduce/all_gather) broken at XCCL/driver level in this wedge state; barrier (sync-only) unaffected; FSDP2 hang is downstream of the same broken collective layer; strict_safe_host switches not involved (probe does not touch them)",
-  "single_card_healthy": "cards 0,2,3,5,6,7 PASS trivial ops"
+  "interpretation": "SUPERSEDED 2026-12-24: the hangs were the probe rank-crowding artifact (all ranks pinned to cuda:0). The single (6,7) intermittent success was the first signal of the bug. strict_safe_host switches were never involved.",
+  "single_card_healthy": "cards 0,2,3,5,6,7 PASS trivial ops",
+  "status": "SUPERSEDED 2026-12-24: same rank-crowding probe bug; the interpretation that data-moving collectives were 'broken at XCCL/driver level' is WITHDRAWN. Active fixed entries: scripts/multi_card/{mini_dist.py,mini_barrier.py,op_matrix.py} (LOCAL_RANK); pre-fix copies archived as *.bak-hardcode0 - do not re-run those."
  },
  "kernel_evidence_2026-12-20": {
-  "user_space": "kl3ChannelCheckErrors failed, error set to 721, status= 299; 'A kernel exception has occurred'; cuiStreamSynchronize hang \u2014 on all 7 cards (logs/multi_card/health3_*.log)",
+  "user_space": "kl3ChannelCheckErrors failed, error set to 721, status= 299; 'A kernel exception has occurred'; cuiStreamSynchronize hang — on all 7 cards (logs/multi_card/health3_*.log)",
   "kernel_dmesg": "KL_XID_KERNEL_EXCEPTION (PCI:0000:16:00, python3) + KLRM XPUW cluster register dump; full log archived",
   "signature_match": "identical to the PR #3 incident (error-721 wedge, 2026-11-12)"
  },
- "verdict": "BLOCKED \u2014 2-rank data-moving collectives hang deterministically after a fresh reboot with all cards single-card-healthy; sync-only barrier unaffected; world_size=1 unaffected. Platform-side driver/XCCL investigation required (KL_XID_KERNEL_EXCEPTION + register dumps archived). strict_safe_host candidate not involved (probe never touches the switches).",
  "recovery": {
-  "platform_action": "investigate KL_XID_KERNEL_EXCEPTION ch=0 + restore XPULINK ring detection / XCCL data-collective transport",
-  "first_command_after_recovery": "torchrun --nproc_per_node=2 scripts/multi_card/op_matrix.py allreduce_8 (expect both ranks DONE within 90s), then probe_collectives_2card.py, then numerics_ladder per plan"
+  "platform_action": "1) investigate the 3-rank all_gather_into_tensor hang (minimal repro: torchrun --standalone --nproc-per-node=3 scripts/multi_card/op_matrix.py all_gather, LOCAL_RANK selection; logs archived under logs/multi_card/) 2) admin reset of cards 1/2/4",
+  "first_command_after_recovery": "3-rank all_gather rerun via the LOCAL_RANK op_matrix entry (expect 3/3 ranks DONE within 90s); if it passes, run the 3-card FSDP2 short run and paired A/B per the review ladder; do NOT use the *.bak-hardcode0 probe copies"
  },
  "single_card": "HEALTHY throughout (all archived single-card results unaffected)",
  "fsdp2_3card_2026-12-24": {
@@ -80,5 +105,7 @@
   "signature": "matches the 3-rank all_gather probe hang (2-rank all_gather passes; 3-rank barrier/all_reduce/broadcast/reduce_scatter pass)",
   "logs": "logs/multi_card/fsdp2_3card_min*.log",
   "conclusion": "3-rank all_gather_into_tensor hang is the FSDP2 3-card blocker; 2-rank FSDP2 trains fine; platform-side XCCL/driver investigation required"
- }
+ },
+ "verdict_superseded_2026-12-24_morning": "BLOCKED — 2-rank data-moving collectives hang deterministically after a fresh reboot with all cards single-card-healthy; sync-only barrier unaffected; world_size=1 unaffected. Platform-side driver/XCCL investigation required (KL_XID_KERNEL_EXCEPTION + register dumps archived). strict_safe_host candidate not involved (probe never touches the switches).",
+ "verdict": "CURRENT 2026-12-24: with LOCAL_RANK probes, 2-card collectives 6/6 PASS and 2-card FSDP2 trains completely with switches OFF and ON (six runs rc=0, bit-identical losses). 2-card off/on A/B: -0.48% aggregate vs 1.49% off-baseline window fluctuation, pair directions inconsistent -> stable benefit UNPROVEN; the three switches stay default OFF. The only remaining multi-card blocker is the 3-rank all_gather path: all_gather_into_tensor hangs at 3 ranks on both trios (0,3,5 cross-NUMA and 5,6,7 in-NUMA), and 3-card FSDP2 stops at the first parameter all_gather -> 3-card training UNTESTED. strict_safe_host not involved. Platform/admin actions: investigate the 3-rank all_gather hang; reset cards 1/2/4."
 }

@@ -19,7 +19,8 @@ import torch.distributed as dist
 def main():
     rank = int(os.environ.get("RANK", "0"))
     world = int(os.environ.get("WORLD_SIZE", "1"))
-    dev = torch.device("cuda", 0)
+    local = int(os.environ.get("LOCAL_RANK", "0"))
+    dev = torch.device("cuda", local)  # LOCAL_RANK selection; pre-fix pinned all ranks to cuda:0 (see .bak-hardcode0)
     torch.cuda.set_device(dev)
     backend = os.environ.get("FLAGSCALE_DISTRIBUTED_BACKEND", "auto").lower()
     dist.init_process_group(backend="nccl" if backend in ("auto", "", "nccl") else backend)

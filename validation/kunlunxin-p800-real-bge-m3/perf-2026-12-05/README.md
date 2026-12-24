@@ -33,6 +33,19 @@
 > 事件高度相关、原因待确认）保留为历史/全部尝试；旧 15-step A/B 修正口径保留对照。
 > 多卡 PENDING/平台阻塞；旧 `all_fixed` 3 卡 5/5 仅旧配置；Issue #9 保持 open，
 > 等待 owner 阶段复审。
+
+> **多卡现状（2026-12-24 最终口径，覆盖下方所有"多卡 PENDING/平台阻塞"字样）**：
+> 早前"卡 1/2/4/5/7 device-sync 挂起、卡 6 corrupted chunks、卡 0,3 两卡 FSDP2
+> 240s 超时"等记录混入**探针 rank 挤卡 bug**（所有 rank 写死 `cuda:0`，
+> torchrun 不切分 CVD → 无卡间链路）。改用 LOCAL_RANK 选卡后：**2 卡集合通信
+> 6/6 通过**（卡 0,3，含 6.3M/132.7M 正确性校验）；**2 卡 FSDP2 开关全关/全开
+> 六运行完整跑通**，train_loss 0.859472 / test_loss 0.780884 逐位一致；2 卡
+> off/on A/B 三对合计 **-0.48%**（on 719.79 s vs off 723.25 s，150 配对步，
+> 各对 -2.30%/+1.37%/-0.46%），落在 off 基线波动 **1.49%** 内、方向不一致 →
+> **稳定收益未证实**，三开关默认关闭。3 卡：集合通信 5/6，`all_gather` 3-rank
+> 挂起（卡组 0,3,5 与 5,6,7 皆挂）→ 3 卡 FSDP2 **未测**；卡 1/2/4 待管理员
+> reset。明细：`../results/multi_card/device_health_2026-12-18.json`
+> `current_status_2026-12-24`、`../ladder-2card-2026-12-24/ab_summary.json`。
 ## 0. Issue #9 整体验收摘要
 
 | Issue #9 完成标准 | 判定 | 证据 |
@@ -40,7 +53,7 @@
 | 1. 原始 BGE-M3 入口、配置、版本、命令可复现 | **PASS** | §8 原始入口表、源码哈希、输入指纹、`scripts/run_trainer_entry.sh` |
 | 2. GELU/cast/GEMM 优化前后同批耗时与占差距比例 | **PASS（归因）** | §9 分类表：GELU -353.8 ms、GEMM -68.4 ms、cast +10.8 ms；GELU 占 device 降幅 81.2% |
 | 3. 优化后 3 次独立运行稳定改善且正确性门槛通过 | **PASS（隔离复测满足单卡验收判据）** | §4.2.5：隔离窗口固定三对 v4（每对 5 预热+50 计时步）三对各自窗口与合计均改善：off 412973.2→on 404927.6 ms（−1.95%，150/150 步更快，吞吐 +1.99%，paired diff median −43.6 ms），各对 −1.90%/−2.52%/−1.41%，收益超过同期 off 窗口波动 1.36%；on 无慢步。3 seeds×300 步严格 loss/param/max_abs=0、quality-v1 3/3 deltas 0、负例回归 exit=0；归档用新 dtype/计数检查复核 PASS。首轮 v3 受外部 watcher 干扰结果（合计 −1.89%，pair1 +0.41%）保留为历史/全部尝试。旧 kernel 候选仍严格 FAIL，仅作诊断 |
-| 4. 未优化项、回退、适用 shape/dtype、多卡限制 | **旧 3 卡 final 5/5；新候选多卡 PENDING/平台阻塞** | §4.4 native 10/10、旧 combo 5/5；新 `strict_safe_host` 单卡隔离复测通过；多卡刷新探针仅卡 0/3 通过，1/2/4/5/7 device-sync 挂起、卡6 corrupted chunks；卡0,3 两卡 FSDP2 240s 超时未到 optimizer step（faulthandler 两处 rank 最后阶段），3 卡新候选未跑；§9 cast/transpose/attention 未融合；`deployable=false`、`hardware_status=unverified` |
+| 4. 未优化项、回退、适用 shape/dtype、多卡限制 | **旧 3 卡 final 5/5；新候选多卡 PENDING/平台阻塞** | §4.4 native 10/10、旧 combo 5/5；新 `strict_safe_host` 单卡隔离复测通过；多卡刷新探针仅卡 0/3 通过，1/2/4/5/7 device-sync 挂起、卡6 corrupted chunks；卡0,3 两卡 FSDP2 240s 超时未到 optimizer step（faulthandler 两处 rank 最后阶段），3 卡新候选未跑；§9 cast/transpose/attention 未融合；`deployable=false`、`hardware_status=unverified`。**（判定与证据列均属历史记录：12-24 已更正——多卡读数混入探针挤卡 bug，现状见文首「多卡现状」）** |
 
 **A–E 范围**：
 
@@ -50,7 +63,7 @@
 | B GELU | 性能 PASS；严格数值 FAIL | 原始入口 -12.0%；fixed GELU backward 232 ms vs native 483 ms；stock `pow` +135% |
 | C cast/transpose | 已测量、未融合 | 255.6→266.4 ms/step，约占 device 14%；本 PR 未改 kernel |
 | D GEMM | 小收益；严格数值 FAIL | FAST 1/1 device -68.4 ms；原始入口 gemm-only -0.7%；quality-v1 PASS |
-| E 组合/多卡 | 单卡新候选 **PASS（隔离复测满足单卡验收判据）**；旧 3 卡 **PASS（final 5/5）**；新候选多卡 PENDING/平台阻塞 | 隔离 v4：150/150 配对步更快，三对与合计均改善（−1.95%）；严格 3/3、quality 3/3、负例 exit=0；首轮 v3 受 watcher 干扰保留为历史；旧 all_fixed -12.9%；旧 3 卡 native 10/10、combo 5/5 |
+| E 组合/多卡 | 单卡新候选 **PASS（隔离复测满足单卡验收判据）**；旧 3 卡 **PASS（final 5/5）**；新候选多卡 PENDING/平台阻塞 | 隔离 v4：150/150 配对步更快，三对与合计均改善（−1.95%）；严格 3/3、quality 3/3、负例 exit=0；首轮 v3 受 watcher 干扰保留为历史；旧 all_fixed -12.9%；旧 3 卡 native 10/10、combo 5/5；多卡 PENDING 字样属历史，12-24 已更正（见文首「多卡现状」） |
 
 **最新候选（§4.2.5，最终源码）**：`strict_safe_host`（pinned async H2D +
 event 释放 + fast attention-mask 同步移除 + 共享 LossWindow defer）不改变任何
@@ -1176,7 +1189,7 @@ patch -R -p1 -d /workspace/FlagScale < results/strict-safe-host-2026-12-16/scrip
 - `+precompute_position_ids`：+1.1 / +3.4 ms（REJECTED）；`+独立分词 worker v2`：
   −3.9 / +7.7 ms 且 8 s spawn（REJECTED）。
 
-**多卡**：PENDING / 平台阻塞。刷新健康探针（`multi_card/health_and_attempts.json`，
+**多卡（历史记录，2026-12-24 已被文首「多卡现状」覆盖——本段卡 1/2/4/5/7 挂起、卡 6 corrupted chunks、两卡 FSDP2 240s 超时等读数混入探针 rank 挤卡 bug）**：PENDING / 平台阻塞。刷新健康探针（`multi_card/health_and_attempts.json`，
 `red_probe.py` 见 `scripts/red_probe.py`）：卡 0、3 通过（0.25/0.72 s）；卡 1/2/4/5/7
 在 device sync 挂起被 5s timeout 杀死（rc=137）；卡 6 `free(): corrupted unsorted
 chunks`（rc=137）。卡 0,3 上已尝试 FSDP2 两卡原始入口（`XPU_EVENT_KL3_ENABLE=0`
@@ -1196,7 +1209,7 @@ optimizer step：共享 `faulthandler.log`（已附 `logs/.../2card/faulthandler
 `scripts/run_strict_safe_host_ab.sh`、`scripts/run_strict_safe_host_300.sh`、
 `candidate_record.json`。
 
-### 4.3 多卡边界与回退
+### 4.3 多卡边界与回退（2026-12-05/09 历史；12-24 现状见文首「多卡现状」）
 
 - 3 卡逐 rank wall 的 max spread 为 1.7 ms（native_reset）到 28.4 ms
   （all_reset r3），小于 0.6%；argmax rank 在 0/1/2 之间轮换，没有固定慢 rank。
