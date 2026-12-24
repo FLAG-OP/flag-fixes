@@ -40,12 +40,12 @@ native 和 `gems_mul` 各取 3 个独立进程的第 6 至 15 步 P50，再取�
 
 | 项目 | 当前记录 | 证据 / 详情 |
 | --- | --- | --- |
-| 来源接入 | 8 个固定 commit 的 Git submodule，9 项修复 | [三方维护说明](../third_party/README.md)、[修复清单](../catalog/fixes/) |
-| 目录校验 | 通过：来源指针、patch hash、快照 hash 和 schema | [初始化 CI](https://github.com/FLAG-OP/flag-fixes/actions/runs/41778171519)、[清单约定](manifest-spec.md) |
-| 管理工具测试 | 26 项通过；Python 3.10 / 3.12 CI 均通过 | [初始化 CI](https://github.com/FLAG-OP/flag-fixes/actions/runs/41778171519)、[测试代码](../tests/) |
+| 来源接入 | 8 个固定 commit 的 Git submodule、9 项外部修复和 14 项本地修复，共 23 项 | [三方维护说明](../third_party/README.md)、[修复清单](../catalog/fixes/) |
+| 目录校验 | 通过：来源指针、patch hash、快照 hash 和 schema | [清单约定](manifest-spec.md) |
+| 管理工具测试 | 29 项通过；Python 3.10 / 3.12 CI 均通过 | [测试代码](../tests/) |
 | 包构建 | sdist 和 wheel 构建通过 | [初始化 CI 的构建步骤](https://github.com/FLAG-OP/flag-fixes/actions/runs/41778171519)、[包配置](../pyproject.toml) |
 | 来源交付一致性 | 6 项 source-checked，4 项 needs-adaptation | [检查方法、逐项 patch/源码链接和差异](source-audit.md) |
-| 本仓库硬件复验 | 9 项外部修复均为 unverified。平台记录包括平头哥 ZW810E 首轮基线和昇腾 910C 选择性注册验证，均未授予部署资格。 | [验证记录说明](../validation/README.md)、[ZW810E 记录](../validation/thead-zw810e-problem29/README.md)、[910C 全尺寸验证](../validation/ascend-910c-problem29/fullsize/README.md) |
+| 本仓库硬件复验 | 只有 `reranker-last-token-logits` 已标记 `hardware_status=passed` 并具备部署资格；其余 22 项仍为 unverified。平台阶段性记录包括平头哥 ZW810E、昇腾 910C 和昆仑芯 P800。 | [验证记录说明](../validation/README.md)、[ZW810E 记录](../validation/thead-zw810e-problem29/README.md)、[910C 全尺寸验证](../validation/ascend-910c-problem29/fullsize/README.md) |
 | 可部署条目 | 1 项：`reranker-last-token-logits`；其余条目仍为草稿，apply 会拒绝 | [安装行为及限制](installation.md) |
 | 平台 bundle / 离线发布 | `0.2.0rc1` 源码和验证候选包方案已落地；verified 包等待平台反馈 | [bundle 规划](../bundles/README.md)、[发布流程](release-process.md) |
 
@@ -67,7 +67,7 @@ fix 名称链接到本仓库清单；历史说明固定到当前 submodule commi
 | [one-hot-5802](../catalog/fixes/one-hot-5802.yaml) | ascend | needs-adaptation | [onehotFIX README](https://github.com/FLAG-OP/onehotFIX/blob/3cef1d720fc5ce42978be4b7fc1c500eb516278f/README.md) |
 | [pointwise-5739](../catalog/fixes/pointwise-5739.yaml) | ascend | source-checked | [pointwiseFIX README](https://github.com/FLAG-OP/pointwiseFIX/blob/a6b538daa4b61f8da5e368e92847a45ae79ba856/README.md) |
 
-上表只覆盖 9 项外部来源修复；本仓库另有 7 项本地维护修复（[linear-5379](../fixes/linear-5379/)、[zeros-7181](../fixes/zeros-7181/)、[gelu-kunlunxin-pow](../fixes/gelu-kunlunxin-pow/)、[adamw-fused](../fixes/adamw-fused/)、[flaggems-selective-enable](../fixes/flaggems-selective-enable/)、[negative-length-regroup](../fixes/negative-length-regroup/)、[reranker-last-token-logits](../fixes/reranker-last-token-logits/)），见下节，合计 16 项 fix 索引。
+上表只覆盖 9 项外部来源修复；本仓库另有 14 项本地维护修复，见下节，合计 23 项 fix 索引。
 
 除 `reranker-last-token-logits`（2026-12-02 起 `deployable=true`、`hardware_status=passed`、owner TruNcat3）外，所有条目的 `deployable=false`、`hardware_status=unverified`。gather、lift_fresh、one_hot 的来源差异是 patch 与完整源码的注释/署名不一致；CANN pow 条目需要补丁格式和目标基线适配。
 
