@@ -1,0 +1,69 @@
+release_schema_version: 1
+release_id: 0.2.0rc1
+channel: validation
+status: candidate
+deployable: false
+verified_bundle_allowed: false
+source_commit: 59b50322f45fe917d1afe96c3b808078cfa26c03
+tool_version: 0.2.0rc1
+schema_version: 1
+
+package_policy:
+  source: include_management_tree_and_expanded_submodules
+  validation: include_source_and_tracked_validation_evidence
+  verified: blocked_until_platform_feedback
+  installer: explicit_fix_apply_only
+
+platform_profiles:
+  - id: ascend910
+    platform: ascend-910-910c
+    status: pending_feedback
+    evidence: validation/ascend-910c-problem29
+  - id: ascend910-c2-vllm
+    platform: ascend-910c-vllm-c2
+    status: pending_feedback
+  - id: p800-kunlunxin
+    platform: kunlunxin-p800
+    status: partial_evidence
+    evidence: validation/kunlunxin-p800-reranker-fsdp2
+  - id: p800-kunlunxin-gems5
+    platform: kunlunxin-p800-gems5
+    status: pending_feedback
+  - id: thead-ppu
+    platform: thead-ppu-zw810e
+    status: partial_evidence
+    evidence: validation/thead-zw810e-problem29
+  - id: thead-ppu-c2
+    platform: thead-ppu-c2
+    status: pending_feedback
+  - id: mlu590
+    platform: cambricon-mlu590
+    status: pending_feedback
+  - id: cambricon
+    platform: cambricon-runtime
+    status: pending_feedback
+
+issue9:
+  issue_url: https://github.com/FLAG-OP/flag-fixes/issues/9
+  pull_request_url: https://github.com/FLAG-OP/flag-fixes/pull/24
+  state: open
+  latest_pr_commit: 30884700f14e965625e7e4b2bb213f80c6100a23
+  conclusion: two_card_fsdp2_functional_stable_speedup_unproven
+  single_card_delta_percent: -1.95
+  two_card_ab_delta_percent: -0.48
+  off_baseline_variation_percent: 1.49
+  numeric_neutral:
+    train_loss: 0.859472
+    test_loss: 0.780884
+  pending:
+    - platform_feedback_on_target_flagos_op_profiles
+    - re-evaluate_three_card_or_target_scale_measurement
+
+fix_policy:
+  total_indexed: 23
+  deployable_and_hardware_passed: 1
+  verified_fix_ids:
+    - reranker-last-token-logits
+  source_status: included
+  validation_status: included
+  remaining_fix_status: draft_or_unverified

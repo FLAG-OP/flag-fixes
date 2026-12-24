@@ -4,6 +4,14 @@
 
 [返回文档导航](index.md) · [仓库首页](../README.md) · [最新 CI 记录](https://github.com/FLAG-OP/flag-fixes/actions/workflows/ci.yml)
 
+## 0.2.0rc1 发布边界与 Issue #9（2026-12-24）
+
+`0.2.0rc1` 源码包和验证包已具备构建方案，当前 release manifest 记录了主仓库 commit、第三方 submodule 指针、23 项 fix 和 8 个 FlagOS-OP 平台 profile。verified 包暂不构建，等待不同平台完成同口径复验。
+
+Issue #9 / PR #24 的最新提交为 [`3088470`](https://github.com/FLAG-OP/flag-fixes/commit/30884700f14e965625e7e4b2bb213f80c6100a23)。修正 rank 设备选择后，两卡 FSDP2 功能可以运行，六次配对结果的合计收益为 **-0.48%**，而关闭开关的基线波动为 **1.49%**。单卡结果为 **-1.95%**，因此当前结论是功能通过、稳定性能收益未证实。六组运行的 train loss 为 `0.859472`，test loss 为 `0.780884`。Issue 仍保持 open，三卡或目标平台复验以及平台负责人反馈待补齐。
+
+这组数据不会把 `reranker-last-token-logit` 之外的条目提升为硬件已验证，也不会构成跨平台性能承诺。
+
 ## 昇腾 910C Problem29 选择性注册验证（2026-12-15）
 
 [Issue #4](https://github.com/FLAG-OP/flag-fixes/issues/4) 已完成全尺寸 BGE-M3 的选择性注册验证。仅启用 FlagGems `mul`，GELU 前反向和 AdamW 使用原生实现，保留原始布局。测试使用固定随机初始化的 BF16 模型，按 trace 重建输入。每次运行 15 个优化器步，每步累积 4 个微批次，共 60 个微批次。
@@ -38,8 +46,8 @@ native 和 `gems_mul` 各取 3 个独立进程的第 6 至 15 步 P50，再取�
 | 包构建 | sdist 和 wheel 构建通过 | [初始化 CI 的构建步骤](https://github.com/FLAG-OP/flag-fixes/actions/runs/41778171519)、[包配置](../pyproject.toml) |
 | 来源交付一致性 | 6 项 source-checked，4 项 needs-adaptation | [检查方法、逐项 patch/源码链接和差异](source-audit.md) |
 | 本仓库硬件复验 | 9 项外部修复均为 unverified。平台记录包括平头哥 ZW810E 首轮基线和昇腾 910C 选择性注册验证，均未授予部署资格。 | [验证记录说明](../validation/README.md)、[ZW810E 记录](../validation/thead-zw810e-problem29/README.md)、[910C 全尺寸验证](../validation/ascend-910c-problem29/fullsize/README.md) |
-| 可部署条目 | 0 项；导入条目均为草稿，apply 会拒绝 | [安装行为及限制](installation.md) |
-| 平台 bundle / 离线发布 | 尚未交付 | [bundle 规划](../bundles/README.md)、[发布流程](release-process.md) |
+| 可部署条目 | 1 项：`reranker-last-token-logits`；其余条目仍为草稿，apply 会拒绝 | [安装行为及限制](installation.md) |
+| 平台 bundle / 离线发布 | `0.2.0rc1` 源码和验证候选包方案已落地；verified 包等待平台反馈 | [bundle 规划](../bundles/README.md)、[发布流程](release-process.md) |
 
 目录和安装工具的测试通过，不等于算子已通过设备验证。下表的历史报告是原仓库记录，不是本仓库复跑结果。
 

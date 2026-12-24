@@ -1,11 +1,49 @@
-# 发布与后续建设
+# 发布流程
 
-当前版本提供目录、模板和安装管理入口。尚无经过本仓库硬件复验的 profile/bundle，也没有自动构建离线 bundle 的发布工具。
+## 当前候选版本
 
-后续发布流程：固定本地修复所在管理仓库 commit 和所有 submodule 指针 → 校验 patch/目标 hash → 对指定环境执行单项及组合验收 → 锁定 bundle 的条目版本和应用顺序 → 发布带 checksums、来源与许可证的制品。
+`0.2.0rc1` 是源码和验证候选版本。它记录当前 `flag-fixes` 主仓库、固定的第三方 submodule、修复清单、平台 profile 和验证证据，便于在昆仑芯、昇腾、平头哥以及 FlagOS-OP 使用的其他平台上复测。
 
-工具版本、schema 版本、bundle 版本分别维护。GitHub 自动生成的源码压缩包不包含 submodule 内容，不能直接宣传为可离线使用的完整包。完整离线包需要专门构建并测试。
+当前候选版本不提供 `verified` 包，也不把源码包视为可直接部署包。Issue #9 的双卡 FSDP2 已经可以运行，但三组 A/B 的合计收益为 `-0.48%`，低于 `1.49%` 的基线波动，稳定加速尚未证实。其余平台反馈和后续复验完成后，才重新评估 verified 资格。
 
-平台负责人提供精确设备/软件栈、命令、日期、输入规模、判定标准和结果；发布负责人核对证据和制品对应关系。普通 CI 通过不代表设备通过。旧 release 的固定 submodule 不随后续更新变化。
+发布状态和证据入口在 [release manifest](../releases/0.2.0rc1/release.yaml) 与 [当前结果汇总](current-status.md)。
 
-上游包含修复后，记录合入 commit、首个包含修复的版本和适用范围；仍需要修复的旧基线可保留历史条目。
+## 包类型
+
+| 包 | 内容 | 当前状态 |
+| --- | --- | --- |
+| `source` | 管理工具、模板、fix 源码、第三方 submodule 展开内容、清单、profile 和文档，不含 `validation/` | 可构建候选包 |
+| `validation` | `source` 内容加已提交的验证报告、日志和结果 | 可构建候选包，体积可能较大 |
+| `verified` | 只包含满足部署资格和硬件验收的组合 | 当前禁止构建 |
+
+`source` 和 `validation` 包都不自动修改目标 FlagGems、FlagScale 或平台运行时。部署仍须按 fix 清单执行显式 `check`、`plan`、`apply`、`verify` 和 `rollback`。
+
+## 构建和校验
+
+在仓库根目录执行：
+
+```bash
+python tools/release/build_release.py build \
+  --root . --version 0.2.0rc1 --out-dir build/flag-fixes-0.2.0rc1
+
+python tools/release/build_release.py verify \
+  build/flag-fixes-0.2.0rc1/flag-fixes-0.2.0rc1-source.tar.gz
+```
+
+构建器会检查 tracked 文件和 submodule 工作树，展开每个 submodule 的固定 commit，生成包内 `release-manifest.json` 和 `checksums.sha256`，并生成同名包外校验文件。构建结果不应依赖 GitHub 自动生成的源码压缩包，因为那类压缩包不保证包含 submodule 内容。
+
+Python wheel 是管理 CLI 的独立制品，可使用 `python -m build` 生成。它不包含平台 fix 源码和验证证据。
+
+## 发布门槛
+
+1. `flag-fixes validate` 通过，且 manifest、patch hash、snapshot hash 和 submodule 指针一致。
+2. source 包通过离线校验，validation 包中的报告能够回溯到明确的源码 commit、设备、驱动、输入规模、命令和结果。
+3. 目标平台完成单项和组合验收，精度与性能口径分别记录。
+4. 只有 `deployable=true` 且 `hardware_status=passed` 的条目可以进入未来的 verified bundle。
+5. Issue #9 的多卡结果需要在目标平台反馈后重新评估，当前只能记录为功能通过、稳定收益未证实。
+
+普通 Python CI 通过不代表设备通过。旧 release 固定的 submodule 指针不随上游后续更新变化。
+
+## 平台反馈后续工作
+
+平台负责人需要提交设备型号、驱动和软件版本、精确命令、输入规模、随机种子、精度结果、端到端耗时、重复次数和原始日志。发布负责人将结果写回 `validation/`、平台 bundle 文档和 release manifest，再决定是否生成新的候选版本或 verified bundle。

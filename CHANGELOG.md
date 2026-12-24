@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0rc1
+
+- Add deterministic source and validation release bundles with embedded manifests and SHA-256 checksums.
+- Record pinned superproject/submodule revisions, fix status, platform profiles and Issue #9 evidence in the release manifest.
+- Keep verified bundle generation disabled until platform feedback and hardware validation are complete.
+
 ## 0.1.0
 
 - Pin eight existing FLAG-OP FIX repositories as Git submodules under `third_party/`.

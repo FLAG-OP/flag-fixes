@@ -1,0 +1,48 @@
+from __future__ import annotations
+
+import subprocess
+import sys
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[1]
+SCRIPT = ROOT / "tools/release/build_release.py"
+
+
+def run_release(*args: str):
+    return subprocess.run(
+        [sys.executable, str(SCRIPT), *args],
+        cwd=ROOT,
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+
+
+def test_source_bundle_builds_and_verifies(tmp_path):
+    output = tmp_path / "release"
+    built = run_release(
+        "build", "--root", str(ROOT), "--version", "0.2.0rc1", "--out-dir", str(output), "--kind", "source"
+    )
+    assert built.returncode == 0, built.stderr
+    archive = output / "flag-fixes-0.2.0rc1-source.tar.gz"
+    assert archive.is_file()
+
+    verified = run_release("verify", str(archive))
+    assert verified.returncode == 0, verified.stderr
+    assert '"valid": true' in verified.stdout
+
+    listing = subprocess.run(
+        ["tar", "-tzf", str(archive)], cwd=ROOT, text=True, capture_output=True, check=True
+    ).stdout.splitlines()
+    assert any(path.endswith("/third_party/geluFIX/gelu.patch") for path in listing)
+    assert any(path.endswith("/release-manifest.json") for path in listing)
+    assert not any("/validation/" in path for path in listing)
+
+
+def test_verified_bundle_is_rejected(tmp_path):
+    result = run_release(
+        "build", "--root", str(ROOT), "--version", "0.2.0rc1", "--out-dir", str(tmp_path), "--kind", "verified"
+    )
+    assert result.returncode == 2
+    assert "verified" in result.stderr

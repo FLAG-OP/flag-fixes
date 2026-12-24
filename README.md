@@ -4,6 +4,8 @@ FLAG-OP 的修复目录、开发模板和安装管理工具。现有 8 个单算
 
 **[文档与结果导航](docs/index.md)** · **[当前结果汇总](docs/current-status.md)** · [最新 CI](https://github.com/FLAG-OP/flag-fixes/actions/workflows/ci.yml)
 
+当前发布候选为 `0.2.0rc1`。源码包和验证包的构建方式见 [发布流程](docs/release-process.md)，当前平台反馈与 verified 边界见 [release manifest](releases/0.2.0rc1/release.yaml)。
+
 ## 快速开始
 
 需要 Python 3.10+、Git 和 Linux（安装事务使用文件锁）。

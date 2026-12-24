@@ -17,6 +17,7 @@
 | 如何跟进原单算子仓库后续更新 | [三方仓库维护](../third_party/README.md) |
 | 如何贡献、更改由谁维护 | [贡献说明](../CONTRIBUTING.md)、[CODEOWNERS](../.github/CODEOWNERS) |
 | 如何发布、组合验证计划是什么 | [发布流程](release-process.md)、[bundle 说明](../bundles/README.md) |
+| 当前候选版本、平台状态和发布限制 | [release manifest](../releases/0.2.0rc1/release.yaml) |
 | 历次功能变化 | [变更记录](../CHANGELOG.md) |
 
 ## 结果与证据入口

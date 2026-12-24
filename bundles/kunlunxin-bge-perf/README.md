@@ -8,6 +8,13 @@ transpose 等算子严重拖慢昆仑芯 P800 训练吞吐（BGE-M3 对 A100 ker
 组合验收已完成（整步实测，见"组合证据"）——单项 fix 的独立验证见各自
 `fixes/<id>/`。
 
+> **2026-12-24 release boundary**：Issue #9 最新 PR #24 提交
+> `30884700f14e965625e7e4b2bb213f80c6100a23` 已修正 rank 设备选择，两卡 FSDP2
+> 可以运行。三组配对 A/B 合计收益为 **-0.48%**，低于关闭开关基线波动
+> **1.49%**，单卡为 **-1.95%**，数值轨迹保持中性。因此当前记录为“功能通过、
+> 稳定性能收益未证实”，不进入 verified bundle。Issue 仍 open，等待不同平台的
+> 同口径反馈以及后续目标规模复验。
+
 > **2026-11-17 更新（issue #9）**：三个 fix + GEMM env 已在**真实 BGE-M3 入口**
 > （真权重 + 官方 THUIR/T2Ranking 重建 triplet-15 + 原始 FlagScale
 > `examples/retrieval/`）完成基线与消融：单卡 wall **-16.8%**（native
