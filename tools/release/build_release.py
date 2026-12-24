@@ -166,7 +166,7 @@ def build_archive(package_root: Path, archive: Path) -> None:
                 for path in sorted(package_root.rglob("*")):
                     if not path.is_file():
                         continue
-                    relative = path.relative_to(package_root).as_posix()
+                    relative = path.relative_to(package_root.parent).as_posix()
                     info = tarfile.TarInfo(relative)
                     info.size = path.stat().st_size
                     info.mode = 0o755 if os.access(path, os.X_OK) else 0o644
