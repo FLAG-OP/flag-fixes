@@ -87,18 +87,22 @@ gemm(env) -32.7，其余类目零变化——**修复只动了该动的地方**�
   当前已提交基线的 fp16 用例为 0x007F（bf16 邻界位型，对 fp16 是普通
   次正规数），patch 前后同输入对照仍有效，但不构成 fp16 邻界覆盖。
 
+<a id="platform-status"></a>
+
 ## 平台状态矩阵（PR #3 评审补充）
 
-problem29 覆盖三个平台；**本 bundle 当前的证据只覆盖昆仑芯单卡**，
-`-15.3%` 不得外推为三平台结论。昇腾/平头哥需要独立建立 fix 条目
-（torch/npu 注册路径、dispatch、性能基线与数值门槛各不相同）。
+Problem29 覆盖三个平台。本 bundle 的重建负载收益（耗时降低 15.3%）仅适用于昆仑芯单卡。下表分别列出各平台的验证范围和后续工作。
 
 | 平台 | 当前状态 | 后续动作 |
 |---|---|---|
 | 昆仑芯 P800/XPU3 | 2026-11-17 起有**真实 BGE-M3 入口**单卡证据（issue #9）：真权重 + 官方 T2Ranking 重建 triplet-15 + 原始 FlagScale 入口，3 独立进程消融 native 3,572.4 → all-fixes 2,972.8 ms（**-16.8%**），GELU 类目 -47.3% 且厂商 `*_highprecision_nv` kernel 全部切换、其余类目零变化；数值轨迹跨进程逐位可复现（跨配置为六步轨迹观察、形式精度验收 pending）；原始 problem29 kernel 次数口径全部重现（cluster_cast_kl3 12,460 次/步单卡复现，归因缺口关闭）；FSDP2 多卡（12-24 现状，旧「平台阻断 F-P800-1 / 7 触发 0 成功」已标 historical——混入探针 rank 挤卡 bug）：2 卡 LOCAL_RANK 修复后集合通信 6/6 + FSDP2 开/关六运行全通过、train/test loss 逐位一致；off/on A/B 合计 -0.48% < 基线波动 1.49%、方向不一致 → 稳定收益未证实，三开关默认关闭；3-rank all_gather 挂起 → 3 卡训练未测（卡 1/2/4 待 reset）；单卡 DDP 全轮可用。整模型平台 x-benchmark 与 owner 审核仍未完成 | 证据：[validation/kunlunxin-p800-real-bge-m3](../../validation/kunlunxin-p800-real-bge-m3/README.md)；后续：x-benchmark、owner 审核、F-P800-1 解决后 FSDP2 复测与通信分解、GELU tanh 候选（真实直方图 none 638.8 vs tanh 284.4 ms/步，待轨迹验证）与冷缓存编译停顿移交项；首轮误判的 "4.8× 变长 shape 开销" 已撤回 |
-| 昇腾 910C | 未实现、未验证（仅微基线数据存在于平台文档） | 单独建立 backend/fix 条目；确认 torch/npu 与算子注册路径 |
+| 昇腾 910C | [Issue #4](https://github.com/FLAG-OP/flag-fixes/issues/4) 已完成全尺寸 BF16 BGE-M3 选择性注册验证。固定随机初始化，仅启用 FlagGems `mul`，保留原生 GELU、普通 AdamW 和原始布局。三轮整步 P50 中位数 **1327.1 ms**，比旧 selective 节省 238.3 ms（15.2%），比 native 多用 10.8 ms（0.82%）。三个种子的第 6 步 embedding 和 logits 与原生逐位一致，15 步 loss 最大绝对差为 2e-6。双卡两步梯度及参数跨 rank 一致，两卡都命中 Triton 乘法内核。 | [全尺寸结果与复现](../../validation/ascend-910c-problem29/fullsize/README.md) · [首轮平台基线](../../validation/ascend-910c-problem29/README.md)。继续跟踪 GELU 前反向、全量启用和带标注的检索质量。部署状态不变。 |
 | 平头哥 ZW810E | 2026-11-12/13 首轮平台基线完成（issue #5，非 fix 验收，第三轮修订）：判定"需优化 + gems_full 训练当前被平台阻断"——FlagGems `29e14822` 全量 enable 18 项微基准 18/18 慢于 native（1.29–6.45×），归因=host 侧 per-call enqueue 固定成本 ~55–69 µs（截距拟合 60.4/70.0 vs 4.7/4.6 µs，斜率与 native 相同，环节拆分未做、非最终根因）；gelu 族 126 用例 v6 逐位置判据 72 PASS/39 DIFF/15 FAIL（15 硬失败=gelu_backward 小梯度近抵消区 gems 达 native ~2×、abs ≤1e-6；gelu_tanh fp32 平滑区 ~2.5×）；**平台阻断 F-1/F-2**（sdpa 训练形状前向挂起、matmul backward 挂起，单次触发出证，待平台恢复隔离复验）；"平台文档 13 算子 12 慢"口径与实测方向一致 | 证据：[validation/thead-zw810e-problem29](../../validation/thead-zw810e-problem29/README.md)；后续：F-1/F-2 平台恢复复验、enqueue 路径探索、gelu_backward 数值评估、厂商 kernel/融合移交项，fix 条目与验收另立 |
 
 `adamw-fused` 的 fused 选择已按评审加入 vendor 护栏：非 KunlunXIN 平台
 默认 stock（显式请求也回退并记录原因），后续平台验证完成后再加入
 `_FUSED_ADAMW_VALIDATED_VENDORS` 集合。
+
+### 昇腾历史实验的适用范围
+
+早期 `trim + fused` 实验改变了输入布局和优化器，且未启用 FlagGems。第八轮中，它相对当轮 native 的耗时降低 13.3%，但 logits 和 embedding 超出容差。各轮基线和计时范围见[历史对照](../../validation/ascend-910c-problem29/README.md#历史对照)。当前选择性注册结论以表中 `gems_mul` 为准。
