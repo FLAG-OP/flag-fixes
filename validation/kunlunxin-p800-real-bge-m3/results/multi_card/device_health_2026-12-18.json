@@ -70,5 +70,15 @@
   "platform_action": "investigate KL_XID_KERNEL_EXCEPTION ch=0 + restore XPULINK ring detection / XCCL data-collective transport",
   "first_command_after_recovery": "torchrun --nproc_per_node=2 scripts/multi_card/op_matrix.py allreduce_8 (expect both ranks DONE within 90s), then probe_collectives_2card.py, then numerics_ladder per plan"
  },
- "single_card": "HEALTHY throughout (all archived single-card results unaffected)"
+ "single_card": "HEALTHY throughout (all archived single-card results unaffected)",
+ "fsdp2_3card_2026-12-24": {
+  "trios_tested": [
+   "0,3,5 (cross-NUMA)",
+   "5,6,7 (in-NUMA, full XL mesh)"
+  ],
+  "result": "HANG at the first collective after FSDP2 sharding (param all_gather); ranks spin ~99% CPU; timeout -k 5 400 -> SIGKILL (TRAINER EXIT=137)",
+  "signature": "matches the 3-rank all_gather probe hang (2-rank all_gather passes; 3-rank barrier/all_reduce/broadcast/reduce_scatter pass)",
+  "logs": "logs/multi_card/fsdp2_3card_min*.log",
+  "conclusion": "3-rank all_gather_into_tensor hang is the FSDP2 3-card blocker; 2-rank FSDP2 trains fine; platform-side XCCL/driver investigation required"
+ }
 }
