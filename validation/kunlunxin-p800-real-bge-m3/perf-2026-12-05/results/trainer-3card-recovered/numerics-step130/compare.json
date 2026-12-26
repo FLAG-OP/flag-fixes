@@ -1,0 +1,372 @@
+{
+ "step": 130,
+ "input_fingerprint_native": "2e0d4afa6f1a9b5f",
+ "input_fingerprint_gelu": "2e0d4afa6f1a9b5f",
+ "input_fingerprint_equal": true,
+ "source": {
+  "native/gelu": "compact captures in results/trainer-3card-recovered/numerics-step130/",
+  "gemm/all": "300-step trajectory aggregates in numerics-step130/trajectory-step130.json"
+ },
+ "attribution_note": "native/GELU at step 130 are two already-diverged parameter states; this table is a state comparison, not a GELU kernel attribution. P800 same-state replay shows a small nonzero GELU fwd/bwd difference (~1e-5 rel L2); its contribution to the full step is still pending.",
+ "checks": {
+  "native_loss_match": true,
+  "native_grad_match": true,
+  "native_update_match": true,
+  "gelu_loss_match": true,
+  "gelu_grad_match": true,
+  "gelu_update_match": true
+ },
+ "summary": {
+  "native": {
+   "loss": 0.823709,
+   "grad_norm_preclip": 10.23424421,
+   "update_norm": 0.01435418,
+   "fused": false
+  },
+  "gelu": {
+   "loss": 0.85286,
+   "loss_rel": 0.03539,
+   "grad_norm_preclip": 128.217607,
+   "grad_rel": 11.528293,
+   "update_norm": 0.01261958,
+   "update_rel": 0.120843,
+   "fused": false
+  },
+  "gemm_300step": {
+   "loss": 0.825919,
+   "grad_norm_preclip": 12.322571754455566,
+   "update_norm": 0.014210316285570746,
+   "grad_sha16": "a9dc97e5d542744c",
+   "param_sha16": "5b6badaab22a7daa"
+  },
+  "all_300step": {
+   "loss": 0.823547,
+   "grad_norm_preclip": 39.874122619628906,
+   "update_norm": 0.012762913695399879,
+   "grad_sha16": "cfa509676a345580",
+   "param_sha16": "d5d6e4a6d1bfcad4"
+  }
+ },
+ "logits": {
+  "micro0": {
+   "native": {
+    "numel": 400,
+    "norm": 137.88754272460938,
+    "max_abs": 14.955836296081543,
+    "nonfinite": 0,
+    "sha16": "2b69eb994000f0c5",
+    "shape": [
+     10,
+     40
+    ]
+   },
+   "gelu": {
+    "numel": 400,
+    "norm": 137.5916748046875,
+    "max_abs": 14.977163314819336,
+    "nonfinite": 0,
+    "sha16": "f45441cdc24b2b8b",
+    "shape": [
+     10,
+     40
+    ]
+   },
+   "native_anchor": {
+    "numel": 10240,
+    "norm": 3.1622776985168457,
+    "max_abs": 0.2459079772233963,
+    "nonfinite": 0,
+    "sha16": "badeb7ab5e90e430"
+   },
+   "gelu_anchor": {
+    "numel": 10240,
+    "norm": 3.1622776985168457,
+    "max_abs": 0.24702738225460052,
+    "nonfinite": 0,
+    "sha16": "e355016114dbab4f"
+   },
+   "logits_norm_rel": 0.002146
+  },
+  "micro1": {
+   "native": {
+    "numel": 400,
+    "norm": 116.97290802001953,
+    "max_abs": 14.59617805480957,
+    "nonfinite": 0,
+    "sha16": "984ef450fc14cc7f",
+    "shape": [
+     10,
+     40
+    ]
+   },
+   "gelu": {
+    "numel": 400,
+    "norm": 116.8178482055664,
+    "max_abs": 14.60142707824707,
+    "nonfinite": 0,
+    "sha16": "e4efd30fc3d7ce54",
+    "shape": [
+     10,
+     40
+    ]
+   },
+   "native_anchor": {
+    "numel": 10240,
+    "norm": 3.1622776985168457,
+    "max_abs": 0.24072229862213135,
+    "nonfinite": 0,
+    "sha16": "dd42d21a7239acc4"
+   },
+   "gelu_anchor": {
+    "numel": 10240,
+    "norm": 3.1622776985168457,
+    "max_abs": 0.24523793160915375,
+    "nonfinite": 0,
+    "sha16": "087c1b94b773f899"
+   },
+   "logits_norm_rel": 0.001326
+  },
+  "micro2": {
+   "native": {
+    "numel": 400,
+    "norm": 125.26385498046875,
+    "max_abs": 15.319711685180664,
+    "nonfinite": 0,
+    "sha16": "9b31dafc7fa70044",
+    "shape": [
+     10,
+     40
+    ]
+   },
+   "gelu": {
+    "numel": 400,
+    "norm": 125.1267318725586,
+    "max_abs": 15.318278312683105,
+    "nonfinite": 0,
+    "sha16": "1fe024ad70f978cc",
+    "shape": [
+     10,
+     40
+    ]
+   },
+   "native_anchor": {
+    "numel": 10240,
+    "norm": 3.1622776985168457,
+    "max_abs": 0.2584690749645233,
+    "nonfinite": 0,
+    "sha16": "b323e3eb0eef932e"
+   },
+   "gelu_anchor": {
+    "numel": 10240,
+    "norm": 3.1622776985168457,
+    "max_abs": 0.2584855258464813,
+    "nonfinite": 0,
+    "sha16": "2943503a01f9ba87"
+   },
+   "logits_norm_rel": 0.001095
+  },
+  "micro3": {
+   "native": {
+    "numel": 400,
+    "norm": 123.71007537841797,
+    "max_abs": 15.341992378234863,
+    "nonfinite": 0,
+    "sha16": "d6d561024126d1a9",
+    "shape": [
+     10,
+     40
+    ]
+   },
+   "gelu": {
+    "numel": 400,
+    "norm": 123.45144653320312,
+    "max_abs": 15.391131401062012,
+    "nonfinite": 0,
+    "sha16": "0aa6c3627179739b",
+    "shape": [
+     10,
+     40
+    ]
+   },
+   "native_anchor": {
+    "numel": 10240,
+    "norm": 3.1622776985168457,
+    "max_abs": 0.2587214708328247,
+    "nonfinite": 0,
+    "sha16": "0708a6b94788cf71"
+   },
+   "gelu_anchor": {
+    "numel": 10240,
+    "norm": 3.1622776985168457,
+    "max_abs": 0.2610854208469391,
+    "nonfinite": 0,
+    "sha16": "c2eb7e10eb58010d"
+   },
+   "logits_norm_rel": 0.002091
+  }
+ },
+ "top_grad": [
+  {
+   "name": "backbone.encoder.layer.6.output.LayerNorm.weight",
+   "native_norm": 0.06571525,
+   "gelu_norm": 2.56262207,
+   "rel": 37.995851,
+   "native_max_abs": 0.01831055,
+   "gelu_max_abs": 2.421875
+  },
+  {
+   "name": "backbone.encoder.layer.10.output.LayerNorm.weight",
+   "native_norm": 0.07722621,
+   "gelu_norm": 2.93959332,
+   "rel": 37.06471,
+   "native_max_abs": 0.03173828,
+   "gelu_max_abs": 2.578125
+  },
+  {
+   "name": "backbone.encoder.layer.11.attention.output.LayerNorm.weight",
+   "native_norm": 0.06403981,
+   "gelu_norm": 2.43101811,
+   "rel": 36.961045,
+   "native_max_abs": 0.02294922,
+   "gelu_max_abs": 2.125
+  },
+  {
+   "name": "backbone.encoder.layer.10.attention.output.LayerNorm.weight",
+   "native_norm": 0.07102484,
+   "gelu_norm": 2.09159303,
+   "rel": 28.448754,
+   "native_max_abs": 0.02648926,
+   "gelu_max_abs": 1.859375
+  },
+  {
+   "name": "backbone.encoder.layer.13.attention.output.LayerNorm.weight",
+   "native_norm": 0.07043243,
+   "gelu_norm": 1.98678899,
+   "rel": 27.20844,
+   "native_max_abs": 0.01977539,
+   "gelu_max_abs": 1.5703125
+  },
+  {
+   "name": "backbone.encoder.layer.9.output.LayerNorm.weight",
+   "native_norm": 0.08609765,
+   "gelu_norm": 2.39659739,
+   "rel": 26.835805,
+   "native_max_abs": 0.04272461,
+   "gelu_max_abs": 2.109375
+  },
+  {
+   "name": "backbone.encoder.layer.8.output.LayerNorm.weight",
+   "native_norm": 0.0791347,
+   "gelu_norm": 2.06363058,
+   "rel": 25.077442,
+   "native_max_abs": 0.02941895,
+   "gelu_max_abs": 1.6875
+  },
+  {
+   "name": "backbone.encoder.layer.7.attention.self.query.bias",
+   "native_norm": 0.0082553,
+   "gelu_norm": 0.21049792,
+   "rel": 24.498519,
+   "native_max_abs": 0.00242615,
+   "gelu_max_abs": 0.11572266
+  },
+  {
+   "name": "backbone.encoder.layer.8.intermediate.dense.weight",
+   "native_norm": 1.07028294,
+   "gelu_norm": 26.37981987,
+   "rel": 23.64752,
+   "native_max_abs": 0.14257812,
+   "gelu_max_abs": 22.625
+  },
+  {
+   "name": "backbone.encoder.layer.12.attention.output.LayerNorm.weight",
+   "native_norm": 0.07049,
+   "gelu_norm": 1.71609068,
+   "rel": 23.345165,
+   "native_max_abs": 0.02124023,
+   "gelu_max_abs": 1.3515625
+  }
+ ],
+ "top_param": [
+  {
+   "name": "backbone.encoder.layer.10.attention.output.LayerNorm.bias",
+   "native_delta": 0.0,
+   "gelu_delta": 1.573e-05,
+   "rel": 15730000.0,
+   "native_max_abs": 0.0,
+   "gelu_max_abs": 1.526e-05
+  },
+  {
+   "name": "backbone.encoder.layer.3.attention.self.key.bias",
+   "native_delta": 1.55e-06,
+   "gelu_delta": 8.96e-06,
+   "rel": 4.780645,
+   "native_max_abs": 1.55e-06,
+   "gelu_max_abs": 3.81e-06
+  },
+  {
+   "name": "backbone.encoder.layer.20.attention.self.key.bias",
+   "native_delta": 3.3e-06,
+   "gelu_delta": 9.44e-06,
+   "rel": 1.860606,
+   "native_max_abs": 1.91e-06,
+   "gelu_max_abs": 7.63e-06
+  },
+  {
+   "name": "backbone.encoder.layer.1.output.LayerNorm.bias",
+   "native_delta": 6.68e-06,
+   "gelu_delta": 1.717e-05,
+   "rel": 1.570359,
+   "native_max_abs": 3.81e-06,
+   "gelu_max_abs": 1.526e-05
+  },
+  {
+   "name": "backbone.encoder.layer.0.attention.self.query.bias",
+   "native_delta": 3.81e-06,
+   "gelu_delta": 8.53e-06,
+   "rel": 1.238845,
+   "native_max_abs": 3.81e-06,
+   "gelu_max_abs": 7.63e-06
+  },
+  {
+   "name": "backbone.encoder.layer.0.attention.self.key.bias",
+   "native_delta": 1.43e-06,
+   "gelu_delta": 0.0,
+   "rel": 1.0,
+   "native_max_abs": 1.43e-06,
+   "gelu_max_abs": 0.0
+  },
+  {
+   "name": "backbone.encoder.layer.4.attention.output.LayerNorm.bias",
+   "native_delta": 1.91e-06,
+   "gelu_delta": 0.0,
+   "rel": 1.0,
+   "native_max_abs": 1.91e-06,
+   "gelu_max_abs": 0.0
+  },
+  {
+   "name": "backbone.encoder.layer.13.attention.self.key.bias",
+   "native_delta": 1.079e-05,
+   "gelu_delta": 0.0,
+   "rel": 1.0,
+   "native_max_abs": 7.63e-06,
+   "gelu_max_abs": 0.0
+  },
+  {
+   "name": "backbone.encoder.layer.8.output.LayerNorm.bias",
+   "native_delta": 1.362e-05,
+   "gelu_delta": 2.691e-05,
+   "rel": 0.975771,
+   "native_max_abs": 7.63e-06,
+   "gelu_max_abs": 1.526e-05
+  },
+  {
+   "name": "backbone.encoder.layer.1.attention.output.LayerNorm.bias",
+   "native_delta": 7.86e-06,
+   "gelu_delta": 1.91e-06,
+   "rel": 0.756997,
+   "native_max_abs": 7.63e-06,
+   "gelu_max_abs": 1.91e-06
+  }
+ ]
+}

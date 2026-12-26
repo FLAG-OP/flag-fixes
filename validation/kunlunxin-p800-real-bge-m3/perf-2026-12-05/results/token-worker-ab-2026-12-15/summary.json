@@ -1,0 +1,36 @@
+{
+ "date": "2026-12-15/16",
+ "candidate": "independent tokenization worker process (spawn) + bounded input/output queues",
+ "patch": "scripts/token_worker.patch",
+ "valid_pair": {
+  "card": 4,
+  "off_median_ms": 3161.3,
+  "on_median_ms": 2826.25,
+  "delta_ms": -335.05,
+  "pct": -10.6,
+  "losses_lr_identical_6dp": true,
+  "note": "first pair before platform load; off is 12% slower than historical healthy native 2820ms while on matches 2820ms; a single pair cannot establish gain"
+ },
+ "subsequent_pairs": {
+  "card4_r2_r3": {
+   "off": [
+    4762.8,
+    4930.1
+   ],
+   "on": [
+    5092.6,
+    4980.5
+   ]
+  },
+  "note": "both slow during platform load; invalid"
+ },
+ "platform_blockers": {
+  "card5": "off 299 at model load; on timeout",
+  "card2": "both timeout at model load",
+  "card7": "both timeout at model load (orphan process killed)",
+  "card0": "timeout",
+  "card3_4": "phantom 11GB/33-100% utilization; slow 4.7-5.1s steps"
+ },
+ "verdict": "INCONCLUSIVE / not accepted: one valid pair shows on faster by 335ms but off baseline was anomalously slow (3161 vs 2820 historical); subsequent pairs invalidated by platform load/299/hang. Needs two clean alternating pairs on a healthy card.",
+ "next": "Reapply scripts/token_worker.patch on baseline a6ee and run off/on alternating pairs when a quiet healthy card is available."
+}

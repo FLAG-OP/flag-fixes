@@ -186,6 +186,19 @@ FlagScale-stock，flaggems.py 在两棵树分别等于 fix 的 after/before hash
 
 ### E. 组合与多卡 — ✅ 组合完成；多卡登记平台阻断（F-P800-1）
 
+> **2026-12-24 现状覆盖（本节第 3 点与下方"已知边界"中的多卡条目为历史记录）**：
+> 早前"两卡 FSDP2 平台阻断 / 7 次触发 0 成功"混入**探针 rank 挤卡 bug**（所有
+> rank 写死 `cuda:0`，torchrun 不切分 CVD → 无卡间链路）。改用 LOCAL_RANK 选卡
+> 后：**2 卡集合通信 6/6 通过**（卡 0,3，含 6.3M/132.7M 正确性校验 all_reduce）；
+> **2 卡 FSDP2 开关全关/全开六运行完整跑通**（15 步 + train/val/test + checkpoint，
+> rc 全 0，train_loss 0.859472 / test_loss 0.780884 逐位一致）；2 卡 off/on A/B
+> 三对合计 **-0.48%**（on 719.79 s vs off 723.25 s，150 配对步），落在同期 off
+> 波动 **1.49%** 内且三对方向不一致（-2.30%/+1.37%/-0.46%）→ **稳定收益未证实**，
+> 三开关默认关闭。当前阻塞仅剩 **3-rank all_gather**（卡组 0,3,5 与 5,6,7 皆挂；
+> 3 卡 FSDP2 在首个参数 all_gather 挂起 → **3 卡训练未测**）。明细见
+> `results/multi_card/device_health_2026-12-18.json` 的 `current_status_2026-12-24`
+> 与 PR #24 12-24 系列评论。
+
 1. **消融矩阵**：见顶部表。非相加性验证：B（-14.1%）+ D（-2.3%）简单相加
    -16.4%，实测 all **-16.8%**（AdamW 贡献 clip+optimizer 62.1→38.8 ms，
    -23.3 ms/步，与局部收益叠加方向一致但不等长）；glue 单独 +0.6%，
@@ -230,9 +243,12 @@ FlagScale-stock，flaggems.py 在两棵树分别等于 fix 的 after/before hash
 - **GEMM env 的数值边界**：固定形状 sweep 逐位一致只在 M=2990 成立；真实
   变长 shape 上 env 使 6 步 loss 偏移 ~0.5%（见 §B 数值表）——部署该 env 需
   配套精度验收，不能引用固定形状的逐位一致声明。
-- **FSDP2 多卡**：平台阻断 F-P800-1（XCCL 集合通信在 FSDP2 下停在任意一次
-  all-gather，7 次触发 0 成功；单卡 DDP 全轮可用）——多卡通信分解 pending，
-  待运行时层解决后按 `scripts/run_fsdp2.sh` 复测；多卡结论不外推。
+- **FSDP2 多卡（历史记录，2026-12-24 已更正，见 §E 覆盖说明）**：平台阻断
+  F-P800-1（XCCL 集合通信在 FSDP2 下停在任意一次 all-gather，7 次触发 0 成功；
+  单卡 DDP 全轮可用）——该"7 次触发 0 成功"混入探针 rank 挤卡 bug。
+  **现状**：2 卡 LOCAL_RANK 修复后集合通信与 FSDP2 全通过、off/on A/B 收益
+  未证实（-0.48% < 波动 1.49%，默认关闭）；阻塞仅剩 3-rank all_gather（3 卡
+  训练未测）；多卡结论不外推。
 - 微基准 tanh/none 对比（v2）使用真实调用直方图（`gelu_call_inventory.json`，
   6 步 2,880 调用）逐 shape 加权，前向/反向分开计时；v1 探针及其结论已撤回
   （见 §B）。

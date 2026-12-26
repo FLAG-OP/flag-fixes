@@ -1,0 +1,140 @@
+{
+ "date": "2026-12-10",
+ "criteria": "trajectory-v1 (2%/1%/1e-3), signoff pending",
+ "noise_floor": {
+  "native_seed42": "current tree bit-identical to historical 300/300 steps",
+  "native_seed43": "historical native_r2 bit-identical 300/300 steps",
+  "native_seed44": "historical native_r2 bit-identical 300/300 steps"
+ },
+ "gelu_bwd_only": {
+  "42": {
+   "verdict": "FAIL",
+   "loss_max_rel": 0.08156330370914666,
+   "first_over": {
+    "step": 162,
+    "native_loss": 0.610051,
+    "candidate_loss": 0.623817,
+    "rel": 0.022565326505488793
+   },
+   "final_param_l2_rel_max": 0.016297983753162677,
+   "final_param_max_abs": 0.0015201568603515625,
+   "worst_tensor": "backbone.encoder.layer.7.attention.self.value.bias",
+   "failures": [
+    "per-step loss rel max 0.081563 above 0.02",
+    "final param l2_rel max 0.016298 (backbone.encoder.layer.7.attention.self.value.bias) above 0.01",
+    "final param max_abs 0.001520 (backbone.encoder.layer.8.intermediate.dense.weight) above 0.001"
+   ]
+  },
+  "43": {
+   "verdict": "FAIL",
+   "loss_max_rel": 0.034161302893078324,
+   "first_over": {
+    "step": 65,
+    "native_loss": 0.986603,
+    "candidate_loss": 1.011017,
+    "rel": 0.024745515673477627
+   },
+   "final_param_l2_rel_max": 0.012869430173198505,
+   "final_param_max_abs": 0.00156402587890625,
+   "worst_tensor": "backbone.encoder.layer.7.attention.self.value.bias",
+   "failures": [
+    "per-step loss rel max 0.034161 above 0.02",
+    "final param l2_rel max 0.012869 (backbone.encoder.layer.7.attention.self.value.bias) above 0.01",
+    "final param max_abs 0.001564 (backbone.encoder.layer.0.attention.self.key.weight) above 0.001"
+   ]
+  },
+  "44": {
+   "verdict": "FAIL",
+   "loss_max_rel": 0.04053496200012701,
+   "first_over": {
+    "step": 178,
+    "native_loss": 0.730038,
+    "candidate_loss": 0.714813,
+    "rel": 0.02085507877672112
+   },
+   "final_param_l2_rel_max": 0.013875083735350215,
+   "final_param_max_abs": 0.001556396484375,
+   "worst_tensor": "backbone.encoder.layer.7.attention.self.value.bias",
+   "failures": [
+    "per-step loss rel max 0.040535 above 0.02",
+    "final param l2_rel max 0.013875 (backbone.encoder.layer.7.attention.self.value.bias) above 0.01",
+    "final param max_abs 0.001556 (backbone.encoder.layer.22.output.dense.weight) above 0.001"
+   ]
+  }
+ },
+ "strict_native_fused": {
+  "42": {
+   "verdict": "FAIL",
+   "loss_max_rel": 0.03870731196312591,
+   "first_over": {
+    "step": 150,
+    "native_loss": 0.537724,
+    "candidate_loss": 0.525212,
+    "rel": 0.023268442546733954
+   },
+   "final_param_l2_rel_max": 0.014734333853058716,
+   "final_param_max_abs": 0.001491546630859375,
+   "worst_tensor": "backbone.encoder.layer.7.attention.self.value.bias",
+   "failures": [
+    "per-step loss rel max 0.038707 above 0.02",
+    "final param l2_rel max 0.014734 (backbone.encoder.layer.7.attention.self.value.bias) above 0.01",
+    "final param max_abs 0.001492 (backbone.encoder.layer.9.attention.output.dense.weight) above 0.001"
+   ]
+  },
+  "43": {
+   "verdict": "FAIL",
+   "loss_max_rel": 0.16505950078500092,
+   "first_over": {
+    "step": 65,
+    "native_loss": 0.986603,
+    "candidate_loss": 1.013373,
+    "rel": 0.02713350760133516
+   },
+   "final_param_l2_rel_max": 0.015192197729719274,
+   "final_param_max_abs": 0.001491546630859375,
+   "worst_tensor": "backbone.encoder.layer.7.attention.self.value.bias",
+   "failures": [
+    "per-step loss rel max 0.165060 above 0.02",
+    "final param l2_rel max 0.015192 (backbone.encoder.layer.7.attention.self.value.bias) above 0.01",
+    "final param max_abs 0.001492 (backbone.encoder.layer.2.attention.self.query.weight) above 0.001"
+   ]
+  },
+  "44": {
+   "verdict": "FAIL",
+   "loss_max_rel": 0.030488765749471396,
+   "first_over": {
+    "step": 191,
+    "native_loss": 0.510371,
+    "candidate_loss": 0.495518,
+    "rel": 0.029102358872271358
+   },
+   "final_param_l2_rel_max": 0.014574920909189463,
+   "final_param_max_abs": 0.0014961957931518555,
+   "worst_tensor": "backbone.encoder.layer.7.attention.self.value.bias",
+   "failures": [
+    "per-step loss rel max 0.030489 above 0.02",
+    "final param l2_rel max 0.014575 (backbone.encoder.layer.7.attention.self.value.bias) above 0.01",
+    "final param max_abs 0.001496 (backbone.encoder.layer.0.output.dense.weight) above 0.001"
+   ]
+  }
+ },
+ "conclusion": "All three seeds FAIL for gelu_bwd_only (first-over 65/162/178; loss max 3.42-8.16%) and for the vendor fused-only control (first-over 65/150/191; loss max 3.05-16.51%). all_bwd (native fwd + fixed bwd + fused + FAST) fails seed42 at step130 (3.34%, max 10.19%). The fully native, unfused, FAST-off baseline passes all seeds with noise floor 0. The first-over step varies widely across seeds and configs, consistent with chaotic bf16 amplification rather than a stable single-kernel offset. No accelerated configuration meets the strict 2%/1%/1e-3 300-step gate.",
+ "all_bwd_seed42": {
+  "verdict": "FAIL",
+  "loss_max_rel": 0.10187377343137279,
+  "first_over": {
+   "step": 130,
+   "native_loss": 0.823709,
+   "candidate_loss": 0.851233,
+   "rel": 0.033414713205755904
+  },
+  "final_param_l2_rel_max": 0.01619579521680242,
+  "final_param_max_abs": 0.0014069080352783203,
+  "worst_tensor": "backbone.encoder.layer.5.attention.self.value.bias",
+  "failures": [
+   "per-step loss rel max 0.101874 above 0.02",
+   "final param l2_rel max 0.016196 (backbone.encoder.layer.5.attention.self.value.bias) above 0.01",
+   "final param max_abs 0.001407 (backbone.encoder.layer.7.intermediate.dense.weight) above 0.001"
+  ]
+ }
+}

@@ -1,0 +1,18 @@
+XCCL /root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch_xmlir/libbkcl.so loaded
+[35mSYMBOL_REWRITE [0m[32mtorch success[0m
+/root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch/library.py:364: UserWarning: Warning only once for all operators,  other operators may also be overridden.
+  Overriding a previously registered kernel for the same operator and the same dispatch key
+  operator: aten::gelu(Tensor self, *, str approximate="none") -> Tensor
+    registered at /pytorch/build/aten/src/ATen/RegisterSchema.cpp:6
+  dispatch key: CUDA
+  previous kernel: registered at /pytorch/aten/src/ATen/functorch/BatchRulesUnaryOps.cpp:64
+       new kernel: registered at /workspace/FlagGems-fixed/src/flag_gems/__init__.py:20 (Triggered internally at /pytorch/aten/src/ATen/core/dispatch/OperatorEntry.cpp:218.)
+  self.m.impl(
+[flaggems] enabled vendor=kunlunxin version=5.0.0 mode=include ops=['gelu', 'gelu_backward'] (FLAGGEMS_CACHE_DIR=/tmp/flaggems_cache/flaggems, TRITON_CACHE_DIR=/tmp/flaggems_cache/triton, TORCH_EXTENSIONS_DIR=/tmp/flaggems_cache/torch_extensions)
+/workspace/evidence/numerics_gelu_backward_replay.py:72: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+Consider using tensor.detach() first. (Triggered internally at /pytorch/torch/csrc/autograd/generated/python_variable_methods.cpp:836.)
+  "y_norm": round(float(y.float().norm()), 8), "y_sha16": digest(y),
+layer 6: device=cuda:0 dtype=torch.bfloat16 gems=True |y|=58.183216 |dx|=0.00766182 kernels=['aten::gelu', 'aten::gelu_backward']
+layer 10: device=cuda:0 dtype=torch.bfloat16 gems=True |y|=84.143166 |dx|=0.00990523 kernels=['aten::gelu', 'aten::gelu_backward']
+layer 11: device=cuda:0 dtype=torch.bfloat16 gems=True |y|=86.163742 |dx|=0.0101115 kernels=['aten::gelu', 'aten::gelu_backward']
+saved results-clean/gelu-replay-2026-12-10/gpu3_dx_fixed_native_gelu_step0_small.json results-clean/gelu-replay-2026-12-10/gpu3_dx_fixed_native_gelu_step0_small.pt

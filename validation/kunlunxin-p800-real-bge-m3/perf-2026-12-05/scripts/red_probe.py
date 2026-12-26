@@ -1,0 +1,11 @@
+import time, torch
+t0=time.time()
+def log(*a): print(round(time.time()-t0,3), *a, flush=True)
+x=torch.ones(16,device='cuda'); log('ones float')
+torch.cuda.synchronize(); log('sync')
+log('sum float', float(x.sum().item()))
+y=torch.ones(16,dtype=torch.long,device='cuda'); log('ones long')
+torch.cuda.synchronize(); log('sync')
+log('sum long', int(y.sum().item()))
+b=(y==1); log('eq'); torch.cuda.synchronize(); log('sync')
+log('all bool', bool(b.all().item()))

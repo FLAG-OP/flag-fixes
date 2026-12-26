@@ -1,0 +1,49 @@
+{
+ "date": "2026-12-11",
+ "card": 4,
+ "tree": "/workspace/FlagScale modified with env-gated token prefetch; env off for baseline, on for candidate",
+ "method": "one-batch-ahead tokenization thread + exact text-tuple cache; train_retrieval.py FLAGSCALE_TOKEN_PREFETCH=1",
+ "tokenization_cost": {
+  "micro_batches": 60,
+  "total_s": 1.652,
+  "mean_ms_per_micro": 27.53,
+  "mean_ms_per_optimizer_step_accum4": 110.14,
+  "unique_text_tuples": 300,
+  "note": "all 300 text tuples in the first 60 micro-batches are unique; cache hits only across epochs, thread overlap is the tested mechanism"
+ },
+ "ab": {
+  "off": [
+   2820.3,
+   2849.0
+  ],
+  "on": [
+   2977.3,
+   2999.0
+  ],
+  "off_sps": [
+   14.554,
+   14.406
+  ],
+  "on_sps": [
+   13.714,
+   12.703
+  ],
+  "delta_ms": [
+   157.0,
+   150.0
+  ],
+  "time_pct": [
+   5.57,
+   5.26
+  ],
+  "losses_identical": true,
+  "lr_identical": true
+ },
+ "verdict": "REJECTED: the implementation is slower in both paired A/Bs (20/20 paired steps slower; p50 +5.57%/+5.26%). The 15-step window_loss matches at the six decimals retained in logs and lr is identical; full gradient, updated parameters and token/mask fingerprints were not directly compared. Whether the step is CPU-bound still needs timeline/lock-wait data.",
+ "next": "Token prefetch route ended. Layout trace (probe_layout_ops.py) shows the large cast/transpose kernels are vendor torch_xmlir linear/attention internal conversions; no safe Python-level redundant conversion found.",
+ "limitations": [
+  "main thread starts the next-batch tokenization thread before processing the current batch; both share a tokenizer lock, so later batches may grab the lock first",
+  "the global dict retains texts and tensors for the process lifetime",
+  "if data preparation is revisited: independent worker + bounded queue, release after consumption, record main-thread wait, prefetch hits and peak memory, verify order/token/mask, count preprocessing cost"
+ ]
+}

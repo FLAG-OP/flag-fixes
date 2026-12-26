@@ -1,0 +1,21 @@
+{
+ "run": "native 3-card original entry, 80 samples/rank, no FlagGems/FAST/fused",
+ "visible_devices": "3,4,5",
+ "rank_to_physical": {
+  "rank0": 3,
+  "rank1": 4,
+  "rank2": 5
+ },
+ "fsdp2_ready_epoch": 1796710884.827,
+ "rank2_first_device_error_epoch": 1796711156.619,
+ "rank2_first_device_error_delta_s": 271.792,
+ "rank2_error": "KL3 channel status 702 / kernel exception 714; layer_norm launch timeout in XLM-R attention output; stack in embedding_batch forward; pid 2943466",
+ "rank1_watchdog_epoch": 1796711546.963,
+ "rank0_watchdog_epoch": 1796711547.043,
+ "rank2_to_rank1_watchdog_delta_s": 390.344,
+ "watchdog": "WorkXCCL SeqNum=18 _ALLGATHER_BASE NumelIn=4,204,892 NumelOut=12,614,676 Timeout(ms)=600000",
+ "watchdog_started_epoch": 1796710946.903,
+ "rank2_error_vs_watchdog_start_s": 209.716,
+ "last_completed": "no optimizer_step; input trace 2 micro-batches/20 rows per rank; first forward",
+ "conclusion": "rank2 (physical card 5) is the first failing device; the other ranks wait at SeqNum=18 all-gather and report 600 s later. The all-gather is secondary. Swap physical card 5 with a healthy card and rerun native before switch comparison."
+}

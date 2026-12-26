@@ -1,0 +1,96 @@
+--- a/flagscale/models/retrieval/transformer_encoder.py
++++ b/flagscale/models/retrieval/transformer_encoder.py
+@@ -13,6 +13,7 @@
+ 
+ from __future__ import annotations
+ 
++import os
+ from typing import Any
+ 
+ import torch
+@@ -21,6 +22,44 @@
+ 
+ from .base import RetrievalModel
+ 
++_FAST_ATTN_MASK = os.environ.get("FLAGSCALE_FAST_ATTN_MASK", "0").strip().lower() in {"1", "true", "on"}
++_STRICT_STATS = os.environ.get("FLAGSCALE_STRICT_STATS", "0").strip().lower() in {"1", "true", "on"}
++_PENDING_MASK_ALL_ONES = None
++_FAST_ATTN_MASK_INSTALLED = False
++_FAST_ATTN_STATS = {
++    "enabled": bool(_FAST_ATTN_MASK),
++    "strict_stats": bool(_STRICT_STATS),
++    "forward_calls": 0,
++    "all_ones": 0,
++    "padding": 0,
++    "fallback": 0,
++    "wrapper_installed": False,
++}
++
++
++def _install_fast_attn_mask():
++    global _FAST_ATTN_MASK_INSTALLED
++    if _FAST_ATTN_MASK_INSTALLED:
++        return
++    import transformers.models.xlm_roberta.modeling_xlm_roberta as xlmr_mod
++    from transformers.modeling_attn_mask_utils import AttentionMaskConverter
++    from transformers.utils import is_torchdynamo_compiling
++
++    orig = xlmr_mod._prepare_4d_attention_mask_for_sdpa
++
++    def prepare_4d_fast(mask, dtype, tgt_len=None):
++        flag = _PENDING_MASK_ALL_ONES
++        if flag is None:
++            return orig(mask, dtype, tgt_len)
++        is_tracing = torch.jit.is_tracing() or isinstance(mask, torch.fx.Proxy) or is_torchdynamo_compiling()
++        if not is_tracing and flag:
++            return None
++        return AttentionMaskConverter._expand_mask(mask=mask, dtype=dtype, tgt_len=tgt_len)
++
++    prepare_4d_fast._flagscale_fast_attn_mask = True
++    xlmr_mod._prepare_4d_attention_mask_for_sdpa = prepare_4d_fast
++    _FAST_ATTN_MASK_INSTALLED = True
++
+ 
+ def torch_dtype_from_config(model_cfg: DictConfig) -> torch.dtype:
+     return {
+@@ -60,9 +99,30 @@
+         )
+ 
+     def forward(self, features: dict[str, Tensor], **kwargs: Any) -> dict[str, Tensor]:
+-        outputs = self.backbone(**features, return_dict=True, **kwargs)
+-        hidden = outputs.last_hidden_state
++        global _PENDING_MASK_ALL_ONES
+         mask = features["attention_mask"]
++        if _FAST_ATTN_MASK:
++            if _STRICT_STATS:
++                _FAST_ATTN_STATS["forward_calls"] += 1
++            flag = getattr(mask, "_flagscale_mask_all_ones", None)
++            if flag is None:
++                if _STRICT_STATS:
++                    _FAST_ATTN_STATS["fallback"] += 1
++            else:
++                _install_fast_attn_mask()
++                if _STRICT_STATS:
++                    _FAST_ATTN_STATS["wrapper_installed"] = bool(_FAST_ATTN_MASK_INSTALLED)
++                    if bool(flag):
++                        _FAST_ATTN_STATS["all_ones"] += 1
++                    else:
++                        _FAST_ATTN_STATS["padding"] += 1
++                _PENDING_MASK_ALL_ONES = bool(flag)
++        try:
++            outputs = self.backbone(**features, return_dict=True, **kwargs)
++        finally:
++            if _FAST_ATTN_MASK:
++                _PENDING_MASK_ALL_ONES = None
++        hidden = outputs.last_hidden_state
+         if self.pooling == "cls":
+             embedding = hidden[:, 0]
+         elif self.pooling == "mean":
+@@ -74,3 +134,7 @@
+     def save_pretrained(self, output_dir: str) -> None:
+         self.backbone.save_pretrained(output_dir)
+         self.tokenizer.save_pretrained(output_dir)
++
++
++def fast_attn_mask_stats() -> dict:
++    return {**_FAST_ATTN_STATS, "pending_flag_current": _PENDING_MASK_ALL_ONES}

@@ -1,0 +1,132 @@
+{
+ "mode": "masks",
+ "switches": {
+  "FLAGSCALE_FAST_ATTN_MASK": "1",
+  "FLAGSCALE_PINNED_H2D": "1",
+  "parsed_fastmask": true,
+  "parsed_pinned": true,
+  "strict_stats": true
+ },
+ "mask_fixtures": {
+  "all_ones": {
+   "padded_tokens": 0,
+   "padded_length": 5
+  },
+  "padding": {
+   "padded_tokens": 28,
+   "padded_length": 14
+  }
+ },
+ "outputs": {
+  "all_ones": {
+   "shape": [
+    4,
+    1024
+   ],
+   "fast_vs_fallback_equal": true
+  },
+  "all_ones_cycle0": {
+   "fast_rows0": [
+    -1.03125,
+    0.953125,
+    -0.738281,
+    0.417969
+   ],
+   "fallback_rows0": [
+    -1.03125,
+    0.953125,
+    -0.738281,
+    0.417969
+   ],
+   "equal": true
+  },
+  "padding": {
+   "shape": [
+    4,
+    1024
+   ],
+   "fast_vs_fallback_equal": true
+  },
+  "padding_cycle0": {
+   "fast_rows0": [
+    -1.3125,
+    0.121582,
+    -0.777344,
+    -0.050537
+   ],
+   "fallback_rows0": [
+    -1.3125,
+    0.121582,
+    -0.777344,
+    -0.050537
+   ],
+   "equal": true
+  },
+  "all_ones_cycle1": {
+   "fast_rows0": [
+    -1.03125,
+    0.953125,
+    -0.738281,
+    0.417969
+   ],
+   "fallback_rows0": [
+    -1.03125,
+    0.953125,
+    -0.738281,
+    0.417969
+   ],
+   "equal": true
+  },
+  "padding_cycle1": {
+   "fast_rows0": [
+    -1.3125,
+    0.121582,
+    -0.777344,
+    -0.050537
+   ],
+   "fallback_rows0": [
+    -1.3125,
+    0.121582,
+    -0.777344,
+    -0.050537
+   ],
+   "equal": true
+  }
+ },
+ "fast_vs_fallback_equal": {
+  "all_ones": true,
+  "padding": true
+ },
+ "exception_path": {
+  "raised": true,
+  "pending_after_exception": null,
+  "recovered_after_exception_equal": true
+ },
+ "fast_attn_mask_stats": {
+  "enabled": true,
+  "strict_stats": true,
+  "forward_calls": 11,
+  "all_ones": 2,
+  "padding": 4,
+  "fallback": 5,
+  "wrapper_installed": true,
+  "pending_flag_current": null
+ },
+ "pinned_h2d_stats": {
+  "enabled": true,
+  "strict_stats": true,
+  "h2d_copies": 12,
+  "h2d_bytes": 4224,
+  "event_releases": 6,
+  "event_release_tensors": 12,
+  "forced_evictions": 0,
+  "keepalive_entries_current": 0,
+  "keepalive_entries_peak": 2,
+  "keepalive_bytes_current": 0,
+  "keepalive_bytes_peak": 896,
+  "keepalive_cap_entries": 4096
+ },
+ "host_rss_peak_kb": 4646556,
+ "device_memory_peak_gb": 1.146,
+ "ok": true
+}

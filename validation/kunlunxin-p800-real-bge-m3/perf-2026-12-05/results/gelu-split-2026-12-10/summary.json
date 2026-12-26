@@ -1,0 +1,75 @@
+{
+ "date": "2026-12-10",
+ "scope": "GELU forward/backward split + strict 300-step trajectory on P800 card 3/4/5; current FlagScale tree a6ee9d70; seed42; input fingerprint 3b1d68c2266f2e0e",
+ "noise_floor": {
+  "native_current_vs_historical_2026_12_03": "300/300 step loss/param/grad digests identical; initial 74fb309b3eeac427; final 9ed5ce3cd764d958; input 3b1d68c2266f2e0e",
+  "gemm_fast0_vs_native": "step0 and final param digest identical (historical run)"
+ },
+ "runs": {
+  "native_current": {
+   "optimizer_fused": false,
+   "step0_loss": 1.257288,
+   "step299_loss": 0.487042,
+   "final_param_sha16": "9ed5ce3cd764d958",
+   "verdict": "PASS (reference)"
+  },
+  "gelu_bwd_only": {
+   "loss_max_rel": 0.08156330370914666,
+   "first_over": {
+    "step": 162,
+    "native_loss": 0.610051,
+    "candidate_loss": 0.623817,
+    "rel": 0.022565326505488793
+   },
+   "final_param_l2_rel_max": 0.016297983753162677,
+   "final_param_max_abs": 0.0015201568603515625,
+   "worst_tensor": "backbone.encoder.layer.7.attention.self.value.bias",
+   "verdict": "FAIL",
+   "failures": [
+    "per-step loss rel max 0.081563 above 0.02",
+    "final param l2_rel max 0.016298 (backbone.encoder.layer.7.attention.self.value.bias) above 0.01",
+    "final param max_abs 0.001520 (backbone.encoder.layer.8.intermediate.dense.weight) above 0.001"
+   ]
+  },
+  "strict_safe_fused": {
+   "loss_max_rel": 0.08372306898601428,
+   "first_over": {
+    "step": 133,
+    "native_loss": 0.446748,
+    "candidate_loss": 0.437067,
+    "rel": 0.021669934728303194
+   },
+   "final_param_l2_rel_max": 0.017267729948792086,
+   "final_param_max_abs": 0.0015411376953125,
+   "worst_tensor": "backbone.encoder.layer.7.attention.self.value.bias",
+   "verdict": "FAIL",
+   "failures": [
+    "per-step loss rel max 0.083723 above 0.02",
+    "final param l2_rel max 0.017268 (backbone.encoder.layer.7.attention.self.value.bias) above 0.01",
+    "final param max_abs 0.001541 (backbone.encoder.layer.1.attention.self.key.weight) above 0.001"
+   ]
+  },
+  "strict_native_fused": {
+   "loss_max_rel": 0.03870731196312591,
+   "first_over": {
+    "step": 150,
+    "native_loss": 0.537724,
+    "candidate_loss": 0.525212,
+    "rel": 0.023268442546733954
+   },
+   "final_param_l2_rel_max": 0.014734333853058716,
+   "final_param_max_abs": 0.001491546630859375,
+   "worst_tensor": "backbone.encoder.layer.7.attention.self.value.bias",
+   "verdict": "FAIL",
+   "failures": [
+    "per-step loss rel max 0.038707 above 0.02",
+    "final param l2_rel max 0.014734 (backbone.encoder.layer.7.attention.self.value.bias) above 0.01",
+    "final param max_abs 0.001492 (backbone.encoder.layer.9.attention.output.dense.weight) above 0.001"
+   ]
+  }
+ },
+ "conclusion": "GELU forward accounts for the entire step-0 loss/logits difference; GELU backward contributes ~1% full-gradient vector difference and no step-0 loss. Over 300 steps, fixed backward alone fails all three seeds (first over 65/162/178; loss max 3.42-8.16%), and a fully native-kernel run using only vendor fused=True AdamW also fails all three seeds (first over 65/150/191; max 3.05-16.51%). The full performance candidate all_bwd fails seed42 at step130 (max 10.19%). Therefore the strict 300-step 2%/1%/1e-3 trajectory is a bf16 chaos-amplified diagnostic, not a gate that isolates FlagGems GELU/FAST; the only PASS is the fully native unfused FAST-off baseline. quality-v1 9/9 remains the task-level acceptance.",
+ "three_seed": "three_seed_summary.json",
+ "all_bwd_seed42": "final_compare_all_bwd_seed42.json",
+ "three_seed_conclusion": "gelu_bwd_only and vendor fused-only both FAIL all three seeds 42/43/44; all_bwd fails seed42 at step130. First-over drifts 65-191, chaos-amplified. Only fully native/unfused/FAST-off baseline passes."
+}

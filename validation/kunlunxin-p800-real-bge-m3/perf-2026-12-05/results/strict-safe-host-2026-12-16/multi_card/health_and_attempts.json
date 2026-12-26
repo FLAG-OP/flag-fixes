@@ -1,0 +1,109 @@
+{
+ "timestamp": "2026-12-16T15:46:55",
+ "probe": {
+  "script": "scripts/red_probe.py (identical to /workspace/evidence/red_probe.py; minimal torch ones/sum/eq/all device-sync probe)",
+  "command": "timeout -k 1 5 env CUDA_VISIBLE_DEVICES=<c> XPU_EVENT_KL3_ENABLE=0 OMP_NUM_THREADS=1 python3 red_probe.py",
+  "command_per_card": "timeout -k 1 5 env CUDA_VISIBLE_DEVICES=<card> XPU_EVENT_KL3_ENABLE=0 OMP_NUM_THREADS=1 python3 /workspace/evidence/red_probe.py"
+ },
+ "result_by_card": {
+  "0": {
+   "probe": "PASS",
+   "detail": "all bool True, rc=0",
+   "rc": 0,
+   "duration_s": 2,
+   "log": "card0.log"
+  },
+  "1": {
+   "probe": "HANG",
+   "detail": "last=0.268 ones float; killed after 5s timeout (rc=137)",
+   "rc": 137,
+   "duration_s": 6,
+   "log": "card1.log"
+  },
+  "2": {
+   "probe": "HANG",
+   "detail": "last=0.548 ones float; killed after 5s timeout (rc=137)",
+   "rc": 137,
+   "duration_s": 6,
+   "log": "card2.log"
+  },
+  "3": {
+   "probe": "PASS",
+   "detail": "all bool True, rc=0",
+   "rc": 0,
+   "duration_s": 3,
+   "log": "card3.log"
+  },
+  "4": {
+   "probe": "HANG",
+   "detail": "last=0.25 ones float; killed after 5s timeout (rc=137); no other dense_c2/EngineCore process seen at probe start",
+   "rc": 137,
+   "duration_s": 6,
+   "log": "card4.log"
+  },
+  "5": {
+   "probe": "HANG",
+   "detail": "last=0.268 ones float; killed after 5s timeout (rc=137)",
+   "rc": 137,
+   "duration_s": 6,
+   "log": "card5.log"
+  },
+  "6": {
+   "probe": "FAIL",
+   "detail": "free(): corrupted unsorted chunks (rc=137)",
+   "rc": 137,
+   "duration_s": 6,
+   "log": "card6.log"
+  },
+  "7": {
+   "probe": "HANG",
+   "detail": "last=0.379 ones float; killed after 5s timeout (rc=137)",
+   "rc": 137,
+   "duration_s": 6,
+   "log": "card7.log"
+  }
+ },
+ "available_for_single_card": [
+  "0",
+  "3"
+ ],
+ "two_card_fsdp2_attempt": {
+  "cards": "0,3",
+  "parallel": "fsdp2",
+  "workarounds": "XPU_EVENT_KL3_ENABLE=0 + FLAGSCALE_FSDP2_SINGLE_COMM_STREAM=1 + FLAGSCALE_FSDP2_PHASE_SYNC=1",
+  "switches": "FLAGSCALE_FAST_ATTN_MASK=1 FLAGSCALE_PINNED_H2D=1 FLAGSCALE_DEFER_LOSS_SYNC=1 FLAGSCALE_RECORD_INPUT_FINGERPRINT=1",
+  "max_samples": 80,
+  "eval_max_samples": 8,
+  "result": "rc=124 timeout after 240s",
+  "last_log_line": "FSDP2 single-stream workaround enabled (copy-in/all-gather/reduce-scatter)",
+  "log": "logs/strict-safe-host-2026-12-16/2card/strict_safe_host_2card_r1.log",
+  "note": "Stalled before any optimizer step/update; process tree cleaned with SIGKILL. Shared faulthandler file contains both rank stack traces; exact rank-to-stack mapping is not tagged.",
+  "faulthandler_log": "logs/strict-safe-host-2026-12-16/2card/faulthandler.log",
+  "rank_last_stages": [
+   {
+    "evidence": "faulthandler stack A (shared faulthandler.log; rank id not tagged in file)",
+    "last_stage": "apply_fsdp2 -> fully_shard -> _move_states_to_device (FSDP2 parameter placement during model setup, before any forward/optimizer step)"
+   },
+   {
+    "evidence": "faulthandler stack B (shared faulthandler.log; rank id not tagged in file)",
+    "last_stage": "first forward embedding_batch -> FSDP2 foreach_all_gather -> all_gather_into_tensor (collective wait inside forward, before any optimizer step)"
+   }
+  ],
+  "status": "not retried after long-window/trace; previous 0,3 attempt still blocked before first optimizer step; only healthy pair remains cards 0/3"
+ },
+ "three_card_status": "PENDING / platform blocked; old all_fixed 3-card 6/3/2 + phase sync 5/5 only historical old config",
+ "recovery_retest_commands": {
+  "health_probe_all_cards": "cd /workspace/evidence && for c in 0 1 2 3 4 5 6 7; do echo \"=== card $c ===\"; timeout -k 1 5 env CUDA_VISIBLE_DEVICES=$c XPU_EVENT_KL3_ENABLE=0 OMP_NUM_THREADS=1 python3 /workspace/evidence/red_probe.py; echo \"rc=$?\"; done",
+  "single_card_300_on": "cd /workspace/evidence && EV=/workspace/evidence bash run_strict_safe_host_300.sh on 42 /tmp/strict_s42 strict_safe_host 3",
+  "single_card_300_off": "cd /workspace/evidence && EV=/workspace/evidence bash run_strict_safe_host_300.sh off 42 /tmp/control_s42 control_native 3",
+  "two_card_fsdp2_on": "cd /workspace/evidence && OUTROOT=/workspace/evidence/results-clean/strict-safe-host-2card-recheck-on-2026-12-16 LOGDIR=/workspace/evidence/logs-clean/strict-safe-host-2card-recheck-on-2026-12-16 timeout -k 5 180 env FLAGSCALE_FAST_ATTN_MASK=1 FLAGSCALE_PINNED_H2D=1 FLAGSCALE_DEFER_LOSS_SYNC=1 FLAGSCALE_STRICT_STATS=0 FLAGSCALE_RECORD_INPUT_FINGERPRINT=1 NPROC=2 PARALLEL=fsdp2 CARDS=0,3 XPU_EVENT_KL3_ENABLE=0 FLAGSCALE_FSDP2_SINGLE_COMM_STREAM=1 FLAGSCALE_FSDP2_PHASE_SYNC=1 TORCH_XCCL_HEARTBEAT_TIMEOUT_SEC=1800 PYDEPS=/workspace/evidence/timeout_sitecustomize:/tmp/opencode/pydeps MAX_SAMPLES=80 EVAL_MAX_SAMPLES=8 FS_TREE=/workspace/FlagScale USE_FLAGGEMS_CFG=false FLAGSCALE_ADAMW_FUSED=0 bash run_trainer_entry.sh strict_safe_host_2card_on 1",
+  "two_card_fsdp2_off": "cd /workspace/evidence && OUTROOT=/workspace/evidence/results-clean/strict-safe-host-2card-recheck-off-2026-12-16 LOGDIR=/workspace/evidence/logs-clean/strict-safe-host-2card-recheck-off-2026-12-16 timeout -k 5 180 env FLAGSCALE_FAST_ATTN_MASK=0 FLAGSCALE_PINNED_H2D=0 FLAGSCALE_DEFER_LOSS_SYNC=0 FLAGSCALE_STRICT_STATS=0 FLAGSCALE_RECORD_INPUT_FINGERPRINT=1 NPROC=2 PARALLEL=fsdp2 CARDS=0,3 XPU_EVENT_KL3_ENABLE=0 FLAGSCALE_FSDP2_SINGLE_COMM_STREAM=1 FLAGSCALE_FSDP2_PHASE_SYNC=1 TORCH_XCCL_HEARTBEAT_TIMEOUT_SEC=1800 PYDEPS=/workspace/evidence/timeout_sitecustomize:/tmp/opencode/pydeps MAX_SAMPLES=80 EVAL_MAX_SAMPLES=8 FS_TREE=/workspace/FlagScale USE_FLAGGEMS_CFG=false FLAGSCALE_ADAMW_FUSED=0 bash run_trainer_entry.sh strict_safe_host_2card_off 1",
+  "two_card_note": "Replace CARDS=0,3 with the healthy pair from health_probe_all_cards. Logs: $LOGDIR/<name>_r1.log; config dir: $OUTROOT/<name>/r1 (faulthandler.log includes per-rank timeout stacks; add FLAGSCALE_FAULT_SEC=30 to shorten the stack interval).",
+  "three_card_note": "Only after 2-card off/on completes: use NPROC=3 PARALLEL=fsdp2 CARDS=<three healthy cards> with the same env (plus full 300-step/quality validation) and record each rank stage; old all_fixed 3-card 5/5 remains historical only."
+ },
+ "timestamp_utc": "2026-12-16T13:45:54.927084+00:00",
+ "recovery_rank_separated_collection": {
+  "requirement": "After devices recover, run 2-card FSDP2 off/on first with per-rank stdout/stderr and per-rank faulthandler stack files (no shared faulthandler file), recording each rank last completed phase, collective wait, parameter update and train/val/test transition timings; only after 2-card passes, extend to 3-card. Do not repeat long hangs while blocked.",
+  "commands_note": "Use torchrun --log-dir <per-rank-log-dir> (or per-rank redirect) and distinct FLAGSCALE_FAULT_LOG per rank if supported; current 2-card attempt used a shared faulthandler.log and is retained only as blocked evidence."
+ }
+}

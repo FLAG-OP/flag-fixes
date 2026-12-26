@@ -1,0 +1,91 @@
+1797345955.153290360 XCCL /root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch_xmlir/libbkcl.so loaded
+1797345955.624179442 [35mSYMBOL_REWRITE [0m[32mtorch success[0m
+1797345955.627854567 /root/miniconda/envs/python310_torch29_cuda/lib/python3.10/runpy.py:126: RuntimeWarning: 'torch.distributed.run' found in sys.modules after import of package 'torch.distributed', but prior to execution of 'torch.distributed.run'; this may result in unpredictable behaviour
+1797345955.631956730   warn(RuntimeWarning(msg))
+1797345956.977644835 XCCL /root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch_xmlir/libbkcl.so loaded
+1797345957.446569207 [35mSYMBOL_REWRITE [0m[32mtorch success[0m
+1797345963.888556722 reproducibility: seed=42 per_rank=42 deterministic=False world_size=1 platform=cuda
+1797345965.820545759 `torch_dtype` is deprecated! Use `dtype` instead!
+1797346052.179686915 XX: (pid 1099033,tid 126948756879168)cuda/src/cui/hal/kl3/kl3_gpfifo.cc:183:kl3ChannelCheckErrors kl3ChannelCheckErrors failed, error set to 721, status= 299
+1797346052.183736594 XX: (pid 1099033,tid 126948756879168)cuda/src/cui/hal/kl3/kl3_gpfifo.cc:184:kl3ChannelCheckErrors A kernel exception has occurred, please check dmesg for details.
+1797346052.187403929 XX: (pid 1099033,tid 126948756879168)cuda/src/cui/hal/kl3/kl3_gpfifo.cc:183:kl3ChannelCheckErrors kl3ChannelCheckErrors failed, error set to 721, status= 299
+1797346052.191108541 XX: (pid 1099033,tid 126948756879168)cuda/src/cui/hal/kl3/kl3_gpfifo.cc:184:kl3ChannelCheckErrors A kernel exception has occurred, please check dmesg for details.
+1797346052.194796234 XX: (pid 1099033,tid 126948756879168)cuda/src/cui/cuistream.cc:1067:cuiStreamSynchronize cuiStreamSynchronize() failed in ctxMarkerWait, Failed to ctxMarkerWait, status= 299
+1797346052.198629763 XX: (pid 1099033,tid 126948756879168)cuda/src/api/apilaunch.cc:964:cuapi_xpu_wait cuapi_xpu_wait() failed in cuiStreamUserSync, status= 299
+1797346052.201359110 Traceback (most recent call last):
+1797346052.205338325   File "/root/miniconda/envs/python310_torch29_cuda/lib/python3.10/runpy.py", line 196, in _run_module_as_main
+1797346052.208504879     return _run_code(code, main_globals, None,
+1797346052.212611391   File "/root/miniconda/envs/python310_torch29_cuda/lib/python3.10/runpy.py", line 86, in _run_code
+1797346052.216402925     exec(code, run_globals)
+1797346052.220007946   File "/workspace/FlagScale/flagscale/train/train_retrieval.py", line 1641, in <module>
+1797346052.223214886     main()
+1797346052.226826947   File "/workspace/FlagScale/flagscale/train/train_retrieval.py", line 1637, in main
+1797346052.229881291     train(config)
+1797346052.233045285   File "/workspace/FlagScale/flagscale/train/train_retrieval.py", line 1412, in train
+1797346052.236279833     model, processor = build_retrieval_model(model_type, load_cfg, model_device)
+1797346052.239504371   File "/workspace/FlagScale/flagscale/models/retrieval/registry.py", line 54, in build_retrieval_model
+1797346052.243097723     model = RETRIEVAL_MODEL_REGISTRY[name].from_pretrained(model_cfg, device)
+1797346052.246279035   File "/workspace/FlagScale/flagscale/models/retrieval/bge_m3.py", line 44, in from_pretrained
+1797346052.250205596     model.load_to_device(device)
+1797346052.253791359   File "/workspace/FlagScale/flagscale/models/retrieval/base.py", line 111, in load_to_device
+1797346052.256937455     self.to(device)
+1797346052.260871024   File "/root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch/nn/modules/module.py", line 1371, in to
+1797346052.264294273     return self._apply(convert)
+1797346052.267575346   File "/root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch/nn/modules/module.py", line 930, in _apply
+1797346052.270754719     module._apply(fn)
+1797346052.273766477   File "/root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch/nn/modules/module.py", line 930, in _apply
+1797346052.276888246     module._apply(fn)
+1797346052.279276354   File "/root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch/nn/modules/module.py", line 930, in _apply
+1797346052.282343018     module._apply(fn)
+1797346052.285734530   File "/root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch/nn/modules/module.py", line 957, in _apply
+1797346052.289015223     param_applied = fn(param)
+1797346052.292394036   File "/root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch/nn/modules/module.py", line 1357, in convert
+1797346052.296264712     return t.to(
+1797346052.300308841 RuntimeError: [RUNTIME ERROR]: error code= 299, wait for noc idle timeout;
+1797346052.304044789 XX: (pid 1099033,tid 126948756879168)cuda/src/api/apimem.cc:302:cuapiMemFree_common cuapiMemFree() failed in cuiInitCheckCtx, Incompatible context or Context error, status= 299
+1797346052.307334561 Exception ignored in atexit callback: <function _prepare_to_exit at 0x737459cdd6c0>
+1797346052.310944972 Traceback (most recent call last):
+1797346052.314450343   File "/root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch_xmlir/__init__.py", line 144, in _prepare_to_exit
+1797346052.318091751     _XMLIRC._prepare_to_exit()
+1797346052.321559346 torch.AcceleratorError: CUDA error: wait for noc idle timeout
+1797346052.324995653 Search for `cudaErrorNocIdleTimeout' in https://docs.nvidia.com/cuda/cuda-runtime-api/group__CUDART__TYPES.html for more information.
+1797346052.328518982 CUDA kernel errors might be asynchronously reported at some other API call, so the stacktrace below might be incorrect.
+1797346052.331851800 For debugging consider passing CUDA_LAUNCH_BLOCKING=1
+1797346052.335285108 Compile with `TORCH_USE_CUDA_DSA` to enable device-side assertions.
+1797346052.338589069 
+1797346053.362624239 XX: (pid 1099033,tid 126948756879168)cuda/src/api/apilaunch.cc:952:cuapi_xpu_wait cuapi_xpu_wait() failed in cuiInitCheckEx, status= 299
+1797346053.366392674 XX: (pid 1099033,tid 126948756879168)cuda/src/api/apimem.cc:302:cuapiMemFree_common cuapiMemFree() failed in cuiInitCheckCtx, Incompatible context or Context error, status= 299
+1797346053.747439455 E1215 22:47:33.743000 1099015 site-packages/torch/distributed/elastic/multiprocessing/api.py:882] failed (exitcode: 1) local_rank: 0 (pid: 1099033) of binary: /root/miniconda/envs/python310_torch29_cuda/bin/python3
+1797346053.752672309 Traceback (most recent call last):
+1797346053.756036144   File "/root/miniconda/envs/python310_torch29_cuda/lib/python3.10/runpy.py", line 196, in _run_module_as_main
+1797346053.759287489     return _run_code(code, main_globals, None,
+1797346053.762957425   File "/root/miniconda/envs/python310_torch29_cuda/lib/python3.10/runpy.py", line 86, in _run_code
+1797346053.766636239     exec(code, run_globals)
+1797346053.770502895   File "/root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch/distributed/run.py", line 940, in <module>
+1797346053.773854331     main()
+1797346053.777202917   File "/root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch/distributed/elastic/multiprocessing/errors/__init__.py", line 357, in wrapper
+1797346053.780161421     return f(*args, **kwargs)
+1797346053.783604528   File "/root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch/distributed/run.py", line 936, in main
+1797346053.786943805     run(args)
+1797346053.790203990   File "/root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch/distributed/run.py", line 927, in run
+1797346053.792204396     elastic_launch(
+1797346053.795571341   File "/root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch/distributed/launcher/api.py", line 156, in __call__
+1797346053.798949704     return launch_agent(self._config, self._entrypoint, list(args))
+1797346053.802053674   File "/root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/torch/distributed/launcher/api.py", line 293, in launch_agent
+1797346053.805120317     raise ChildFailedError(
+1797346053.808387351 torch.distributed.elastic.multiprocessing.errors.ChildFailedError: 
+1797346053.811698541 ============================================================
+1797346053.815059516 flagscale.train.train_retrieval FAILED
+1797346053.818138018 ------------------------------------------------------------
+1797346053.821166465 Failures:
+1797346053.824446968   <NO_OTHER_FAILURES>
+1797346053.828184837 ------------------------------------------------------------
+1797346053.831521384 Root Cause (first observed failure):
+1797346053.834345461 [0]:
+1797346053.838000168   time      : 2026-12-15_22:47:33
+1797346053.841339615   host      : VM-20-4-ubuntu
+1797346053.845048676   rank      : 0 (local_rank: 0)
+1797346053.848710262   exitcode  : 1 (pid: 1099033)
+1797346053.852157238   error_file: <N/A>
+1797346053.855608925   traceback : To enable traceback see: https://pytorch.org/docs/stable/elastic/errors.html
+1797346053.858873639 ============================================================
