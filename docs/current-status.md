@@ -4,11 +4,11 @@
 
 [返回文档导航](index.md) · [仓库首页](../README.md) · [最新 CI 记录](https://github.com/FLAG-OP/flag-fixes/actions/workflows/ci.yml)
 
-## 0.2.0rc1 发布边界与 Issue #9（2026-12-24）
+## 0.2.0rc1 发布边界与 Issue #9（2026-12-26）
 
 `0.2.0rc1` 源码包和验证包已具备构建方案，当前 release manifest 记录了主仓库 commit、第三方 submodule 指针、23 项 fix 和 8 个 FlagOS-OP 平台 profile。verified 包暂不构建，等待不同平台完成同口径复验。
 
-Issue #9 / PR #24 的最新提交为 [`3088470`](https://github.com/FLAG-OP/flag-fixes/commit/30884700f14e965625e7e4b2bb213f80c6100a23)。修正 rank 设备选择后，两卡 FSDP2 功能可以运行，六次配对结果的合计收益为 **-0.48%**，而关闭开关的基线波动为 **1.49%**。单卡结果为 **-1.95%**，因此当前结论是功能通过、稳定性能收益未证实。六组运行的 train loss 为 `0.859472`，test loss 为 `0.780884`。Issue 仍保持 open，三卡或目标平台复验以及平台负责人反馈待补齐。
+Issue #9 / PR #24 已合入，合并提交为 [`c50f169c`](https://github.com/FLAG-OP/flag-fixes/commit/c50f169cfb45ff6c6d4af567d91f031bb7debd2b)。修正 rank 设备选择后，两卡 FSDP2 功能可以运行，六次配对结果的合计收益为 **-0.48%**，而关闭开关的基线波动为 **1.49%**。单卡结果为 **-1.95%**，因此当前结论是功能通过、稳定性能收益未证实。六组运行的 train loss 为 `0.859472`，test loss 为 `0.780884`。三卡 `3-rank all_gather` 在两种拓扑上均阻塞，三卡训练保持未测，暂不作为本轮验收前置条件。Issue 仍保持 open，等待目标平台反馈。
 
 这组数据不会把 `reranker-last-token-logit` 之外的条目提升为硬件已验证，也不会构成跨平台性能承诺。
 

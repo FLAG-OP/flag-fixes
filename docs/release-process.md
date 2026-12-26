@@ -4,7 +4,7 @@
 
 `0.2.0rc1` 是源码和验证候选版本。它记录当前 `flag-fixes` 主仓库、固定的第三方 submodule、修复清单、平台 profile 和验证证据，便于在昆仑芯、昇腾、平头哥以及 FlagOS-OP 使用的其他平台上复测。
 
-当前候选版本不提供 `verified` 包，也不把源码包视为可直接部署包。Issue #9 的双卡 FSDP2 已经可以运行，但三组 A/B 的合计收益为 `-0.48%`，低于 `1.49%` 的基线波动，稳定加速尚未证实。其余平台反馈和后续复验完成后，才重新评估 verified 资格。
+当前候选版本不提供 `verified` 包，也不把源码包视为可直接部署包。Issue #9 的双卡 FSDP2 已经可以运行，但三组 A/B 的合计收益为 `-0.48%`，低于 `1.49%` 的基线波动，稳定加速尚未证实。三卡 `3-rank all_gather` 属当前物理拓扑/平台边界，本轮暂不作为验收前置条件。其余平台反馈和后续复验完成后，才重新评估 verified 资格。
 
 发布状态和证据入口在 [release manifest](../releases/0.2.0rc1/release.yaml) 与 [当前结果汇总](current-status.md)。
 
@@ -40,7 +40,7 @@ Python wheel 是管理 CLI 的独立制品，可使用 `python -m build` 生成�
 2. source 包通过离线校验，validation 包中的报告能够回溯到明确的源码 commit、设备、驱动、输入规模、命令和结果。
 3. 目标平台完成单项和组合验收，精度与性能口径分别记录。
 4. 只有 `deployable=true` 且 `hardware_status=passed` 的条目可以进入未来的 verified bundle。
-5. Issue #9 的多卡结果需要在目标平台反馈后重新评估，当前只能记录为功能通过、稳定收益未证实。
+5. Issue #9 当前可记录为两卡功能通过、稳定收益未证实。三卡保持未测和平台边界状态，平台或互联条件变化后再单独复测。
 
 普通 Python CI 通过不代表设备通过。旧 release 固定的 submodule 指针不随上游后续更新变化。
 
