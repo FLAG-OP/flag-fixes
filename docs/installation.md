@@ -10,6 +10,14 @@
 
 `verify <id> --target <root> --python <device-python> [--timeout <seconds>]` 显式运行清单声明的验证。先核对目标文件为精确修复后内容，再执行声明的命令。未声明命令或缺少设备不算通过。结果只打印 JSON，不回写安装事务的 verification 字段（仍为 not-run），也不修改目录 hardware_status；可将 stdout 保存为验收材料。验证可能需要源仓库额外的 Torch、Triton、模型等依赖，应先阅读该条目说明。`--timeout`（或清单里的 `timeout_seconds`）到点时命令被直接终止；命令从环境变量 `FLAG_FIXES_COMMAND_TIMEOUT` 得知这个预算，会启动子进程的命令应在此之前自行超时并清理，详见清单规范。
 
+`install-and-test <id> --target <root> --python <device-python> [--timeout <seconds>]` 将 `apply`、`verify` 和清理组合为一次操作。默认在验证结束后回滚本次命令新安装的事务，验证失败也会回滚。目标已经安装同一 fix 时不会删除已有事务。需要保留本次安装时才加 `--keep-installed`。该命令只接受清单中已标记 `deployable: true` 的条目，未验证或草稿条目会在安装阶段拒绝。
+
+```bash
+flag-fixes --root . install-and-test reranker-last-token-logits \
+  --target /path/to/flagscale \
+  --python /path/to/device-env/bin/python
+```
+
 首版不自动发现 site-packages、不安装厂商软件栈、不提供经过硬件验收的组合包；默认导入清单处于不可部署状态。
 
 第一个走完 check → plan → apply → verify → rollback 并留下记录的本地 fix 是 [reranker-last-token-logits](../fixes/reranker-last-token-logits/README.md)（2026-12-02，记录在该 fix 的 `results/install-2026-12-02.json`）。

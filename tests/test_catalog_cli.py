@@ -169,3 +169,49 @@ def test_verify_tells_the_command_how_much_time_it_has(tmp_path, capsys):
     assert result['results'][0]['stdout'].strip() == '900'  # the declared timeout_seconds
     assert cli.main([*argv,'--timeout','12']) == 0
     assert json.loads(capsys.readouterr().out)['results'][0]['stdout'].strip() == '12'  # the CLI override
+
+
+def test_install_and_test_rolls_back_new_install(tmp_path, monkeypatch):
+    manifest = catalog.load_catalog(ROOT)['reranker-last-token-logits']
+    target = tmp_path / 'target'
+    source_file = ROOT / manifest['source']['path'] / manifest['targets'][0]['after_source']
+    target_file = target / manifest['targets'][0]['path']
+    target_file.parent.mkdir(parents=True)
+    shutil.copyfile(source_file, target_file)
+    subprocess.run(
+        ['git', 'apply', '--reverse', str(ROOT / manifest['source']['path'] / manifest['patches'][0]['path'])],
+        cwd=target,
+        check=True,
+    )
+    before = target_file.read_bytes()
+    monkeypatch.setattr(cli, 'verify', lambda *args, **kwargs: {
+        'fix': manifest['id'], 'passed': True, 'results': []
+    })
+    result = cli.install_and_test(ROOT, target, manifest, sys.executable)
+    assert result['verification']['passed'] is True
+    assert result['rolled_back'] is True
+    assert target_file.read_bytes() == before
+    assert installer.status(target)['transactions'] == []
+
+
+def test_install_and_test_rolls_back_when_verification_fails(tmp_path, monkeypatch):
+    manifest = catalog.load_catalog(ROOT)['reranker-last-token-logits']
+    target = tmp_path / 'target'
+    source_file = ROOT / manifest['source']['path'] / manifest['targets'][0]['after_source']
+    target_file = target / manifest['targets'][0]['path']
+    target_file.parent.mkdir(parents=True)
+    shutil.copyfile(source_file, target_file)
+    subprocess.run(
+        ['git', 'apply', '--reverse', str(ROOT / manifest['source']['path'] / manifest['patches'][0]['path'])],
+        cwd=target,
+        check=True,
+    )
+    before = target_file.read_bytes()
+    monkeypatch.setattr(cli, 'verify', lambda *args, **kwargs: {
+        'fix': manifest['id'], 'passed': False, 'results': [{'returncode': 7}]
+    })
+    result = cli.install_and_test(ROOT, target, manifest, sys.executable)
+    assert result['verification']['passed'] is False
+    assert result['rolled_back'] is True
+    assert target_file.read_bytes() == before
+    assert installer.status(target)['transactions'] == []

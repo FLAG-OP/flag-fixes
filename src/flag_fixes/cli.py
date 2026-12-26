@@ -98,6 +98,27 @@ def verify(root, target, manifest, python, timeout=None):
             'source_dirty': provenance['dirty'], 'results': records}
 
 
+def install_and_test(root, target, manifest, python, timeout=None, keep_installed=False):
+    """Install one approved fix, run its declared checks, and clean up by default."""
+    catalog.verify_source(root, manifest)
+    target = Path(target).expanduser().absolute()
+    installation = installer.apply(root, target, [manifest])
+    owned_install = installation.get('state') == 'installed'
+    result = None
+    try:
+        result = verify(root, target, manifest, python, timeout)
+    finally:
+        if owned_install and not keep_installed:
+            installer.rollback(target)
+    return {
+        'fix': manifest['id'],
+        'installation': installation,
+        'verification': result,
+        'rolled_back': owned_install and not keep_installed,
+        'kept_installed': owned_install and keep_installed,
+    }
+
+
 def parser():
     p = argparse.ArgumentParser(description='FLAG-OP pinned fix catalog and source-tree patch manager')
     p.add_argument('--root', help='flag-fixes repository root (required for standalone wheel use)')
@@ -114,6 +135,12 @@ def parser():
     v = sub.add_parser('verify'); v.add_argument('id'); v.add_argument('--target', required=True)
     v.add_argument('--python', required=True, help='Target environment Python executable')
     v.add_argument('--timeout', type=int, help='Positive timeout in seconds per command')
+    it = sub.add_parser('install-and-test', help='Install one approved fix, run checks, and roll back by default')
+    it.add_argument('id')
+    it.add_argument('--target', required=True)
+    it.add_argument('--python', required=True, help='Target environment Python executable')
+    it.add_argument('--timeout', type=int, help='Positive timeout in seconds per command')
+    it.add_argument('--keep-installed', action='store_true', help='Keep a newly installed fix after checks')
     return p
 
 
@@ -145,6 +172,19 @@ def main(argv=None):
                     raise catalog.CatalogError(f'Unknown fix: {args.id}')
                 result = verify(root, Path(args.target).expanduser().resolve(),
                                 manifests[args.id], args.python, args.timeout)
+            elif args.command == 'install-and-test':
+                if args.timeout is not None and args.timeout <= 0:
+                    raise catalog.CatalogError('Timeout must be positive')
+                if args.id not in manifests:
+                    raise catalog.CatalogError(f'Unknown fix: {args.id}')
+                result = install_and_test(
+                    root,
+                    Path(args.target).expanduser(),
+                    manifests[args.id],
+                    args.python,
+                    args.timeout,
+                    args.keep_installed,
+                )
             else:
                 chosen = catalog.select(manifests, args.ids)
                 for m in chosen:
