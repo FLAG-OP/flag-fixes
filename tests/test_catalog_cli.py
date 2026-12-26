@@ -215,3 +215,16 @@ def test_install_and_test_rolls_back_when_verification_fails(tmp_path, monkeypat
     assert result['rolled_back'] is True
     assert target_file.read_bytes() == before
     assert installer.status(target)['transactions'] == []
+
+
+def test_install_and_test_cli_propagates_verification_failure(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(cli, 'install_and_test', lambda *args, **kwargs: {
+        'fix': 'reranker-last-token-logits',
+        'verification': {'passed': False},
+    })
+    code = cli.main([
+        '--root', str(ROOT), 'install-and-test', 'reranker-last-token-logits',
+        '--target', str(tmp_path), '--python', sys.executable,
+    ])
+    assert code == 1
+    assert json.loads(capsys.readouterr().out)['verification']['passed'] is False

@@ -192,7 +192,11 @@ def main(argv=None):
                 operation = installer.apply if args.command == 'apply' else installer.plan
                 result = operation(root, Path(args.target).expanduser().absolute(), chosen)
         print(json.dumps(result, ensure_ascii=False, indent=2))
-        return 1 if isinstance(result, dict) and result.get('passed') is False else 0
+        failed = isinstance(result, dict) and (
+            result.get('passed') is False
+            or result.get('verification', {}).get('passed') is False
+        )
+        return 1 if failed else 0
     except (ValueError, OSError, yaml.YAMLError) as error:
         print(f'error: {error}', file=sys.stderr)
         return 2
