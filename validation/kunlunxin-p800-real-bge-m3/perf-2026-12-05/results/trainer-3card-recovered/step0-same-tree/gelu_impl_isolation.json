@@ -1,0 +1,78 @@
+{
+ "description": "Same tree / same initial state / same 4 micro-batches and RNG / FAST off / AdamW unfused. Only the GELU implementation is switched per direction. native_global reference loss/grad from native.json.",
+ "native_reference": {
+  "loss": 1.257288,
+  "grad_norm_preclip": 12.08579471
+ },
+ "variants": {
+  "fixed_global": {
+   "loss": 1.256592,
+   "loss_rel": 0.000554,
+   "grad_norm_preclip": 12.27349478,
+   "grad_norm_rel": 0.015531,
+   "grad_vector_rel_l2": 0.22762522,
+   "grad_vector_max_abs": 0.40917969,
+   "param_delta_rel_l2": 0.43414429,
+   "param_delta_max_abs": 6.104e-05,
+   "logits_rel_l2": [
+    0.00299509,
+    0.00286687,
+    0.00263454,
+    0.00290231
+   ],
+   "logits_max_abs": [
+    0.125,
+    0.125,
+    0.125,
+    0.125
+   ],
+   "consistency_errors": []
+  },
+  "native_fwd_fixed_bwd": {
+   "loss": 1.257288,
+   "loss_rel": 0.0,
+   "grad_norm_preclip": 12.08793255,
+   "grad_norm_rel": 0.000177,
+   "grad_vector_rel_l2": 0.00966874,
+   "grad_vector_max_abs": 0.00585938,
+   "param_delta_rel_l2": 0.07925547,
+   "param_delta_max_abs": 6.104e-05,
+   "logits_rel_l2": [
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "logits_max_abs": [
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "consistency_errors": []
+  },
+  "fixed_fwd_native_bwd": {
+   "loss": 1.256592,
+   "loss_rel": 0.000554,
+   "grad_norm_preclip": 12.2726266,
+   "grad_norm_rel": 0.015459,
+   "grad_vector_rel_l2": 0.22833385,
+   "grad_vector_max_abs": 0.40917969,
+   "param_delta_rel_l2": 0.43473332,
+   "param_delta_max_abs": 6.104e-05,
+   "logits_rel_l2": [
+    0.00299509,
+    0.00286687,
+    0.00263454,
+    0.00290231
+   ],
+   "logits_max_abs": [
+    0.125,
+    0.125,
+    0.125,
+    0.125
+   ],
+   "consistency_errors": []
+  }
+ }
+}

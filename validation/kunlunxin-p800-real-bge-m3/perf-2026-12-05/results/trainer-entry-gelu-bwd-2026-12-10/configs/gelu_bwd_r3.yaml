@@ -1,0 +1,92 @@
+experiment:
+  exp_name: retrieval-bge-m3
+  exp_dir: /workspace/evidence/results-clean/trainer-entry-gelu-bwd-2026-12-10/gelu_bwd/r3
+  seed: 42
+  task:
+    type: train
+    backend: native
+    entrypoint: flagscale/train/train_retrieval.py
+  runner:
+    type: ssh
+    hostfile: null
+    nnodes: 1
+    nproc_per_node: 1
+    no_shared_fs: false
+    rdzv_backend: static
+  envs:
+    FLAGSCALE_DEVICE: cuda
+    FS_PLATFORM: cuda
+    FLAGSCALE_DISTRIBUTED_BACKEND: auto
+    FLAGSCALE_AUTOCAST_DEVICE: cuda
+    FLAGOS_USE_FLAGGEMS: 'True'
+    TOKENIZERS_PARALLELISM: 'false'
+    OMP_NUM_THREADS: '1'
+    CUDA_DEVICE_MAX_CONNECTIONS: '1'
+    WANDB_MODE: disabled
+  cmds:
+    before_start: '{ source /flagos-search-codes/torch-fl-cuda/.venv/bin/activate;
+      } 2>/dev/null || true; for d in "/workspace/Torch-FL" "$PWD/../Torch-FL" "$HOME/flagos-retrieval/Torch-FL";
+      do if [ -d "$d" ]; then export PYTHONPATH="$d:$PYTHONPATH"; fi; done'
+action: run
+train:
+  parallel: ddp
+  pipeline_model_parallel_size: '1'
+  tensor_model_parallel_size: '1'
+  stage_dir: null
+  attention_backend: flash
+  skip_nonfinite: 'False'
+  save_every_epoch: 'false'
+  master_dtype: bf16
+  deterministic: 'False'
+  hardware:
+    device_type: cuda
+    distributed_backend: auto
+    autocast_device: cuda
+    use_flaggems: true
+    flaggems_vendor: kunlunxin
+    flaggems_exclude: null
+    flaggems_cache_dir: /workspace/evidence/results-clean/trainer-entry-gelu-bwd-2026-12-10/gelu_bwd/cache/flaggems
+    flaggems_required: true
+    flaggems_include:
+    - gelu_backward
+  system:
+    checkpoint:
+      save: /workspace/evidence/results-clean/trainer-entry-gelu-bwd-2026-12-10/gelu_bwd/r3
+      load: null
+    logging:
+      log_dir: /workspace/evidence/results-clean/trainer-entry-gelu-bwd-2026-12-10/gelu_bwd/r3/logs
+  name: bge-m3
+  task: embedding
+  seed: 42
+  batch_size: 10
+  gradient_accumulation_steps: 4
+  epochs: 1
+  log_every: 1
+  temperature: 0.05
+  output_dir: /workspace/evidence/results-clean/trainer-entry-gelu-bwd-2026-12-10/gelu_bwd/r3
+  model:
+    model_type: bge_m3
+    model_path: /flagos-retrieval-models/bge-m3/bge-m3
+    max_length: 512
+    torch_dtype: bf16
+    freeze_backbone: false
+  data:
+    path: /flagos-retrieval-datasets/t2ranking/t2ranking/triplet-15
+    validation_path: /flagos-retrieval-datasets/t2ranking/t2ranking/triplet-15
+    test_path: /flagos-retrieval-datasets/t2ranking/t2ranking/triplet-15
+    train_split: train
+    validation_split: validation
+    test_split: test
+    eval_max_samples: 256
+    split_modulo: 20
+    shuffle_buffer: 20000
+    length_sort_window: 256
+    num_negatives: 3
+    max_samples: 600
+  optimizer:
+    lr: 2.0e-05
+    weight_decay: 0.01
+    lr_decay_style: cosine
+    min_lr: 2.0e-06
+    warmup_steps: 200
+    max_grad_norm: 1.0

@@ -1,0 +1,150 @@
+--- a/flagscale/train/losses/retrieval.py
++++ b/flagscale/train/losses/retrieval.py
+@@ -16,6 +16,8 @@
+ 
+ from __future__ import annotations
+ 
++import os
++from collections import deque
+ from collections.abc import Mapping
+ from typing import Any
+ 
+@@ -25,18 +27,131 @@
+ 
+ from flagscale.models.retrieval import unwrap_model
+ 
++_PINNED_H2D = os.environ.get("FLAGSCALE_PINNED_H2D", "0").strip().lower() in {"1", "true", "on"}
++_FAST_ATTN_MASK = os.environ.get("FLAGSCALE_FAST_ATTN_MASK", "0").strip().lower() in {"1", "true", "on"}
++_STRICT_STATS = os.environ.get("FLAGSCALE_STRICT_STATS", "0").strip().lower() in {"1", "true", "on"}
++_PINNED_KEEPALIVE = deque()
++_PINNED_PENDING = None
++_PINNED_STATS = {
++    "enabled": bool(_PINNED_H2D),
++    "strict_stats": bool(_STRICT_STATS),
++    "h2d_copies": 0,
++    "h2d_bytes": 0,
++    "event_releases": 0,
++    "event_release_tensors": 0,
++    "forced_evictions": 0,
++    "keepalive_entries_current": 0,
++    "keepalive_entries_peak": 0,
++    "keepalive_bytes_current": 0,
++    "keepalive_bytes_peak": 0,
++    "keepalive_cap_entries": 4096,
++}
++
++
++def _tensor_bytes(tensor: Tensor) -> int:
++    return int(tensor.numel()) * int(tensor.element_size())
++
++
++def _drop_keepalive_head(forced: bool = False) -> None:
++    pinned_list, _event = _PINNED_KEEPALIVE.popleft()
++    count = len(pinned_list)
++    nbytes = sum(_tensor_bytes(t) for t in pinned_list)
++    _PINNED_STATS["keepalive_entries_current"] -= count
++    _PINNED_STATS["keepalive_bytes_current"] -= nbytes
++    if forced:
++        _PINNED_STATS["forced_evictions"] += 1
++    else:
++        _PINNED_STATS["event_releases"] += 1
++        _PINNED_STATS["event_release_tensors"] += count
++
++
++def _prune_pinned_keepalive() -> None:
++    while _PINNED_KEEPALIVE and _PINNED_KEEPALIVE[0][1].query():
++        _drop_keepalive_head(forced=False)
++    while len(_PINNED_KEEPALIVE) > int(_PINNED_STATS["keepalive_cap_entries"]):
++        _drop_keepalive_head(forced=True)
++
++
++def _register_pinned_batch(tensors: list[Tensor]) -> None:
++    if not tensors:
++        return
++    event = torch.cuda.Event()
++    event.record()
++    _PINNED_KEEPALIVE.append((list(tensors), event))
++    count = len(tensors)
++    nbytes = sum(_tensor_bytes(t) for t in tensors)
++    _PINNED_STATS["keepalive_entries_current"] += count
++    _PINNED_STATS["keepalive_bytes_current"] += nbytes
++    _PINNED_STATS["keepalive_entries_peak"] = max(
++        _PINNED_STATS["keepalive_entries_peak"], _PINNED_STATS["keepalive_entries_current"]
++    )
++    _PINNED_STATS["keepalive_bytes_peak"] = max(
++        _PINNED_STATS["keepalive_bytes_peak"], _PINNED_STATS["keepalive_bytes_current"]
++    )
++    _prune_pinned_keepalive()
++
++
++def _to_device(tensor: Tensor, device: torch.device) -> Tensor:
++    if _PINNED_H2D and tensor.device.type == "cpu" and device.type != "cpu":
++        pinned = tensor.pin_memory()
++        out = pinned.to(device, non_blocking=True)
++        if _STRICT_STATS:
++            _PINNED_STATS["h2d_copies"] += 1
++            _PINNED_STATS["h2d_bytes"] += _tensor_bytes(pinned)
++        if _PINNED_PENDING is not None:
++            _PINNED_PENDING.append(pinned)
++        else:
++            _register_pinned_batch([pinned])
++        return out
++    return tensor.to(device)
+ 
+-def move_features(features: Any, device: torch.device) -> Any:
+-    """Move nested tokenizer output to a device without losing mappings."""
+ 
+-    # BatchEncoding is a Mapping rather than a concrete dict. Reconstructing
+-    # it with a generator can silently leave tensors on CPU in Transformers 5.x.
++def _move_features_inner(features: Any, device: torch.device) -> Any:
+     if isinstance(features, Mapping):
+-        return {key: move_features(value, device) for key, value in features.items()}
++        moved = {}
++        for key, value in features.items():
++            item = _move_features_inner(value, device)
++            if (
++                _FAST_ATTN_MASK
++                and key == "attention_mask"
++                and isinstance(value, Tensor)
++                and isinstance(item, Tensor)
++            ):
++                item._flagscale_mask_all_ones = bool((value == 1).all())
++            moved[key] = item
++        return moved
+     if isinstance(features, (list, tuple)):
+-        return type(features)(move_features(value, device) for value in features)
+-    return features.to(device) if isinstance(features, Tensor) else features
++        return type(features)(_move_features_inner(value, device) for value in features)
++    return _to_device(features, device) if isinstance(features, Tensor) else features
++
++
++def move_features(features: Any, device: torch.device) -> Any:
++    """Move nested tokenizer output to a device without losing mappings."""
+ 
++    global _PINNED_PENDING
++    root = _PINNED_PENDING is None
++    if root:
++        _PINNED_PENDING = []
++    try:
++        moved = _move_features_inner(features, device)
++    finally:
++        if root:
++            pending = _PINNED_PENDING
++            _PINNED_PENDING = None
++            if pending:
++                _register_pinned_batch(pending)
++            elif _PINNED_H2D:
++                _prune_pinned_keepalive()
++    return moved
++
++
++def pinned_h2d_stats() -> dict:
++    _prune_pinned_keepalive()
++    return {
++        **_PINNED_STATS,
++        "keepalive_entries_current": _PINNED_STATS["keepalive_entries_current"],
++        "keepalive_bytes_current": _PINNED_STATS["keepalive_bytes_current"],
++    }
+ 
+ def embedding_batch(model: nn.Module, inputs: list[Any], device: torch.device) -> Tensor:
+     """Encode text or multimodal inputs through a registered model adapter."""

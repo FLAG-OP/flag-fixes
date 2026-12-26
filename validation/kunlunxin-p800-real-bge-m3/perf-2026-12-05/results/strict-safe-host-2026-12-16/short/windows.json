@@ -1,0 +1,249 @@
+{
+ "mode": "windows",
+ "switches": {
+  "env_FLAGSCALE_DEFER_LOSS_SYNC": null,
+  "parsed_module_defer": false,
+  "strict_stats": false
+ },
+ "cases": [
+  {
+   "case": "normal_8",
+   "ok": true,
+   "off": {
+    "n_micro": 8,
+    "defer": false,
+    "inject_at": null,
+    "inject_val": null,
+    "error": null,
+    "returned_loss": 0.5868787467479706,
+    "updates": 2,
+    "param": 0.8790000081062317,
+    "window_stats": {
+     "defer_enabled": false,
+     "strict_stats": true,
+     "micro_batches": 8,
+     "flushes": 0,
+     "flushed_values": 0
+    }
+   },
+   "on": {
+    "n_micro": 8,
+    "defer": true,
+    "inject_at": null,
+    "inject_val": null,
+    "error": null,
+    "returned_loss": 0.5868787467479706,
+    "updates": 2,
+    "param": 0.8790000081062317,
+    "window_stats": {
+     "defer_enabled": true,
+     "strict_stats": true,
+     "micro_batches": 8,
+     "flushes": 2,
+     "flushed_values": 8
+    }
+   },
+   "expected_updates": 2
+  },
+  {
+   "case": "normal_10",
+   "ok": true,
+   "off": {
+    "n_micro": 10,
+    "defer": false,
+    "inject_at": null,
+    "inject_val": null,
+    "error": null,
+    "returned_loss": 0.6022319972515107,
+    "updates": 3,
+    "param": 0.8412500023841858,
+    "window_stats": {
+     "defer_enabled": false,
+     "strict_stats": true,
+     "micro_batches": 10,
+     "flushes": 0,
+     "flushed_values": 0
+    }
+   },
+   "on": {
+    "n_micro": 10,
+    "defer": true,
+    "inject_at": null,
+    "inject_val": null,
+    "error": null,
+    "returned_loss": 0.6022319972515107,
+    "updates": 3,
+    "param": 0.8412500023841858,
+    "window_stats": {
+     "defer_enabled": true,
+     "strict_stats": true,
+     "micro_batches": 10,
+     "flushes": 3,
+     "flushed_values": 10
+    }
+   },
+   "expected_updates": 3
+  },
+  {
+   "case": "inject_first_micro_nan_off",
+   "ok": true,
+   "expected_updates": 0,
+   "n_micro": 10,
+   "defer": false,
+   "inject_at": 0,
+   "inject_val": "nan",
+   "error": "Non-finite training loss: nan",
+   "returned_loss": null,
+   "updates": 0,
+   "param": 1.0,
+   "window_stats": {
+    "defer_enabled": false,
+    "strict_stats": true,
+    "micro_batches": 0,
+    "flushes": 0,
+    "flushed_values": 0
+   }
+  },
+  {
+   "case": "inject_first_micro_nan_defer",
+   "ok": true,
+   "expected_updates": 0,
+   "n_micro": 10,
+   "defer": true,
+   "inject_at": 0,
+   "inject_val": "nan",
+   "error": "Non-finite training loss: nan",
+   "returned_loss": null,
+   "updates": 0,
+   "param": 1.0,
+   "window_stats": {
+    "defer_enabled": true,
+    "strict_stats": true,
+    "micro_batches": 4,
+    "flushes": 1,
+    "flushed_values": 4
+   }
+  },
+  {
+   "case": "inject_first_micro_inf_off",
+   "ok": true,
+   "expected_updates": 0,
+   "n_micro": 10,
+   "defer": false,
+   "inject_at": 0,
+   "inject_val": "inf",
+   "error": "Non-finite training loss: inf",
+   "returned_loss": null,
+   "updates": 0,
+   "param": 1.0,
+   "window_stats": {
+    "defer_enabled": false,
+    "strict_stats": true,
+    "micro_batches": 0,
+    "flushes": 0,
+    "flushed_values": 0
+   }
+  },
+  {
+   "case": "inject_first_micro_inf_defer",
+   "ok": true,
+   "expected_updates": 0,
+   "n_micro": 10,
+   "defer": true,
+   "inject_at": 0,
+   "inject_val": "inf",
+   "error": "Non-finite training loss: inf",
+   "returned_loss": null,
+   "updates": 0,
+   "param": 1.0,
+   "window_stats": {
+    "defer_enabled": true,
+    "strict_stats": true,
+    "micro_batches": 4,
+    "flushes": 1,
+    "flushed_values": 4
+   }
+  },
+  {
+   "case": "inject_tail_micro_nan_off",
+   "ok": true,
+   "expected_updates": 2,
+   "n_micro": 10,
+   "defer": false,
+   "inject_at": 9,
+   "inject_val": "nan",
+   "error": "Non-finite training loss: nan",
+   "returned_loss": null,
+   "updates": 2,
+   "param": 0.8790000081062317,
+   "window_stats": {
+    "defer_enabled": false,
+    "strict_stats": true,
+    "micro_batches": 9,
+    "flushes": 0,
+    "flushed_values": 0
+   }
+  },
+  {
+   "case": "inject_tail_micro_nan_defer",
+   "ok": true,
+   "expected_updates": 2,
+   "n_micro": 10,
+   "defer": true,
+   "inject_at": 9,
+   "inject_val": "nan",
+   "error": "Non-finite training loss: nan",
+   "returned_loss": null,
+   "updates": 2,
+   "param": 0.8790000081062317,
+   "window_stats": {
+    "defer_enabled": true,
+    "strict_stats": true,
+    "micro_batches": 10,
+    "flushes": 3,
+    "flushed_values": 10
+   }
+  },
+  {
+   "case": "inject_tail_micro_inf_off",
+   "ok": true,
+   "expected_updates": 2,
+   "n_micro": 10,
+   "defer": false,
+   "inject_at": 9,
+   "inject_val": "inf",
+   "error": "Non-finite training loss: inf",
+   "returned_loss": null,
+   "updates": 2,
+   "param": 0.8790000081062317,
+   "window_stats": {
+    "defer_enabled": false,
+    "strict_stats": true,
+    "micro_batches": 9,
+    "flushes": 0,
+    "flushed_values": 0
+   }
+  },
+  {
+   "case": "inject_tail_micro_inf_defer",
+   "ok": true,
+   "expected_updates": 2,
+   "n_micro": 10,
+   "defer": true,
+   "inject_at": 9,
+   "inject_val": "inf",
+   "error": "Non-finite training loss: inf",
+   "returned_loss": null,
+   "updates": 2,
+   "param": 0.8790000081062317,
+   "window_stats": {
+    "defer_enabled": true,
+    "strict_stats": true,
+    "micro_batches": 10,
+    "flushes": 3,
+    "flushed_values": 10
+   }
+  }
+ ],
+ "ok": true
+}

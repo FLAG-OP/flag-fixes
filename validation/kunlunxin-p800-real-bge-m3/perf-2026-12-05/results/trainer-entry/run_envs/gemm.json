@@ -1,0 +1,44 @@
+{
+ "config": "/workspace/evidence/results-clean/trainer-entry-2026-12-07/gemm/r1/config.yaml",
+ "config_sha256": "bf590e738d45a45c2afb045499dd39e4723757b9a5e153a2b12cec54ac87583e",
+ "flagscale_tree": "/workspace/FlagScale-stock",
+ "flaggems_tree": null,
+ "source_sha256": {
+  "flagscale/train/train_retrieval.py": "53a5b8a899f10ed706f38b874503433c79d185ac25aeea3a84f00e10a8362f51",
+  "flagscale/train/utils/flaggems.py": "cff9890b022a8ec548619a5302f0e38a9ddd4a949665bffa82dd4702b20a1cd2",
+  "flagscale/train/losses/retrieval.py": "cd84e26f077dd6f5b292423f7a15a459240ad692bcb923da694b375ffe7bc3e1",
+  "flagscale/train/datasets/retrieval.py": "f129d8e47e5d94a4480fc8b0b041f9a194700990d25a04b33706f5e6e4845c22",
+  "flagscale/models/retrieval/bge_m3.py": "fe220b489287a30f6b301ed780dfcd1634acfafe9c9423b133a03cf2089a59f4",
+  "flagscale/models/retrieval/transformer_encoder.py": "88a7b1bcb1b068595635f083a0eb110f8ee3376f48242a5d2da24246a201e36b"
+ },
+ "fixed_gelu_sha256": null,
+ "command": "python3 -m torch.distributed.run --standalone --nproc_per_node=1 -m flagscale.train.train_retrieval --config-file /workspace/evidence/results-clean/trainer-entry-2026-12-07/gemm/r1/config.yaml",
+ "card": "6",
+ "env": {
+  "PYTHONPATH": "/tmp/opencode/pydeps:/workspace/FlagScale-stock",
+  "GEMS_VENDOR": "kunlunxin",
+  "FLAGSCALE_ADAMW_FUSED": "0",
+  "XMLIR_MATMUL_FAST_MODE": "1",
+  "XMLIR_MATMUL_FAST_TUNE": "1",
+  "XMLIR_ENABLE_LINEAR_FC_FUSION": null,
+  "USE_FLAGGEMS_CFG": "false",
+  "FLAGGEMS_INCLUDE": "",
+  "MAX_SAMPLES": "600",
+  "EVAL_MAX_SAMPLES": "256",
+  "TRITON_CACHE_DIR": "/workspace/evidence/results-clean/trainer-entry-2026-12-07/gemm/cache/triton",
+  "FLAGGEMS_CACHE_DIR": "/workspace/evidence/results-clean/trainer-entry-2026-12-07/gemm/cache/flaggems",
+  "TORCH_EXTENSIONS_DIR": "/workspace/evidence/results-clean/trainer-entry-2026-12-07/gemm/cache/ext"
+ },
+ "extra": {
+  "name": "gemm",
+  "rep": 1,
+  "nproc": 1,
+  "parallel": "ddp",
+  "max_samples": 600,
+  "eval_max_samples": 256
+ },
+ "flaggems_actual": {
+  "module": "/root/miniconda/envs/python310_torch29_cuda/lib/python3.10/site-packages/flag_gems/__init__.py",
+  "gelu_sha256": "6c53c738d15695ab974489f98ac703dbb9e0908e3364969055185f6c5c8b762c"
+ }
+}

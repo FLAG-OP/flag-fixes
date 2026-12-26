@@ -1,0 +1,11 @@
+{
+ "created_utc": "2026-12-17T02:16:17Z",
+ "original_plan": "long_ab_plan.json (created 2026-12-16T13:10:43Z; preserved unchanged)",
+ "typo_field": "fixed_conditions.expected_micro_batches = 2200",
+ "correction": "The field is mislabeled: 2200 is the number of training samples (MAX_SAMPLES), not micro-batches. Actual counts for the fixed plan are: expected_samples=2200, expected_micro_batches=220, expected_optimizer_steps=55 (batch 10 x accum 4 = 40 samples per optimizer step; 2200/40=55; 55x4=220 micro-batches).",
+ "design_unchanged": true,
+ "window_rule_unchanged": "steps 1-5 warmup; steps 6-55 timed (50 optimizer updates; 2000 samples per run)",
+ "note": "Errata recorded after execution while preserving original plan; no design parameter or result selection was changed.",
+ "original_plan_sha256": "76a0852f5d58157c6805b2f797933fad68ec21c9b63136e549bae389ab44f094",
+ "original_plan_modified": false
+}

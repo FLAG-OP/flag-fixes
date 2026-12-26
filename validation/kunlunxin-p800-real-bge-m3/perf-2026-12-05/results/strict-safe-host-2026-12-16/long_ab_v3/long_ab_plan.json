@@ -1,0 +1,59 @@
+{
+ "created_utc": "2026-12-16T13:10:43Z",
+ "created_epoch": 1797426643.0177264,
+ "scope": "single-card original FlagScale BGE-M3 entry long-window A/B for strict_safe_host (v2 candidate source, unchanged)",
+ "fixed_conditions": {
+  "card": 3,
+  "entry": "flagscale.train.train_retrieval via run_trainer_entry.sh",
+  "batch_size": 10,
+  "gradient_accumulation_steps": 4,
+  "epochs": 1,
+  "seed": 42,
+  "max_samples": 2200,
+  "expected_optimizer_steps": 55,
+  "expected_micro_batches": 2200,
+  "eval_max_samples": 256,
+  "flags_off_control": "FLAGSCALE_FAST_ATTN_MASK=0 FLAGSCALE_PINNED_H2D=0 FLAGSCALE_DEFER_LOSS_SYNC=0 FLAGSCALE_STRICT_STATS=0",
+  "flags_on_candidate": "FLAGSCALE_FAST_ATTN_MASK=1 FLAGSCALE_PINNED_H2D=1 FLAGSCALE_DEFER_LOSS_SYNC=1 FLAGSCALE_STRICT_STATS=0",
+  "diag_in_performance_runs": "off (FLAGSCALE_STRICT_STATS=0)",
+  "source_tree": "/workspace/FlagScale (strict_safe_host v2 hashes recorded in run_env.json)"
+ },
+ "schedule": [
+  {
+   "pair": "pair1",
+   "order": "on->off",
+   "runs": [
+    "v3_on_p1",
+    "v3_off_p1"
+   ]
+  },
+  {
+   "pair": "pair2",
+   "order": "off->on",
+   "runs": [
+    "v3_off_p2",
+    "v3_on_p2"
+   ]
+  },
+  {
+   "pair": "pair3",
+   "order": "on->off",
+   "runs": [
+    "v3_on_p3",
+    "v3_off_p3"
+   ]
+  }
+ ],
+ "window_rule": "steps 1-5 warmup; steps 6-55 timed (50 complete optimizer update steps per run); intervals from consecutive optimizer_step timestamp differences; 2000 timed samples per run (batch 10 x accum 4 x 50)",
+ "retention_rule": "All completed runs (rc=0) with expected 55 optimizer steps and validated equal input fingerprints, correct switch snapshots, and loaded source hashes matching the tree are retained in the primary result. No outlier or slow-step exclusion is performed. Every timed step is included in total time, throughput, per-step P50/P95/max and paired differences.",
+ "retest_rule": "If a run crashes, is missing optimizer steps, or has an input/loaded-source/switch mismatch, keep its log/metadata and mark it invalid; rerun that whole pair once with the same fixed conditions. Do not drop individual slow steps. Any post-hoc diagnostic or excluded analysis is reported separately with its stated basis.",
+ "metrics": "Per pair and aggregate: off/on window sum, throughput (2000 samples / timed window seconds), paired diff median, P50/P95/max step wall; full-flow wall (startup/val/test/save included) separate; host RSS peak (0.5s /proc sampler) and device used memory peak (xpu-smi ~2s sampler); device occupancy and concurrent process context captured before/after every run.",
+ "commands": [
+  "EV=/workspace/evidence OUTROOT=/workspace/evidence/results-clean/strict-safe-host-ab-v3-2026-12-16 LOGDIR=/workspace/evidence/logs-clean/strict-safe-host-ab-v3-2026-12-16 MAX_SAMPLES=2200 EVAL_MAX_SAMPLES=256 bash /workspace/evidence/run_strict_safe_host_ab.sh on v3_on_p1 3",
+  "EV=/workspace/evidence OUTROOT=/workspace/evidence/results-clean/strict-safe-host-ab-v3-2026-12-16 LOGDIR=/workspace/evidence/logs-clean/strict-safe-host-ab-v3-2026-12-16 MAX_SAMPLES=2200 EVAL_MAX_SAMPLES=256 bash /workspace/evidence/run_strict_safe_host_ab.sh off v3_off_p1 3",
+  "EV=/workspace/evidence OUTROOT=/workspace/evidence/results-clean/strict-safe-host-ab-v3-2026-12-16 LOGDIR=/workspace/evidence/logs-clean/strict-safe-host-ab-v3-2026-12-16 MAX_SAMPLES=2200 EVAL_MAX_SAMPLES=256 bash /workspace/evidence/run_strict_safe_host_ab.sh off v3_off_p2 3",
+  "EV=/workspace/evidence OUTROOT=/workspace/evidence/results-clean/strict-safe-host-ab-v3-2026-12-16 LOGDIR=/workspace/evidence/logs-clean/strict-safe-host-ab-v3-2026-12-16 MAX_SAMPLES=2200 EVAL_MAX_SAMPLES=256 bash /workspace/evidence/run_strict_safe_host_ab.sh on v3_on_p2 3",
+  "EV=/workspace/evidence OUTROOT=/workspace/evidence/results-clean/strict-safe-host-ab-v3-2026-12-16 LOGDIR=/workspace/evidence/logs-clean/strict-safe-host-ab-v3-2026-12-16 MAX_SAMPLES=2200 EVAL_MAX_SAMPLES=256 bash /workspace/evidence/run_strict_safe_host_ab.sh on v3_on_p3 3",
+  "EV=/workspace/evidence OUTROOT=/workspace/evidence/results-clean/strict-safe-host-ab-v3-2026-12-16 LOGDIR=/workspace/evidence/logs-clean/strict-safe-host-ab-v3-2026-12-16 MAX_SAMPLES=2200 EVAL_MAX_SAMPLES=256 bash /workspace/evidence/run_strict_safe_host_ab.sh off v3_off_p3 3"
+ ]
+}
