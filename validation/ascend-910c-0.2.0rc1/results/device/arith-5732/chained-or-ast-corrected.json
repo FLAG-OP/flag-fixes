@@ -1,0 +1,11 @@
+{
+  "note": "test_pow.py 的链式 or AST 检查硬编码 /root/FlagGems 路径,无法反映 PYTHONPATH 影蔽的测试树;本记录用正确路径分别执行同一 AST 判定补齐证据。",
+  "harness_limitation": "third_party/arithFIX/tests/test_pow.py:66 固定读取 /root/FlagGems/src/flag_gems/runtime/backend/_ascend/ops/pow.py",
+  "numeric_matrix": "14/14 PASS on both trees (see before-pristine/ and after-candidate/ logs)",
+  "chained_or_check": {
+    "pristine_before": {"file_sha256": "6d919451a2abef5e9c78f95db0a8ba3dd074824bb80ec7bf88faf10a98f4db4b", "chained_or_ge3": 3, "verdict_for_triton_3_2": "FAIL"},
+    "candidate_after": {"file_sha256": "da6262d50265fa46d9d8df5d0e72a5e6d2133265b3a45008451c5c55e3ecd1db", "chained_or_ge3": 0, "verdict_for_triton_3_2": "PASS"}
+  },
+  "env_note": "本机 flagtree 0.6.1+ascend3.5 / CANN 9.0.0 支持链式 or,原始编译崩溃场景(triton 3.2 / ascend3.2)不复现;AST 检查为该场景的静态替代判据。",
+  "date": "2026-12-27"
+}

@@ -1,0 +1,35 @@
+/tmp/opencode/FlagGems-pristine/src/flag_gems/utils/libentry.py:411: RuntimeWarning: active Triton backend does not provide a replay benchmarker; falling back to event timing
+  resolved_benchmark = resolve_benchmarker(
+/usr/local/python3.11.15/lib/python3.11/site-packages/torch_npu/npu/__init__.py:539: UserWarning: You can set the device capability via the environment variable TORCH_NPU_DEVICE_CAPABILITY. The return value of get_device_capability is only for compatibility with PyTorch and does not represent the actual capability of the NPU device.
+  warnings.warn(f"You can set the device capability via the environment variable TORCH_NPU_DEVICE_CAPABILITY. {warning_str}")
+/tmp/opencode/FlagGems-pristine/src/flag_gems/utils/device_info.py:58: UserWarning: [device_info] torch_device_fn.get_device_capability returned None for device_id=0, fallback to (0, 0).
+  warnings.warn(
+/tmp/opencode/FlagGems-pristine/src/flag_gems/config.py:171: UserWarning: resolve_user_setting: no exclude ops found; returning empty list
+  warnings.warn(
+WARNING:root:Skipped registering operator: This is not allowed since there's already a kernel registered from python overriding ne_.Scalar's behavior for PrivateUse1 dispatch key and aten namespace.
+WARNING:root:Skipped registering operator: This is not allowed since there's already a kernel registered from python overriding ne_.Tensor's behavior for PrivateUse1 dispatch key and aten namespace.
+/tmp/opencode/FlagGems-pristine/src/flag_gems/ops/lift_fresh.py:71: UserWarning: Cannot create tensor with interal format while allow_internel_format=False, tensor will be created with base format. (Triggered internally at ../torch_npu/csrc/aten/common/TensorFactories.cpp:340.)
+  out = torch.empty_like(x_contig, memory_format=torch.contiguous_format)
+terminate called after throwing an instance of 'c10::Error'
+  what():  InnerRun:../torch_npu/csrc/framework/OpParamMaker.cpp:201 OPS function error: _copy_kernel, error code is 107000
+[ERROR] 2026-12-27-14:53:28 (PID:365020, Device:0, RankID:-1) ERR01100 OPS call acl api failed
+[Error]: Parameter verification failed.
+        Check whether the input parameters of the interface are correct.
+[PID: 365020] 2026-12-27-14:53:28.161.065 Invalid_Argument(EE1003): KernelLaunch failed because value 0 for parameter coreDim is invalid. Expected value: not equal to 0.
+        Solution: 1.Check the input parameter range of the function. 2.Check the function invocation relationship.
+        TraceBack (most recent call last):
+        The argument is invalid.Reason: rtKernelLaunch execution failed.
+
+Exception raised from InnerRun at ../torch_npu/csrc/framework/OpParamMaker.cpp:201 (most recent call first):
+frame #0: c10::Error::Error(c10::SourceLocation, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >) + 0xc8 (0xffff9e975978 in /usr/local/python3.11.15/lib/python3.11/site-packages/torch/lib/libc10.so)
+frame #1: c10::detail::torchCheckFail(char const*, char const*, unsigned int, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const&) + 0xc4 (0xffff9e919adc in /usr/local/python3.11.15/lib/python3.11/site-packages/torch/lib/libc10.so)
+frame #2: <unknown function> + 0x3a28030 (0xffff8b1d8030 in /usr/local/python3.11.15/lib/python3.11/site-packages/torch_npu/lib/libtorch_npu.so)
+frame #3: <unknown function> + 0x3a2dedc (0xffff8b1ddedc in /usr/local/python3.11.15/lib/python3.11/site-packages/torch_npu/lib/libtorch_npu.so)
+frame #4: at_npu::native::OpCommand::Run() + 0x9c (0xffff8b1cadcc in /usr/local/python3.11.15/lib/python3.11/site-packages/torch_npu/lib/libtorch_npu.so)
+frame #5: <unknown function> + 0xc458 (0xfffeeb21c458 in /tmp/opencode/tcache/lift-fresh-5743/6XYXYJKFIE77BG4YMETHDHUHXVT7IM47GHQWZJCYD7PQHIVGCMYA/launcher_cxx11abi1.cpython-311-aarch64-linux-gnu.so)
+frame #6: <unknown function> + 0xbc30 (0xfffeeb21bc30 in /tmp/opencode/tcache/lift-fresh-5743/6XYXYJKFIE77BG4YMETHDHUHXVT7IM47GHQWZJCYD7PQHIVGCMYA/launcher_cxx11abi1.cpython-311-aarch64-linux-gnu.so)
+<omitting python frames>
+frame #26: <unknown function> + 0x27400 (0xffffacd77400 in /lib/aarch64-linux-gnu/libc.so.6)
+frame #27: __libc_start_main + 0x98 (0xffffacd774d8 in /lib/aarch64-linux-gnu/libc.so.6)
+
+timeout: the monitored command dumped core
