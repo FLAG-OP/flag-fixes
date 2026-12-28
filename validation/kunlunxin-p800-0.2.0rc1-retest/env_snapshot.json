@@ -1,0 +1,36 @@
+{
+ "platform": "kunlunxin-p800 (release profile p800-kunlunxin)",
+ "date": "2026-12-26",
+ "host": "FlagOS node, 8x KunlunXIN P800 OAM 96 GiB",
+ "management_repo": {
+   "ref": "0.2.0rc1 (release source bundle, sha256 9287ceebd9e7e4ced7063c384e32581be1e116068039a79cff115f91e81605ee, verified)",
+   "local_rebuild_commit": "132073d59c40 + submodule pin restoration",
+   "note": "git clone --recurse-submodules not usable on this host (GnuTLS failures); reconstructed from the release source bundle: extracted tree committed, third_party pins registered as gitlinks per release-manifest.json, and each submodule materialised as a byte-identical git repo (tree verified via write-tree == remote tree sha; commit objects reproduced bit-exactly from raw metadata incl. +0800 tz offset; all 8 HEAD == manifest pin). docs/installation.md flow otherwise followed."
+ },
+ "validate_result": {"valid": true, "fixes": 23, "deployable": 1, "hardware_verified": 1},
+ "software": {
+   "os": "Ubuntu 22.04.5 LTS, kernel 6.8.0-87-generic",
+   "python": "3.10.18 (/root/miniconda/envs/python310_torch29_cuda/bin/python)",
+   "torch": "2.9.0+cu129 (XPU build, torch_xmlir)",
+   "triton": "3.0.0",
+   "transformers": "4.57.6",
+   "driver": "XPU-SMI 5.0.21.47 / XPU-RT 5.13.0 (per env_record.json of validation/kunlunxin-p800-real-bge-m3/results; same stack as the 12-24 issue #9 campaign)",
+   "flaggems_target_tree": "v5.4.0-rc2.post1 @ /workspace/FlagGems (clean, 0 dirty files)",
+   "flaggems_v500_baseline_tree": "4e08b44e9b9ad68c2c27b4d25d04c6b76c30ff7a reconstructed at /workspace/ff31/target-flaggems (for catalog kunlunxin entries)",
+   "flagscale_target_tree": "feat/retrieval-flagos @ 89f342e690053e07dda845f1365089ec00464e09 reconstructed at /workspace/ff31/target-flagscale (target file flagscale/models/retrieval/qwen3_reranker.py sha256 501470249c… verified == declared before_sha256)"
+ },
+ "devices": {
+   "enumeration": "xpu-smi -L: XPU 0..7, all 'P800 OAM'",
+   "visible": "8 devices visible to the container",
+   "card_health_2026-12-26": {
+     "card_3": "HEALTHY (tiny_compute DONE)",
+     "card_6": "HEALTHY (tiny_compute DONE)",
+     "card_5": "SUSPECT WEDGED (tiny_compute spun at 100% CPU >15 min, timeout without -k could not end it; matches the documented faulty-card signature; not used for device commands)"
+   }
+ },
+ "e2e_inputs_for_reranker": {
+   "RERANKER_DATA": "/flagos-retrieval-datasets/t2ranking/t2ranking/triplet-15 (3 parquet shards, present)",
+   "RERANKER_MODEL": "/workspace/ff31/reranker-checkpoint (RANDOMLY INITIALISED from the published config verbatim)",
+   "deviation_note": "the real Qwen/Qwen3-Reranker-8B checkpoint (revision 77d193c7) was lost in this host's environment rebuild; 16 GiB re-download is infeasible at the current link speed. The fix's own random-init precedent (results/e2e-fsdp2-2card-*-randominit-2026-11-26.json) is reproduced instead: e2e loss values are non-comparative, the acceptance point of the e2e command is functional completion, and real-architecture numerics are covered by the scores-equivalence command (random weights, published config, real Qwen3RerankerModel path)."
+ }
+}
