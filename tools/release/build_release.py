@@ -50,6 +50,10 @@ def git_files(root: Path) -> list[str]:
     return [item for item in run(root, "ls-files", "-z").split("\0") if item]
 
 
+def _is_bytecode_path(relative: str) -> bool:
+    return "__pycache__/" in relative or relative.endswith(".pyc")
+
+
 def submodule_paths(root: Path) -> list[str]:
     paths = []
     for record in run(root, "ls-files", "--stage", "-z").split("\0"):
@@ -92,6 +96,10 @@ def package_files(root: Path, kind: str, version: str) -> tuple[list[str], dict[
         for relative in run(root, "ls-files", "-z", cwd=module_root).split("\0"):
             if relative:
                 paths.append(f"{module}/{relative}")
+    # Bytecode must never enter a bundle: it is derivative content and CPython
+    # rewrites it on import (mtime embedded), which would break the bundle's
+    # checksum provenance on first use of the shipped verification scripts.
+    paths = [path for path in paths if not _is_bytecode_path(path)]
     return sorted(set(paths)), pins
 
 
