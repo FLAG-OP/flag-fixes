@@ -4,10 +4,10 @@
 
 ```bash
 python tools/release/build_release.py build \
-  --root . --version 0.2.0rc1 --out-dir build/flag-fixes-0.2.0rc1
+  --root . --version 0.2.0rc2 --out-dir build/flag-fixes-0.2.0rc2
 
 python tools/release/build_release.py verify \
-  build/flag-fixes-0.2.0rc1/flag-fixes-0.2.0rc1-source.tar.gz
+  build/flag-fixes-0.2.0rc2/flag-fixes-0.2.0rc2-source.tar.gz
 ```
 
 `--kind source` 或 `--kind validation` 可以单独构建一种包。`verified` 类型会被明确拒绝，直到 release manifest 中记录的平台反馈和硬件验收达到发布门槛。

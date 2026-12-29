@@ -6,6 +6,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
+VERSION = "0.2.0rc2"
 SCRIPT = ROOT / "tools/release/build_release.py"
 
 
@@ -22,10 +23,10 @@ def run_release(*args: str):
 def test_source_bundle_builds_and_verifies(tmp_path):
     output = tmp_path / "release"
     built = run_release(
-        "build", "--root", str(ROOT), "--version", "0.2.0rc1", "--out-dir", str(output), "--kind", "source"
+        "build", "--root", str(ROOT), "--version", VERSION, "--out-dir", str(output), "--kind", "source"
     )
     assert built.returncode == 0, built.stderr
-    archive = output / "flag-fixes-0.2.0rc1-source.tar.gz"
+    archive = output / f"flag-fixes-{VERSION}-source.tar.gz"
     assert archive.is_file()
 
     verified = run_release("verify", str(archive))
@@ -42,7 +43,7 @@ def test_source_bundle_builds_and_verifies(tmp_path):
 
 def test_verified_bundle_is_rejected(tmp_path):
     result = run_release(
-        "build", "--root", str(ROOT), "--version", "0.2.0rc1", "--out-dir", str(tmp_path), "--kind", "verified"
+        "build", "--root", str(ROOT), "--version", VERSION, "--out-dir", str(tmp_path), "--kind", "verified"
     )
     assert result.returncode == 2
     assert "verified" in result.stderr
