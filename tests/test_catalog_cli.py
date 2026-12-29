@@ -96,6 +96,37 @@ def test_cli_error_is_nonzero_and_readable(capsys):
     assert 'Unknown fix' in capsys.readouterr().err
 
 
+def test_release_bundle_without_git_metadata_validates(tmp_path, capsys):
+    root = copy_skeleton(tmp_path)
+    cli.new_fix(root, 'sample-fix', 'sample')
+    files = []
+    for path in sorted(root.rglob('*')):
+        if path.is_file() and path.name not in {'release-manifest.json', 'checksums.sha256'}:
+            relative = path.relative_to(root).as_posix()
+            files.append({'path': relative, 'sha256': catalog.sha256(path), 'size': path.stat().st_size})
+    package = {
+        'kind': 'source',
+        'source_commit': 'bundle-test',
+        'submodules': {},
+        'files': files,
+    }
+    manifest = root / 'release-manifest.json'
+    manifest.write_text(json.dumps(package, indent=2) + '\n')
+    checksum_lines = [f"{catalog.sha256(root / item['path'])}  {item['path']}" for item in files]
+    checksum_lines.append(f"{catalog.sha256(manifest)}  release-manifest.json")
+    (root / 'checksums.sha256').write_text('\n'.join(checksum_lines) + '\n')
+    assert cli.main(['--root', str(root), 'validate']) == 0
+    assert json.loads(capsys.readouterr().out)['valid'] is True
+
+
+def test_release_bundle_checksum_mismatch_is_rejected(tmp_path):
+    root = copy_skeleton(tmp_path)
+    (root / 'release-manifest.json').write_text(json.dumps({'files': [], 'submodules': {}}))
+    (root / 'checksums.sha256').write_text('0' * 64 + '  release-manifest.json\n')
+    with pytest.raises(catalog.CatalogError, match='checksum mismatch'):
+        catalog.bundle_metadata(root)
+
+
 def test_dependency_selection_and_cycle():
     manifests = {'a': {'requires':['b'], 'conflicts':[]}, 'b': {'requires':[], 'conflicts':[]}}
     assert catalog.select(manifests, ['a','b']) == [manifests['b'], manifests['a']]

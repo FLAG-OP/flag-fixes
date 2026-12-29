@@ -1,6 +1,10 @@
 # 安装与恢复
 
-通过 `git clone --recurse-submodules` 获取管理仓库和固定三方源码，在仓库内运行 `python -m pip install -e .`。CLI 需要可读的管理工作树和可写的目标源码树。
+从 Git checkout 获取仓库时使用 `git clone --recurse-submodules`。也可以直接使用 release 的
+`flag-fixes-<version>-source.tar.gz`，它已经包含固定的三方源码和本地 fix，不需要再单独下载
+任何 xxFix 仓库。解压 release bundle 后直接运行 `python -m pip install -e .` 和
+`flag-fixes --root . validate`，CLI 会用包内的 `release-manifest.json` 与 `checksums.sha256`
+完成只读完整性校验，不要求手工重建 Git 元数据。CLI 仍需要可写的目标源码树。
 
 `check`/`plan` 接受 fix ID 列表与 `--target`，目标是包含 `src/flag_gems/` 的 FlagGems 根目录。两个命令执行同一流程：首先检查精确的修复前文件 hash 和 patch，在临时树预演，并检查修复后 hash，不写入目标模块。目标已是修复后内容时会基线不匹配；请用 verify 验收已修改目标。草稿可用于检查，但不允许 apply。gather/lift_fresh/one_hot/cann-pow-promotion 的 patch/快照一致性已于 2026-12-27 适配完成（统一 diff + 声明 targets），预演在匹配基线上通过：gather-5746 需要合入前基线（`gather.py.orig` = 453ce528…，修复已随上游 FlagGems c107b318 合入），cann-pow-promotion 的 `--target` 为 triton 包所在目录；pointwise-5739 是通过来源一致性检查的示例，但仍未获部署资格。见 [来源审计](source-audit.md)。v1 拒绝所有共享目标文件的修复组合，即使设想有 bundle 也不放行。
 
@@ -19,6 +23,7 @@ flag-fixes --root . install-and-test reranker-last-token-logits \
 ```
 
 首版不自动发现 site-packages、不安装厂商软件栈、不提供经过硬件验收的组合包；默认导入清单处于不可部署状态。
+release bundle 的管理树可以脱离 Git 运行，目标 FlagOS/FlagGems/FlagScale 源码树和厂商运行时仍需平台环境提供。
 
 第一个走完 check → plan → apply → verify → rollback 并留下记录的本地 fix 是 [reranker-last-token-logits](../fixes/reranker-last-token-logits/README.md)（2026-12-02，记录在该 fix 的 `results/install-2026-12-02.json`）。
 

@@ -11,6 +11,7 @@ import re
 import subprocess
 import tempfile
 import uuid
+from . import catalog
 
 
 class InstallError(ValueError):
@@ -136,6 +137,7 @@ def _prepare(root, target, manifests, stage):
     if not manifests:
         raise InstallError('No fixes selected')
     seen, patches, files = set(), [], []
+    bundle = catalog.bundle_metadata(root)
     ids = [m['id'] for m in manifests]
     if len(ids) != len(set(ids)):
         raise InstallError('Duplicate fix IDs')
@@ -143,10 +145,14 @@ def _prepare(root, target, manifests, stage):
         source = _path(root, m['source']['path'])
         commit = m['source'].get('commit')
         if commit:
-            if _run(['git', 'rev-parse', 'HEAD'], source) != commit:
-                raise InstallError(f'Source commit differs: {m["id"]}')
-            if _run(['git', 'status', '--porcelain'], source):
-                raise InstallError(f'Source has local changes: {m["id"]}')
+            if bundle is not None:
+                if bundle.get('submodules', {}).get(m['source']['path']) != commit:
+                    raise InstallError(f'Source commit differs: {m["id"]}')
+            else:
+                if _run(['git', 'rev-parse', 'HEAD'], source) != commit:
+                    raise InstallError(f'Source commit differs: {m["id"]}')
+                if _run(['git', 'status', '--porcelain'], source):
+                    raise InstallError(f'Source has local changes: {m["id"]}')
         declared = {t['path'] for t in m['targets']}
         if not declared or not m['patches']:
             raise InstallError('Fix must declare patches and targets')

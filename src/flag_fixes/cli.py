@@ -49,8 +49,11 @@ def new_fix(root: Path, ident: str, title: str):
 
 def verify(root, target, manifest, python, timeout=None):
     source = catalog.verify_source(root, manifest)
+    bundle = catalog.bundle_metadata(root)
     provenance = {'commit': manifest['source']['commit'], 'dirty': False}
-    if manifest['source']['kind'] == 'local':
+    if bundle is not None:
+        provenance = {'commit': bundle.get('source_commit'), 'dirty': False, 'mode': 'release-bundle'}
+    elif manifest['source']['kind'] == 'local':
         try:
             provenance = {'commit': catalog.git(root, 'rev-parse', 'HEAD'),
                           'dirty': bool(catalog.git(root, 'status', '--porcelain', '--untracked-files=all',
