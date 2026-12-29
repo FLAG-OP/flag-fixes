@@ -38,6 +38,62 @@ def git(path: Path, *args: str) -> str:
     return result.stdout.strip()
 
 
+def bundle_metadata(root: Path) -> dict | None:
+    """Validate a release bundle that was extracted without Git metadata.
+
+    A normal checkout keeps submodule gitlinks and HEADs. Release bundles carry
+    the expanded files instead, so checksums are the immutable provenance in
+    that mode.
+    """
+    root = Path(root)
+    if (root / '.git').exists():
+        return None
+    manifest_path = root / 'release-manifest.json'
+    checksums_path = root / 'checksums.sha256'
+    if not manifest_path.exists() and not checksums_path.exists():
+        return None
+    if not manifest_path.is_file() or not checksums_path.is_file():
+        raise CatalogError('Release bundle requires release-manifest.json and checksums.sha256')
+    try:
+        package = json.loads(manifest_path.read_text(encoding='utf-8'))
+    except (OSError, json.JSONDecodeError) as error:
+        raise CatalogError(f'Invalid release-manifest.json: {error}') from error
+    if not isinstance(package, dict) or not isinstance(package.get('files'), list):
+        raise CatalogError('Invalid release-manifest.json files list')
+    if not isinstance(package.get('submodules', {}), dict):
+        raise CatalogError('Invalid release-manifest.json submodules map')
+    expected = {}
+    for item in package['files']:
+        if not isinstance(item, dict) or not isinstance(item.get('path'), str) or not isinstance(item.get('sha256'), str):
+            raise CatalogError('Invalid release-manifest.json file entry')
+        path = item['path']
+        if path in expected:
+            raise CatalogError(f'Duplicate release manifest path: {path}')
+        expected[path] = item['sha256']
+    checksum_entries = {}
+    for line in checksums_path.read_text(encoding='utf-8').splitlines():
+        if not line.strip():
+            continue
+        try:
+            digest, relative = line.split('  ', 1)
+        except ValueError as error:
+            raise CatalogError(f'Invalid checksum line: {line!r}') from error
+        if relative in checksum_entries:
+            raise CatalogError(f'Duplicate checksum path: {relative}')
+        checksum_entries[relative] = digest
+    if 'release-manifest.json' not in checksum_entries:
+        raise CatalogError('checksums.sha256 does not cover release-manifest.json')
+    for relative, digest in checksum_entries.items():
+        path = safe_path(root, relative)
+        if path.is_symlink() or not path.is_file() or sha256(path) != digest:
+            raise CatalogError(f'Release bundle checksum mismatch: {relative}')
+    for relative, digest in expected.items():
+        path = safe_path(root, relative)
+        if path.is_symlink() or not path.is_file() or sha256(path) != digest:
+            raise CatalogError(f'Release manifest hash mismatch: {relative}')
+    return package
+
+
 def load_catalog(root: Path) -> dict[str, dict]:
     schema = json.loads((root/'catalog/schemas/fix.schema.json').read_text())
     result = {}
@@ -77,21 +133,28 @@ def verify_source(root: Path, manifest: dict) -> Path:
     directory = safe_path(root, source['path'])
     if not directory.is_dir():
         raise CatalogError(f'Missing source {directory}; clone with --recurse-submodules')
+    bundle = bundle_metadata(root)
     if source['kind'] == 'submodule':
-        # Check BOTH the parent gitlink and the checkout, including reviewed staged pin updates.
-        entry = git(root, 'ls-files', '--stage', '--', source['path']).split()
-        if len(entry) < 3 or entry[0] != '160000' or entry[1] != source['commit']:
-            raise CatalogError(f'{manifest["id"]}: manifest pin differs from parent gitlink')
-        if git(directory, 'rev-parse', 'HEAD') != source['commit']:
-            raise CatalogError(f'{manifest["id"]}: submodule HEAD differs from manifest pin')
-        if git(directory, 'status', '--porcelain', '--untracked-files=all'):
-            raise CatalogError(f'{manifest["id"]}: submodule has local modifications')
+        if bundle is not None:
+            pins = bundle.get('submodules', {})
+            if not isinstance(pins, dict) or pins.get(source['path']) != source['commit']:
+                raise CatalogError(f'{manifest["id"]}: release manifest pin differs from catalog')
+        else:
+            # Check BOTH the parent gitlink and the checkout, including reviewed staged pin updates.
+            entry = git(root, 'ls-files', '--stage', '--', source['path']).split()
+            if len(entry) < 3 or entry[0] != '160000' or entry[1] != source['commit']:
+                raise CatalogError(f'{manifest["id"]}: manifest pin differs from parent gitlink')
+            if git(directory, 'rev-parse', 'HEAD') != source['commit']:
+                raise CatalogError(f'{manifest["id"]}: submodule HEAD differs from manifest pin')
+            if git(directory, 'status', '--porcelain', '--untracked-files=all'):
+                raise CatalogError(f'{manifest["id"]}: submodule has local modifications')
     elif manifest['deployable']:
         # A deployable local fix belongs to an immutable enclosing repository commit.
-        git(root, 'rev-parse', 'HEAD')
-        tracked = git(root, 'ls-files', '--', source['path'] + '/fix.yaml')
-        if not tracked or git(root, 'status', '--porcelain', '--untracked-files=all', '--', source['path']):
-            raise CatalogError(f'{manifest["id"]}: commit the complete local fix before deployment')
+        if bundle is None:
+            git(root, 'rev-parse', 'HEAD')
+            tracked = git(root, 'ls-files', '--', source['path'] + '/fix.yaml')
+            if not tracked or git(root, 'status', '--porcelain', '--untracked-files=all', '--', source['path']):
+                raise CatalogError(f'{manifest["id"]}: commit the complete local fix before deployment')
     for patch in manifest['patches']:
         file = safe_path(directory, patch['path'])
         if not file.is_file() or sha256(file) != patch['sha256']:
@@ -110,6 +173,7 @@ def verify_source(root: Path, manifest: dict) -> Path:
 
 
 def validate(root: Path) -> dict:
+    bundle_metadata(root)
     catalog = load_catalog(root)
     for manifest in catalog.values():
         verify_source(root, manifest)

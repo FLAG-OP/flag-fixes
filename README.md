@@ -21,6 +21,17 @@ flag-fixes --root . show gather-5746
 
 已有普通 clone 可执行 `git submodule update --init --recursive`。CLI 从工作树读取清单和修复制品，安装工具后请保留该工作树，跨目录使用时显式传入 `--root /path/to/flag-fixes`。
 
+从 Release 安装时不需要分别下载历史 xxFix 仓库：
+
+```bash
+tar -xzf flag-fixes-0.2.0rc1-source.tar.gz
+cd flag-fixes-0.2.0rc1-source
+python -m pip install -e .
+flag-fixes --root . validate
+```
+
+Release bundle 自带固定三方源码、清单和校验文件，解压后可以直接运行管理 CLI。
+
 ## 当前交付范围
 
 - 8 个历史修复源仓库的固定 submodule 和 9 项 fix 索引（GELU 来源拆出 Triton 层条目）。
