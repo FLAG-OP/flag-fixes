@@ -4,7 +4,7 @@ FLAG-OP 的修复目录、开发模板和安装管理工具。现有 8 个单算
 
 **[文档与结果导航](docs/index.md)** · **[当前结果汇总](docs/current-status.md)** · [最新 CI](https://github.com/FLAG-OP/flag-fixes/actions/workflows/ci.yml)
 
-当前发布候选为 `0.2.0rc4`。源码包和验证包的构建方式见 [发布流程](docs/release-process.md)，当前平台反馈与 verified 边界见 [release manifest](releases/0.2.0rc4/release.yaml)。
+当前正式版本为 `0.2.0`。源码包和验证包的构建方式见 [发布流程](docs/release-process.md)，平台反馈与 verified 边界见 [release manifest](releases/0.2.0/release.yaml)。
 
 ## 快速开始
 
@@ -24,13 +24,13 @@ flag-fixes --root . show gather-5746
 从 Release 安装时不需要分别下载历史 xxFix 仓库：
 
 ```bash
-tar -xzf flag-fixes-0.2.0rc4-source.tar.gz
-cd flag-fixes-0.2.0rc4-source
+tar -xzf flag-fixes-0.2.0-source.tar.gz
+cd flag-fixes-0.2.0-source
 python -m pip install -e .
 flag-fixes --root . validate
 ```
 
-Release bundle 自带固定三方源码、清单和校验文件，解压后可以直接运行管理 CLI。当前包仍是候选包，设备 fix 资格以清单为准。
+Release bundle 自带固定三方源码、清单和校验文件，解压后可以直接运行管理 CLI。设备 fix 资格以清单为准。
 
 ## 当前交付范围
 
@@ -40,7 +40,7 @@ Release bundle 自带固定三方源码、清单和校验文件，解压后可�
 - 清单校验、基线检查、安装预演、显式安装、状态、回滚与验证命令。
 - 安装器使用临时目标树进行功能测试。
 
-导入条目初始均为 `deployable: false`、`hardware_status: unverified`。当前只有 `reranker-last-token-logits` 具备 `deployable=true` 和 `hardware_status=passed`，其余条目仍是草稿，`apply` 会拒绝。清单通过、安装机制测试通过、设备验收通过是不同状态。当前 6 项标记 source-checked，4 项 needs-adaptation：gather/lift_fresh/one_hot 的 patch 结果与源码快照在注释/署名上不同，cann-pow 补丁格式需适配。详见 [源码接入审计](docs/source-audit.md)。source-checked 仅表示指定来源的 patch/快照字节一致，不是设备或版本兼容性声明。`0.2.0rc4` 已提供源码和验证候选包，verified bundle 继续等待平台反馈。
+导入条目初始均为 `deployable: false`、`hardware_status: unverified`。当前只有 `reranker-last-token-logits` 具备 `deployable=true` 和 `hardware_status=passed`，其余条目仍是草稿，`apply` 会拒绝。清单通过、安装机制测试通过、设备验收通过是不同状态。当前 6 项标记 source-checked，4 项 needs-adaptation：gather/lift_fresh/one_hot 的 patch 结果与源码快照在注释/署名上不同，cann-pow 补丁格式需适配。详见 [源码接入审计](docs/source-audit.md)。source-checked 仅表示指定来源的 patch/快照字节一致，不是设备或版本兼容性声明。`0.2.0` 已提供源码和验证包，verified bundle 仍按清单资格单独管理。
 
 ## 检查与部署
 

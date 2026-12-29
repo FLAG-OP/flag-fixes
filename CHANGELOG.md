@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0
+
+- Promote the three-platform `0.2.0rc4` package and validation evidence to the first formal release.
+- Include the Ascend 910C, KunlunXIN P800 and T-Head ZW810E rc4 package receipts in the release validation tree.
+- Keep only `reranker-last-token-logits` deployable. C2, three-card interconnect, issue #9 performance convergence and remaining fix qualification stay in follow-up work.
+- Align the package version exposed by `flag_fixes.__version__` with the project metadata.
+
 ## 0.2.0rc1
 
 - Add deterministic source and validation release bundles with embedded manifests and SHA-256 checksums.

@@ -1,0 +1,75 @@
+release_schema_version: 1
+release_id: 0.2.0
+channel: stable
+status: released
+deployable: false
+verified_bundle_allowed: false
+source_commit: build-time
+tool_version: 0.2.0
+schema_version: 1
+
+package_policy:
+  source: include_management_tree_and_expanded_submodules
+  validation: include_source_and_tracked_validation_evidence
+  verified: blocked_until_fix_specific_hardware_qualification
+  installer: explicit_fix_apply_only
+
+platform_profiles:
+  - id: ascend910
+    platform: ascend-910-910c
+    status: package_and_device_evidence
+    evidence: validation/ascend-910c-rc4
+    note: rc4 source package, CLI matrix, paired precision/performance and pow-square verification passed on 910C. Results do not extend to C2/vLLM.
+  - id: ascend910-c2-vllm
+    platform: ascend-910c-vllm-c2
+    status: deferred
+  - id: p800-kunlunxin
+    platform: kunlunxin-p800
+    status: package_and_device_evidence
+    evidence: validation/kunlunxin-p800-rc4-package
+    note: rc4 package receipt and reranker install-and-test rollback closure passed. Other fixes remain draft.
+  - id: p800-kunlunxin-gems5
+    platform: kunlunxin-p800-gems5
+    status: deferred
+  - id: thead-ppu
+    platform: thead-ppu-zw810e
+    status: package_and_device_evidence
+    evidence: validation/thead-zw810e-rc4-package
+    note: rc4 package receipt passed. Device-level evidence retains the default flagos_op versus isolated-path boundary and issue13 performance result.
+  - id: thead-ppu-c2
+    platform: thead-ppu-c2
+    status: deferred
+  - id: mlu590
+    platform: cambricon-mlu590
+    status: deferred
+  - id: cambricon
+    platform: cambricon-runtime
+    status: deferred
+
+issue9:
+  issue_url: https://github.com/FLAG-OP/flag-fixes/issues/9
+  pull_request_url: https://github.com/FLAG-OP/flag-fixes/pull/24
+  state: open
+  latest_pr_commit: c50f169cfb45ff6c6d4af567d91f031bb7debd2b
+  merged_commit: c50f169cfb45ff6c6d4af567d91f031bb7debd2b
+  conclusion: two_card_fsdp2_functional_stable_speedup_unproven
+  single_card_delta_percent: -1.95
+  two_card_ab_delta_percent: -0.48
+  off_baseline_variation_percent: 1.49
+  three_card_status: deferred_physical_platform_boundary
+  three_card_training: untested
+  numeric_neutral:
+    train_loss: 0.859472
+    test_loss: 0.780884
+  pending:
+    - platform_feedback_on_target_flagos_op_profiles
+    - re_evaluate_three_card_after_platform_or_interconnect_change
+
+fix_policy:
+  total_indexed: 23
+  deployable_and_hardware_passed: 1
+  verified_fix_ids:
+    - reranker-last-token-logits
+  source_status: included
+  validation_status: included
+  remaining_fix_status: draft_or_unverified

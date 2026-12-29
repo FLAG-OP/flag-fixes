@@ -1,19 +1,19 @@
 # 发布流程
 
-## 当前候选版本
+## 当前正式版本
 
-`0.2.0rc4` 是源码和验证候选版本。它记录当前 `flag-fixes` 主仓库、固定的第三方 submodule、修复清单、平台 profile 和验证证据，便于在昆仑芯、昇腾、平头哥以及 FlagOS-OP 使用的其他平台上复测。相较 `0.2.0rc1`，该版本包含 PR #32、PR #33、PR #35、PR #36，以及无 Git 元数据 release bundle 的完整安装闭环和字节码过滤修复。
+`0.2.0` 是当前正式版本。它记录当前 `flag-fixes` 主仓库、固定的第三方 submodule、修复清单、平台 profile 和验证证据，便于在昆仑芯、昇腾、平头哥以及 FlagOS-OP 使用的其他平台上复测。相较 `0.2.0rc1`，该版本包含 PR #32、PR #33、PR #35、PR #36、PR #38 和 PR #39，以及无 Git 元数据 release bundle 的完整安装闭环和字节码过滤修复。
 
-当前候选版本不提供 `verified` 包，也不把源码包视为可直接部署包。Issue #9 的双卡 FSDP2 已经可以运行，但三组 A/B 的合计收益为 `-0.48%`，低于 `1.49%` 的基线波动，稳定加速尚未证实。三卡 `3-rank all_gather` 属当前物理拓扑/平台边界，本轮暂不作为验收前置条件。其余平台反馈和后续复验完成后，才重新评估 verified 资格。
+正式版本不提供 `verified` 包，也不把源码包视为自动部署包。Issue #9 的双卡 FSDP2 已经可以运行，但三组 A/B 的合计收益为 `-0.48%`，低于 `1.49%` 的基线波动，稳定加速尚未证实。三卡 `3-rank all_gather` 属当前物理拓扑/平台边界，本版暂不作为验收前置条件。后续版本再根据新的平台反馈重新评估 verified 资格。
 
-发布状态和证据入口在 [release manifest](../releases/0.2.0rc4/release.yaml) 与 [当前结果汇总](current-status.md)。
+发布状态和证据入口在 [release manifest](../releases/0.2.0/release.yaml) 与 [当前结果汇总](current-status.md)。
 
 ## 包类型
 
 | 包 | 内容 | 当前状态 |
 | --- | --- | --- |
-| `source` | 管理工具、模板、fix 源码、第三方 submodule 展开内容、清单、profile 和文档，不含 `validation/` | 可构建候选包 |
-| `validation` | `source` 内容加已提交的验证报告、日志和结果 | 可构建候选包，体积可能较大 |
+| `source` | 管理工具、模板、fix 源码、第三方 submodule 展开内容、清单、profile 和文档，不含 `validation/` | 正式源码包 |
+| `validation` | `source` 内容加已提交的验证报告、日志和结果 | 正式验证包，体积可能较大 |
 | `verified` | 只包含满足部署资格和硬件验收的组合 | 当前禁止构建 |
 
 `source` 和 `validation` 包都不自动修改目标 FlagGems、FlagScale 或平台运行时。部署仍须按 fix 清单执行显式 `check`、`plan`、`apply`、`verify` 和 `rollback`。
@@ -24,13 +24,13 @@
 
 ```bash
 python tools/release/build_release.py build \
-  --root . --version 0.2.0rc4 --out-dir build/flag-fixes-0.2.0rc4
+  --root . --version 0.2.0 --out-dir build/flag-fixes-0.2.0
 
 python tools/release/build_release.py verify \
-  build/flag-fixes-0.2.0rc4/flag-fixes-0.2.0rc4-source.tar.gz
+  build/flag-fixes-0.2.0/flag-fixes-0.2.0-source.tar.gz
 ```
 
-构建器会检查 tracked 文件和 submodule 工作树，展开每个 submodule 的固定 commit，生成包内 `release-manifest.json` 和 `checksums.sha256`，并生成同名包外校验文件。候选 manifest 的 `source_commit` 使用 `build-time`，构建器会将实际 HEAD 写入包内 manifest，避免把包含自身的 Git 提交哈希硬编码进文件。构建结果不应依赖 GitHub 自动生成的源码压缩包，因为那类压缩包不保证包含 submodule 内容。
+构建器会检查 tracked 文件和 submodule 工作树，展开每个 submodule 的固定 commit，生成包内 `release-manifest.json` 和 `checksums.sha256`，并生成同名包外校验文件。发布 manifest 的 `source_commit` 使用 `build-time`，构建器会将实际 HEAD 写入包内 manifest，避免把包含自身的 Git 提交哈希硬编码进文件。构建结果不应依赖 GitHub 自动生成的源码压缩包，因为那类压缩包不保证包含 submodule 内容。
 
 Python wheel 是管理 CLI 的独立制品，可使用 `python -m build` 生成。它不包含平台 fix 源码和验证证据。
 

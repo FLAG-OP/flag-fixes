@@ -4,9 +4,9 @@
 
 [返回文档导航](index.md) · [仓库首页](../README.md) · [最新 CI 记录](https://github.com/FLAG-OP/flag-fixes/actions/workflows/ci.yml)
 
-## 0.2.0rc4 发布边界与 Issue #9（2026-12-29）
+## 0.2.0 正式发布边界与 Issue #9（2026-12-29）
 
-`0.2.0rc4` 源码包和验证包已具备构建方案，当前 release manifest 记录了主仓库 commit、第三方 submodule 指针、23 项 fix 和 8 个 FlagOS-OP 平台 profile。PR #32、PR #33、PR #35、PR #36 已进入 main。source bundle 在无 `.git` 的解压目录可以直接校验，已批准子模块 fix 也能完成安装、验证和回滚，未来包不再包含派生字节码。verified 包暂不构建，等待不同平台完成同口径复验。
+`0.2.0` 源码包和验证包已正式发布，release manifest 记录了主仓库 commit、第三方 submodule 指针、23 项 fix、8 个 FlagOS-OP 平台 profile 以及三个平台的 rc4 包级回执。PR #32、PR #33、PR #35、PR #36、PR #38、PR #39 已进入 main。source bundle 在无 `.git` 的解压目录可以直接校验，已批准的 reranker fix 可以完成安装、验证和回滚，发布包不包含派生字节码。verified 包仍按清单资格单独管理。
 
 Issue #9 / PR #24 已合入，合并提交为 [`c50f169c`](https://github.com/FLAG-OP/flag-fixes/commit/c50f169cfb45ff6c6d4af567d91f031bb7debd2b)。修正 rank 设备选择后，两卡 FSDP2 功能可以运行，六次配对结果的合计收益为 **-0.48%**，而关闭开关的基线波动为 **1.49%**。单卡结果为 **-1.95%**，因此当前结论是功能通过、稳定性能收益未证实。六组运行的 train loss 为 `0.859472`，test loss 为 `0.780884`。三卡 `3-rank all_gather` 在两种拓扑上均阻塞，三卡训练保持未测，暂不作为本轮验收前置条件。Issue 仍保持 open，等待目标平台反馈。
 
@@ -47,7 +47,7 @@ native 和 `gems_mul` 各取 3 个独立进程的第 6 至 15 步 P50，再取�
 | 来源交付一致性 | 2026-12-27 起为 9 项 source-checked（初始化时 5+4：四项 needs-adaptation 已按来源仓库新 commit 完成统一 diff 适配，geluFIX 指针随共享前移） | [检查方法、逐项 patch/源码链接和差异](source-audit.md)、[适配记录](source-audit.md#需要适配的四项2026-12-27-已完成的适配) |
 | 本仓库硬件复验 | 只有 `reranker-last-token-logits` 已标记 `hardware_status=passed` 并具备部署资格；其余 22 项仍为 unverified。平台阶段性记录包括平头哥 ZW810E、昇腾 910C 和昆仑芯 P800。 | [验证记录说明](../validation/README.md)、[ZW810E 记录](../validation/thead-zw810e-problem29/README.md)、[910C 全尺寸验证](../validation/ascend-910c-problem29/fullsize/README.md) |
 | 可部署条目 | 1 项：`reranker-last-token-logits`；其余条目仍为草稿，apply 会拒绝 | [安装行为及限制](installation.md) |
-| 平台 bundle / 离线发布 | `0.2.0rc4` 源码和验证候选包已落地；解压后可直接 `validate`，已批准子模块 fix 支持安装闭环，verified 包等待平台反馈 | [bundle 规划](../bundles/README.md)、[发布流程](release-process.md) |
+| 平台 bundle / 离线发布 | `0.2.0` 源码和验证包已落地；解压后可直接 `validate`，已批准 fix 支持安装闭环，其他平台和 fix 的后续验证不阻塞本版 | [bundle 规划](../bundles/README.md)、[发布流程](release-process.md) |
 
 目录和安装工具的测试通过，不等于算子已通过设备验证。下表的历史报告是原仓库记录，不是本仓库复跑结果。
 
