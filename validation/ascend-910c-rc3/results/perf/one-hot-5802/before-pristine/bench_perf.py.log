@@ -1,0 +1,26 @@
+/tmp/opencode/FlagGems-pristine/src/flag_gems/utils/libentry.py:411: RuntimeWarning: active Triton backend does not provide a replay benchmarker; falling back to event timing
+  resolved_benchmark = resolve_benchmarker(
+/usr/local/python3.11.15/lib/python3.11/site-packages/torch_npu/npu/__init__.py:539: UserWarning: You can set the device capability via the environment variable TORCH_NPU_DEVICE_CAPABILITY. The return value of get_device_capability is only for compatibility with PyTorch and does not represent the actual capability of the NPU device.
+  warnings.warn(f"You can set the device capability via the environment variable TORCH_NPU_DEVICE_CAPABILITY. {warning_str}")
+/tmp/opencode/FlagGems-pristine/src/flag_gems/utils/device_info.py:58: UserWarning: [device_info] torch_device_fn.get_device_capability returned None for device_id=0, fallback to (0, 0).
+  warnings.warn(
+/tmp/opencode/FlagGems-pristine/src/flag_gems/config.py:171: UserWarning: resolve_user_setting: no exclude ops found; returning empty list
+  warnings.warn(
+WARNING:root:Skipped registering operator: This is not allowed since there's already a kernel registered from python overriding ne_.Scalar's behavior for PrivateUse1 dispatch key and aten namespace.
+WARNING:root:Skipped registering operator: This is not allowed since there's already a kernel registered from python overriding ne_.Tensor's behavior for PrivateUse1 dispatch key and aten namespace.
+/tmp/opencode/rc3/flag-fixes-0.2.0rc3-source/third_party/onehotFIX/tests/bench_perf.py:56: UserWarning: Cannot create tensor with interal format while allow_internel_format=False, tensor will be created with base format. (Triggered internally at ../torch_npu/csrc/aten/common/TensorFactories.cpp:340.)
+  r2 = torch.nn.functional.one_hot(x, C)
+==================================================================
+one_hot 性能对照: 修复前(composite 分解) vs 修复后(Triton kernel)
+==================================================================
+  [小 (1k 类)] 数值一致=True
+    修复前 composite:    170.8 us | 修复后 Triton:    126.1 us  (快 36%)
+  [中 (64k 类)] 数值一致=True
+    修复前 composite:    547.0 us | 修复后 Triton:    386.1 us  (快 42%)
+  [大 (256k x 32 类)] 数值一致=True
+    修复前 composite:   5568.6 us | 修复后 Triton:    189.0 us  (快 2846%)
+  [2d (128,128) x 512 类] 数值一致=True
+    修复前 composite:    567.4 us | 修复后 Triton:    118.5 us  (快 379%)
+
+  [值域校验成本 (修复新增)] min+max D2H x2: 333.3 us/次
+  (对低频 one_hot 可接受; 性能敏感场景可改 kernel 内校验 — README 已声明)
