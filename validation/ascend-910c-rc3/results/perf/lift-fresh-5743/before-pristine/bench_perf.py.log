@@ -1,0 +1,33 @@
+/tmp/opencode/FlagGems-pristine/src/flag_gems/utils/libentry.py:411: RuntimeWarning: active Triton backend does not provide a replay benchmarker; falling back to event timing
+  resolved_benchmark = resolve_benchmarker(
+/usr/local/python3.11.15/lib/python3.11/site-packages/torch_npu/npu/__init__.py:539: UserWarning: You can set the device capability via the environment variable TORCH_NPU_DEVICE_CAPABILITY. The return value of get_device_capability is only for compatibility with PyTorch and does not represent the actual capability of the NPU device.
+  warnings.warn(f"You can set the device capability via the environment variable TORCH_NPU_DEVICE_CAPABILITY. {warning_str}")
+/tmp/opencode/FlagGems-pristine/src/flag_gems/utils/device_info.py:58: UserWarning: [device_info] torch_device_fn.get_device_capability returned None for device_id=0, fallback to (0, 0).
+  warnings.warn(
+/tmp/opencode/FlagGems-pristine/src/flag_gems/config.py:171: UserWarning: resolve_user_setting: no exclude ops found; returning empty list
+  warnings.warn(
+WARNING:root:Skipped registering operator: This is not allowed since there's already a kernel registered from python overriding ne_.Scalar's behavior for PrivateUse1 dispatch key and aten namespace.
+WARNING:root:Skipped registering operator: This is not allowed since there's already a kernel registered from python overriding ne_.Tensor's behavior for PrivateUse1 dispatch key and aten namespace.
+/tmp/opencode/FlagGems-pristine/src/flag_gems/ops/lift_fresh.py:71: UserWarning: Cannot create tensor with interal format while allow_internel_format=False, tensor will be created with base format. (Triggered internally at ../torch_npu/csrc/aten/common/TensorFactories.cpp:340.)
+  out = torch.empty_like(x_contig, memory_format=torch.contiguous_format)
+==============================================================
+A. 空张量路径: 修复后 vs 原生 (修复前 = 进程 abort, 不可测)
+==============================================================
+Traceback (most recent call last):
+  File "/tmp/opencode/rc3/flag-fixes-0.2.0rc3-source/third_party/liftfreshFIX/tests/bench_perf.py", line 46, in <module>
+    t_fixed_tensor = bench(lambda: torch.tensor([], device=DEV))       # 走修复后 lift_fresh
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/opencode/rc3/flag-fixes-0.2.0rc3-source/third_party/liftfreshFIX/tests/bench_perf.py", line 21, in bench
+    fn()
+  File "/tmp/opencode/rc3/flag-fixes-0.2.0rc3-source/third_party/liftfreshFIX/tests/bench_perf.py", line 46, in <lambda>
+    t_fixed_tensor = bench(lambda: torch.tensor([], device=DEV))       # 走修复后 lift_fresh
+                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+RuntimeError: The Inner error is reported as above. The process exits for this inner error, and the current working operator name is _copy_kernel.
+Since the operator is called asynchronously, the stacktrace may be inaccurate. If you want to get the accurate stacktrace, please set the environment variable ASCEND_LAUNCH_BLOCKING=1.
+Note: ASCEND_LAUNCH_BLOCKING=1 will force ops to run in synchronous mode, resulting in performance degradation. Please unset ASCEND_LAUNCH_BLOCKING in time after debugging.
+[ERROR] 2026-12-29-15:39:53 (PID:2233024, Device:0, RankID:-1) ERR00100 PTA call acl api failed.
+[PID: 2233024] 2026-12-29-15:39:53.799.006 Invalid_Argument(EE1003): KernelLaunch failed because value 0 for parameter coreDim is invalid. Expected value: not equal to 0.
+        Solution: 1.Check the input parameter range of the function. 2.Check the function invocation relationship.
+        TraceBack (most recent call last):
+        The argument is invalid.Reason: rtKernelLaunch execution failed.
+

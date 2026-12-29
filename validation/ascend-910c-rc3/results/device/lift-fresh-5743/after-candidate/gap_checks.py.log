@@ -1,0 +1,34 @@
+/tmp/opencode/FlagGems-cand-clone/src/flag_gems/utils/libentry.py:411: RuntimeWarning: active Triton backend does not provide a replay benchmarker; falling back to event timing
+  resolved_benchmark = resolve_benchmarker(
+/usr/local/python3.11.15/lib/python3.11/site-packages/torch_npu/npu/__init__.py:539: UserWarning: You can set the device capability via the environment variable TORCH_NPU_DEVICE_CAPABILITY. The return value of get_device_capability is only for compatibility with PyTorch and does not represent the actual capability of the NPU device.
+  warnings.warn(f"You can set the device capability via the environment variable TORCH_NPU_DEVICE_CAPABILITY. {warning_str}")
+/tmp/opencode/FlagGems-cand-clone/src/flag_gems/utils/device_info.py:58: UserWarning: [device_info] torch_device_fn.get_device_capability returned None for device_id=0, fallback to (0, 0).
+  warnings.warn(
+/tmp/opencode/FlagGems-cand-clone/src/flag_gems/config.py:171: UserWarning: resolve_user_setting: no exclude ops found; returning empty list
+  warnings.warn(
+WARNING:root:Skipped registering operator: This is not allowed since there's already a kernel registered from python overriding ne_.Scalar's behavior for PrivateUse1 dispatch key and aten namespace.
+WARNING:root:Skipped registering operator: This is not allowed since there's already a kernel registered from python overriding ne_.Tensor's behavior for PrivateUse1 dispatch key and aten namespace.
+/tmp/opencode/FlagGems-cand-clone/src/flag_gems/ops/lift_fresh.py:71: UserWarning: Cannot create tensor with interal format while allow_internel_format=False, tensor will be created with base format. (Triggered internally at ../torch_npu/csrc/aten/common/TensorFactories.cpp:340.)
+  out = torch.empty_like(x_contig, memory_format=torch.contiguous_format)
+== aten dispatch variants ==
+  [PASS] aten.lift_fresh(empty) -> torch.Size([0])
+  [PASS] aten.lift_fresh_copy(empty) -> torch.Size([0])
+  [PASS] aten.lift_fresh_copy.out(empty, out) -> torch.Size([0])
+== issue timing (empty before + after enable) ==
+  [PASS] pre-enable tensor -> alive
+== composite zero-size shapes ==
+  [PASS] 0-batch x (2d) -> torch.Size([0, 768])
+  [PASS] 0-token x (2d) -> torch.Size([128, 0])
+  [PASS] 0-batch 4d conv-style -> torch.Size([0, 3, 8, 8])
+== non-contiguous empty ==
+  [PASS] transpose (3,0)->(0,3) -> torch.Size([0, 3])
+  [PASS] unsqueeze(-1) -> torch.Size([0, 1])
+== device index != 0 ==
+  [SKIP] npu:1 not available: RuntimeError
+== repeated calls (kernel cache path) ==
+  [PASS] call #1 -> torch.Size([0])
+  [PASS] call #2 -> torch.Size([0])
+  [PASS] call #3 -> torch.Size([0])
+
+0 failed
+ALL GAP CHECKS PASSED
