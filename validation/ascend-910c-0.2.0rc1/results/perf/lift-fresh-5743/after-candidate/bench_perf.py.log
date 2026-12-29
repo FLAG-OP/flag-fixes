@@ -1,0 +1,29 @@
+/tmp/opencode/FlagGems-cand-clone/src/flag_gems/utils/libentry.py:411: RuntimeWarning: active Triton backend does not provide a replay benchmarker; falling back to event timing
+  resolved_benchmark = resolve_benchmarker(
+/usr/local/python3.11.15/lib/python3.11/site-packages/torch_npu/npu/__init__.py:539: UserWarning: You can set the device capability via the environment variable TORCH_NPU_DEVICE_CAPABILITY. The return value of get_device_capability is only for compatibility with PyTorch and does not represent the actual capability of the NPU device.
+  warnings.warn(f"You can set the device capability via the environment variable TORCH_NPU_DEVICE_CAPABILITY. {warning_str}")
+/tmp/opencode/FlagGems-cand-clone/src/flag_gems/utils/device_info.py:58: UserWarning: [device_info] torch_device_fn.get_device_capability returned None for device_id=0, fallback to (0, 0).
+  warnings.warn(
+/tmp/opencode/FlagGems-cand-clone/src/flag_gems/config.py:171: UserWarning: resolve_user_setting: no exclude ops found; returning empty list
+  warnings.warn(
+WARNING:root:Skipped registering operator: This is not allowed since there's already a kernel registered from python overriding ne_.Scalar's behavior for PrivateUse1 dispatch key and aten namespace.
+WARNING:root:Skipped registering operator: This is not allowed since there's already a kernel registered from python overriding ne_.Tensor's behavior for PrivateUse1 dispatch key and aten namespace.
+/tmp/opencode/FlagGems-cand-clone/src/flag_gems/ops/lift_fresh.py:71: UserWarning: Cannot create tensor with interal format while allow_internel_format=False, tensor will be created with base format. (Triggered internally at ../torch_npu/csrc/aten/common/TensorFactories.cpp:340.)
+  out = torch.empty_like(x_contig, memory_format=torch.contiguous_format)
+==============================================================
+A. 空张量路径: 修复后 vs 原生 (修复前 = 进程 abort, 不可测)
+==============================================================
+  原生 torch.tensor([]) 创建:           11.0 us
+  原生 aten.lift_fresh(empty):           7.1 us
+  修复后 torch.tensor([]) (走gems):      22.6 us  (2.06x)
+  修复后 aten.lift_fresh (走gems):      18.7 us  (2.64x)
+
+==============================================================
+B. 非空路径回归护栏: 修复零影响验证 (kernel 未动, 只加 numel 判断)
+==============================================================
+  [小 (1024,) 0MB] clone:     16.0 us | gems lift_fresh:     68.5 us (4.29x of clone, 带宽 0 GB/s)
+  [中 (1024,1024,) 4MB] clone:      9.4 us | gems lift_fresh:     71.8 us (7.64x of clone, 带宽 117 GB/s)
+  [大 (1024,1024,16,) 67MB] clone:     27.2 us | gems lift_fresh:     72.5 us (2.67x of clone, 带宽 1851 GB/s)
+
+判读: A 组比值~1x=修复无额外开销(早退比 kernel launch 更省);
+      B 组 gems lift_fresh 应与修复前一致(kernel 零改动), 与 clone 同量级即合理。

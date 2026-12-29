@@ -1,0 +1,26 @@
+/tmp/opencode/FlagGems-cand-clone/src/flag_gems/utils/libentry.py:411: RuntimeWarning: active Triton backend does not provide a replay benchmarker; falling back to event timing
+  resolved_benchmark = resolve_benchmarker(
+/usr/local/python3.11.15/lib/python3.11/site-packages/torch_npu/npu/__init__.py:539: UserWarning: You can set the device capability via the environment variable TORCH_NPU_DEVICE_CAPABILITY. The return value of get_device_capability is only for compatibility with PyTorch and does not represent the actual capability of the NPU device.
+  warnings.warn(f"You can set the device capability via the environment variable TORCH_NPU_DEVICE_CAPABILITY. {warning_str}")
+/tmp/opencode/FlagGems-cand-clone/src/flag_gems/utils/device_info.py:58: UserWarning: [device_info] torch_device_fn.get_device_capability returned None for device_id=0, fallback to (0, 0).
+  warnings.warn(
+/tmp/opencode/FlagGems-cand-clone/src/flag_gems/config.py:171: UserWarning: resolve_user_setting: no exclude ops found; returning empty list
+  warnings.warn(
+WARNING:root:Skipped registering operator: This is not allowed since there's already a kernel registered from python overriding ne_.Scalar's behavior for PrivateUse1 dispatch key and aten namespace.
+WARNING:root:Skipped registering operator: This is not allowed since there's already a kernel registered from python overriding ne_.Tensor's behavior for PrivateUse1 dispatch key and aten namespace.
+/tmp/opencode/FlagGems-cand-clone/src/flag_gems/utils/pointwise_dynamic.py:1616: UserWarning: Cannot create tensor with interal format while allow_internel_format=False, tensor will be created with base format. (Triggered internally at ../torch_npu/csrc/aten/common/TensorFactories.cpp:340.)
+  torch.empty_like(item, dtype=dtype)
+  [PASS] add (128,1)+(1,128) [issue原例] shape=(128, 128)
+  [PASS] add (1,128)+(128,1) 交换 shape=(128, 128)
+  [PASS] add (128,1)+同形M 尾维广播 shape=(128, 128)
+  [PASS] add 同形M+(128,1) shape=(128, 128)
+  [PASS] add (128,1,1)+(1,64,32) 3d shape=(128, 64, 32)
+  [PASS] add 标量0d广播 shape=(128, 128)
+  [PASS] sub 广播 shape=(128, 128)
+  [PASS] mul 广播 shape=(128, 128)
+  [PASS] le 广播 shape=(128, 128)
+  [PASS] gt 广播 shape=(128, 128)
+  [PASS] add 同形 (bptr 正常路径) shape=(128, 128)
+  [PASS] 广播数值正确 shape=(128, 128)
+
+TOTAL: 12, failed: 0
