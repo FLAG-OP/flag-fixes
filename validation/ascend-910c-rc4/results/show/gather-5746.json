@@ -1,0 +1,65 @@
+{
+  "schema_version": 1,
+  "id": "gather-5746",
+  "title": "Ascend 非连续 gather 索引修复",
+  "owner": null,
+  "status": "draft",
+  "deployable": false,
+  "source": {
+    "kind": "submodule",
+    "path": "third_party/gatherFIX",
+    "commit": "45129ad2d20a35c7610e7809915060cc256a26fa",
+    "repository": "https://github.com/FLAG-OP/gatherFIX"
+  },
+  "target": {
+    "package": "flag_gems",
+    "baseline_version": null,
+    "baseline_commit": null
+  },
+  "patches": [
+    {
+      "path": "gather.patch",
+      "sha256": "416b7a6287109ea2f0c8d5d4f54d4e5e5140ca932d86715d5631cf620501363d"
+    }
+  ],
+  "targets": [
+    {
+      "path": "src/flag_gems/runtime/backend/_ascend/ops/gather.py",
+      "before_sha256": "453ce5280f6106e57d5f6000b4cea96ba062b1afe5cec4ebc6aaecc2a6f1d8e3",
+      "after_sha256": "b9df123222ed62520f3e189d569ec8dfe681da57565edc71499ae448ae5ccfd9",
+      "before_source": "src/gather.py.orig",
+      "after_source": "src/gather.py"
+    }
+  ],
+  "backends": [
+    "ascend"
+  ],
+  "requires": [],
+  "conflicts": [],
+  "validation": {
+    "hardware_status": "unverified",
+    "evidence": [
+      "https://github.com/FLAG-OP/gatherFIX/blob/45129ad2d20a35c7610e7809915060cc256a26fa/README.md"
+    ],
+    "commands": [
+      {
+        "name": "gather-direct",
+        "script": "tests/test_gather_standalone.py",
+        "level": "regression",
+        "env": {
+          "ASCEND_LAUNCH_BLOCKING": "1",
+          "MOD": "{target}/src/flag_gems/runtime/backend/_ascend/ops/gather.py"
+        },
+        "timeout_seconds": 600
+      }
+    ]
+  },
+  "installation_status": "source-checked",
+  "notes": [
+    "历史硬件结果见源仓库 README；本仓库尚未复跑，未核实的版本兼容性不作声明。",
+    "目标路径相对于 FlagGems 源码根目录。",
+    "2026-12-27 适配：patch 重制为统一 diff，应用结果与声明快照逐字节一致（installation_status 升为 source-checked）。",
+    "修复内容已随上游 FlagGems c107b318（commit eec2d2b，stride-aware gather kernel）合入：上游合入版与本仓库快照仅差 16 行说明注释/署名，代码逐字节一致。本条目 patch 适用于合入前基线（gather.py.orig = 453ce528…）。"
+  ],
+  "upstream_issue": "https://github.com/flagos-ai/FlagGems/issues/5746"
+}

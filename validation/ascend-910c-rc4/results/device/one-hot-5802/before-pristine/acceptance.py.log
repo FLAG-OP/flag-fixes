@@ -1,0 +1,34 @@
+/tmp/opencode/FlagGems-pristine/src/flag_gems/utils/libentry.py:411: RuntimeWarning: active Triton backend does not provide a replay benchmarker; falling back to event timing
+  resolved_benchmark = resolve_benchmarker(
+/usr/local/python3.11.15/lib/python3.11/site-packages/torch_npu/npu/__init__.py:539: UserWarning: You can set the device capability via the environment variable TORCH_NPU_DEVICE_CAPABILITY. The return value of get_device_capability is only for compatibility with PyTorch and does not represent the actual capability of the NPU device.
+  warnings.warn(f"You can set the device capability via the environment variable TORCH_NPU_DEVICE_CAPABILITY. {warning_str}")
+/tmp/opencode/FlagGems-pristine/src/flag_gems/utils/device_info.py:58: UserWarning: [device_info] torch_device_fn.get_device_capability returned None for device_id=0, fallback to (0, 0).
+  warnings.warn(
+/tmp/opencode/FlagGems-pristine/src/flag_gems/config.py:171: UserWarning: resolve_user_setting: no exclude ops found; returning empty list
+  warnings.warn(
+WARNING:root:Skipped registering operator: This is not allowed since there's already a kernel registered from python overriding ne_.Scalar's behavior for PrivateUse1 dispatch key and aten namespace.
+WARNING:root:Skipped registering operator: This is not allowed since there's already a kernel registered from python overriding ne_.Tensor's behavior for PrivateUse1 dispatch key and aten namespace.
+/tmp/opencode/FlagGems-pristine/src/flag_gems/ops/lift_fresh.py:71: UserWarning: Cannot create tensor with interal format while allow_internel_format=False, tensor will be created with base format. (Triggered internally at ../torch_npu/csrc/aten/common/TensorFactories.cpp:340.)
+  out = torch.empty_like(x_contig, memory_format=torch.contiguous_format)
+[1] normal            OK (4, 3)
+Traceback (most recent call last):
+  File "/tmp/opencode/rc4/flag-fixes-0.2.0rc4-source/third_party/onehotFIX/tests/acceptance.py", line 20, in <module>
+    out2 = torch.nn.functional.one_hot(x, num_classes=3)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/opencode/FlagGems-pristine/src/flag_gems/ops/one_hot.py", line 53, in one_hot
+    return torch.nn.functional.one_hot(tensor, num_classes)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/opencode/FlagGems-pristine/src/flag_gems/ops/one_hot.py", line 53, in one_hot
+    return torch.nn.functional.one_hot(tensor, num_classes)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/opencode/FlagGems-pristine/src/flag_gems/ops/one_hot.py", line 53, in one_hot
+    return torch.nn.functional.one_hot(tensor, num_classes)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  [Previous line repeated 145 more times]
+  File "/tmp/opencode/FlagGems-pristine/src/flag_gems/ops/one_hot.py", line 51, in one_hot
+    logger.debug("GEMS ONE_HOT")
+  File "/usr/local/python3.11.15/lib/python3.11/logging/__init__.py", line 1476, in debug
+    if self.isEnabledFor(DEBUG):
+       ^^^^^^^^^^^^^^^^^^^^^^^^
+RecursionError: maximum recursion depth exceeded
+[ERROR] 2026-12-29-16:49:27 (PID:3860370, Device:0, RankID:-1) ERR99999 UNKNOWN applicaiton exception

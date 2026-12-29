@@ -1,0 +1,79 @@
+{
+ "purpose": "rc4 复测:候选树逐文件 sha256 与 rc4 catalog 声明 after_sha256 对应(与 rc1 轮内容一致,PR #33 适配未改目标语义)",
+ "catalog_source": "flag-fixes-0.2.0rc4-source.tar.gz (无 Git bundle,patch hash 由 release-manifest.json/checksums.sha256 覆盖)",
+ "files": {
+  "src/flag_gems/fused/geglu.py": {
+   "fix": "gelu-5867",
+   "pristine_eq_catalog_before": true,
+   "pristine_sha256": "0e2e4634054009d5905db462f53d17e544228f56fe6bcbdb2c0df3e895eac052",
+   "candidate_eq_catalog_after": true,
+   "candidate_sha256": "d552ad904e535c96fa0ff003c32561b4a08e88465bdbb066a0e14b4e02f7f9e9"
+  },
+  "src/flag_gems/fused/gelu_and_mul.py": {
+   "fix": "gelu-5867",
+   "pristine_eq_catalog_before": true,
+   "pristine_sha256": "d58c99677ba1695b6a4183e1bd3915c93918a97137721882e162630b0f36cdca",
+   "candidate_eq_catalog_after": true,
+   "candidate_sha256": "885069f9e8f0a11aa95d2df63f009eb5f253e6d76404a1abc3c114f6fea42744"
+  },
+  "src/flag_gems/ops/gelu.py": {
+   "fix": "gelu-5867",
+   "pristine_eq_catalog_before": true,
+   "pristine_sha256": "57549257ef74a72c2b7afe9c72a7a94ef8b0794a8214600b3f8867d942381d59",
+   "candidate_eq_catalog_after": true,
+   "candidate_sha256": "3eca1d7f7c61500053b2b8bc12a268009c316fc7f52d6e5a842e205f682f0cd2"
+  },
+  "src/flag_gems/ops/one_hot.py": {
+   "fix": "one-hot-5802",
+   "pristine_eq_catalog_before": true,
+   "pristine_sha256": "20e88ab2c0233eabb2e3b6fd44fb2679b4750ef0f2ae9af2d893864b42ba51b4",
+   "candidate_eq_catalog_after": true,
+   "candidate_sha256": "cfa9385004eb63da954e382703e8ce6eaa9bdae7f8715ed56eee7811930cdae3"
+  },
+  "src/flag_gems/utils/pointwise_dynamic.py": {
+   "fix": "pointwise-5739",
+   "pristine_eq_catalog_before": true,
+   "pristine_sha256": "6a4f88e227ed566de05729c0ab3ac89457e0cbdcdbea31b12319908f4ee33290",
+   "candidate_eq_catalog_after": true,
+   "candidate_sha256": "11d18254143662a4f93eb41747b24a1a5a403ef237c6a08fb951c02330643c98"
+  },
+  "src/flag_gems/runtime/backend/_ascend/ops/pow.py": {
+   "fix": "arith-5732",
+   "pristine_eq_catalog_before": true,
+   "pristine_sha256": "6d919451a2abef5e9c78f95db0a8ba3dd074824bb80ec7bf88faf10a98f4db4b",
+   "candidate_eq_catalog_after": true,
+   "candidate_sha256": "da6262d50265fa46d9d8df5d0e72a5e6d2133265b3a45008451c5c55e3ecd1db"
+  },
+  "src/flag_gems/runtime/backend/_spacemit/ops/argmin.py": {
+   "fix": "arith-5732",
+   "pristine_eq_catalog_before": true,
+   "pristine_sha256": "9f0d8803d718fcdd8db458a13af73ee1d5c624a648c1c3cfd631ee0a9c58d18d",
+   "candidate_eq_catalog_after": true,
+   "candidate_sha256": "f4aa7dc163dfb45099270c35ab56e531495997cea090a59ffc3b4e12298ff6ed"
+  },
+  "src/flag_gems/ops/lift_fresh.py": {
+   "fix": "lift-fresh-5743",
+   "pristine_eq_catalog_before": true,
+   "pristine_sha256": "a5439fa01cbabdbc85ff0e55a085d827a53e59c5f02c0d031baad8b77e626303",
+   "candidate_eq_catalog_after": false,
+   "candidate_sha256": "7888d25310e5d119a8680084859ff9bdf60e41db459915a4f9100eee85179db0",
+   "delta": "候选树比声明快照多 1 行署名注释(line 78);行为无关"
+  },
+  "src/flag_gems/ops/lift_fresh_copy.py": {
+   "fix": "lift-fresh-5743",
+   "pristine_eq_catalog_before": true,
+   "pristine_sha256": "38651d168d201fcf75ab17ce5ec5dfddab7114794043d0677f8040b21fbbd491",
+   "candidate_eq_catalog_after": false,
+   "candidate_sha256": "7335f2ad3e53698158d1580d06c806db9089ba5b9d1ffe5a076979e0b9696d9e",
+   "delta": "候选树比声明快照少 2 行署名注释(line 64,102);行为无关"
+  },
+  "src/flag_gems/runtime/backend/_ascend/ops/gather.py": {
+   "fix": "gather-5746",
+   "pristine_eq_catalog_before": false,
+   "pristine_sha256": "541965ea76a88b9b38d448b9e07c1fb1dabfbdbdf1d9333c1295383bd40ab6a6",
+   "candidate_eq_catalog_after": false,
+   "candidate_sha256": "541965ea76a88b9b38d448b9e07c1fb1dabfbdbdf1d9333c1295383bd40ab6a6",
+   "delta": "两树相同(fix 已随上游 c107b318/eec2d2b 合入);与声明快照仅差 16 行注释/署名"
+  }
+ }
+}
