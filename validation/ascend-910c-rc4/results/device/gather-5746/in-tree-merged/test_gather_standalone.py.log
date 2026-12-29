@@ -1,0 +1,31 @@
+/tmp/opencode/FlagGems-pristine/src/flag_gems/utils/libentry.py:411: RuntimeWarning: active Triton backend does not provide a replay benchmarker; falling back to event timing
+  resolved_benchmark = resolve_benchmarker(
+/usr/local/python3.11.15/lib/python3.11/site-packages/torch_npu/npu/__init__.py:539: UserWarning: You can set the device capability via the environment variable TORCH_NPU_DEVICE_CAPABILITY. The return value of get_device_capability is only for compatibility with PyTorch and does not represent the actual capability of the NPU device.
+  warnings.warn(f"You can set the device capability via the environment variable TORCH_NPU_DEVICE_CAPABILITY. {warning_str}")
+/tmp/opencode/FlagGems-pristine/src/flag_gems/utils/device_info.py:58: UserWarning: [device_info] torch_device_fn.get_device_capability returned None for device_id=0, fallback to (0, 0).
+  warnings.warn(
+/tmp/opencode/rc4/flag-fixes-0.2.0rc4-source/third_party/gatherFIX/tests/../src/gather.py:250: UserWarning: Cannot create tensor with interal format while allow_internel_format=False, tensor will be created with base format. (Triggered internally at ../torch_npu/csrc/aten/common/TensorFactories.cpp:340.)
+  out = torch.empty_like(index, dtype=inp.dtype, device=inp.device)
+testing gather op from: /tmp/opencode/rc4/flag-fixes-0.2.0rc4-source/third_party/gatherFIX/tests/../src/gather.py
+=== 1. issue #5746 exact repro ===
+  [PASS] expand (4,1,1)->(4,1,384), dim=1, fp16
+=== 2. 9-case matrix: non-contiguous index x dim ===
+  [PASS] expand, dim=0
+  [PASS] transpose, dim=0
+  [PASS] slice, dim=0
+  [PASS] expand, dim=1
+  [PASS] transpose, dim=1
+  [PASS] slice, dim=1
+  [PASS] expand, dim=2
+  [PASS] transpose, dim=2
+  [PASS] slice, dim=2
+=== 3. contiguous index (fast path regression) ===
+  [PASS] contiguous, dim=1, fp32
+=== 4. rank-6 fallback path ===
+  [PASS] rank-6 expand, dim=5
+=== 5. dtype coverage (expand index, dim=1) ===
+  [PASS] expand, dim=1, torch.float16
+  [PASS] expand, dim=1, torch.float32
+  [PASS] expand, dim=1, torch.bfloat16
+
+TOTAL: 15 passed, 0 failed

@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "id": "lift-fresh-5743",
+  "title": "lift_fresh 家族空张量修复",
+  "owner": null,
+  "status": "draft",
+  "deployable": false,
+  "source": {
+    "kind": "submodule",
+    "path": "third_party/liftfreshFIX",
+    "commit": "a580c03fc7974fa383bba3b2155e7495f6ca2b87",
+    "repository": "https://github.com/FLAG-OP/liftfreshFIX"
+  },
+  "target": {
+    "package": "flag_gems",
+    "baseline_version": null,
+    "baseline_commit": null
+  },
+  "patches": [
+    {
+      "path": "lift_fresh.patch",
+      "sha256": "df74b26cd25a2fe46f88cc0b1e5d05fdc02ac78c0277002b533aa89ff815648f"
+    }
+  ],
+  "targets": [
+    {
+      "path": "src/flag_gems/ops/lift_fresh.py",
+      "before_sha256": "a5439fa01cbabdbc85ff0e55a085d827a53e59c5f02c0d031baad8b77e626303",
+      "after_sha256": "584ef5f503e0f7d146db1b31b726f1990969db59d8a79b2dfa2b48f8327559f5",
+      "before_source": "src/lift_fresh.py.orig",
+      "after_source": "src/lift_fresh.py"
+    },
+    {
+      "path": "src/flag_gems/ops/lift_fresh_copy.py",
+      "before_sha256": "38651d168d201fcf75ab17ce5ec5dfddab7114794043d0677f8040b21fbbd491",
+      "after_sha256": "d3953e5c7835916a1f0d96c4d42eb55b418a7d68a6dcb47006573123e2d40c74",
+      "before_source": "src/lift_fresh_copy.py.orig",
+      "after_source": "src/lift_fresh_copy.py"
+    }
+  ],
+  "backends": [
+    "ascend"
+  ],
+  "requires": [],
+  "conflicts": [],
+  "validation": {
+    "hardware_status": "unverified",
+    "evidence": [
+      "https://github.com/FLAG-OP/liftfreshFIX/blob/a580c03fc7974fa383bba3b2155e7495f6ca2b87/README.md"
+    ],
+    "commands": [
+      {
+        "name": "lift-fresh-direct",
+        "script": "tests/test_lift_fresh_standalone.py",
+        "level": "regression",
+        "env": {
+          "ASCEND_LAUNCH_BLOCKING": "1"
+        },
+        "timeout_seconds": 600
+      }
+    ]
+  },
+  "installation_status": "source-checked",
+  "notes": [
+    "历史硬件结果见源仓库 README；本仓库尚未复跑，未核实的版本兼容性不作声明。",
+    "目标路径相对于 FlagGems 源码根目录。",
+    "2026-12-27 适配：patch 重制为统一 diff，应用结果与声明快照逐字节一致（installation_status 升为 source-checked）；源仓库 patch 与快照内容未变，仅修复交付物一致性。"
+  ],
+  "upstream_issue": "https://github.com/flagos-ai/FlagGems/issues/5743"
+}

@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "id": "one-hot-5802",
+  "title": "one_hot inference_mode 递归修复",
+  "owner": null,
+  "status": "draft",
+  "deployable": false,
+  "source": {
+    "kind": "submodule",
+    "path": "third_party/onehotFIX",
+    "commit": "a7f32dad21dff226c8c6c778f561443adac0d3c4",
+    "repository": "https://github.com/FLAG-OP/onehotFIX"
+  },
+  "target": {
+    "package": "flag_gems",
+    "baseline_version": null,
+    "baseline_commit": null
+  },
+  "patches": [
+    {
+      "path": "one_hot.patch",
+      "sha256": "7850479f035d3935a6549d5ffaa4b10c39caac9c018eef35512d162aedea5f2f"
+    }
+  ],
+  "targets": [
+    {
+      "path": "src/flag_gems/ops/one_hot.py",
+      "before_sha256": "20e88ab2c0233eabb2e3b6fd44fb2679b4750ef0f2ae9af2d893864b42ba51b4",
+      "after_sha256": "cfa9385004eb63da954e382703e8ce6eaa9bdae7f8715ed56eee7811930cdae3",
+      "before_source": "src/one_hot.py.orig",
+      "after_source": "src/one_hot.py"
+    }
+  ],
+  "backends": [
+    "ascend"
+  ],
+  "requires": [],
+  "conflicts": [],
+  "validation": {
+    "hardware_status": "unverified",
+    "evidence": [
+      "https://github.com/FLAG-OP/onehotFIX/blob/a7f32dad21dff226c8c6c778f561443adac0d3c4/README.md"
+    ],
+    "commands": []
+  },
+  "installation_status": "source-checked",
+  "notes": [
+    "历史硬件结果见源仓库 README；本仓库尚未复跑，未核实的版本兼容性不作声明。",
+    "目标路径相对于 FlagGems 源码根目录。",
+    "2026-12-27 适配：patch 重制为统一 diff，应用结果与声明快照逐字节一致（installation_status 升为 source-checked）；源仓库 patch 与快照内容未变，仅修复交付物一致性。"
+  ],
+  "upstream_issue": "https://github.com/flagos-ai/FlagGems/issues/5802"
+}
