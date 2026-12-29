@@ -1,0 +1,73 @@
+release_schema_version: 1
+release_id: 0.2.0rc4
+channel: validation
+status: candidate
+deployable: false
+verified_bundle_allowed: false
+source_commit: build-time
+tool_version: 0.2.0rc4
+schema_version: 1
+
+package_policy:
+  source: include_management_tree_and_expanded_submodules
+  validation: include_source_and_tracked_validation_evidence
+  verified: blocked_until_platform_feedback
+  installer: explicit_fix_apply_only
+
+platform_profiles:
+  - id: ascend910
+    platform: ascend-910-910c
+    status: partial_evidence
+    evidence: validation/ascend-910c-rc3
+    note: PR32 is merged. Candidate-tree evidence is complete for the reported 910C scope, but catalog deployment promotion remains separate. rc3 package was blocked by committed bytecode and must be retested with rc4.
+  - id: ascend910-c2-vllm
+    platform: ascend-910c-vllm-c2
+    status: pending_feedback
+  - id: p800-kunlunxin
+    platform: kunlunxin-p800
+    status: partial_evidence
+    evidence: validation/kunlunxin-p800-reranker-fsdp2
+  - id: p800-kunlunxin-gems5
+    platform: kunlunxin-p800-gems5
+    status: pending_feedback
+  - id: thead-ppu
+    platform: thead-ppu-zw810e
+    status: partial_evidence
+    evidence: validation/thead-zw810e-problem29
+  - id: thead-ppu-c2
+    platform: thead-ppu-c2
+    status: pending_feedback
+  - id: mlu590
+    platform: cambricon-mlu590
+    status: pending_feedback
+  - id: cambricon
+    platform: cambricon-runtime
+    status: pending_feedback
+
+issue9:
+  issue_url: https://github.com/FLAG-OP/flag-fixes/issues/9
+  pull_request_url: https://github.com/FLAG-OP/flag-fixes/pull/24
+  state: open
+  latest_pr_commit: c50f169cfb45ff6c6d4af567d91f031bb7debd2b
+  merged_commit: c50f169cfb45ff6c6d4af567d91f031bb7debd2b
+  conclusion: two_card_fsdp2_functional_stable_speedup_unproven
+  single_card_delta_percent: -1.95
+  two_card_ab_delta_percent: -0.48
+  off_baseline_variation_percent: 1.49
+  three_card_status: deferred_physical_platform_boundary
+  three_card_training: untested
+  numeric_neutral:
+    train_loss: 0.859472
+    test_loss: 0.780884
+  pending:
+    - platform_feedback_on_target_flagos_op_profiles
+    - re-evaluate_three_card_after_platform_or_interconnect_change
+
+fix_policy:
+  total_indexed: 23
+  deployable_and_hardware_passed: 1
+  verified_fix_ids:
+    - reranker-last-token-logits
+  source_status: included
+  validation_status: included
+  remaining_fix_status: draft_or_unverified
