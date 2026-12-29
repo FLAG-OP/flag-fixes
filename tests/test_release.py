@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import subprocess
 import sys
 from pathlib import Path
@@ -39,6 +40,21 @@ def test_source_bundle_builds_and_verifies(tmp_path):
     assert any(path.endswith("/third_party/geluFIX/gelu.patch") for path in listing)
     assert any(path.endswith("/release-manifest.json") for path in listing)
     assert not any("/validation/" in path for path in listing)
+    # Bytecode is derivative content: gatherFIX ships a committed
+    # src/__pycache__/*.pyc which must not enter the bundle (0.2.0rc3
+    # re-test finding — an included .pyc is rewritten on first import and
+    # breaks the shipped checksum provenance).
+    assert not any("__pycache__/" in path or path.endswith(".pyc") for path in listing)
+    manifest_text = subprocess.run(
+        ["tar", "-xzf", str(archive), "-O",
+         f"flag-fixes-{VERSION}-source/release-manifest.json"],
+        cwd=ROOT, text=True, capture_output=True, check=True,
+    ).stdout
+    manifest = json.loads(manifest_text)
+    assert not any(
+        "__pycache__/" in item["path"] or item["path"].endswith(".pyc")
+        for item in manifest["files"]
+    )
 
 
 def test_verified_bundle_is_rejected(tmp_path):

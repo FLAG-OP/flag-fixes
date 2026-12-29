@@ -38,6 +38,18 @@ def git(path: Path, *args: str) -> str:
     return result.stdout.strip()
 
 
+def _is_bytecode(relative: str) -> bool:
+    """Bytecode files are derivative content, never bundle provenance.
+
+    CPython rewrites .pyc on import (source mtime is embedded), so any bundle
+    that ships one fails integrity checks after the first import of that
+    module. Found in the 0.2.0rc3 re-test: gatherFIX ships a committed
+    src/__pycache__/*.pyc which broke every CLI call after running the fix's
+    own verification scripts.
+    """
+    return '__pycache__/' in relative or relative.endswith('.pyc')
+
+
 def bundle_metadata(root: Path) -> dict | None:
     """Validate a release bundle that was extracted without Git metadata.
 
@@ -84,10 +96,14 @@ def bundle_metadata(root: Path) -> dict | None:
     if 'release-manifest.json' not in checksum_entries:
         raise CatalogError('checksums.sha256 does not cover release-manifest.json')
     for relative, digest in checksum_entries.items():
+        if _is_bytecode(relative):
+            continue
         path = safe_path(root, relative)
         if path.is_symlink() or not path.is_file() or sha256(path) != digest:
             raise CatalogError(f'Release bundle checksum mismatch: {relative}')
     for relative, digest in expected.items():
+        if _is_bytecode(relative):
+            continue
         path = safe_path(root, relative)
         if path.is_symlink() or not path.is_file() or sha256(path) != digest:
             raise CatalogError(f'Release manifest hash mismatch: {relative}')

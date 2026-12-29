@@ -128,6 +128,37 @@ def test_release_bundle_checksum_mismatch_is_rejected(tmp_path):
         catalog.bundle_metadata(root)
 
 
+def test_release_bundle_bytecode_entries_are_not_provenance(tmp_path):
+    # 0.2.0rc3 re-test finding: a committed __pycache__/*.pyc shipped inside a
+    # bundle is rewritten by CPython on first import (mtime embedded), which
+    # broke every later CLI call with a checksum mismatch. Bytecode entries
+    # are derivative content and must not gate bundle integrity, while real
+    # file tampering is still rejected.
+    root = copy_skeleton(tmp_path)
+    pyc_rel = 'third_party/gatherFIX/src/__pycache__/gather.cpython-311.pyc'
+    pyc = root / pyc_rel
+    pyc.parent.mkdir(parents=True)
+    pyc.write_bytes(b'original bytecode')
+    real_rel = 'templates/fix/README.md'
+    files = [
+        {'path': pyc_rel, 'sha256': catalog.sha256(pyc), 'size': pyc.stat().st_size},
+        {'path': real_rel, 'sha256': catalog.sha256(root / real_rel), 'size': (root / real_rel).stat().st_size},
+    ]
+    manifest = root / 'release-manifest.json'
+    manifest.write_text(json.dumps({'kind': 'source', 'source_commit': 'bundle-test',
+                                    'submodules': {}, 'files': files}, indent=2) + '\n')
+    checksum_lines = [f"{item['sha256']}  {item['path']}" for item in files]
+    checksum_lines.append(f"{catalog.sha256(manifest)}  release-manifest.json")
+    (root / 'checksums.sha256').write_text('\n'.join(checksum_lines) + '\n')
+
+    pyc.write_bytes(b'rewritten-by-import')
+    assert catalog.bundle_metadata(root) is not None
+
+    (root / real_rel).write_text((root / real_rel).read_text() + '# tampered\n')
+    with pytest.raises(catalog.CatalogError, match='checksum mismatch'):
+        catalog.bundle_metadata(root)
+
+
 def test_release_bundle_installs_pinned_submodule_fix_without_git(tmp_path):
     root = copy_skeleton(tmp_path / 'manager')
     source = root / 'third_party' / 'sampleFIX'
