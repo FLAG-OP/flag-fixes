@@ -178,7 +178,7 @@ def _prepare(root, target, manifests, stage):
             data = pp.read_bytes()
             if _hash(data) != patch['sha256']:
                 raise InstallError('Patch checksum differs')
-            if commit and _run(['git', 'status', '--porcelain', '--', patch['path']], source):
+            if commit and bundle is None and _run(['git', 'status', '--porcelain', '--', patch['path']], source):
                 raise InstallError('Declared patch has local changes')
             text = data.decode('utf-8')
             if re.search(r'^(?:new file mode|deleted file mode|rename |copy |GIT binary patch|Binary files|old mode|new mode)', text, re.M):

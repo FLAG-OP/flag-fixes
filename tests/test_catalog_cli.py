@@ -1,4 +1,5 @@
 from pathlib import Path
+import hashlib
 import json
 import shutil
 import subprocess
@@ -125,6 +126,56 @@ def test_release_bundle_checksum_mismatch_is_rejected(tmp_path):
     (root / 'checksums.sha256').write_text('0' * 64 + '  release-manifest.json\n')
     with pytest.raises(catalog.CatalogError, match='checksum mismatch'):
         catalog.bundle_metadata(root)
+
+
+def test_release_bundle_installs_pinned_submodule_fix_without_git(tmp_path):
+    root = copy_skeleton(tmp_path / 'manager')
+    source = root / 'third_party' / 'sampleFIX'
+    source.mkdir(parents=True)
+    target = tmp_path / 'target'
+    target.mkdir()
+    target_file = target / 'src' / 'module.py'
+    target_file.parent.mkdir()
+    target_file.write_text('before\n')
+    patch_text = '--- a/src/module.py\n+++ b/src/module.py\n@@ -1 +1 @@\n-before\n+after\n'
+    (source / 'fix.patch').write_text(patch_text)
+    (source / 'verify.py').write_text('print("bundle submodule fix verified")\n')
+    before = catalog.sha256(target_file)
+    after = hashlib.sha256(b'after\n').hexdigest()
+    manifest = {
+        'schema_version': 1, 'template_version': 1, 'id': 'sample-submodule',
+        'title': 'sample submodule', 'owner': 'test', 'status': 'active',
+        'deployable': True,
+        'source': {'kind': 'submodule', 'path': 'third_party/sampleFIX',
+                   'commit': '1' * 40, 'repository': 'https://example.invalid/sampleFIX'},
+        'target': {'package': 'flag_gems', 'baseline_version': 'test', 'baseline_commit': 'test'},
+        'patches': [{'path': 'fix.patch', 'sha256': catalog.sha256(source / 'fix.patch')}],
+        'targets': [{'path': 'src/module.py', 'before_sha256': before, 'after_sha256': after}],
+        'backends': ['test'], 'requires': [], 'conflicts': [],
+        'validation': {'hardware_status': 'passed', 'evidence': ['test'],
+                       'commands': [{'name': 'verify', 'script': 'verify.py', 'level': 'regression'}]},
+    }
+    (root / 'catalog/fixes/sample-submodule.yaml').write_text(yaml.safe_dump(manifest, sort_keys=False))
+    files = []
+    for path in sorted(root.rglob('*')):
+        if path.is_file() and path.name not in {'release-manifest.json', 'checksums.sha256'}:
+            relative = path.relative_to(root).as_posix()
+            files.append({'path': relative, 'sha256': catalog.sha256(path), 'size': path.stat().st_size})
+    package = {'kind': 'source', 'source_commit': 'bundle-test',
+               'submodules': {'third_party/sampleFIX': '1' * 40}, 'files': files}
+    release_manifest = root / 'release-manifest.json'
+    release_manifest.write_text(json.dumps(package, indent=2) + '\n')
+    checksums = [f"{catalog.sha256(root / item['path'])}  {item['path']}" for item in files]
+    checksums.append(f"{catalog.sha256(release_manifest)}  release-manifest.json")
+    (root / 'checksums.sha256').write_text('\n'.join(checksums) + '\n')
+
+    loaded = catalog.load_catalog(root)['sample-submodule']
+    catalog.verify_source(root, loaded)
+    result = installer.apply(root, target, [loaded])
+    assert target_file.read_text() == 'after\n'
+    assert result['state'] == 'installed'
+    installer.rollback(target)
+    assert target_file.read_text() == 'before\n'
 
 
 def test_dependency_selection_and_cycle():

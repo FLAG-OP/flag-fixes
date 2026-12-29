@@ -2,11 +2,11 @@
 
 ## 当前候选版本
 
-`0.2.0rc2` 是源码和验证候选版本。它记录当前 `flag-fixes` 主仓库、固定的第三方 submodule、修复清单、平台 profile 和验证证据，便于在昆仑芯、昇腾、平头哥以及 FlagOS-OP 使用的其他平台上复测。相较 `0.2.0rc1`，该版本包含 PR #32、PR #33 以及无 Git 元数据 release bundle 支持。
+`0.2.0rc3` 是源码和验证候选版本。它记录当前 `flag-fixes` 主仓库、固定的第三方 submodule、修复清单、平台 profile 和验证证据，便于在昆仑芯、昇腾、平头哥以及 FlagOS-OP 使用的其他平台上复测。相较 `0.2.0rc1`，该版本包含 PR #32、PR #33、无 Git 元数据 release bundle 支持，以及 bundle 中子模块 fix 的安装闭环修复。
 
 当前候选版本不提供 `verified` 包，也不把源码包视为可直接部署包。Issue #9 的双卡 FSDP2 已经可以运行，但三组 A/B 的合计收益为 `-0.48%`，低于 `1.49%` 的基线波动，稳定加速尚未证实。三卡 `3-rank all_gather` 属当前物理拓扑/平台边界，本轮暂不作为验收前置条件。其余平台反馈和后续复验完成后，才重新评估 verified 资格。
 
-发布状态和证据入口在 [release manifest](../releases/0.2.0rc2/release.yaml) 与 [当前结果汇总](current-status.md)。
+发布状态和证据入口在 [release manifest](../releases/0.2.0rc3/release.yaml) 与 [当前结果汇总](current-status.md)。
 
 ## 包类型
 
@@ -24,10 +24,10 @@
 
 ```bash
 python tools/release/build_release.py build \
-  --root . --version 0.2.0rc2 --out-dir build/flag-fixes-0.2.0rc2
+  --root . --version 0.2.0rc3 --out-dir build/flag-fixes-0.2.0rc3
 
 python tools/release/build_release.py verify \
-  build/flag-fixes-0.2.0rc2/flag-fixes-0.2.0rc2-source.tar.gz
+  build/flag-fixes-0.2.0rc3/flag-fixes-0.2.0rc3-source.tar.gz
 ```
 
 构建器会检查 tracked 文件和 submodule 工作树，展开每个 submodule 的固定 commit，生成包内 `release-manifest.json` 和 `checksums.sha256`，并生成同名包外校验文件。候选 manifest 的 `source_commit` 使用 `build-time`，构建器会将实际 HEAD 写入包内 manifest，避免把包含自身的 Git 提交哈希硬编码进文件。构建结果不应依赖 GitHub 自动生成的源码压缩包，因为那类压缩包不保证包含 submodule 内容。
