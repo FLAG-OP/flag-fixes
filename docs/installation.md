@@ -2,7 +2,7 @@
 
 通过 `git clone --recurse-submodules` 获取管理仓库和固定三方源码，在仓库内运行 `python -m pip install -e .`。CLI 需要可读的管理工作树和可写的目标源码树。
 
-`check`/`plan` 接受 fix ID 列表与 `--target`，目标是包含 `src/flag_gems/` 的 FlagGems 根目录。两个命令执行同一流程：首先检查精确的修复前文件 hash 和 patch，在临时树预演，并检查修复后 hash，不写入目标模块。目标已是修复后内容时会基线不匹配；请用 verify 验收已修改目标。草稿可用于检查，但不允许 apply。当前 gather/lift_fresh/one_hot 的 patch 与快照不一致，因此预演会在结果 hash 检查失败；pointwise-5739 是通过来源一致性检查的示例，但仍未获部署资格。见 [来源审计](source-audit.md)。v1 拒绝所有共享目标文件的修复组合，即使设想有 bundle 也不放行。
+`check`/`plan` 接受 fix ID 列表与 `--target`，目标是包含 `src/flag_gems/` 的 FlagGems 根目录。两个命令执行同一流程：首先检查精确的修复前文件 hash 和 patch，在临时树预演，并检查修复后 hash，不写入目标模块。目标已是修复后内容时会基线不匹配；请用 verify 验收已修改目标。草稿可用于检查，但不允许 apply。gather/lift_fresh/one_hot/cann-pow-promotion 的 patch/快照一致性已于 2026-12-27 适配完成（统一 diff + 声明 targets），预演在匹配基线上通过：gather-5746 需要合入前基线（`gather.py.orig` = 453ce528…，修复已随上游 FlagGems c107b318 合入），cann-pow-promotion 的 `--target` 为 triton 包所在目录；pointwise-5739 是通过来源一致性检查的示例，但仍未获部署资格。见 [来源审计](source-audit.md)。v1 拒绝所有共享目标文件的修复组合，即使设想有 bundle 也不放行。
 
 `apply` 只允许可部署条目；停止使用目标环境的应用后执行。锁定、复核 hash、记录恢复日志和备份后替换文件。状态目录在目标根的 `.flag-fixes-state/`，不要手工删除其备份。`status` 只读取记录。
 

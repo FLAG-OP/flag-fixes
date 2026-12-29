@@ -44,7 +44,7 @@ native 和 `gems_mul` 各取 3 个独立进程的第 6 至 15 步 P50，再取�
 | 目录校验 | 通过：来源指针、patch hash、快照 hash 和 schema | [清单约定](manifest-spec.md) |
 | 管理工具测试 | 29 项通过；Python 3.10 / 3.12 CI 均通过 | [测试代码](../tests/) |
 | 包构建 | sdist 和 wheel 构建通过 | [初始化 CI 的构建步骤](https://github.com/FLAG-OP/flag-fixes/actions/runs/41778171519)、[包配置](../pyproject.toml) |
-| 来源交付一致性 | 6 项 source-checked，4 项 needs-adaptation | [检查方法、逐项 patch/源码链接和差异](source-audit.md) |
+| 来源交付一致性 | 2026-12-27 起为 9 项 source-checked（初始化时 5+4：四项 needs-adaptation 已按来源仓库新 commit 完成统一 diff 适配，geluFIX 指针随共享前移） | [检查方法、逐项 patch/源码链接和差异](source-audit.md)、[适配记录](source-audit.md#需要适配的四项2026-12-27-已完成的适配) |
 | 本仓库硬件复验 | 只有 `reranker-last-token-logits` 已标记 `hardware_status=passed` 并具备部署资格；其余 22 项仍为 unverified。平台阶段性记录包括平头哥 ZW810E、昇腾 910C 和昆仑芯 P800。 | [验证记录说明](../validation/README.md)、[ZW810E 记录](../validation/thead-zw810e-problem29/README.md)、[910C 全尺寸验证](../validation/ascend-910c-problem29/fullsize/README.md) |
 | 可部署条目 | 1 项：`reranker-last-token-logits`；其余条目仍为草稿，apply 会拒绝 | [安装行为及限制](installation.md) |
 | 平台 bundle / 离线发布 | `0.2.0rc1` 源码和验证候选包方案已落地；verified 包等待平台反馈 | [bundle 规划](../bundles/README.md)、[发布流程](release-process.md) |
@@ -145,7 +145,7 @@ FlagGems/运行时层）；**FSDP2 2 卡
 
 ## 后续工作
 
-1. 协调四项来源交付适配，固定新 commit 并更新清单和 hash。
+1. ~~协调四项来源交付适配，固定新 commit 并更新清单和 hash。~~（2026-12-27 完成：onehotFIX/liftfreshFIX/gatherFIX/geluFIX 各自新 commit 重制统一 diff，catalog 与 submodule 指针同步更新，见 [来源审计](source-audit.md#需要适配的四项2026-12-27-已完成的适配)）
 2. 明确负责人、上游基线及目标环境，补齐真实设备验证入口和结果。
 3. 完成逐项部署审核后，再验证组合并发布 bundle。
 

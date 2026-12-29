@@ -7,7 +7,7 @@ deployable: false
 source:
   kind: submodule
   path: third_party/geluFIX
-  commit: f07f22206a0961c3713c7ceea9f86bb2750e3dcd
+  commit: eb9e7a71f2c4401270fd898fdd66e5ad6339ee60
   repository: https://github.com/FLAG-OP/geluFIX
 target:
   package: triton
@@ -15,8 +15,13 @@ target:
   baseline_commit: null
 patches:
 - path: libdevice_pow_promotion.patch
-  sha256: aac0189bfb3c60a8def076a892eef72c9b3e4176af768221a02147ba95b31697
-targets: []
+  sha256: ce0e5ad1350cdb4d4dd4ccd92f8837d9d1f93246238dbcae196af900439ebffa
+targets:
+- path: triton/language/extra/cann/libdevice.py
+  before_sha256: 6c1fcf95bdfb9fb56e81159d0a5d648f4ac734e4f2089b4615dda54390bbe0e4
+  after_sha256: 82786b869cde19e8f0eb4625effb06f3a2d204251601c36f59ba8eaac6f93b1a
+  before_source: src/libdevice_cann.py.orig
+  after_source: src/libdevice_cann.py
 backends:
 - ascend
 requires: []
@@ -24,10 +29,11 @@ conflicts: []
 validation:
   hardware_status: unverified
   evidence:
-  - https://github.com/FLAG-OP/geluFIX/blob/f07f22206a0961c3713c7ceea9f86bb2750e3dcd/README.md
+  - https://github.com/FLAG-OP/geluFIX/blob/eb9e7a71f2c4401270fd898fdd66e5ad6339ee60/README.md
   commands: []
-installation_status: needs-adaptation
+installation_status: source-checked
 notes:
-- 原始补丁为 normal diff；首版安装器仅支持统一 diff。需要目标基线、文件 hash 和统一 diff 后才能接入安装。
-- 目标为 triton/language/extra/cann/libdevice.py；不能按 FlagGems 根目录应用。
+- 2026-12-27 适配：patch 重制为统一 diff，目标定位到 flagtree triton/language/extra/cann/libdevice.py 的 pow 包装（本机 flagtree 0.6.1+ascend3.5 已含逐字节相同的集成实现，含原始署名注释）。原始 normal-diff（针对旧版 triton semantic.py to_tensor）已被本统一 diff 取代。
+- target 路径相对 triton 包所在目录：check/plan/verify 使用 --target <site-packages-or-triton-root>，即目标为 <target>/triton/language/extra/cann/libdevice.py。
+- before 快照为集成版逆向移除 16 行提升块的合成基线（非历史 flagtree 原始文件），适用于同版 flagtree；after 与本机集成文件逐字节一致。
 upstream_issue: https://github.com/flagos-ai/FlagGems/issues/5867
